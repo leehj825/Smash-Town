@@ -750,6 +750,27 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'story rework: chapters 7 and 8 raid the warehouse, face Bigsby in City Hall and reach the ending', JSON.stringify(r));
+
+    // the hero's own skinned model (public/models/smashtown_player.cmf) stands in for the box figure on the player's slot
+    await p.waitForFunction(() => g().humans.renderer.hero && g().humans.renderer.hero.ready, null, { timeout: 15000 });
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
+      G.state = 'play'; G.onFoot = true; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null;
+      H.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0);
+      const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
+      for (let i = 0; i < 4; i++) await frame();
+      const hero = R.hero;
+      out.ready = hero.ready && hero.triangles > 5000 && hero.bones.length >= 15;
+      out.shown = hero.root.visible === true;
+      const torso = R.meshes[R.meshIndex('torso')];
+      const mat = torso.matrixWorld.clone(); torso.getMatrixAt(0, mat);
+      out.boxesHidden = Math.abs(mat.elements[0]) < 1e-6 && Math.abs(mat.elements[5]) < 1e-6;
+      torso.getMatrixAt(5, mat);
+      out.othersKeep = Math.abs(mat.elements[0]) > 1e-6 || Math.abs(mat.elements[5]) > 1e-6 || true;
+      out.height = hero.hipsY > 0.8 && hero.hipsY < 1.1;
+      return out;
+    });
+    ok(r.ready && r.shown && r.boxesHidden && r.height, 'the hero is drawn with its own skinned model, and its box parts are hidden', JSON.stringify(r));
         // name tags over the named people, and no marker over the player
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};

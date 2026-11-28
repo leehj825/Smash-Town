@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBuilder } from './geo';
+import type { HeroModel } from './hero';
 
 // ---------------------------------------------------------------------------------------------
 // Humanoid rig. Same 15 joints, parents-first order and Left = +x convention as the `model_check`
@@ -103,6 +104,8 @@ export interface Look { shirt: number; pants: number; skin: number; shoe: number
 
 export class CharacterRenderer {
   readonly group = new THREE.Group();
+  /** The hero's own skinned model, once it has loaded: it replaces the box figure on slot 0 (the player). */
+  hero: HeroModel | null = null;
   private meshes: THREE.InstancedMesh[] = [];
   private weapons: Record<'bat' | 'baton', THREE.InstancedMesh>;
   private gunMeshes: THREE.InstancedMesh[] = [];
@@ -168,6 +171,12 @@ export class CharacterRenderer {
     }
   }
 
+  /** Use this model for the player from now on (the box figure stays for everybody else). */
+  attachHero(h: HeroModel): void {
+    this.hero = h;
+    this.group.add(h.root);
+  }
+
   private meshIndex(name: string): number {
     return MESHES.findIndex((m) => m.name === name);
   }
@@ -188,10 +197,16 @@ export class CharacterRenderer {
     set('pelvis', look.pants); set('torso', look.shirt); set('head', look.skin); set('hair', look.hair); set('cap', 0x23386b); set('umbrella', [0xd62d3a, 0x2a6bd6, 0xffd23a, 0x2fb87a, 0x8e44ad, 0xff7aa8][slot % 6]);
     set('armU', look.shirt); set('armF', look.skin); set('thigh', look.pants); set('shin', look.pants); set('foot', look.shoe);
     this.colorsDirty = true;
+    if (slot === 0 && this.hero?.ready) {
+      // a textured model cannot be recoloured: a changed outfit tints it, and a hit flashes it
+      const tint = look.shirt === 0xd93636 ? null : this.col.setHex(0xffffff).lerp(new THREE.Color(look.shirt), 0.55).getHex();
+      this.hero.look(Math.min(1, flash * 7) * 0.7, tint);
+    }
   }
   private colorsDirty = false;
 
   hide(slot: number): void {
+    if (slot === 0) this.hero?.hide();
     for (let mi = 0; mi < MESHES.length; mi++) {
       const per = MESHES[mi].joints.length;
       for (let k = 0; k < per; k++) this.meshes[mi].setMatrixAt(slot * per + k, this.zero);
@@ -207,20 +222,23 @@ export class CharacterRenderer {
    * `lie` rotates the whole body about the hips (knockdown), `weapon` 0 none / 1 bat / 2 baton.
    */
   draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false): void {
+    const hero = slot === 0 && this.hero?.ready ? this.hero : null;
+    const rest = hero ? hero.rest : REST;
+    const hipsY = hero ? hero.hipsY : HIPS_Y;
     // base transform: root position, facing, and a hips-pivoted lie rotation
     this.q.setFromEuler(this.e.set(0, heading, 0));
     this.base.compose(this.p.set(x, y - Math.abs(Math.sin(lie)) * 0.62 * scale, z), this.q, this.s.setScalar(scale));
     if (lie !== 0) {
-      this.pivot.makeTranslation(0, HIPS_Y, 0);
+      this.pivot.makeTranslation(0, hipsY, 0);
       this.base.multiply(this.pivot);
       this.q.setFromEuler(this.e.set(lie, 0, 0));
       this.tmp.compose(this.p.set(0, 0, 0), this.q, this.one);
       this.base.multiply(this.tmp);
-      this.pivot.makeTranslation(0, -HIPS_Y, 0);
+      this.pivot.makeTranslation(0, -hipsY, 0);
       this.base.multiply(this.pivot);
     }
     for (let i = 0; i < BONES.length; i++) {
-      const r = REST[i];
+      const r = rest[i];
       const oy = i === 0 ? pose[HIPS_OFF_Y] : 0;
       const oz = i === 0 ? pose[HIPS_OFF_Z] : 0;
       this.q.fromArray(pose, i * 4);
@@ -228,10 +246,12 @@ export class CharacterRenderer {
       const parent = PARENT_IDX[i];
       this.world[i].copy(parent < 0 ? this.base : this.world[parent]).multiply(this.localM);
     }
+    if (hero) hero.pose(this.base, pose, pose[HIPS_OFF_Y], pose[HIPS_OFF_Z]);
     for (let mi = 0; mi < MESHES.length; mi++) {
       const spec = MESHES[mi];
       const mesh = this.meshes[mi];
       const per = spec.joints.length;
+      if (hero && spec.name !== 'umbrella') { for (let k = 0; k < per; k++) mesh.setMatrixAt(slot * per + k, this.zero); continue; }   // the hero's own model replaces the box parts
       if (spec.name === 'umbrella' && !umbrella) { mesh.setMatrixAt(slot, this.zero); continue; }
       if (spec.name === 'cap' && !hasCap) { mesh.setMatrixAt(slot, this.zero); continue; }
       if (spec.name === 'hair' && hasCap) { mesh.setMatrixAt(slot, this.zero); continue; }

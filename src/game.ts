@@ -50,6 +50,7 @@ import { Kids } from './kids';
 import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
+import { HeroModel } from './hero';
 import { FriendStories } from './friendstories';
 import { NightMarket } from './nightmarket';
 import { Trophies } from './trophies';
@@ -286,6 +287,13 @@ export class Game {
     this.scene = d.scene; this.world = d.world; this.props = d.props; this.vfx = d.vfx;
     this.hud = d.hud; this.input = d.input; this.env = d.env; this.cameraRig = d.cameraRig;
     this.humans = new Humans(d.world, this.humanHooks());
+    // the hero's own model replaces the box figure once it has loaded (public/models/smashtown_player.cmf)
+    const hero = new HeroModel();
+    void hero.load('./models/smashtown_player.cmf').then((ok) => {
+      if (!ok) return;
+      this.humans.renderer.attachHero(hero);
+      this.humans.renderer.setLook(0, this.humans.player.look);
+    });
     this.scene.add(this.humans.group, this.popups.group, this.slash.mesh);
     this.gigs = new GigManager(this, this.scene);
 
