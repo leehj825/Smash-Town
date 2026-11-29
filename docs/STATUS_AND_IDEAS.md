@@ -498,3 +498,9 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - **망가진 차:** 차체가 검게 그을려요. 헤드라이트와 브레이크등은 차체에 작은 빛 패널을 붙였어요(밤에 켜져요). 스쿠터에는 없어요.
 - **아직 없는 것:** 경찰차, SWAT, 장갑차, 구급차, 소방차, 버스, 보트, 몬스터 트럭, 오토바이, 자전거 모델.
 - 스쿠터의 운전자(상자 모양)는 새 모델의 안장 위치에 딱 맞지는 않을 수 있어요.
+
+### 22b. Everybody visible wears a model
+- Anyone inside the camera's view and near enough gets a custom model (High 30 within 70 m, Medium 14/45 m, Low 6/28 m); people behind the camera are not drawn. Shadows only within 38 m.
+- Cops wear `wealthy_bodyguard`. Mayor Bigsby stands behind the guards in chapter 8 and at City Hall in the ending.
+- Stand-ins (change the `model` key in `src/npcs.ts` when the real model arrives): dave/jay/kai/ted → ped_male, rosa/may → ped_female, pete/lou/leo → civic, hale → wealthy_bodyguard.
+- Worst case with ~30 models in view is roughly 1.2M triangles; the perf test limit is 1.25M. Quality was not lowered; auto-quality still downgrades slow devices.

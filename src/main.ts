@@ -75,6 +75,7 @@ const cameraRig = new CameraRig(camera);
 cameraRig.obstacles = world.boxes;
 const hud = new Hud(world);
 const game = new Game({ scene, world, props, vfx, hud, input, env, cameraRig });
+game.humans.renderer.viewCamera = camera;   // (a person outside the picture is not drawn)
 const bigmap = new BigMap(game);
 const radio = new Radio(game.audio);
 const weather = new Weather(env, game.audio);
@@ -121,7 +122,9 @@ function applyQuality(q: Quality): void {
   bloom.enabled = q === 'high';
   game.useBlob = !shadows;
   game.trafficTarget = TRAFFIC[q];
-  game.humans.renderer.budget = q === 'high' ? 8 : q === 'medium' ? 4 : 0;   // the people's own models cost triangles: fewer on slower devices (the hero always has his)
+  // the people's own models cost triangles (about 10,000 each): everybody in the picture on High, the nearer ones on Medium, only the closest on Low (the hero always has his)
+  const r = game.humans.renderer;
+  r.budget = q === 'high' ? 30 : q === 'medium' ? 14 : 6; r.radius = q === 'high' ? 70 : q === 'medium' ? 45 : 28;
   props.setVegetation(q === 'high' ? 0.7 : q === 'medium' ? 0.4 : 0.25);
   game.world.detail.visible = q === 'high';
   props.setDecor(q === 'high' ? 2 : q === 'medium' ? 1 : 0);

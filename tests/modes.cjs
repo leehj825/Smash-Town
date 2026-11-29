@@ -808,7 +808,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (let i = 0; i < 4; i++) await frame();
       const named = (id) => G.npcs.list.find((n) => n.def.id === id);
       out.named = ['donna', 'park', 'bonnie', 'kane'].every((id) => { const n = named(id); return n && n.human && n.human.look.model === n.def.model && !!n.def.model; });
-      out.othersBox = ['dave', 'rosa', 'pete'].every((id) => { const n = named(id); return n && !n.def.model && (!n.human || !n.human.look.model); });
+      out.standIns = H.list.filter((h) => h.active && h.named).every((h) => !!h.look.model && R.library.get(h.look.model));   // (a stand-in model for everybody whose own has not arrived)
       // pedestrians get one of three models
       const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 32);   // (the pedestrians' own slots)
       out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic'].includes(h.look.model));
@@ -817,8 +817,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.budget = R.avatarCount <= 3 + 1;
       R.budget = 0; for (let i = 0; i < 3; i++) await frame();
       out.low = R.avatarCount === 1;      // only the hero
-      R.budget = 8;
-      for (const h of [...gang, thug]) H.removeGang(h);
+      R.budget = 30;
+      // everybody in the picture has a model and nobody behind the camera is drawn at all
+      const cam = window.__smash.camera; const fwd = cam.getWorldDirection(cam.position.clone());
+      const ahead = H.spawnGang(p0.x + fwd.x * 9, p0.z + fwd.z * 9, 0x2fb87a, false);
+      const behind = H.spawnGang(p0.x - fwd.x * 9, p0.z - fwd.z * 9, 0x2fb87a, false);
+      for (let i = 0; i < 5; i++) await frame();
+      out.inView = !!R.av[ahead.slot] && R.av[ahead.slot].root.visible === true;
+      out.offScreen = !!R.av[behind.slot] && R.av[behind.slot].root.visible === false;
+      for (const h of [...gang, thug, ahead, behind]) H.removeGang(h);
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the people have their own models: named people, gangs in their territory colours, thugs and pedestrians (a budget keeps the triangles down)', JSON.stringify(r));

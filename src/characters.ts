@@ -110,8 +110,14 @@ export class CharacterRenderer {
   library: AvatarLibrary | null = null;
   private av: (Avatar | null)[] = [];
   private looks: (Look | null)[] = [];
-  /** How many models other than the player's may be drawn at once, and how near (metres) a person must be to get one. */
-  budget = 8; radius = 26;
+  /** Everybody who can be seen and is near enough wears a model (the box figure is only for people who have none, or are far or off screen). The most models at once and how near (metres): set by the quality. */
+  budget = 30; radius = 70;
+  /** The game's camera: a person outside the picture gets no model (it would not be seen). */
+  viewCamera: THREE.Camera | null = null;
+  private frustum = new THREE.Frustum();
+  private pv = new THREE.Matrix4();
+  private ball = new THREE.Sphere();
+  private viewStale = true;
   private used = 0;
   focusX = 0; focusZ = 0;
   /** The player's model (slot 0), if it has loaded. */
@@ -219,11 +225,25 @@ export class CharacterRenderer {
     const av = this.av[slot];
     if (!av) return null;
     if (slot !== 0) {
-      const dx = x - this.focusX, dz = z - this.focusZ;
-      if (dx * dx + dz * dz > this.radius * this.radius || this.used >= this.budget) { av.hide(); return null; }
+      const dx = x - this.focusX, dz = z - this.focusZ, d2 = dx * dx + dz * dz;
+      if (d2 > this.radius * this.radius || this.used >= this.budget || !this.inView(x, z)) { av.hide(); return null; }
       this.used++;
+      av.shadow(d2 < 38 * 38);
     }
     return av;
+  }
+
+  /** Is a person standing at x, z inside the picture? (A person off screen is not drawn at all, with a model or without.) */
+  private inView(x: number, z: number): boolean {
+    const cam = this.viewCamera;
+    if (!cam) return true;
+    if (this.viewStale) {
+      cam.updateMatrixWorld();
+      this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      this.frustum.setFromProjectionMatrix(this.pv);
+      this.viewStale = false;
+    }
+    return this.frustum.intersectsSphere(this.ball.set(this.p.set(x, 1, z), 1.6));
   }
 
   private meshIndex(name: string): number {
@@ -332,7 +352,7 @@ export class CharacterRenderer {
   }
 
   finish(): void {
-    this.used = 0;
+    this.used = 0; this.viewStale = true;
     for (const m of this.meshes) {
       m.instanceMatrix.needsUpdate = true;
       if (this.colorsDirty && m.instanceColor) m.instanceColor.needsUpdate = true;

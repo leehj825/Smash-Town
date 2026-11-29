@@ -23,6 +23,8 @@ const NAMED_FIRST = 17, NAMED_LAST = 30;
 const ALLY_SLOT = 31;
 const CIV_FIRST = 32;
 const GROUND = 0.1;
+/** The model the police wear until they have their own: the dark suit and sunglasses of the wealthy bodyguard. */
+const COP_MODEL = 'wealthy_bodyguard';
 const SHIRTS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4];
 const PANTS = [0x2c3e50, 0x4a4e59, 0x6b4f3a, 0x1f2d3d, 0x7f8c8d, 0x3b5a8c];
 const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
@@ -681,7 +683,7 @@ export class Humans {
     h.atkScale = 0.55; h.scale = h.riot ? 1.12 : 1.03; h.attack = null; h.invuln = 0;
     h.heading = Math.atan2(px - x, pz - z);
     h.slotAngle = (count * TWO_PI) / Math.max(3, this.ctx.wantCops) + this.rng() * 0.4;
-    h.look = { shirt: h.riot ? 0x23262f : 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true };
+    h.look = { shirt: h.riot ? 0x23262f : 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true, model: COP_MODEL };
     this.renderer.setLook(h.slot, h.look);
   }
 
@@ -699,7 +701,7 @@ export class Humans {
       h.active = true; h.role = Role.Cop; h.ko = false; h.freeT = 0; h.riot = false; h.shooter = false;
       h.hp = h.maxHp = 60; h.weapon = 2; h.atkScale = 0.55; h.scale = 1.03; h.cd = 1.2 + this.rng();
       h.slotAngle = this.rng() * TWO_PI;
-      h.look = { shirt: 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true };
+      h.look = { shirt: 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true, model: COP_MODEL };
     } else {
       // the civilian farthest from the car takes the driver's place
       let far = -1;

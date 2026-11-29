@@ -158,6 +158,7 @@ export class Avatar {
   private fingerBones: Record<'L' | 'R', THREE.Bone[][]> = { L: [], R: [] };
   private fingerAngles: Record<'L' | 'R', number[][]> = { L: [], R: [] };
   private material = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
+  private mesh: THREE.SkinnedMesh | null = null;
   private shirt: number | null = null;
   private multiply: number | null = null;
 
@@ -185,6 +186,7 @@ export class Avatar {
     const mesh = new THREE.SkinnedMesh(data.geometry, this.material);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
+    this.mesh = mesh;
     this.root.add(mesh);
     this.root.updateMatrixWorld(true);              // the rest pose
     mesh.bind(new THREE.Skeleton(this.bones));
@@ -222,6 +224,9 @@ export class Avatar {
   }
 
   hide(): void { this.root.visible = false; }
+
+  /** Casting a shadow doubles the triangles drawn: only the people near enough to be seen in it do. */
+  shadow(on: boolean): void { if (this.mesh && this.mesh.castShadow !== on) this.mesh.castShadow = on; }
 
   /**
    * A white flash when hit (0 to 1), a colour multiplied over the whole model (null: none), and a recoloured shirt (null: the model's own).
