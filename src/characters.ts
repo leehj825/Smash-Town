@@ -78,6 +78,7 @@ function gunGeometry(kind: number): THREE.BufferGeometry {
   const b = new MeshBuilder();
   const dark = 0x23252b, metal = 0x6b7080;
   // barrel points along +y from the grip, so the socket's tilt aims it forward
+  if (kind !== 3 && kind !== 5) b.box(0.05, 0.05, 0.13, 0, 0.0, 0.02, dark);   // the handle, across the barrel: the fist closes round it
   if (kind === 0) { b.box(0.05, 0.2, 0.06, 0, 0.08, 0, dark); b.box(0.04, 0.2, 0.05, 0, 0.26, 0.01, metal); }
   else if (kind === 1) { b.box(0.06, 0.26, 0.08, 0, 0.1, 0, dark); b.box(0.035, 0.3, 0.04, 0, 0.36, 0.01, metal); b.box(0.04, 0.12, 0.05, 0.05, 0.02, 0, dark); }
   else if (kind === 2) { b.box(0.06, 0.3, 0.07, 0, 0.14, 0, 0x6b3d1d); b.box(0.045, 0.5, 0.045, 0, 0.55, 0.01, metal); }
@@ -128,6 +129,10 @@ export class CharacterRenderer {
   private shieldOff = new THREE.Matrix4().compose(new THREE.Vector3(-0.1, -0.16, 0.2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0)), new THREE.Vector3(1, 1, 1));
   // gun clips point the hand along its own -y (the fingers), so a gun's barrel (+y in its geometry) is turned to point down the hand
   private gunGrip = new THREE.Matrix4().compose(new THREE.Vector3(0, -0.02, 0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)), new THREE.Vector3(1, 1, 1));
+  // the hero's hand is a real fist: the weapon goes through the hollow of the closed fingers (found by fitting a bat's axis to the finger joints in model_check: about
+  // 1 cm toward the palm and 7 cm down from the wrist), the bat pointing forward and a little up, a gun along the forearm with its handle through the fist
+  private heroGrip = new THREE.Matrix4().compose(new THREE.Vector3(0.01, -0.07, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(70 * Math.PI / 180, 10 * Math.PI / 180, 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
+  private heroGunGrip = new THREE.Matrix4().compose(new THREE.Vector3(0.01, -0.07, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)), new THREE.Vector3(1, 1, 1));
   private grip = new THREE.Matrix4().compose(
     new THREE.Vector3(-0.003, -0.09, -0.002),
     new THREE.Quaternion(0.7931, -0.1585, 0.1425, 0.5706),
@@ -262,11 +267,11 @@ export class CharacterRenderer {
     const wb = this.weapons.bat, wt = this.weapons.baton;
     for (let k = 0; k < 6; k++) this.gunMeshes[k].setMatrixAt(slot, this.zero);
     if (weapon >= 3) {
-      this.tmp.copy(this.world[J.wrR]).multiply(this.gunGrip);
+      this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGunGrip : this.gunGrip);
       this.gunMeshes[weapon - 3].setMatrixAt(slot, this.tmp);
       wb.setMatrixAt(slot, this.zero); wt.setMatrixAt(slot, this.zero);
     } else if (weapon > 0) {
-      this.tmp.copy(this.world[J.wrR]).multiply(this.grip);
+      this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
       if (weaponScale !== 1) this.tmp.scale(this.s.setScalar(weaponScale));
       (weapon === 1 ? wb : wt).setMatrixAt(slot, this.tmp);
       (weapon === 1 ? wt : wb).setMatrixAt(slot, this.zero);
