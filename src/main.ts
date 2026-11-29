@@ -121,8 +121,8 @@ function applyQuality(q: Quality): void {
   bloom.enabled = q === 'high';
   game.useBlob = !shadows;
   game.trafficTarget = TRAFFIC[q];
-  game.humans.renderer.budget = q === 'high' ? 6 : q === 'medium' ? 3 : 0;   // the people's own models cost triangles: fewer on slower devices (the hero always has his)
-  props.setVegetation(q === 'high' ? 0.64 : q === 'medium' ? 0.4 : 0.25);
+  game.humans.renderer.budget = q === 'high' ? 8 : q === 'medium' ? 4 : 0;   // the people's own models cost triangles: fewer on slower devices (the hero always has his)
+  props.setVegetation(q === 'high' ? 0.7 : q === 'medium' ? 0.4 : 0.25);
   game.world.detail.visible = q === 'high';
   props.setDecor(q === 'high' ? 2 : q === 'medium' ? 1 : 0);
   game.lights.visible = q !== 'low';

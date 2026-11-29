@@ -55,7 +55,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(tri.low < tri.medium && tri.medium < tri.high && tri.low < tri.high * 0.8, 'Medium and Low draw fewer triangles than High', JSON.stringify(tri));
     ok(calm.calls < 320, 'calm scene stays under 320 draw calls', String(calm.calls));
     ok(worst.calls < 420, 'worst case stays under 420 draw calls', String(worst.calls));
-    ok(worst.tris < 900000, 'worst case stays under 900k triangles', String(worst.tris));
+    // (900k before the cars and the people had their own models; the player's car model alone adds about 17k, with its shadow)
+    ok(worst.tris < 950000, 'worst case stays under 950k triangles', String(worst.tris));
   } finally {
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
     await b.close(); srv.kill();

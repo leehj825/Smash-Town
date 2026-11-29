@@ -111,9 +111,8 @@ export class CharacterRenderer {
   private av: (Avatar | null)[] = [];
   private looks: (Look | null)[] = [];
   /** How many models other than the player's may be drawn at once, and how near (metres) a person must be to get one. */
-  budget = 6; radius = 26;
+  budget = 8; radius = 26;
   private used = 0;
-  private pedsUsed = 0;
   focusX = 0; focusZ = 0;
   /** The player's model (slot 0), if it has loaded. */
   get hero(): Avatar | null { return this.av[0] ?? null; }
@@ -221,11 +220,8 @@ export class CharacterRenderer {
     if (!av) return null;
     if (slot !== 0) {
       const dx = x - this.focusX, dz = z - this.focusZ;
-      // pedestrians get a third of the budget at most, so the people who matter (the named ones, the gangs, the thugs) always get theirs
-      const ped = !!this.looks[slot]?.model && /^(ped_|civic)/.test(this.looks[slot]!.model!);
-      if (dx * dx + dz * dz > this.radius * this.radius || this.used >= this.budget || (ped && this.pedsUsed >= Math.ceil(this.budget / 3))) { av.hide(); return null; }
+      if (dx * dx + dz * dz > this.radius * this.radius || this.used >= this.budget) { av.hide(); return null; }
       this.used++;
-      if (ped) this.pedsUsed++;
     }
     return av;
   }
@@ -336,7 +332,7 @@ export class CharacterRenderer {
   }
 
   finish(): void {
-    this.used = 0; this.pedsUsed = 0;
+    this.used = 0;
     for (const m of this.meshes) {
       m.instanceMatrix.needsUpdate = true;
       if (this.colorsDirty && m.instanceColor) m.instanceColor.needsUpdate = true;

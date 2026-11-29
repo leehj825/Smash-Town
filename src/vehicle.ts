@@ -459,7 +459,7 @@ export class VehicleFactory {
       const axle = new THREE.Group();
       if (sideways) axle.rotation.y = d.front === '-x' ? -Math.PI / 2 : Math.PI / 2;   // so that spinning about the wheel's x spins it about the real axle
       const wheel = new THREE.Mesh(w.geometry, mat);
-      wheel.castShadow = false;   // (the body's shadow is enough: the wheels would cost a thousand triangles each in the shadow pass)
+      wheel.castShadow = true;
       axle.add(wheel); pivot.add(axle); holder.add(pivot);
       wheelMeshes.push(wheel);
       if (along(w.center) > front - 0.05) frontPivots.push(pivot);
