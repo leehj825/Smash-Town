@@ -1220,7 +1220,7 @@ export class Humans {
     }
     const speed = h.speed;
     if (speed < 0.4) {
-      this.selName = civ ? 'idleCalm' : h.role === Role.Cop ? 'idleAlert' : h.weapon > 0 ? 'idle' : 'idleEase';
+      this.selName = 'idleEase';   // everybody stands upright and at ease (the old wide-legged 'idle' looked awkward)
       h.clipU += dt / CLIPS[this.selName].d;
       this.selU = h.clipU;
       return;
