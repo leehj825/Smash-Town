@@ -10,6 +10,8 @@ interface NpcDef {
   name: [string, string];
   job: [string, string];
   look: { shirt: number; pants: number; skin: number; hair: number };
+  /** The key of their own model (avatars.ts), if there is one: the others keep the box figure. */
+  model?: string;
   where: () => P2 | null;
   /** What they say, by how the district feels about you. The last line of a friendly/neutral talk triggers `act`. */
   lines: Record<Tier, [string, string][]>;
@@ -46,7 +48,7 @@ export class Npcs {
     };
     const defs: NpcDef[] = [
       {
-        id: 'donna', name: ['Donna', '도나'], job: ['Donut shop owner', '도넛 가게 주인'], look: { shirt: 0xf7c6d9, pants: 0xf3efe6, skin: 0xf1c27d, hair: 0x8a5a2b },
+        id: 'donna', model: 'donna', name: ['Donna', '도나'], job: ['Donut shop owner', '도넛 가게 주인'], look: { shirt: 0xf7c6d9, pants: 0xf3efe6, skin: 0xf1c27d, hair: 0x8a5a2b },
         where: () => { const r = G.interiors.rooms.find((q) => q.id === 'donut'); return r ? { x: r.door.x + Math.cos(r.door.h) * 2.6, z: r.door.z - Math.sin(r.door.h) * 2.6 } : null; },
         lines: {
           friendly: [['Oh, it is you! Everybody around here speaks well of you.', '어머, 당신이군요! 이 근방에선 다들 당신 칭찬이에요.'], ['Here, a donut on the house. Go on.', '자, 서비스 도넛이에요. 드세요.']],
@@ -56,7 +58,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.humans.player.hp = g.humans.player.maxHp; return bi('You feel full again.', '체력이 가득 찼어요.'); },
       },
       {
-        id: 'park', name: ['Mr. Park', '미스터 박'], job: ['Motel owner', '모텔 주인'], look: { shirt: 0x8d939c, pants: 0x15151a, skin: 0xe0ac69, hair: 0x2a2a2a },
+        id: 'park', model: 'mr_park', name: ['Mr. Park', '미스터 박'], job: ['Motel owner', '모텔 주인'], look: { shirt: 0x8d939c, pants: 0x15151a, skin: 0xe0ac69, hair: 0x2a2a2a },
         where: () => { const r = G.interiors.rooms.find((q) => q.id === 'motel'); return r ? { x: r.door.x + Math.cos(r.door.h) * 2.6, z: r.door.z - Math.sin(r.door.h) * 2.6 } : null; },
         lines: {
           friendly: [['A good tenant is worth gold. A bed is still $40, but for you I will keep the quiet room.', '좋은 손님은 금이지. 방값은 그대로 40달러지만, 당신한테는 조용한 방을 내주지.']],
@@ -111,7 +113,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.race.bonus = 1.2; return bi('Your next race pays 20% extra.', '다음 레이스 상금 20% 추가.'); },
       },
       {
-        id: 'bonnie', name: ['Bonnie', '보니'], job: ['Bodyguard', '경호원'], look: { shirt: 0x14141f, pants: 0x1a1a24, skin: 0xc68642, hair: 0x0a0a0a },
+        id: 'bonnie', model: 'bonnie', name: ['Bonnie', '보니'], job: ['Bodyguard', '경호원'], look: { shirt: 0x14141f, pants: 0x1a1a24, skin: 0xc68642, hair: 0x0a0a0a },
         where: () => { const r = G.interiors.rooms.find((q) => q.id === 'gun'); return r ? { x: r.door.x + Math.cos(r.door.h) * -3, z: r.door.z + Math.sin(r.door.h) * 3 } : null; },
         lines: {
           friendly: [['For a friend of the neighbourhood, half price: $300. I will fight beside you until I am knocked out.', '동네 친구에게는 반값, $300이에요. 쓰러질 때까지 곁에서 같이 싸울게요.']],
@@ -126,7 +128,7 @@ export class Npcs {
         },
       },
       {
-        id: 'kane', name: ['Kane', '케인'], job: ['Informant', '정보원'], look: { shirt: 0x23262f, pants: 0x1a1a24, skin: 0xc68642, hair: 0x0a0a0a },
+        id: 'kane', model: 'kane', name: ['Kane', '케인'], job: ['Informant', '정보원'], look: { shirt: 0x23262f, pants: 0x1a1a24, skin: 0xc68642, hair: 0x0a0a0a },
         where: () => { const z = G.gangs.zones[0]; return z ? { x: z.spots[0].x + 3, z: z.spots[0].z } : null; },
         lines: {
           friendly: [['For you, no charge. Here is what I know about the gangs.', '당신한텐 공짜예요. 갱단에 대해 아는 걸 알려 드리죠.']],
@@ -248,7 +250,7 @@ export class Npcs {
       const p = n.def.where();
       if (!p) continue;
       n.pos = p;
-      n.human = G.humans.spawnNamed(p.x, p.z, Math.random() * 6.28, { ...n.def.look, shoe: 0x333333, cap: false });
+      n.human = G.humans.spawnNamed(p.x, p.z, Math.random() * 6.28, { ...n.def.look, shoe: 0x333333, cap: false, model: n.def.model });
     }
   }
 

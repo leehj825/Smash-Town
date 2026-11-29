@@ -183,7 +183,7 @@ export class Humans {
     }
     this.player = this.list[0];
     this.player.role = Role.Player;
-    this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false };
+    this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false, model: 'player' };
     this.player.weapon = 0;
     this.player.atkScale = 0.75; // punches, kicks and swings play ~30 % slower than the raw GDD frame data
     this.renderer.setLook(0, this.player.look); // bright red hoodie, jeans, white sneakers
@@ -217,9 +217,12 @@ export class Humans {
     return [p.x0, p.z0 + p.d - s];
   }
 
+  /** A model for an ordinary pedestrian: the woman, the man in the hoodie, or the man in the grey tee. */
+  private civModel(): string { const r = this.rng(); return r < 0.4 ? 'ped_female' : r < 0.75 ? 'ped_male' : 'civic'; }
+
   private initCivilian(h: Human): void {
     h.role = Role.Civ;
-    h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false };
+    h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
     h.scale = 0.92 + this.rng() * 0.16;
     this.renderer.setLook(h.slot, h.look);
     this.assign(h, -9999, -9999);
@@ -708,7 +711,7 @@ export class Humans {
       }
       if (!h) return;
       h.freeT = 5; h.fleeing = true; h.ko = false;
-      h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false };
+      h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
     }
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.heading = Math.atan2(Math.cos(carHeading), -Math.sin(carHeading)); // facing away from the car's side
@@ -724,7 +727,7 @@ export class Humans {
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.state = St.Idle; h.hp = h.maxHp = 110; h.weapon = 1; h.cd = 0.5; h.atkScale = 0.6; h.scale = 1.05; h.attack = null; h.invuln = 0;
     h.heading = heading;
-    h.look = { shirt: 0x14141f, pants: 0x1a1a24, skin: 0xc68642, shoe: 0x111111, hair: 0x0a0a0a, cap: false };
+    h.look = { shirt: 0x14141f, pants: 0x1a1a24, skin: 0xc68642, shoe: 0x111111, hair: 0x0a0a0a, cap: false, model: 'bonnie' };
     this.renderer.setLook(h.slot, h.look);
     return h;
   }
@@ -761,7 +764,7 @@ export class Humans {
   }
 
   /** Put a named person at their spot. Returns null if all slots are taken. */
-  spawnNamed(x: number, z: number, heading: number, look: { shirt: number; pants: number; skin: number; hair: number; shoe: number; cap: boolean }): Human | null {
+  spawnNamed(x: number, z: number, heading: number, look: { shirt: number; pants: number; skin: number; hair: number; shoe: number; cap: boolean; model?: string }): Human | null {
     let h: Human | null = null;
     for (let i = NAMED_FIRST; i <= NAMED_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
     if (!h) return null;
@@ -774,8 +777,12 @@ export class Humans {
     return h;
   }
 
-  /** Put a gang member on their turf. `color` is the gang's colour. Returns null if all gang slots are taken. */
-  spawnGang(x: number, z: number, color: number, armed: boolean): Human | null {
+  private gangPick = 0;
+  /**
+   * Put a gang member on their turf. `color` is the gang's colour (their shirt is repainted in it). `model`: a model of their own (the mayor's thugs and
+   * guards, whose clothes stay as they are); by default each member wears the next of the five gang models. Returns null if all gang slots are taken.
+   */
+  spawnGang(x: number, z: number, color: number, armed: boolean, model?: string): Human | null {
     let h: Human | null = null;
     for (let i = GANG_FIRST; i <= GANG_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
     if (!h) return null;
@@ -784,7 +791,7 @@ export class Humans {
     h.state = St.Idle; h.hp = h.maxHp = 70; h.weapon = armed ? 1 : 0; h.cd = 0.8 + this.rng(); h.atkScale = 0.6; h.scale = 1.04; h.attack = null; h.invuln = 0;
     h.slotAngle = this.rng() * TWO_PI;
     h.heading = this.rng() * TWO_PI;
-    h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false };
+    h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false, model: model ?? `gang${this.gangPick++ % 5}`, tint: !model };
     this.renderer.setLook(h.slot, h.look);
     return h;
   }
@@ -1086,6 +1093,7 @@ export class Humans {
   }
 
   update(dt: number, ctx: HumanCtx): void {
+    this.renderer.focusX = this.player.x; this.renderer.focusZ = this.player.z;   // (the models are for the people near you)
     this.ctx = ctx;
     this.time += dt;
     const p = this.player;
@@ -1351,15 +1359,7 @@ export class Humans {
     if (h.weapon !== h.prevWeapon) { h.prevWeapon = h.weapon; h.equipT = 0.15; }
     h.equipT = Math.max(0, h.equipT - dt);
     const pop = 1 + (h.equipT / 0.15) * 0.7;
-    if (h.role === Role.Player && this.renderer.hero) {
-      // the hero's hands: fists while fighting bare-handed, a grip on a held weapon, loose otherwise
-      const fight = h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0;
-      const w = this.renderer.hero.want;
-      if (h.weapon >= 3) { w.R = 0.85; w.L = 0.45; }        // a gun: a firm grip, the other hand half closed
-      else if (h.weapon > 0) { w.R = 0.9; w.L = fight ? 0.9 : 0.3; }   // a bat or baton
-      else { w.R = w.L = fight ? 1 : 0.3; }
-    }
-    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0);
+    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0, h.role === Role.Player ? (h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0) : h.state === St.Attack);
     h.rendered = true;
   }
 

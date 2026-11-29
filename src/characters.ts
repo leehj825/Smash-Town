@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MeshBuilder } from './geo';
-import type { HeroModel } from './hero';
+import { Avatar, type AvatarLibrary } from './avatars';
 
 // ---------------------------------------------------------------------------------------------
 // Humanoid rig. Same 15 joints, parents-first order and Left = +x convention as the `model_check`
@@ -101,12 +101,23 @@ function weaponGeometry(kind: 'bat' | 'baton'): THREE.BufferGeometry {
 }
 
 /** Palette for one character. */
-export interface Look { shirt: number; pants: number; skin: number; shoe: number; hair: number; cap: boolean }
+/** `model`: the key of a model that replaces the box figure (see avatars.ts); `tint`: recolour its shirt with `shirt` (the gang colours). */
+export interface Look { shirt: number; pants: number; skin: number; shoe: number; hair: number; cap: boolean; model?: string; tint?: boolean }
 
 export class CharacterRenderer {
   readonly group = new THREE.Group();
-  /** The hero's own skinned model, once it has loaded: it replaces the box figure on slot 0 (the player). */
-  hero: HeroModel | null = null;
+  /** The people's own models, once loaded: a slot whose look names one gets a skinned model instead of the box figure (nearby ones only, up to `budget` at a time). */
+  library: AvatarLibrary | null = null;
+  private av: (Avatar | null)[] = [];
+  private looks: (Look | null)[] = [];
+  /** How many models other than the player's may be drawn at once, and how near (metres) a person must be to get one. */
+  budget = 8; radius = 26;
+  private used = 0;
+  focusX = 0; focusZ = 0;
+  /** The player's model (slot 0), if it has loaded. */
+  get hero(): Avatar | null { return this.av[0] ?? null; }
+  /** How many models are on screen this frame (for tests). */
+  get avatarCount(): number { return this.av.filter((a) => a && a.root.visible).length; }
   private meshes: THREE.InstancedMesh[] = [];
   private weapons: Record<'bat' | 'baton', THREE.InstancedMesh>;
   private gunMeshes: THREE.InstancedMesh[] = [];
@@ -176,10 +187,43 @@ export class CharacterRenderer {
     }
   }
 
-  /** Use this model for the player from now on (the box figure stays for everybody else). */
-  attachHero(h: HeroModel): void {
-    this.hero = h;
-    this.group.add(h.root);
+  /** Use these models from now on (called once they have loaded; the looks already set are dressed again). */
+  setLibrary(lib: AvatarLibrary): void {
+    this.library = lib;
+    this.refreshAvatars();
+  }
+
+  refreshAvatars(): void {
+    for (let slot = 0; slot < this.looks.length; slot++) { const l = this.looks[slot]; if (l) this.dress(slot, l, 0); }
+  }
+
+  /** Give a slot the model its look names (made once and kept while the look keeps naming it), or none. */
+  private dress(slot: number, look: Look, flash: number): void {
+    const data = this.library?.get(look.model);
+    const cur = this.av[slot] ?? null;
+    if (!data) { if (cur) { cur.dispose(); this.av[slot] = null; } return; }
+    let av = cur;
+    if (!av || av.data !== data) {
+      av?.dispose();
+      av = new Avatar(data);
+      this.group.add(av.root);
+      this.av[slot] = av;
+    }
+    // a textured model cannot be recoloured as a whole: the player's changed outfit tints it, a gang's shirt is repainted
+    const multiply = slot === 0 && look.shirt !== 0xd93636 ? this.col.setHex(0xffffff).lerp(new THREE.Color(look.shirt), 0.55).getHex() : null;
+    av.look(Math.min(1, flash * 7) * 0.7, multiply, look.tint ? look.shirt : null);
+  }
+
+  /** The model to draw this slot with now: the player's always; the others while they are near and the budget lasts. */
+  private avatarFor(slot: number, x: number, z: number): Avatar | null {
+    const av = this.av[slot];
+    if (!av) return null;
+    if (slot !== 0) {
+      const dx = x - this.focusX, dz = z - this.focusZ;
+      if (dx * dx + dz * dz > this.radius * this.radius || this.used >= this.budget) { av.hide(); return null; }
+      this.used++;
+    }
+    return av;
   }
 
   private meshIndex(name: string): number {
@@ -202,16 +246,13 @@ export class CharacterRenderer {
     set('pelvis', look.pants); set('torso', look.shirt); set('head', look.skin); set('hair', look.hair); set('cap', 0x23386b); set('umbrella', [0xd62d3a, 0x2a6bd6, 0xffd23a, 0x2fb87a, 0x8e44ad, 0xff7aa8][slot % 6]);
     set('armU', look.shirt); set('armF', look.skin); set('thigh', look.pants); set('shin', look.pants); set('foot', look.shoe);
     this.colorsDirty = true;
-    if (slot === 0 && this.hero?.ready) {
-      // a textured model cannot be recoloured: a changed outfit tints it, and a hit flashes it
-      const tint = look.shirt === 0xd93636 ? null : this.col.setHex(0xffffff).lerp(new THREE.Color(look.shirt), 0.55).getHex();
-      this.hero.look(Math.min(1, flash * 7) * 0.7, tint);
-    }
+    this.looks[slot] = look;
+    this.dress(slot, look, flash);
   }
   private colorsDirty = false;
 
   hide(slot: number): void {
-    if (slot === 0) this.hero?.hide();
+    this.av[slot]?.hide();
     for (let mi = 0; mi < MESHES.length; mi++) {
       const per = MESHES[mi].joints.length;
       for (let k = 0; k < per; k++) this.meshes[mi].setMatrixAt(slot * per + k, this.zero);
@@ -226,8 +267,14 @@ export class CharacterRenderer {
    * FK for one character and write all part instances.
    * `lie` rotates the whole body about the hips (knockdown), `weapon` 0 none / 1 bat / 2 baton.
    */
-  draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false): void {
-    const hero = slot === 0 && this.hero?.ready ? this.hero : null;
+  draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false, fist = false): void {
+    const hero = this.avatarFor(slot, x, z);
+    if (hero) {   // the hands: fists while fighting bare-handed, a grip on a held weapon, loose otherwise
+      const w = hero.want;
+      if (weapon >= 3) { w.R = 0.85; w.L = 0.45; }
+      else if (weapon > 0) { w.R = 0.9; w.L = fist ? 0.9 : 0.3; }
+      else { w.R = w.L = fist ? 1 : 0.3; }
+    }
     const rest = hero ? hero.rest : REST;
     const hipsY = hero ? hero.hipsY : HIPS_Y;
     // base transform: root position, facing, and a hips-pivoted lie rotation
@@ -285,6 +332,7 @@ export class CharacterRenderer {
   }
 
   finish(): void {
+    this.used = 0;
     for (const m of this.meshes) {
       m.instanceMatrix.needsUpdate = true;
       if (this.colorsDirty && m.instanceColor) m.instanceColor.needsUpdate = true;

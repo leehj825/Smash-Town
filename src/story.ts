@@ -38,7 +38,7 @@ type Step =
   | { k: 'ride'; text: Pair }
   /** Three of the mayor's thugs are wrecking Donna's shop: they taunt you, then you fight them. */
   /** A fight: thugs stand at `at` (default: Donna's shop) and `count` of them (default 3); `taunt` is their line before it starts. */
-  | { k: 'brawl'; text: Pair; at?: SpotKey; count?: number; taunt?: { script: DScript; start: string } }
+  | { k: 'brawl'; text: Pair; at?: SpotKey; count?: number; model?: string; taunt?: { script: DScript; start: string } }
   /** A thief runs off with something: catch them on foot. */
   /** A chase on foot: someone runs off with something (from Donna's shop, or `from`); `msg` is the line when it starts. */
   | { k: 'runner'; text: Pair; from?: SpotKey; msg?: Pair }
@@ -647,7 +647,7 @@ export class StoryManager {
     for (let k = 0; k < 2; k++) {
       const side = (k - 0.5) * 3.2;
       const x = drop.x + ux * 7 - uz * side, z = drop.z + uz * 7 + ux * side;
-      const h = g.humans.spawnGang(x, z, 0x7a3a3a, false);
+      const h = g.humans.spawnGang(x, z, 0x7a3a3a, false, 'street_brawler');
       if (h) { h.hp = h.maxHp = 40; this.thugs.push(h); }
     }
   }
@@ -667,7 +667,7 @@ export class StoryManager {
       for (let k = 0; k < n; k++) {
         const along = 5 + k * 1.8, side = (k - 1) * 2.2;
         const x = d.x + Math.cos(h0) * along + Math.sin(h0) * side, z = d.z - Math.sin(h0) * along + Math.cos(h0) * side;
-        const h = g.humans.spawnGang(x, z, 0x7a3a3a, false);
+        const h = g.humans.spawnGang(x, z, 0x7a3a3a, false, cur && cur.k === 'brawl' && cur.model ? cur.model : 'street_brawler');
         if (h) { h.hp = h.maxHp = 40; this.thugs.push(h); }
       }
       this.brawl = this.thugs.length ? 'staged' : 'idle';

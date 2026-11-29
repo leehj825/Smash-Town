@@ -97,7 +97,7 @@ export const REWORK: (Chapter | null)[] = [
       }, text: ["Search the mayor's desk and the filing cabinet (F)", '시장의 책상과 서류 캐비닛을 뒤지세요 (F)'] },
       { k: 'monologue', script: C8_BIGSBY, start: 'g1', text: ['Bigsby appears', '빅스비가 나타나요'] },
       { k: 'leave', room: 'cityhall', text: ['Get out of City Hall', '시청에서 나가세요'] },
-      { k: 'brawl', at: 'door:cityhall', count: 4, taunt: { script: C8_TAUNT, start: 't1' }, text: ["Beat the mayor's guards at the door", '문 앞의 시장 경호원들을 쓰러뜨리세요'] },
+      { k: 'brawl', at: 'door:cityhall', count: 4, model: 'wealthy_bodyguard', taunt: { script: C8_TAUNT, start: 't1' }, text: ["Beat the mayor's guards at the door", '문 앞의 시장 경호원들을 쓰러뜨리세요'] },
     ],
   },
 ];
