@@ -337,6 +337,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.radio = /Lost visual|Suspect|시야|용의자/.test(line);
       G.copCars.push({ x: G.humans.player.x + 10, z: G.humans.player.z }); G.radioT = 0;
       out.radioSeen = /in sight|확인/.test(G.radioLine(0.1));
+      for (const kind of ['bus', 'ambulance', 'firetruck', 'swat', 'armored', 'monster', 'bicycle', 'motorbike', 'boat']) { const v = G.spawnVehicle(kind, 0xffffff, G.humans.player.x + 4, G.humans.player.z, 0, 'parked'); G.driving = v; G.onFoot = false; G.radioT = 0; G.stars = 2; try { G.radioLine(0.1); } catch (e) { out.radioCrash = kind + ': ' + e.message; } G.removeVehicle(v); }
+      G.driving = null; G.onFoot = true; out.radioAllKinds = !out.radioCrash;
       G.stars = 0; G.heat = 0; G.copCars.length = 0;
       // 3. first-time tips: once, only when calm
       G.save.tips = []; G.tips.t = 0;
@@ -359,7 +361,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.diff = mode !== 'story' || (easy === 125 && hard === 80);
       return out;
     });
-    ok(r.open && r.list && r.closed && r.radio && r.radioSeen && r.tipWaits && r.tipOnce && r.mods && r.diff, 'story pill steps, police radio, first-time tips, visible car upgrades and difficulty', JSON.stringify(r));
+    ok(r.radioAllKinds && r.open && r.list && r.closed && r.radio && r.radioSeen && r.tipWaits && r.tipOnce && r.mods && r.diff, 'story pill steps, police radio, first-time tips, visible car upgrades and difficulty', JSON.stringify(r));
     // batch one: a disguise while wanted, glovebox cash, a welcome back, and shopkeepers who remember you
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};

@@ -1941,7 +1941,7 @@ export class Game {
     if (d && d.kind !== 'police') {
       const h = hue(d.color);
       const nm = t(('veh.' + d.kind) as Parameters<typeof t>[0]);
-      const name = nm.startsWith('veh.') ? d.kind : nm;
+      const name = !nm || nm.startsWith('veh.') ? d.kind : nm;   // (a kind with no translated name, such as the bus or the ambulance, is called by its code name)
       what = bi(`${h[0]} ${name.toLowerCase()}`, `${h[1]} ${name}`);
     } else what = bi('suspect on foot', '도보 용의자');
     const swapped = !!this.radioSeen && this.radioSeen !== what;
