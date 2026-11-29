@@ -147,8 +147,10 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // scene 4: the job has two orders, and the second leg is blocked by the Bigsby thugs
       S.update(0.1);
       out.limits = G.delivery.stopsLimit === 2 && G.delivery.payScale < 1;
-      for (let i = 0; i < 6 && !G.delivery.spot; i++) { G.state = 'play'; G.delivery.cooldown = 0; G.delivery.update(0.05); } const sp = G.delivery.spot; H.setPlayerActive(true, sp.x, sp.z, 0);
-      G.delivery.update(0.1);
+      G.delivery.cooldown = 0;
+      for (let i = 0; i < 6 && !G.delivery.spot; i++) { G.state = 'play'; G.delivery.update(0.05); }
+      const sp = G.delivery.spot; H.setPlayerActive(true, sp.x, sp.z, 0);
+      for (let i = 0; i < 8 && !G.delivery.active; i++) { G.state = 'play'; G.delivery.cooldown = 0; G.delivery.update(0.1); }   // (the job starts when you stand at the pick-up)
       out.two = G.delivery.active && G.delivery.stops.length === 2;
       out.short = G.delivery.stops.every((q) => Math.hypot(q.x - sp.x, q.z - sp.z) < 170);
       const s0 = G.delivery.stops[0]; H.setPlayerActive(true, s0.x, s0.z, 0); G.delivery.update(0.1);
