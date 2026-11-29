@@ -855,6 +855,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the cars and the scooter have their own models: wheels that spin and steer, paint that changes, six wheels on the limo', JSON.stringify(r));
+    // outside Kids Play the defeated stay down (nobody gets up and runs off), and smoke is see-through
+    r = await p.evaluate(() => { const G = g(); const H = G.humans; const out = {};
+      out.kidsOff = G.mode !== 'kids' && H.kids === false;
+      const civ = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 32);
+      const att = H.player; civ.hp = 1; civ.state = 1; civ.x = att.x + 1.2; civ.z = att.z; civ.invuln = 0;
+      civ.hp = civ.maxHp; H.gunHit(att, civ, 999, 1, 0, true);   // a shot that kills
+      out.dead = civ.state === 8;
+      for (let i = 0; i < 12; i++) H.update(0.1, { input: G.idleInput, camYaw: 0, vehicles: [], wantCops: 0, wantRiot: 0, playerActive: true, playerCarX: att.x, playerCarZ: att.z, playerCarSpeed: 0, policeCars: [], time: G.time });
+      out.stayedDown = out.dead && (civ.state === 8 || !civ.active);
+      const m = G.vfx.smoke.mesh.material; out.smoke = m.transparent === true && m.opacity < 0.5 && m.depthWrite === false;
+      return out; });
+    ok(r.kidsOff && r.stayedDown && r.smoke, 'outside Kids Play nobody who is down gets up again, and smoke is see-through', JSON.stringify(r));
         // name tags over the named people, and no marker over the player
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
@@ -988,7 +1000,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const kind = G.kidsMode.nextCar(1);
       out.swap = { changed: G.driving !== old && G.driving.kind === kind, near: Math.hypot(G.driving.x - x0, G.driving.z - z0) < 1, gone: !G.vehicles.includes(old), driving: !G.onFoot };
       // the car cannot be wrecked
-      G.driving.ctrl.hp = 0.01; G.kidsMode.update(); out.tough = G.driving.ctrl.hp === 1;
+      G.driving.ctrl.hp = 0.01; G.kidsMode.update(); out.tough = G.driving.ctrl.hp === 1; out.kidsOn = G.humans.kids === true;
       // getting away is easy: nobody near, and within seconds the stars are gone
       for (const v of [...G.vehicles]) if (v.ai === 'police') G.removeVehicle(v);
       for (const h of H.list) if (h.role === 1 && h.active) { h.active = false; }
@@ -997,7 +1009,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.escape = G.stars === 0;
       return out;
     });
-    ok(r.civ.hit && r.civ.up && r.civ.hp && r.civ.fled && !r.civ.dead && r.cop.leaving && r.cop.hp && r.cop.noDown && r.empty && r.noRunOver && r.noGangs && r.safe && r.swap.changed && r.swap.near && r.swap.gone && r.swap.driving && r.tough && r.escape, 'Kids Play: no pedestrians or gangs, cars never touch people, hits make cops run, you cannot be hurt, U swaps the car, and the police lose you quickly', JSON.stringify(r));
+    ok(r.civ.hit && r.civ.up && r.civ.hp && r.civ.fled && !r.civ.dead && r.cop.leaving && r.cop.hp && r.cop.noDown && r.empty && r.noRunOver && r.noGangs && r.safe && r.swap.changed && r.swap.near && r.swap.gone && r.swap.driving && r.tough && r.kidsOn && r.escape, 'Kids Play: no pedestrians or gangs, cars never touch people, hits make cops run, you cannot be hurt, U swaps the car, and the police lose you quickly', JSON.stringify(r));
     await ctx.close();
   } finally {
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));

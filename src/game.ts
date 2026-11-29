@@ -353,7 +353,7 @@ export class Game {
     this.voices = new StreetVoices(this);
     this.progression = new Progression(this);
     if (this.mode === 'sandbox' || this.mode === 'kids') { this.noSave = true; this.story.done = true; }
-    if (this.mode === 'kids') this.humans.gentle = true;
+    if (this.mode === 'kids') { this.humans.gentle = true; this.humans.kids = true; }
     this.fires = new Fires(this);
     this.thieves = new Thieves(this);
     this.factions = new Factions(this);

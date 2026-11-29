@@ -152,8 +152,8 @@ export class Humans {
   batOwned = true;
   /** Which guns the player owns (pistol, SMG, shotgun, rocket, paintball). */
   guns: boolean[] = [true, false, false, false, false, false];
-  /** Kids Play: nobody dies. Defeated cops and the player are only knocked out. */
-  kids = true;
+  /** Kids Play (its own mode): nobody dies. Defeated cops and the player are only knocked out. Off in every other mode: the defeated stay down. */
+  kids = false;
   /** Set by the game while it rains: passers-by put up umbrellas. */
   raining = false;
   copsDefeated = 0;
