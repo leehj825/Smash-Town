@@ -111,7 +111,7 @@ export class CharacterRenderer {
   private av: (Avatar | null)[] = [];
   private looks: (Look | null)[] = [];
   /** How many models other than the player's may be drawn at once, and how near (metres) a person must be to get one. */
-  budget = 8; radius = 26;
+  budget = 6; radius = 26;
   private used = 0;
   focusX = 0; focusZ = 0;
   /** The player's model (slot 0), if it has loaded. */

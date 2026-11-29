@@ -813,7 +813,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.budget = R.avatarCount <= 3 + 1;
       R.budget = 0; for (let i = 0; i < 3; i++) await frame();
       out.low = R.avatarCount === 1;      // only the hero
-      R.budget = 8;
+      R.budget = 6;
       for (const h of [...gang, thug]) H.removeGang(h);
       return out;
     });
