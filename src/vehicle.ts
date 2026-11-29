@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBuilder, paletteMaterial } from './geo';
+import type { VehicleData, VehicleLibrary } from './vehiclemodels';
 import type { I18nKey } from './i18n';
 
 export type VehicleKind =
@@ -101,6 +102,8 @@ export interface VehicleModel {
   headGlow: THREE.Mesh | null;
   blob: THREE.Mesh | null;
   full: boolean;
+  /** Made from a vehicle model (see vehiclemodels.ts) rather than the procedural low-poly parts. */
+  glb?: boolean;
 }
 
 function glowTexture(): THREE.CanvasTexture {
@@ -428,7 +431,54 @@ export class VehicleFactory {
   }
 
   /** `full` = separate animated wheels, per-car light materials, headlight glow and blob shadow. */
+  /** The vehicle models, once loaded: the cars and the scooter the player drives are made from them. */
+  static library: VehicleLibrary | null = null;
+
+  /** A vehicle made from its model: the body is still, each wheel is a mesh on its axle (it spins, and the front ones steer). */
+  private static fromModel(kind: VehicleKind, d: VehicleData, color: number | undefined): { body: THREE.Group; chassis: THREE.Mesh; frontPivots: THREE.Group[]; wheelMeshes: THREE.Mesh[]; wheelRadius: number; head: THREE.Mesh[]; tail: THREE.Mesh[] } {
+    const s = SPECS[kind];
+    const scale = s.len / d.length;
+    const body = new THREE.Group();
+    const holder = new THREE.Group();            // the model's units and facing -> the game's (length along +z, front at +z)
+    holder.scale.setScalar(scale);
+    holder.rotation.y = d.front === '+z' ? 0 : d.front === '-z' ? Math.PI : d.front === '-x' ? Math.PI / 2 : -Math.PI / 2;
+    body.add(holder);
+    const col = color ?? STATS[kind].color;
+    const map = col === STATS[kind].color ? d.baseTexture : d.paintedTexture(col);
+    const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.1 });
+    const chassis = new THREE.Mesh(d.body, mat);
+    chassis.castShadow = true; chassis.receiveShadow = true;
+    holder.add(chassis);
+    const sideways = d.front[1] === 'x';          // a model that faces along x has its wheel axles along z
+    const along = (c: THREE.Vector3): number => (d.front === '+z' ? c.z : d.front === '-z' ? -c.z : d.front === '+x' ? c.x : -c.x);
+    const front = Math.max(...d.wheels.map((w) => along(w.center)));
+    const frontPivots: THREE.Group[] = [], wheelMeshes: THREE.Mesh[] = [];
+    for (const w of d.wheels) {
+      const pivot = new THREE.Group();
+      pivot.position.copy(w.center);
+      const axle = new THREE.Group();
+      if (sideways) axle.rotation.y = d.front === '-x' ? -Math.PI / 2 : Math.PI / 2;   // so that spinning about the wheel's x spins it about the real axle
+      const wheel = new THREE.Mesh(d.wheels.length ? w.geometry : d.body, mat);
+      wheel.castShadow = true;
+      axle.add(wheel); pivot.add(axle); holder.add(pivot);
+      wheelMeshes.push(wheel);
+      if (along(w.center) > front - 0.05) frontPivots.push(pivot);
+    }
+    // the lights: small glowing panels on the nose and the tail (the textures carry the lamps themselves), not on a two-wheeler
+    const head: THREE.Mesh[] = [], tail: THREE.Mesh[] = [];
+    if (!sideways) {
+      const lamp = (x: number, z: number, h: number, w: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012)); m.position.set(x, d.height * 0.36, z); return m; };
+      for (const sx of [-1, 1]) {
+        const a = lamp(sx * d.width * 0.3, d.length / 2 - 0.004, 0.035, 0.07); head.push(a);
+        const b = lamp(sx * d.width * 0.3, -d.length / 2 + 0.004, 0.03, 0.08); b.rotation.y = Math.PI; tail.push(b);
+      }
+    }
+    return { body, chassis, frontPivots, wheelMeshes, wheelRadius: (d.wheels[0]?.radius ?? 0.08) * scale, head, tail };
+  }
+
   static create(kind: VehicleKind, color?: number, full = false): VehicleModel {
+    const own = full && this.library ? this.library.get(kind) : null;
+    if (own) return this.createFromModel(kind, own, color);
     const col = color ?? STATS[kind].color;
     const s = SPECS[kind];
     const key = `${kind}:${col}:${full ? 'f' : 'a'}`;
@@ -501,6 +551,32 @@ export class VehicleFactory {
       root.add(blob);
     }
     return { root, body, chassis, frontPivots, wheelMeshes, wheelRadius: s.wheelR, headMat, tailMat, headGlow, blob, full };
+  }
+
+  private static createFromModel(kind: VehicleKind, d: VehicleData, color: number | undefined): VehicleModel {
+    const s = SPECS[kind];
+    const m = this.fromModel(kind, d, color);
+    const root = new THREE.Group();
+    root.add(m.body);
+    const headMat = this.sharedHead.clone(), tailMat = this.sharedTail.clone();
+    for (const h of m.head) { h.material = headMat; m.body.children[0].add(h); }
+    for (const t of m.tail) { t.material = tailMat; m.body.children[0].add(t); }
+    if (!this.glowTex) this.glowTex = glowTexture();
+    const glowGeo = new THREE.PlaneGeometry(5.5, 14);
+    glowGeo.rotateX(-Math.PI / 2);
+    glowGeo.translate(0, 0, s.len / 2 + 7);
+    const headGlow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ map: this.glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    headGlow.position.y = 0.07;
+    headGlow.visible = false;
+    root.add(headGlow);
+    if (!this.blobTex) this.blobTex = blobTexture();
+    const blobGeo = new THREE.PlaneGeometry(s.w * 2.2, s.len * 1.4);
+    blobGeo.rotateX(-Math.PI / 2);
+    const blob = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: this.blobTex, transparent: true, depthWrite: false }));
+    blob.position.y = 0.06;
+    blob.visible = false;
+    root.add(blob);
+    return { root, body: m.body, chassis: m.chassis, frontPivots: m.frontPivots, wheelMeshes: m.wheelMeshes, wheelRadius: m.wheelRadius, headMat, tailMat, headGlow, blob, full: true, glb: true };
   }
 
   static dispose(model: VehicleModel): void {

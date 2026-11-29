@@ -16,6 +16,9 @@ export interface CmfModel {
   skinIndex: Uint8Array;
   skinWeight: Float32Array;
   index: Uint32Array;
+  /** A vehicle (see model_check's tools/vehicle_to_cmf.py): the body and each wheel are ranges of the index stream, and which way it faces. */
+  parts?: { name: string; indexStart: number; indexCount: number; center?: [number, number, number]; radius?: number }[];
+  vehicle?: { front: '+z' | '-z' | '+x' | '-x'; length: number; width: number; height: number };
   /** Encoded image bytes by kind ('base', 'emissive'). */
   textures: Record<string, { mime: string; bytes: Uint8Array }>;
 }
@@ -30,7 +33,7 @@ export function decodeCmf(buffer: ArrayBuffer): CmfModel {
   const headerLen = dv.getUint32(8, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 12, headerLen)));
   const base = 12 + headerLen;
-  const model: Record<string, unknown> = { name: header.name, nv: header.nv, nt: header.nt, headTop: header.headTop, bones: header.bones, parents: header.parents, joints: header.joints, textures: {} };
+  const model: Record<string, unknown> = { name: header.name, nv: header.nv, nt: header.nt, headTop: header.headTop, bones: header.bones, parents: header.parents, joints: header.joints, textures: {}, parts: header.parts, vehicle: header.vehicle };
   for (const [name, s] of Object.entries(header.streams as Record<string, { type: keyof typeof ARRAY; offset: number; length: number }>)) {
     const Type = ARRAY[s.type];
     model[name] = Type.from(new Type(buffer.slice(base + s.offset, base + s.offset + s.length)));

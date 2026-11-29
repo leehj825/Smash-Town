@@ -51,6 +51,7 @@ import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
 import { AvatarLibrary } from './avatars';
+import { VehicleLibrary } from './vehiclemodels';
 import { FriendStories } from './friendstories';
 import { NightMarket } from './nightmarket';
 import { Trophies } from './trophies';
@@ -130,6 +131,8 @@ export class Game {
   readonly input: Input;
   readonly env: Environment;
   readonly cameraRig: CameraRig;
+  /** The vehicle models (the cars and the scooter the player drives), loaded in the background. */
+  readonly vehicleLibrary = new VehicleLibrary();
   readonly audio = new AudioEngine();
   readonly humans: Humans;
   readonly popups = new Popups();
@@ -290,6 +293,8 @@ export class Game {
     // the people's own models replace the box figures once they have loaded (public/models, see avatars.ts)
     const people = new AvatarLibrary();
     void people.loadAll('./models/', () => this.humans.renderer.setLibrary(people));
+    VehicleFactory.library = this.vehicleLibrary;
+    void this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); });
     this.scene.add(this.humans.group, this.popups.group, this.slash.mesh);
     this.gigs = new GigManager(this, this.scene);
 

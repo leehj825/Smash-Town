@@ -92,6 +92,20 @@ export class GameVehicle {
     if (this.modLevel) this.applyMods();
   }
 
+  /** Once this kind's model has loaded: swap a full (player's) low-poly vehicle for the model. */
+  reskin(): void {
+    const old = this.ctrl.model;
+    if (!old.full || old.glb || this.kind === 'police') return;
+    const model = VehicleFactory.create(this.kind, this.color, true);
+    if (!model.glb) { VehicleFactory.dispose(model); return; }
+    this.scene.add(model.root);
+    this.ctrl.setModel(model);
+    if (this.wreckedLook) model.chassis.material = VehicleFactory.charred;
+    VehicleFactory.dispose(old);
+    if (this.neonColor) this.applyNeon();
+    if (this.modLevel) this.applyMods();
+  }
+
   private riderKey = '';
   private riderMesh: THREE.Mesh | null = null;
   get isBike(): boolean { return this.kind === 'motorbike' || this.kind === 'scooter' || this.kind === 'bicycle'; }

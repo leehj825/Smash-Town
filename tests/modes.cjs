@@ -818,6 +818,39 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the people have their own models: named people, gangs in their territory colours, thugs and pedestrians (a budget keeps the triangles down)', JSON.stringify(r));
+
+    // the vehicles' own models: the cars and the scooter the player drives, with wheels that spin and steer and a paint that can be changed
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const lib = G.vehicleLibrary;
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 8) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.library = !!lib && lib.data.size === 8;
+      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
+      const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
+      const car = G.spawnVehicle('sedan', G.paintOf('sedan'), road.x, road.z, Math.atan2(road.dx, road.dz), 'player', true);
+      const m = car.ctrl.model;
+      out.glb = m.glb === true && m.wheelMeshes.length === 4 && m.frontPivots.length === 2 && m.wheelRadius > 0.2 && m.wheelRadius < 0.6;
+      out.limo = make('limo').ctrl.model.wheelMeshes.length === 6;
+      out.scooter = make('scooter').ctrl.model.wheelMeshes.length === 2;
+      // the others stay low-poly (a police car, a bus), and a car that is not the player's has the cheap model
+      out.others = make('police').ctrl.model.glb !== true && make('bus').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
+      // spin and steer
+      G.boardVehicle(car);
+      car.control.throttle = 1; car.control.steer = 1;
+      for (let i = 0; i < 40; i++) car.ctrl.update(0.05, car.control, null);
+      out.spin = Math.abs(m.wheelMeshes[0].rotation.x) > 0.3;
+      out.steer = Math.abs(m.frontPivots[0].rotation.y) > 0.05;
+      // the paint: the default colour keeps the model's own texture, another colour repaints it
+      const plain = make('sports').ctrl.model.chassis.material.map;
+      const blue = make('sports', 0x3b82f6).ctrl.model.chassis.material.map;
+      const red = make('sports', 0xe85a4f).ctrl.model.chassis.material.map;
+      out.paint = !!plain && !!blue && !!red && plain !== blue && blue !== red;
+      // a wreck is charred
+      const w = make('taxi'); w.markWrecked(); out.charred = w.ctrl.model.chassis.material === window.__smash.game.constructor.CHARRED || w.ctrl.model.chassis.material.color.getHex() === 0x2a2a2e;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the cars and the scooter have their own models: wheels that spin and steer, paint that changes, six wheels on the limo', JSON.stringify(r));
         // name tags over the named people, and no marker over the player
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
