@@ -1351,6 +1351,14 @@ export class Humans {
     if (h.weapon !== h.prevWeapon) { h.prevWeapon = h.weapon; h.equipT = 0.15; }
     h.equipT = Math.max(0, h.equipT - dt);
     const pop = 1 + (h.equipT / 0.15) * 0.7;
+    if (h.role === Role.Player && this.renderer.hero) {
+      // the hero's hands: fists while fighting bare-handed, a grip on a held weapon, loose otherwise
+      const fight = h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0;
+      const w = this.renderer.hero.want;
+      if (h.weapon >= 3) { w.R = 0.85; w.L = 0.45; }        // a gun: a firm grip, the other hand half closed
+      else if (h.weapon > 0) { w.R = 0.9; w.L = fight ? 0.9 : 0.3; }   // a bat or baton
+      else { w.R = w.L = fight ? 1 : 0.3; }
+    }
     this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0);
     h.rendered = true;
   }

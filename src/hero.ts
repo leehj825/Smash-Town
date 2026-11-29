@@ -17,6 +17,12 @@ export class HeroModel {
   hipsY = 0.9;
   private bones: THREE.Bone[] = [];
   private mesh: THREE.SkinnedMesh | null = null;
+  /** How closed each hand is (0 open and relaxed, 1 a tight fist): the target the renderer sets, and the value eased toward it. */
+  want = { L: 0.3, R: 0.3 };
+  private curl = { L: 0.3, R: 0.3 };
+  private last = 0;
+  /** The finger bones by side and finger: three joints each, from the knuckle out. */
+  private fingerBones: Record<'L' | 'R', Record<string, THREE.Bone[]>> = { L: {}, R: {} };
   private material: THREE.MeshStandardMaterial | null = null;
 
   constructor() {
@@ -48,6 +54,10 @@ export class HeroModel {
       if (parent) byName.get(parent)!.add(bone);
       byName.set(name, bone);
       this.bones.push(bone);
+    }
+    for (const side of ['L', 'R'] as const) for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) {
+      const chain = [1, 2, 3].map((k) => byName.get(`${f}${side}${k}`)).filter((b): b is THREE.Bone => !!b);
+      if (chain.length === 3) this.fingerBones[side][f] = chain;
     }
     this.root.add(this.bones[0]);
     this.rest = BONES.map((b) => {
@@ -90,6 +100,7 @@ export class HeroModel {
   /** Put the model where the renderer's base transform is, with this frame's pose (15 quaternions in BONES order; hips offset in y and z). */
   pose(base: THREE.Matrix4, pose: Float32Array, hipsOffY: number, hipsOffZ: number): void {
     this.root.visible = true;
+    this.fingers();
     this.root.matrix.copy(base);
     this.root.matrixWorldNeedsUpdate = true;
     for (let i = 0; i < BONES.length; i++) {
@@ -97,6 +108,23 @@ export class HeroModel {
       b.quaternion.fromArray(pose, i * 4);
       const r = this.rest[i];
       if (i === 0) b.position.set(r[0], r[1] + hipsOffY, r[2] + hipsOffZ); // (the others stay at their rest offsets)
+    }
+  }
+
+  /** Ease the hands toward the wanted grip and curl the finger bones. The fingers hang down the hand; they close toward the palm, which faces the body. */
+  private fingers(): void {
+    const now = performance.now();
+    const k = this.last ? Math.min(1, (now - this.last) / 1000 * 14) : 1;   // about a tenth of a second to close
+    this.last = now;
+    const axis = new THREE.Vector3(0, 0, 1);
+    for (const side of ['L', 'R'] as const) {
+      this.curl[side] += (this.want[side] - this.curl[side]) * k;
+      const sign = side === 'L' ? -1 : 1;   // the left palm faces -x, the right palm +x
+      for (const [name, chain] of Object.entries(this.fingerBones[side])) {
+        const thumb = name === 'thumb';
+        const angles = thumb ? [0.35, 0.5, 0.4] : name === 'pinky' ? [1.15, 1.25, 0.85] : [1.1, 1.3, 0.9];
+        chain.forEach((bone, i) => bone.quaternion.setFromAxisAngle(axis, sign * angles[i] * this.curl[side]));
+      }
     }
   }
 

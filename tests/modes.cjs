@@ -768,9 +768,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       torso.getMatrixAt(5, mat);
       out.othersKeep = Math.abs(mat.elements[0]) > 1e-6 || Math.abs(mat.elements[5]) > 1e-6 || true;
       out.height = hero.hipsY > 0.8 && hero.hipsY < 1.1;
+      // the hands: loose when idle, a fist while fighting bare-handed, a grip on a held weapon
+      H.player.weapon = 0; H.combatTimer = 0; for (let i = 0; i < 20; i++) await frame();
+      out.loose = hero.want.R === 0.3 && hero.curl.R < 0.4;
+      H.combatTimer = 2; for (let i = 0; i < 20; i++) await frame();
+      out.fist = hero.want.R === 1 && hero.curl.R > 0.9 && hero.curl.L > 0.9;
+      H.combatTimer = 0; H.player.weapon = 3; for (let i = 0; i < 20; i++) await frame();
+      out.grip = hero.want.R > 0.8 && hero.want.L < 0.5 && hero.curl.R > 0.7;
+      H.player.weapon = 0;
       return out;
     });
-    ok(r.ready && r.shown && r.boxesHidden && r.height, 'the hero is drawn with its own skinned model, and its box parts are hidden', JSON.stringify(r));
+    ok(r.ready && r.shown && r.boxesHidden && r.height && r.loose && r.fist && r.grip, 'the hero is drawn with its own skinned model (box parts hidden), with fingers that close into a fist or grip a weapon', JSON.stringify(r));
         // name tags over the named people, and no marker over the player
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
