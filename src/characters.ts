@@ -238,7 +238,7 @@ export class CharacterRenderer {
       // the gun rests on the supporting hand: the barrel points from the grip hand over the other hand, when that is a way the arms aim (hands within reach of each other,
       // the line between them within about 70 degrees of the aim); otherwise the way the arms aim
       const hx = this.wL.x - this.wR.x, hy = this.wL.y - this.wR.y, hz = this.wL.z - this.wR.z, hl = Math.hypot(hx, hy, hz), hh = Math.hypot(hx, hz);
-      if (hl > 0.12 && hl < 0.7 && hh > 0.05 && (hx * X.x + hz * X.z) / hh > 0.3) X.set(hx / hl, hy / hl, hz / hl);
+      if (hl > 0.12 && hl < 0.9 && hh > 0.05 && (spec.two || (hx * X.x + hz * X.z) / hh > 0.3)) X.set(hx / hl, hy / hl, hz / hl);
       if (spec.two) at = this.wR.add(this.wL).multiplyScalar(0.5);   // the middle of the two grips between the two hands
       Y.set(0, 1, 0).addScaledVector(X, -X.y).normalize();
     }
