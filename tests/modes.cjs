@@ -785,13 +785,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.ready && r.shown && r.boxesHidden && r.height && r.loose && r.fist && r.grip, 'the hero is drawn with its own skinned model (box parts hidden), with fingers that close into a fist or grip a weapon', JSON.stringify(r));
 
     // the people's own models: named people, gang members (shirts repainted per territory), the mayor's thugs and the pedestrians
-    await p.waitForFunction(() => g().humans.renderer.library && g().humans.renderer.library.data.size >= 16, null, { timeout: 30000 });
+    await p.waitForFunction(() => g().humans.renderer.library && g().humans.renderer.library.data.size >= 32, null, { timeout: 30000 });
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};
       G.state = 'play'; G.onFoot = true; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0;
       H.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0);
       const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
-      out.library = R.library.data.size === 16 && ['player', 'donna', 'mr_park', 'bonnie', 'kane', 'mayor_bigsby', 'wealthy_bodyguard', 'street_brawler', 'civic', 'ped_female', 'ped_male', 'gang0', 'gang1', 'gang2', 'gang3', 'gang4'].every((k) => R.library.data.has(k));
+      out.library = R.library.data.size === 32 && ['police_officer', 'dave', 'rosa', 'old_pete', 'jay', 'captain_lou', 'grandma_may', 'kai', 'leo', 'ranger_ted', 'hale', 'mechanic', 'student_girl', 'taxi_passenger', 'paramedic', 'firefighter', 'player', 'donna', 'mr_park', 'bonnie', 'kane', 'mayor_bigsby', 'wealthy_bodyguard', 'street_brawler', 'civic', 'ped_female', 'ped_male', 'gang0', 'gang1', 'gang2', 'gang3', 'gang4'].every((k) => R.library.data.has(k));
       // three gang members in three territories' colours, and a thug of the mayor's, beside the player
       for (const m of H.gangMembers()) H.removeGang(m);
       const p0 = H.player;
@@ -811,7 +811,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.standIns = H.list.filter((h) => h.active && h.named).every((h) => !!h.look.model && R.library.get(h.look.model));   // (a stand-in model for everybody whose own has not arrived)
       // pedestrians get one of three models
       const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 32);   // (the pedestrians' own slots)
-      out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic'].includes(h.look.model));
+      out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'mechanic'].includes(h.look.model));
       // the budget: only people near you, at most `budget` at a time, none on Low
       R.budget = 3; for (let i = 0; i < 3; i++) await frame();
       out.budget = R.avatarCount <= 3 + 1;

@@ -509,3 +509,10 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - `public/models/weapons/*.wpn` (packed by `tools/pack_weapons.py` from model_check's weapons pack): bat, nightstick, pistol, SMG, shotgun, rocket launcher, paintball gun, grenade. Loaded by `src/weaponmodels.ts`; the boxy stand-ins stay for anything not loaded (and for the C4, smoke grenade and spike strip, which have no hand-held use yet).
 - A gun lies level along where the stance aims (from the middle of the shoulders to the middle of the hands), top up; in two hands the middle of its two grips is between the hands (`CharacterRenderer.placeWeapon`). Sticks are held as before.
 - Weapons are packed at the front of their instanced meshes each frame, so a weapon is drawn only where it is held (the worst case dropped from 902k to 835k triangles).
+
+
+### 22d. The second set of people (16 models)
+- Added to `public/models/` (converted in model_check with `tools/convert_glb.py --cmf`; `taxi_passenger` has no left hand in its skeleton, so the converter mirrors the missing joints from the right side): `police_officer`, `dave`, `rosa`, `old_pete`, `jay`, `captain_lou`, `grandma_may`, `kai`, `leo`, `ranger_ted`, `hale`, `mechanic`, `student_girl`, `taxi_passenger`, `paramedic`, `firefighter` (32 models in all).
+- Used: every NPC has their own model (Dave, Rosa, Old Pete, Jay, Captain Lou, Grandma May, Kai, Leo, Ranger Ted, Deputy Hale); the police wear `police_officer`; the crowd draws from the pedestrian set plus `student_girl`, `taxi_passenger` and `mechanic`.
+- Not in the street yet: `paramedic` and `firefighter` (the ambulance and fire jobs have no crew on foot); the models are loaded and ready.
+- Leo is the hoodie with the backpack and Ted the ranger, Hale the man in the suit with glasses: matched by how they look, change the `model` key in `src/npcs.ts` to swap.

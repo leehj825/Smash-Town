@@ -14,6 +14,11 @@ export const MODEL_FILES: Record<string, string> = {
   player: 'smashtown_player', mr_park: 'mr_park', donna: 'donna', bonnie: 'bonnie', kane: 'kane', mayor_bigsby: 'mayor_bigsby',
   wealthy_bodyguard: 'wealthy_bodyguard', street_brawler: 'street_brawler', civic: 'civic', ped_female: 'street_pedestrian_female', ped_male: 'street_pedestrian_male',
   gang0: 'gang0', gang1: 'gang1', gang2: 'gang2', gang3: 'gang3', gang4: 'gang4',
+  // the second set: the town's people (each NPC has their own), the police, and the rest of the crowd
+  police_officer: 'police_officer', dave: 'dave', rosa: 'rosa', old_pete: 'old_pete', jay: 'jay', captain_lou: 'captain_lou', grandma_may: 'grandma_may', kai: 'kai',
+  leo: 'leo', ranger_ted: 'ranger_ted', hale: 'hale', mechanic: 'mechanic', student_girl: 'student_girl', taxi_passenger: 'taxi_passenger',
+  // (the paramedic and the firefighter are not in the street yet)
+  paramedic: 'paramedic', firefighter: 'firefighter',
 };
 
 const tmpColor = new THREE.Color();

@@ -67,7 +67,7 @@ export class Npcs {
         },
       },
       {
-        id: 'dave', model: 'ped_male', name: ['Dave', '데이브'], job: ['Mechanic', '정비사'], look: { shirt: 0x2a4a8a, pants: 0x23262f, skin: 0xc68642, hair: 0x1a1a1a },
+        id: 'dave', model: 'dave', name: ['Dave', '데이브'], job: ['Mechanic', '정비사'], look: { shirt: 0x2a4a8a, pants: 0x23262f, skin: 0xc68642, hair: 0x1a1a1a },
         where: () => { const g = G.world.garages[0]; return g?.door ? near({ x: g.door.x, z: g.door.z }, 2, 0) : null; },
         lines: {
           friendly: [['Good to see you! Your car looked rough last time. Let me fix it, no charge.', '반가워요! 지난번 차 상태가 별로던데. 공짜로 고쳐 드릴게요.']],
@@ -83,7 +83,7 @@ export class Npcs {
         },
       },
       {
-        id: 'rosa', model: 'ped_female', name: ['Rosa', '로사'], job: ['Nurse', '간호사'], look: { shirt: 0xe9f4ff, pants: 0x4a6b8a, skin: 0xe0ac69, hair: 0x3a2a1a },
+        id: 'rosa', model: 'rosa', name: ['Rosa', '로사'], job: ['Nurse', '간호사'], look: { shirt: 0xe9f4ff, pants: 0x4a6b8a, skin: 0xe0ac69, hair: 0x3a2a1a },
         where: () => near(G.paramedic.spotOf(), 4, 4),
         lines: {
           friendly: [['The ambulance crews love you. Let me check you over.', '구급대원들이 당신을 좋아해요. 제가 살펴볼게요.']],
@@ -93,7 +93,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.humans.player.hp = g.humans.player.maxHp; g.humans.armor = Math.max(g.humans.armor, 25); return bi('Patched up, with a little armour.', '치료받고 방어구도 조금 생겼어요.'); },
       },
       {
-        id: 'pete', model: 'civic', name: ['Old Pete', '올드 피트'], job: ['Fisherman', '낚시꾼'], look: { shirt: 0x6b8a4a, pants: 0x6b4f3a, skin: 0xe0ac69, hair: 0xe6e6e6 },
+        id: 'pete', model: 'old_pete', name: ['Old Pete', '올드 피트'], job: ['Fisherman', '낚시꾼'], look: { shirt: 0x6b8a4a, pants: 0x6b4f3a, skin: 0xe0ac69, hair: 0xe6e6e6 },
         where: () => water(),
         lines: {
           friendly: [['You are good people. I will let you in on my secret spot - the golden ones bite for the next few minutes.', '좋은 분이군요. 비밀 자리를 알려 드리죠. 앞으로 몇 분 동안 황금 물고기가 잘 물어요.']],
@@ -103,7 +103,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.fishing.luckUntil = performance.now() / 1000 + 300; return bi('Rare fish bite far more often for five minutes.', '5분 동안 희귀한 물고기가 훨씬 잘 물어요.'); },
       },
       {
-        id: 'jay', model: 'ped_male', name: ['Jay', '제이'], job: ['Street racer', '스트리트 레이서'], look: { shirt: 0xff7a1a, pants: 0x23262f, skin: 0xf1c27d, hair: 0x1a1a1a },
+        id: 'jay', model: 'jay', name: ['Jay', '제이'], job: ['Street racer', '스트리트 레이서'], look: { shirt: 0xff7a1a, pants: 0x23262f, skin: 0xf1c27d, hair: 0x1a1a1a },
         where: () => near(G.race.startPoint(1), 4.5, 0),
         lines: {
           friendly: [['You drive like a legend. Take this: the next race pays 20% extra, my treat.', '전설 같은 운전이에요. 이거 받아요. 다음 레이스는 상금이 20% 더 나와요.']],
@@ -145,7 +145,7 @@ export class Npcs {
       },
 
       {
-        id: 'lou', model: 'civic', name: ['Captain Lou', '캡틴 루'], job: ['Dockmaster', '부두 관리인'], look: { shirt: 0x2a4a6b, pants: 0x1a1a24, skin: 0xc68642, hair: 0x9a9a9a },
+        id: 'lou', model: 'captain_lou', name: ['Captain Lou', '캡틴 루'], job: ['Dockmaster', '부두 관리인'], look: { shirt: 0x2a4a6b, pants: 0x1a1a24, skin: 0xc68642, hair: 0x9a9a9a },
         where: () => roadside('harbor', 0),
         lines: {
           friendly: [['A friend of the harbour! My warehouse is open to you: the police will not look for you in there.', '항구의 친구시군요! 제 창고를 쓰세요. 경찰도 거기까진 안 찾아요.']],
@@ -160,7 +160,7 @@ export class Npcs {
         },
       },
       {
-        id: 'may', model: 'ped_female', name: ['Grandma May', '그랜마 메이'], job: ['Retired teacher', '은퇴한 교사'], look: { shirt: 0xb48ad6, pants: 0x4a3a5a, skin: 0xf1c27d, hair: 0xeeeeee },
+        id: 'may', model: 'grandma_may', name: ['Grandma May', '그랜마 메이'], job: ['Retired teacher', '은퇴한 교사'], look: { shirt: 0xb48ad6, pants: 0x4a3a5a, skin: 0xf1c27d, hair: 0xeeeeee },
         where: () => roadside('suburb', 0),
         lines: {
           friendly: [['Such a polite young person! Here, take some pocket money and a warm cookie.', '정말 예의 바른 젊은이네요! 용돈이랑 따뜻한 쿠키 받아요.']],
@@ -170,7 +170,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.addCash(120, 'other'); g.humans.player.hp = g.humans.player.maxHp; return bi('+$120 and a warm cookie. You feel great.', '+$120와 따뜻한 쿠키. 기분이 좋아요.'); },
       },
       {
-        id: 'kai', model: 'ped_male', name: ['Kai', '카이'], job: ['Surfer', '서퍼'], look: { shirt: 0x2fd0ff, pants: 0xff7a1a, skin: 0xe0ac69, hair: 0xd6b56a },
+        id: 'kai', model: 'kai', name: ['Kai', '카이'], job: ['Surfer', '서퍼'], look: { shirt: 0x2fd0ff, pants: 0xff7a1a, skin: 0xe0ac69, hair: 0xd6b56a },
         where: () => roadside('beach', 0),
         lines: {
           friendly: [['Dude, you are a legend! Let me show you my moves. Free training!', '와, 전설이네요! 제 기술을 알려 드릴게요. 무료 수업이에요!']],
@@ -180,7 +180,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.skills.add('fighting', 60); g.skills.add('stealth', 30); return bi('Training session: fighting and stealth improved.', '훈련 완료: 격투와 은신 실력이 늘었어요.'); },
       },
       {
-        id: 'leo', model: 'civic', name: ['Leo', '레오'], job: ['Street musician', '거리 악사'], look: { shirt: 0xd62d3a, pants: 0x23262f, skin: 0xc68642, hair: 0x1a1a1a },
+        id: 'leo', model: 'leo', name: ['Leo', '레오'], job: ['Street musician', '거리 악사'], look: { shirt: 0xd62d3a, pants: 0x23262f, skin: 0xc68642, hair: 0x1a1a1a },
         where: () => roadside('plaza', 0),
         lines: {
           friendly: [['You always clap the loudest. Take the hat money - tonight was a good night.', '항상 제일 크게 박수 쳐 주시네요. 모자에 모인 돈 가져가세요. 오늘 밤은 잘 벌었어요.']],
@@ -190,7 +190,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.addCash(180, 'other'); return bi('+$180 from the hat.', '모자에서 +$180.'); },
       },
       {
-        id: 'ted', model: 'ped_male', name: ['Ranger Ted', '레인저 테드'], job: ['Park ranger', '공원 레인저'], look: { shirt: 0x4a7a3a, pants: 0x6b5a3a, skin: 0xf1c27d, hair: 0x6b4f3a },
+        id: 'ted', model: 'ranger_ted', name: ['Ranger Ted', '레인저 테드'], job: ['Park ranger', '공원 레인저'], look: { shirt: 0x4a7a3a, pants: 0x6b5a3a, skin: 0xf1c27d, hair: 0x6b4f3a },
         where: () => roadside('park', 0),
         lines: {
           friendly: [['The park thanks you. I will put in a good word with the City Watch.', '공원이 당신에게 고마워해요. 시티 워치에 좋게 말해 둘게요.']],
@@ -200,7 +200,7 @@ export class Npcs {
         act: (g, t) => { if (t !== 'friendly') return null; g.factions.add('watch', 12); return bi('The City Watch thinks better of you.', '시티 워치가 당신을 더 좋게 봐요.'); },
       },
       {
-        id: 'hale', model: 'wealthy_bodyguard', name: ['Deputy Hale', '헤일 부시장'], job: ['Deputy mayor', '부시장'], look: { shirt: 0x1a2a4a, pants: 0x1a1a24, skin: 0xf1c27d, hair: 0x3a3a3a },
+        id: 'hale', model: 'hale', name: ['Deputy Hale', '헤일 부시장'], job: ['Deputy mayor', '부시장'], look: { shirt: 0x1a2a4a, pants: 0x1a1a24, skin: 0xf1c27d, hair: 0x3a3a3a },
         where: () => roadside('downtown', 0),
         lines: {
           friendly: [['The city owes you. One word from me and the police will drop this whole matter.', '이 도시는 당신에게 빚졌어요. 제가 한마디 하면 경찰이 이 일을 접을 거예요.']],

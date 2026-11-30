@@ -25,8 +25,8 @@ const CIV_FIRST = 32;
 const GROUND = 0.1;
 /** How people who are not fighting stand about (idleEase = upright, hands relaxed; idleHold = hands held in front). Picked per person. */
 const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine'];
-/** The model the police wear until they have their own: the dark suit and sunglasses of the wealthy bodyguard. */
-const COP_MODEL = 'wealthy_bodyguard';
+/** The model the police wear. */
+const COP_MODEL = 'police_officer';
 const SHIRTS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4];
 const PANTS = [0x2c3e50, 0x4a4e59, 0x6b4f3a, 0x1f2d3d, 0x7f8c8d, 0x3b5a8c];
 const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
@@ -224,7 +224,10 @@ export class Humans {
   }
 
   /** A model for an ordinary pedestrian: the woman, the man in the hoodie, or the man in the grey tee. */
-  private civModel(): string { const r = this.rng(); return r < 0.4 ? 'ped_female' : r < 0.75 ? 'ped_male' : 'civic'; }
+  private civModel(): string {
+    const r = this.rng();
+    return r < 0.22 ? 'ped_female' : r < 0.42 ? 'ped_male' : r < 0.55 ? 'civic' : r < 0.67 ? 'student_girl' : r < 0.79 ? 'taxi_passenger' : r < 0.9 ? 'mechanic' : 'ped_male';
+  }
 
   private initCivilian(h: Human): void {
     h.role = Role.Civ;
