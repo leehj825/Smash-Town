@@ -140,6 +140,11 @@ export class CharacterRenderer {
   private p = new THREE.Vector3();
   /** The weapons' own models (weaponmodels.ts), by the game's weapon number, once loaded; the boxy stand-ins are used for any that have not. */
   private weaponGeo = new Map<number, THREE.BufferGeometry>();
+  /** Where each gun's muzzle is, in the model's own axes (the middle of its far end). */
+  private muzzleLocal = new Map<number, THREE.Vector3>();
+  /** The player's muzzle in the world, from the last draw (valid when `heroMuzzleOk`: the player holds a gun that has its own model). Shots start here. */
+  readonly heroMuzzle = new THREE.Vector3();
+  heroMuzzleOk = false;
   private wn = new Array<number>(9).fill(0);   // how many of each weapon are drawn this frame (they are packed at the front of their instanced mesh)
   private wA = new THREE.Vector3(); private wB = new THREE.Vector3(); private wC = new THREE.Vector3(); private wR = new THREE.Vector3(); private wL = new THREE.Vector3();
   private s = new THREE.Vector3(1, 1, 1);
@@ -206,6 +211,13 @@ export class CharacterRenderer {
     for (const [w, g] of geo) {
       const m = this.weaponMesh(w);
       m.geometry.dispose(); m.geometry = g; this.weaponGeo.set(w, g);
+      if (!WEAPON_MODELS[w].stick) {                       // the muzzle: the middle of the far end of the barrel (+x)
+        const pos = g.getAttribute('position'); let mx = -Infinity;
+        for (let i = 0; i < pos.count; i++) mx = Math.max(mx, pos.getX(i));
+        const c = new THREE.Vector3(); let n = 0;
+        for (let i = 0; i < pos.count; i++) if (pos.getX(i) > mx - 0.03) { c.y += pos.getY(i); c.z += pos.getZ(i); n++; }
+        this.muzzleLocal.set(w, new THREE.Vector3(mx, c.y / Math.max(1, n), c.z / Math.max(1, n)));
+      }
     }
   }
   /** True once a weapon has its own model. */
@@ -342,6 +354,7 @@ export class CharacterRenderer {
    * `lie` rotates the whole body about the hips (knockdown), `weapon` 0 none / 1 bat / 2 baton.
    */
   draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false, fist = false): void {
+    if (slot === 0) this.heroMuzzleOk = false;
     const hero = this.avatarFor(slot, x, z);
     if (hero) {   // the hands: fists while fighting bare-handed, a grip on a held weapon, loose otherwise
       const w = hero.want;
@@ -395,6 +408,7 @@ export class CharacterRenderer {
         if (weaponScale !== 1) this.tmp.scale(this.s.setScalar(weaponScale));
       }
       this.weaponMesh(weapon).setMatrixAt(this.wn[weapon]++, this.tmp);
+      if (slot === 0 && this.muzzleLocal.has(weapon)) { this.heroMuzzle.copy(this.muzzleLocal.get(weapon)!).applyMatrix4(this.tmp); this.heroMuzzleOk = true; }
     }
   }
 
