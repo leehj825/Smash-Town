@@ -224,7 +224,8 @@ export class CharacterRenderer {
     }
     const X = this.wA, Y = this.wB, Z = this.wC;
     this.wR.set(-0.003, -0.09, -0.002).applyMatrix4(this.world[J.wrR]);
-    this.wL.set(-0.003, -0.09, -0.002).applyMatrix4(this.world[J.wrL]);
+    // the supporting hand is open: its palm (where the gun rests) is further down the hand than the middle of a fist (the paintball gun is held in the pistol stance, its hand closed)
+    this.wL.set(-0.003, weapon === 7 ? -0.09 : -0.15, -0.002).applyMatrix4(this.world[J.wrL]);
     let at = this.wR;
     if (lie !== 0) {                                     // knocked down: along the hand (the wrist's -y), its top to the wrist's +z
       const e = this.world[J.wrR].elements;
@@ -238,7 +239,7 @@ export class CharacterRenderer {
       // the gun rests on the supporting hand: the barrel points from the grip hand over the other hand, when that is a way the arms aim (hands within reach of each other,
       // the line between them within about 70 degrees of the aim); otherwise the way the arms aim
       const hx = this.wL.x - this.wR.x, hy = this.wL.y - this.wR.y, hz = this.wL.z - this.wR.z, hl = Math.hypot(hx, hy, hz), hh = Math.hypot(hx, hz);
-      if (hl > 0.12 && hl < 0.9 && hh > 0.05 && (spec.two || (hx * X.x + hz * X.z) / hh > 0.3)) X.set(hx / hl, hy / hl, hz / hl);
+      if (hl > 0.2 && hl < 0.9 && hh > 0.08 && (spec.two || (hx * X.x + hz * X.z) / hh > 0.3)) X.set(hx / hl, hy / hl, hz / hl);
       if (spec.two) at = this.wR.add(this.wL).multiplyScalar(0.5);   // the middle of the two grips between the two hands
       if (spec.two) at.y += 0.05 * scale;   // resting on top of the supporting hand, not level with it
       Y.set(0, 1, 0).addScaledVector(X, -X.y).normalize();
