@@ -862,6 +862,24 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the cars and the scooter have their own models: wheels that spin and steer, paint that changes, six wheels on the limo', JSON.stringify(r));
+
+    // shot down: the player falls (a fall clip, down state) and is respawned standing
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      H.player.hp = H.player.maxHp; H.armor = 0; H.player.invuln = 0;
+      H.hurtPlayer(9999);
+      out.down = H.player.state === 6 && /^proDie/.test(H.player.fallClip);
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      out.stays = H.player.state === 6;
+      for (let i = 0; i < 90 && G.state !== 'play'; i++) G.update(0.05);
+      for (let i = 0; i < 90 && G.state === 'play' && H.player.hp <= 0; i++) G.update(0.05);
+      for (let i = 0; i < 80; i++) G.update(0.05);
+      out.respawned = G.state === 'play' && H.player.hp > 0; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); out.standing = H.player.state === 0;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the player shot down falls and stays down, then respawns standing', JSON.stringify(r));
     // outside Kids Play the defeated stay down (nobody gets up and runs off), and smoke is see-through
     r = await p.evaluate(() => { const G = g(); const H = G.humans; const out = {};
       out.kidsOff = G.mode !== 'kids' && H.kids === false;

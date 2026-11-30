@@ -23,6 +23,8 @@ const NAMED_FIRST = 17, NAMED_LAST = 30;
 const ALLY_SLOT = 31;
 const CIV_FIRST = 32;
 const GROUND = 0.1;
+/** How people who are not fighting stand about (idleEase = upright, hands relaxed; idleHold = hands held in front). Picked per person. */
+const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine'];
 /** The model the police wear until they have their own: the dark suit and sunglasses of the wealthy bodyguard. */
 const COP_MODEL = 'wealthy_bodyguard';
 const SHIRTS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4];
@@ -286,6 +288,12 @@ export class Humans {
     p.hp -= take;
     p.flash = 0.14;
     p.invuln = 0.25;
+    if (p.hp <= 0) {
+      // shot down: falls the way a bullet would drop anybody and stays down until the game respawns them
+      p.attack = null; p.buffered = 0; p.vx = p.vz = p.mvx = p.mvz = 0; p.speed = 0;
+      p.fallClip = this.rng() < 0.5 ? 'proDieFront' : 'proDieBack';
+      p.state = St.Down; p.stateDur = p.stateT = 99;
+    }
     this.hooks.onPlayerHurt(dmg);
   }
 
@@ -1220,9 +1228,12 @@ export class Humans {
     }
     const speed = h.speed;
     if (speed < 0.4) {
-      this.selName = 'idleEase';   // everybody stands upright and at ease (the old wide-legged 'idle' looked awkward)
+      // people standing about: each has their own way of standing (by character); the armed keep the combat stance, the police stay alert
+      this.selName = h.role === Role.Player ? (h.weapon > 0 ? 'idle' : 'idleEase')
+        : h.role === Role.Cop ? 'idleAlert'
+        : h.weapon > 0 ? 'idle' : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
       h.clipU += dt / CLIPS[this.selName].d;
-      this.selU = h.clipU;
+      this.selU = h.role === Role.Player ? h.clipU : (h.clipU + h.slot * 0.137) % 1;
       return;
     }
     // locomotion direction relative to facing: forward / backward / strafe left or right
