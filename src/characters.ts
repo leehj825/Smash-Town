@@ -1,3 +1,4 @@
+import { WEAPON_MODELS } from './weaponmodels';
 import * as THREE from 'three';
 import { MeshBuilder } from './geo';
 import { Avatar, type AvatarLibrary } from './avatars';
@@ -137,6 +138,10 @@ export class CharacterRenderer {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private p = new THREE.Vector3();
+  /** The weapons' own models (weaponmodels.ts), by the game's weapon number, once loaded; the boxy stand-ins are used for any that have not. */
+  private weaponGeo = new Map<number, THREE.BufferGeometry>();
+  private wn = new Array<number>(9).fill(0);   // how many of each weapon are drawn this frame (they are packed at the front of their instanced mesh)
+  private wA = new THREE.Vector3(); private wB = new THREE.Vector3(); private wC = new THREE.Vector3(); private wR = new THREE.Vector3(); private wL = new THREE.Vector3();
   private s = new THREE.Vector3(1, 1, 1);
   private one = new THREE.Vector3(1, 1, 1);
   private zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -191,6 +196,52 @@ export class CharacterRenderer {
       for (let i = 0; i < count; i++) w.setMatrixAt(i, this.zero);
       this.group.add(w);
     }
+  }
+
+  /** The mesh that draws a weapon (1 bat, 2 nightstick, 3-8 the guns). */
+  private weaponMesh(w: number): THREE.InstancedMesh { return w === 1 ? this.weapons.bat : w === 2 ? this.weapons.baton : this.gunMeshes[w - 3]; }
+
+  /** Use the weapons' own models (weaponmodels.ts) in place of the boxy ones. */
+  setWeaponModels(geo: Map<number, THREE.BufferGeometry>): void {
+    for (const [w, g] of geo) {
+      const m = this.weaponMesh(w);
+      m.geometry.dispose(); m.geometry = g; this.weaponGeo.set(w, g);
+    }
+  }
+  /** True once a weapon has its own model. */
+  hasWeaponModel(w: number): boolean { return this.weaponGeo.has(w); }
+
+  /**
+   * Where a weapon with its own model goes (into `tmp`). A stick is held as the boxy ones were. A gun lies along the way the character faces (and, held in two hands, along the
+   * line from the grip hand to the supporting hand when that points about the same way), its top up, the grip in the fist (the middle of the two grips between the two hands).
+   */
+  private placeWeapon(weapon: number, heading: number, scale: number, lie: number, hero: boolean): void {
+    const spec = WEAPON_MODELS[weapon];
+    if (spec.stick) {
+      this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
+      if (scale !== 1) this.tmp.scale(this.s.setScalar(scale));
+      return;
+    }
+    const X = this.wA, Y = this.wB, Z = this.wC;
+    this.wR.set(-0.003, -0.09, -0.002).applyMatrix4(this.world[J.wrR]);
+    this.wL.set(-0.003, -0.09, -0.002).applyMatrix4(this.world[J.wrL]);
+    let at = this.wR;
+    if (lie !== 0) {                                     // knocked down: along the hand (the wrist's -y), its top to the wrist's +z
+      const e = this.world[J.wrR].elements;
+      X.set(-e[4], -e[5], -e[6]).normalize(); Y.set(e[8], e[9], e[10]).normalize();
+    } else {
+      // the way the stance aims: from the middle of the shoulders to the middle of the hands, level (a stance turns the body, so this is not always the way the character
+      // faces); the top of the gun up, whatever the pitch
+      const sx = this.world[J.shL].elements, sy = this.world[J.shR].elements;
+      const dx = (this.wR.x + this.wL.x - sx[12] - sy[12]) / 2, dz = (this.wR.z + this.wL.z - sx[14] - sy[14]) / 2, len = Math.hypot(dx, dz);
+      if (len > 0.08) X.set(dx / len, 0, dz / len); else X.set(Math.sin(heading), 0, Math.cos(heading));
+      if (spec.two) at = this.wR.add(this.wL).multiplyScalar(0.5);   // the middle of the two grips between the two hands
+      Y.set(0, 1, 0);
+    }
+    Z.crossVectors(X, Y);
+    this.tmp.makeBasis(X, Y, Z);
+    if (scale !== 1) this.tmp.scale(this.s.setScalar(scale));
+    this.tmp.setPosition(at);
   }
 
   /** Use these models from now on (called once they have loaded; the looks already set are dressed again). */
@@ -277,9 +328,6 @@ export class CharacterRenderer {
       const per = MESHES[mi].joints.length;
       for (let k = 0; k < per; k++) this.meshes[mi].setMatrixAt(slot * per + k, this.zero);
     }
-    this.weapons.bat.setMatrixAt(slot, this.zero);
-    this.weapons.baton.setMatrixAt(slot, this.zero);
-    for (const g of this.gunMeshes) g.setMatrixAt(slot, this.zero);
     this.shields.setMatrixAt(slot, this.zero);
   }
 
@@ -331,19 +379,17 @@ export class CharacterRenderer {
     }
     if (shield) { this.tmp.copy(this.world[J.wrL]).multiply(this.shieldOff); this.shields.setMatrixAt(slot, this.tmp); }
     else this.shields.setMatrixAt(slot, this.zero);
-    const wb = this.weapons.bat, wt = this.weapons.baton;
-    for (let k = 0; k < 6; k++) this.gunMeshes[k].setMatrixAt(slot, this.zero);
-    if (weapon >= 3) {
-      this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGunGrip : this.gunGrip);
-      this.gunMeshes[weapon - 3].setMatrixAt(slot, this.tmp);
-      wb.setMatrixAt(slot, this.zero); wt.setMatrixAt(slot, this.zero);
-    } else if (weapon > 0) {
-      this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
-      if (weaponScale !== 1) this.tmp.scale(this.s.setScalar(weaponScale));
-      (weapon === 1 ? wb : wt).setMatrixAt(slot, this.tmp);
-      (weapon === 1 ? wt : wb).setMatrixAt(slot, this.zero);
+    // a weapon is written at the next free place of its own mesh (they are packed at the front, and `finish` draws only those: models with thousands of triangles would
+    // otherwise be drawn once for every slot)
+    if (weapon > 0) {
+      if (this.weaponGeo.has(weapon)) this.placeWeapon(weapon, heading, scale, lie, !!hero);
+      else if (weapon >= 3) this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGunGrip : this.gunGrip);
+      else {
+        this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
+        if (weaponScale !== 1) this.tmp.scale(this.s.setScalar(weaponScale));
+      }
+      this.weaponMesh(weapon).setMatrixAt(this.wn[weapon]++, this.tmp);
     }
-    else { wb.setMatrixAt(slot, this.zero); wt.setMatrixAt(slot, this.zero); }
   }
 
   /** World matrix of the right-hand weapon socket (valid after `draw`). */
@@ -357,9 +403,7 @@ export class CharacterRenderer {
       m.instanceMatrix.needsUpdate = true;
       if (this.colorsDirty && m.instanceColor) m.instanceColor.needsUpdate = true;
     }
-    this.weapons.bat.instanceMatrix.needsUpdate = true;
-    this.weapons.baton.instanceMatrix.needsUpdate = true;
-    for (const g of this.gunMeshes) g.instanceMatrix.needsUpdate = true;
+    for (let w = 1; w <= 8; w++) { const m = this.weaponMesh(w); m.count = this.wn[w]; m.instanceMatrix.needsUpdate = true; this.wn[w] = 0; }
     this.shields.instanceMatrix.needsUpdate = true;
     this.colorsDirty = false;
   }

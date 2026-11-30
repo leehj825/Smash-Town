@@ -879,7 +879,29 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.respawned = G.state === 'play' && H.player.hp > 0; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); out.standing = H.player.state === 0;
       return out;
     });
+
     ok(Object.values(r).every((v) => v === true), 'the player shot down falls and stays down, then respawns standing', JSON.stringify(r));
+    // the weapons' own models: loaded, drawn only where they are held, lying along the arms' aim
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => [1, 2, 3, 4, 5, 6, 7, 8].every((w) => R.hasWeaponModel(w)) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.loaded = [1, 2, 3, 4, 5, 6, 7, 8].every((w) => R.hasWeaponModel(w));
+      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      H.guns = [true, true, true, true, true, true]; H.batOwned = true; H.unlockedBaton = true;
+      const counts = [];
+      for (const w of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        H.player.weapon = w; for (let i = 0; i < 12; i++) G.update(0.05);
+        counts.push([1, 2, 3, 4, 5, 6, 7, 8].map((k) => R.weaponMesh(k).count));
+      }
+      out.packed = counts.every((c, i) => c.every((n, k) => n === (k === i ? 1 : 0)));
+      // a two-handed gun lies level, along where the arms point (a unit vector, no pitch)
+      H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
+      const e = R.weaponMesh(5).instanceMatrix.array; out.level = Math.abs(e[1]) < 0.02 && Math.abs(Math.hypot(e[0], e[2]) - 1) < 0.1;
+      H.player.weapon = 0;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the weapons have their own models, drawn only where held, the guns lying level along the aim', JSON.stringify(r));
     // outside Kids Play the defeated stay down (nobody gets up and runs off), and smoke is see-through
     r = await p.evaluate(() => { const G = g(); const H = G.humans; const out = {};
       out.kidsOff = G.mode !== 'kids' && H.kids === false;

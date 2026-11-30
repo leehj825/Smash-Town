@@ -51,6 +51,7 @@ import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
 import { AvatarLibrary } from './avatars';
+import { loadWeaponModels } from './weaponmodels';
 import { VehicleLibrary } from './vehiclemodels';
 import { FriendStories } from './friendstories';
 import { NightMarket } from './nightmarket';
@@ -293,6 +294,7 @@ export class Game {
     // the people's own models replace the box figures once they have loaded (public/models, see avatars.ts)
     const people = new AvatarLibrary();
     void people.loadAll('./models/', () => this.humans.renderer.setLibrary(people));
+    void loadWeaponModels('./models/', (geo) => this.humans.renderer.setWeaponModels(geo));
     VehicleFactory.library = this.vehicleLibrary;
     void this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); });
     this.scene.add(this.humans.group, this.popups.group, this.slash.mesh);

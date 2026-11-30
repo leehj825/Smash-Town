@@ -504,3 +504,8 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Cops wear `wealthy_bodyguard`. Mayor Bigsby stands behind the guards in chapter 8 and at City Hall in the ending.
 - Stand-ins (change the `model` key in `src/npcs.ts` when the real model arrives): dave/jay/kai/ted → ped_male, rosa/may → ped_female, pete/lou/leo → civic, hale → wealthy_bodyguard.
 - Worst case with ~30 models in view is roughly 1.2M triangles; the perf test limit is 1.25M. Quality was not lowered; auto-quality still downgrades slow devices.
+
+### 22c. Weapons with their own models
+- `public/models/weapons/*.wpn` (packed by `tools/pack_weapons.py` from model_check's weapons pack): bat, nightstick, pistol, SMG, shotgun, rocket launcher, paintball gun, grenade. Loaded by `src/weaponmodels.ts`; the boxy stand-ins stay for anything not loaded (and for the C4, smoke grenade and spike strip, which have no hand-held use yet).
+- A gun lies level along where the stance aims (from the middle of the shoulders to the middle of the hands), top up; in two hands the middle of its two grips is between the hands (`CharacterRenderer.placeWeapon`). Sticks are held as before.
+- Weapons are packed at the front of their instanced meshes each frame, so a weapon is drawn only where it is held (the worst case dropped from 902k to 835k triangles).
