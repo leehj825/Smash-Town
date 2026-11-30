@@ -92,6 +92,8 @@ export class Human {
   /** Fires at the player from a distance instead of closing in (decided when the cop appears, by wanted level). */
   shooter = false;
   /** Gun handling (player): seconds the weapon stays raised after a shot, where it points, how raised it is now, and shot / reload kicks. */
+  /** How far the gun is raised or lowered (radians, + up) to reach the point under the crosshair, and its smoothed value. */
+  aimPitch = 0; aimPitchS = 0;
   aimT = 0; aimYaw = 0; aimBlend = 0; recoil = 0; reloadK = 0;
   /** Reload progress 0..1 while the rifle reload clip is driving the arms (-1 = not reloading) and the grenade throw timer. */
   reloadU = -1; throwT = 0; throwDur = 1;
@@ -1331,6 +1333,15 @@ export class Humans {
         this.qa.slerp(this.qb, Math.max(0, w)).toArray(out, j * 4);
       }
     }
+    {
+      // aiming up or down: the body leans back or forward and the arms follow, so the gun rises or falls with the crosshair
+      const aiming = h.role === Role.Player && h.weapon >= 3 && h.weapon !== 8 && h.aimT > 0;
+      h.aimPitchS += ((aiming ? h.aimPitch : 0) - h.aimPitchS) * Math.min(1, dt * 12);
+      if (Math.abs(h.aimPitchS) > 0.01) {
+        const p = h.aimPitchS;
+        this.rot(out, J.torso, -0.4 * p); this.rot(out, J.shR, -0.6 * p); this.rot(out, J.shL, -0.6 * p);
+      }
+    }
     if (h.recoil > 0.01) {
       // the body kicks back and the arms rise a little
       this.rot(out, J.torso, -0.16 * h.recoil);
@@ -1372,7 +1383,7 @@ export class Humans {
     if (h.weapon !== h.prevWeapon) { h.prevWeapon = h.weapon; h.equipT = 0.15; }
     h.equipT = Math.max(0, h.equipT - dt);
     const pop = 1 + (h.equipT / 0.15) * 0.7;
-    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0, h.role === Role.Player ? (h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0) : h.state === St.Attack);
+    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0, h.role === Role.Player ? (h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0) : h.state === St.Attack, h.role === Role.Player && h.weapon >= 3 && h.weapon !== 8 && h.aimT > 0 ? h.aimPitchS : NaN);
     h.rendered = true;
   }
 

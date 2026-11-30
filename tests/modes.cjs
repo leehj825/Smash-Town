@@ -898,6 +898,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // a two-handed gun lies level, along where the arms point (a unit vector, no pitch)
       H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
       const e = R.weaponMesh(5).instanceMatrix.array; out.level = Math.abs(e[1]) < 0.02 && Math.abs(Math.hypot(e[0], e[2]) - 1) < 0.1;
+      // aiming up and down: the gun and the arms rise with the crosshair, and the muzzle is higher
+      H.player.weapon = 4; H.player.aimT = 1; H.player.aimPitch = 0; for (let i = 0; i < 10; i++) { H.player.aimT = 1; G.update(0.05); }
+      const mz0 = R.heroMuzzle.y; const y0 = R.weaponMesh(4).instanceMatrix.array[1];
+      H.player.aimPitch = 0.5; for (let i = 0; i < 14; i++) { H.player.aimT = 1; G.update(0.05); }
+      const mz1 = R.heroMuzzle.y; const y1 = R.weaponMesh(4).instanceMatrix.array[1];
+      out.pitch = Math.abs(y0) < 0.05 && y1 > 0.4 && y1 < 0.55 && mz1 > mz0 + 0.1;
+      H.player.aimPitch = 0; H.player.aimT = 0;
+      H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
       // shots leave the muzzle: it is known (the gun has its model), a little in front of the player, at about chest height
       out.muzzle = R.heroMuzzleOk === true && Math.hypot(R.heroMuzzle.x - H.player.x, R.heroMuzzle.z - H.player.z) > 0.25 && Math.hypot(R.heroMuzzle.x - H.player.x, R.heroMuzzle.z - H.player.z) < 1.4 && R.heroMuzzle.y > 0.8 && R.heroMuzzle.y < 1.9;
       H.player.weapon = 0; for (let i = 0; i < 3; i++) G.update(0.05); out.noMuzzle = R.heroMuzzleOk === false;

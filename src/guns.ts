@@ -343,11 +343,18 @@ export class Guns {
     }
   }
 
+  /** Do shots go to the point under the crosshair (a mouse; or touch and pad while the aim is on; or the auto-aim's target), rather than straight ahead of the camera? */
+  private pointed(): boolean {
+    const ap = this.aimPoint, G = this.game;
+    return !!ap && (ap.auto === true || G.aimOn || (!G.input.padActive && !document.body.classList.contains('is-touch')));
+  }
+
   private aim(fromX?: number, fromZ?: number): { dx: number; dz: number } {
     const G = this.game;
     const org = this.org;
     // keyboard and mouse aim exactly where the crosshair points: the shot goes from the gun to the point under the crosshair
-    if (this.aimPoint && (this.aimPoint.auto || (!G.input.padActive && !document.body.classList.contains('is-touch')))) {
+    if (this.pointed()) {
+      if (!this.aimPoint) return { dx: 0, dz: 1 };
       const ox = fromX ?? org.x, oz = fromZ ?? org.z;
       const dx = this.aimPoint.x - ox, dz = this.aimPoint.z - oz;
       const L = Math.hypot(dx, dz);
@@ -440,7 +447,7 @@ export class Guns {
     const base = Math.atan2(aim.dx, aim.dz);
     // the bullet climbs or falls from the gun to the point under the crosshair
     const apt = this.aimPoint;
-    const slope = apt && (apt.auto || (!G.input.padActive && !document.body.classList.contains('is-touch'))) ? (apt.y - y0) / Math.max(2, Math.hypot(apt.x - ox, apt.z - oz)) : 0;
+    const slope = apt && this.pointed() ? (apt.y - y0) / Math.max(2, Math.hypot(apt.x - ox, apt.z - oz)) : 0;
     for (let i = 0; i < g.pellets; i++) {
       const a = base + (Math.random() - 0.5) * 2 * g.spread;
       const dx = Math.sin(a), dz = Math.cos(a);

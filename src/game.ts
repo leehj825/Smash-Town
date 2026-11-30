@@ -1308,6 +1308,7 @@ export class Game {
     if (gun && manual) {
       this.guns.updateAim();
       const ap = this.guns.aimPoint!;
+      pl.aimPitch = Math.max(-0.8, Math.min(0.9, Math.atan2(ap.y - 1.4, Math.max(1.5, Math.hypot(ap.x - pl.x, ap.z - pl.z)))));
       const base: Record<GunId, number> = { pistol: 6, smg: 12, shotgun: 24, rocket: 18, paint: 10, grenade: 20 };
       const gap = base[gun.id] + Math.min(14, pl.speed * 1.8) + pl.recoil * 10;
       const round = gun.id === 'shotgun' || gun.id === 'rocket' || gun.id === 'grenade';
@@ -1322,6 +1323,7 @@ export class Game {
         // turn to the target, even if it is behind you
         pl.aimT = Math.max(pl.aimT, 0.3);
         pl.aimYaw = Math.atan2(ap.x - pl.x, ap.z - pl.z);
+        pl.aimPitch = Math.max(-0.8, Math.min(0.9, Math.atan2(ap.y - 1.4, Math.max(1.5, Math.hypot(ap.x - pl.x, ap.z - pl.z)))));
         // the crosshair itself moves onto the target (the camera stays put); a target off the screen or behind the camera gets the
         // crosshair on the screen edge with an arrow pointing toward it
         const v = this.autoV.set(ap.x, ap.y, ap.z).project(this.cameraRig.camera);

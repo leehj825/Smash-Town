@@ -227,7 +227,7 @@ export class CharacterRenderer {
    * Where a weapon with its own model goes (into `tmp`). A stick is held as the boxy ones were. A gun lies along the way the character faces (and, held in two hands, along the
    * line from the grip hand to the supporting hand when that points about the same way), its top up, the grip in the fist (the middle of the two grips between the two hands).
    */
-  private placeWeapon(weapon: number, heading: number, scale: number, lie: number, hero: boolean): void {
+  private placeWeapon(weapon: number, heading: number, scale: number, lie: number, hero: boolean, aimPitch = NaN): void {
     const spec = WEAPON_MODELS[weapon];
     if (spec.stick) {
       this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
@@ -252,6 +252,10 @@ export class CharacterRenderer {
       // the line between them within about 70 degrees of the aim); otherwise the way the arms aim
       const hx = this.wL.x - this.wR.x, hy = this.wL.y - this.wR.y, hz = this.wL.z - this.wR.z, hl = Math.hypot(hx, hy, hz), hh = Math.hypot(hx, hz);
       if (hl > 0.2 && hl < 0.9 && hh > 0.08 && (spec.two || (hx * X.x + hz * X.z) / hh > 0.3)) X.set(hx / hl, hy / hl, hz / hl);
+      if (!Number.isNaN(aimPitch)) {   // aiming: the gun lies exactly along the aim, up or down as far as the crosshair is (so the shots leave along its barrel)
+        const cp = Math.cos(aimPitch);
+        X.set(Math.sin(heading) * cp, Math.sin(aimPitch), Math.cos(heading) * cp);
+      }
       if (spec.two) at = this.wR.add(this.wL).multiplyScalar(0.5);   // the middle of the two grips between the two hands
       if (spec.two) at.y += 0.05 * scale;   // resting on top of the supporting hand, not level with it
       Y.set(0, 1, 0).addScaledVector(X, -X.y).normalize();
@@ -353,7 +357,7 @@ export class CharacterRenderer {
    * FK for one character and write all part instances.
    * `lie` rotates the whole body about the hips (knockdown), `weapon` 0 none / 1 bat / 2 baton.
    */
-  draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false, fist = false): void {
+  draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false, fist = false, aimPitch = NaN): void {
     if (slot === 0) this.heroMuzzleOk = false;
     const hero = this.avatarFor(slot, x, z);
     if (hero) {   // the hands: fists while fighting bare-handed, a grip on a held weapon, loose otherwise
@@ -401,7 +405,7 @@ export class CharacterRenderer {
     // a weapon is written at the next free place of its own mesh (they are packed at the front, and `finish` draws only those: models with thousands of triangles would
     // otherwise be drawn once for every slot)
     if (weapon > 0) {
-      if (this.weaponGeo.has(weapon)) this.placeWeapon(weapon, heading, scale, lie, !!hero);
+      if (this.weaponGeo.has(weapon)) this.placeWeapon(weapon, heading, scale, lie, !!hero, aimPitch);
       else if (weapon >= 3) this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGunGrip : this.gunGrip);
       else {
         this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
