@@ -226,7 +226,7 @@ export class Humans {
   /** A model for an ordinary pedestrian: the woman, the man in the hoodie, or the man in the grey tee. */
   private civModel(): string {
     const r = this.rng();
-    return r < 0.22 ? 'ped_female' : r < 0.42 ? 'ped_male' : r < 0.55 ? 'civic' : r < 0.67 ? 'student_girl' : r < 0.79 ? 'taxi_passenger' : r < 0.9 ? 'mechanic' : 'ped_male';
+    return r < 0.22 ? 'ped_female' : r < 0.42 ? 'ped_male' : r < 0.55 ? 'civic' : r < 0.67 ? 'student_girl' : r < 0.79 ? 'taxi_passenger' : r < 0.9 ? 'dave' : 'ped_male';
   }
 
   private initCivilian(h: Human): void {

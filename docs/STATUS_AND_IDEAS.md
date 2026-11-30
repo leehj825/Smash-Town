@@ -516,3 +516,5 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Used: every NPC has their own model (Dave, Rosa, Old Pete, Jay, Captain Lou, Grandma May, Kai, Leo, Ranger Ted, Deputy Hale); the police wear `police_officer`; the crowd draws from the pedestrian set plus `student_girl`, `taxi_passenger` and `mechanic`.
 - Not in the street yet: `paramedic` and `firefighter` (the ambulance and fire jobs have no crew on foot); the models are loaded and ready.
 - Leo is the hoodie with the backpack and Ted the ranger, Hale the man in the suit with glasses: matched by how they look, change the `model` key in `src/npcs.ts` to swap.
+
+- The models face +z with their left at +x: the converter now detects a model that faces sideways (shoulders apart along z) and turns it (the first conversion of these 16 left them turned 90 degrees, so every clip twisted them). Dave is the mechanic; the young man in the denim vest (`dave`) is in the crowd.

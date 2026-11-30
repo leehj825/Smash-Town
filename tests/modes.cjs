@@ -811,7 +811,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.standIns = H.list.filter((h) => h.active && h.named).every((h) => !!h.look.model && R.library.get(h.look.model));   // (a stand-in model for everybody whose own has not arrived)
       // pedestrians get one of three models
       const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 32);   // (the pedestrians' own slots)
-      out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'mechanic'].includes(h.look.model));
+      out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'dave'].includes(h.look.model));
       // the budget: only people near you, at most `budget` at a time, none on Low
       R.budget = 3; for (let i = 0; i < 3; i++) await frame();
       out.budget = R.avatarCount <= 3 + 1;
