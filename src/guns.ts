@@ -390,8 +390,9 @@ export class Guns {
       const ux = rd.heroMuzzle.x - org.x, uz = rd.heroMuzzle.z - org.z, ul = Math.hypot(ux, uz);
       if (ul < 0.3 || !this.trace(org.x, org.z, ux / ul, uz / ul, ul, G.driving, 1.4, 0)) mz = rd.heroMuzzle;
     }
-    const aim = this.aim(mz?.x, mz?.z);
-    pl.heading = Math.atan2(aim.dx, aim.dz);
+    const body = this.aim();                       // the body turns to the target as seen from the body, the bullet goes as seen from the muzzle
+    const aim = mz ? this.aim(mz.x, mz.z) : body;
+    pl.heading = Math.atan2(body.dx, body.dz);
     pl.aimYaw = pl.heading; pl.aimT = 1.6; pl.recoil = 1;
     if (g.heat) G.addHeat(g.heat);
     if (g.id === 'grenade') {
