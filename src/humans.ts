@@ -1108,7 +1108,6 @@ export class Humans {
   }
 
   update(dt: number, ctx: HumanCtx): void {
-    this.renderer.focusX = this.player.x; this.renderer.focusZ = this.player.z;   // (the models are for the people near you)
     this.ctx = ctx;
     this.time += dt;
     const p = this.player;

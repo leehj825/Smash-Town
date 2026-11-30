@@ -881,6 +881,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
 
     ok(Object.values(r).every((v) => v === true), 'the player shot down falls and stays down, then respawns standing', JSON.stringify(r));
+    // in a car the models are for the people near the car, not near where the player got out
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = false;
+      const car = G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 200, G.world.spawn.z, 0, 'player', true);
+      G.driving = car; H.setPlayerActive(false, 0, 0, 0);
+      for (let i = 0; i < 6; i++) G.update(0.05);
+      out.focus = Math.hypot(R.focusX - car.x, R.focusZ - car.z) < 3;
+      G.driving = null; G.removeVehicle(car); G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the models follow the car when driving', JSON.stringify(r));
     // the weapons' own models: loaded, drawn only where they are held, lying along the arms' aim
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};
