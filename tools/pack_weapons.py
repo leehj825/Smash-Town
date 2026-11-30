@@ -25,13 +25,15 @@ def load(path):
     def st(name, dt):
         s = h['streams'][name]; return np.frombuffer(d, dt, s['count'] * s['per'], s['offset']).reshape(-1, s['per'])
     t = h['textures']['base']; tex = np.asarray(Image.open(io.BytesIO(d[t['offset']:t['offset'] + t['length']])).convert('RGB'))
-    return st('position', '<f4'), st('uv', '<f4'), st('index', '<u4').reshape(-1, 3), tex
+    return st('position', '<f4'), st('uv', '<f4'), st('index', '<u4').reshape(-1, 3), tex, h.get('weapon', {})
 
 
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else '../model_check/data/weapons'
     for name, (length, g1, g2) in SPEC.items():
-        P, UV, I, tex = load('%s/%s.cmf' % (src, name))
+        P, UV, I, tex, wh = load('%s/%s.cmf' % (src, name))
+        if wh.get('grip') and name not in STICKS:   # the model's own header says how it is held (the guns were turned straight by model_check's tools/weapons_to_cmf.py)
+            length, g1, g2 = wh['len'], tuple(wh['grip']), (tuple(wh['two']) if wh.get('two') else None)
         if name in STICKS:                                   # the stick's own axis at the grip height, so the hand closes round the handle
             sel = np.abs(P[:, 1] - g1[1]) < 0.03
             ox = float(P[sel, 0].mean()) if sel.any() else 0.0
