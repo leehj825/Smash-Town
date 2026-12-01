@@ -258,7 +258,7 @@ export class Hud {
     const html = text ? `${text}${badges ? `<small>${badges}</small>` : ''}` : '';
     if (text && el.innerHTML !== html) el.innerHTML = html;
   }
-  /** Touch: the F button reads CLIMB or ENTER next to a ladder or a shop door. */
+  /** (The touch F button keeps its label: the prompt above it says what it does.) */
   private lastAction = 'F';
   setActionLabel(text: string): void {
     if (text === this.lastAction) return;

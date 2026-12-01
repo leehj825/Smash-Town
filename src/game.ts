@@ -1983,11 +1983,9 @@ export class Game {
 
   private updatePrompt(): void {
     if (this.state !== 'play') { this.hud.setPrompt(null); return; }
-    if (!this.onFoot) this.hud.setActionLabel('F');
     if (this.onFoot) {
       const lo = this.climber.option();
       const door = this.climb ? null : this.interiors.roomAt(this.humans.player.x, this.humans.player.z, 2.6);
-      this.hud.setActionLabel(lo ? bi('CLIMB', '오르기') : door && !this.humans.player.roof ? bi('ENTER', '입장') : 'F');
       if (lo) this.hud.setPrompt(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'));
       else if (door && !this.humans.player.roof) this.hud.setPrompt(this.shopClosed(door) ? `${bi(door.en, door.ko)} - ${bi('closed for the night', '밤에는 닫았어요')}` : `${bi('[F] Enter', '[F] 들어가기')} ${bi(door.en, door.ko)}`);
       else {

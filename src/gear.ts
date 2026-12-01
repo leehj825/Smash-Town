@@ -167,7 +167,7 @@ export class Gear {
       const g = GUNS[id];
       items.push({ label: `${g.icon} ${bi(g.en, g.ko)}`, sub: g.infinite ? '∞' : String(G.guns.reserve[id]), pick: () => { G.humans.player.weapon = 3 + GUN_ORDER.indexOf(id); } });
     }
-    for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); } });
+    for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); if (document.body.classList.contains('is-touch')) window.setTimeout(() => this.useTool(), 0); } });   // (on touch there is no Z: a tool picked in the wheel is used at once)
     this.wheel.innerHTML = '';
     const n = items.length;
     items.forEach((it, i) => {
