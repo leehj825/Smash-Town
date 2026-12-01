@@ -56,7 +56,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(calm.calls < 320, 'calm scene stays under 320 draw calls', String(calm.calls));
     ok(worst.calls < 420, 'worst case stays under 420 draw calls', String(worst.calls));
     // (900k before the cars and the people had their own models; the player's car model alone adds about 17k, with its shadow)
-    ok(worst.tris < 1250000, 'worst case stays under 1.25M triangles (people in view wear ~10k-triangle models; Medium/Low draw fewer)', String(worst.tris));
+    ok(worst.tris < 2000000, 'worst case stays under 2M triangles (people, cars and props are models; the props beyond the draw radius are left out; Medium/Low draw fewer)', String(worst.tris));
   } finally {
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
     await b.close(); srv.kill();

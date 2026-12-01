@@ -1,44 +1,48 @@
 #!/usr/bin/env python3
-"""Packs the three prop packs (urban, street and nature: one glb each, many props on one texture) into small flat-coloured files for the game:
-public/models/props/<key>.wpn (the same 'WPN1' layout as the weapons: unwelded triangles in metres, one colour per triangle).
+"""Cuts the props out of the three prop packs (urban, street and nature: one glb each, many props on one 8192 texture) for the game.
 
 usage:  python3 tools/pack_props.py <urban.glb> <street.glb> <nature.glb>
+then:   node tools/simplify_props.mjs
 
-Each prop is cut out of its pack (a connected piece of the mesh), simplified by clustering its vertices on a grid until it has about its target number of
-triangles (the game draws hundreds of each), coloured from the pack's texture, scaled to the height of the prop it replaces, put on the ground at the
-origin, and turned to face the way the game's prop faces. A prop that is not given here keeps its boxy stand-in.
+Step 1 (this script): every prop is a connected piece of its pack's mesh. It is turned (long side along x, the facing the game's prop has), scaled to the
+size of the prop it replaces (ONE scale for the three axes) and put on the ground at the origin; its vertices, uvs and triangles go to a work folder
+(tools/_props_work/<key>.bin). Each pack's texture is shrunk to 2048 and saved as public/models/props/<pack>.jpg (the props keep their own uvs, so they look
+as they do in the pack: the three packs use the whole texture for all their props, which is why one texture per pack is shared by its props).
+Step 2 (simplify_props.mjs): meshoptimizer reduces each prop to its target number of triangles while keeping the uvs, and writes
+public/models/props/<key>.prp ('PRP1', vertex count, index count, float32 positions, float32 uvs, uint16 indices).
 """
-import io, json, struct, sys
+import io, json, os, struct, sys
 import numpy as np
 from PIL import Image
 
-# key: (pack, piece number by x order among the pieces over 300 triangles, height in metres, target triangles, yaw in degrees, how the width is chosen)
+# key: (pack, piece number by x order among the pieces of over 300 triangles, height in metres, target triangles, yaw in degrees, long side in metres or None)
 SPEC = {
     # urban pack
-    'crane': ('urban', 0, 17.5, 700, 90, None),
-    'newsstand': ('urban', 1, 1.4, 400, 180, (1.7, 0.9)),
-    'barrier': ('urban', 2, 1.07, 160, 180, (1.8, 0.6)),
-    'trash': ('urban', 3, 0.94, 180, 0, (0.66, 0.66)),
-    'cone': ('urban', 4, 0.64, 80, 0, (0.46, 0.46)),
-    'dumpster': ('urban', 5, 1.2, 400, 180, (2.3, 1.3)),
+    'crane': ('urban', 0, 17.5, 5000, 90, None),
+    'newsstand': ('urban', 1, 1.4, 2400, 180, 1.7),
+    'barrier': ('urban', 2, 1.07, 1200, 180, 1.8),
+    'trash': ('urban', 3, 0.94, 700, 0, None),
+    'cone': ('urban', 4, 0.64, 500, 0, None),
+    'dumpster': ('urban', 5, 1.2, 1600, 180, 2.3),
     # street pack
-    'hydrant': ('street', 0, 0.92, 140, 0, (0.6, 0.6)),
-    'lamp': ('street', 1, 7.15, 220, 0, (2.1, 0.5)),
-    'mailbox': ('street', 2, 1.41, 160, 180, (0.56, 0.5)),
-    'bollard': ('street', 5, 0.92, 60, 0, (0.28, 0.28)),
-    'sign': ('street', 6, 3.2, 200, 180, (0.62, 0.3)),
-    'busstop': ('street', 8, 3.25, 900, 180, (3.75, 1.6)),
-    'bikerack': ('street', 9, 0.82, 260, 90, (2.1, 0.45)),
+    'hydrant': ('street', 0, 0.92, 900, 0, None),
+    'lamp': ('street', 1, 7.15, 1000, 0, None),
+    'mailbox': ('street', 2, 1.41, 1000, 180, None),
+    'bollard': ('street', 5, 0.92, 450, 0, None),
+    'sign': ('street', 6, 3.2, 1500, 180, None),
+    'busstop': ('street', 8, 3.25, 4500, 180, 3.75),
+    'bikerack': ('street', 9, 0.82, 2400, 0, 2.1),
     # nature pack
-    'flower': ('nature', 0, 0.4, 120, 0, (0.55, 0.5)),
-    'palm': ('nature', 1, 7.96, 250, 0, (7.0, 7.0)),
-    'tree': ('nature', 3, 5.56, 280, 0, (3.6, 3.6)),
-    'grass': ('nature', 4, 0.59, 100, 0, (0.7, 0.6)),
-    'planter': ('nature', 6, 1.29, 200, 180, (1.2, 1.2)),
-    'pine': ('nature', 7, 6.3, 200, 0, (3.0, 3.0)),
-    'bush': ('nature', 8, 1.0, 180, 0, (1.7, 1.5)),
-    'bench': ('nature', 9, 0.99, 260, 180, (1.84, 0.62)),
+    'flower': ('nature', 0, 0.4, 900, 0, 0.6),
+    'palm': ('nature', 1, 7.96, 1300, 0, None),
+    'tree': ('nature', 3, 5.56, 1300, 0, None),
+    'grass': ('nature', 4, 0.59, 700, 0, 0.8),
+    'planter': ('nature', 6, 1.29, 1200, 180, 1.4),
+    'pine': ('nature', 7, 6.3, 1000, 0, None),
+    'bush': ('nature', 8, 1.0, 1200, 0, 1.5),
+    'bench': ('nature', 9, 0.99, 1500, 180, 1.84),
 }
+TEX = 2048
 
 
 def load(path):
@@ -48,11 +52,11 @@ def load(path):
         ct = {5126: 'f4', 5123: 'u2', 5125: 'u4'}[a['componentType']]; nc = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[a['type']]
         return np.frombuffer(blob, ct, a['count'] * nc, bv.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, nc)
     p = j['meshes'][0]['primitives'][0]
-    pos = acc(p['attributes']['POSITION']).astype(np.float64); uv = acc(p['attributes']['TEXCOORD_0']); idx = acc(p['indices']).reshape(-1, 3).astype(np.int64)
+    pos = acc(p['attributes']['POSITION']).astype(np.float64); uv = acc(p['attributes']['TEXCOORD_0']).astype(np.float64); idx = acc(p['indices']).reshape(-1, 3).astype(np.int64)
     bc = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
     im = j['images'][j['textures'][bc]['source']]; bv = j['bufferViews'][im['bufferView']]
     tex = Image.open(io.BytesIO(blob[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']])).convert('RGB')
-    return pos, uv, idx, np.asarray(tex)
+    return pos, uv, idx, tex
 
 
 def pieces(pos, idx):
@@ -72,76 +76,42 @@ def pieces(pos, idx):
     return out
 
 
-def simplify(P, T, target):
-    """Cluster the vertices on a grid; returns (new vertex positions, triangles as vertex triples, original triangle -> new triangle or -1)."""
-    lo = P.min(0); size = (P.max(0) - lo).max()
-    best = None
-    lo_s, hi_s = size / 400, size / 2.5
-    for _ in range(22):
-        cell = (lo_s * hi_s) ** 0.5
-        q = np.floor((P - lo) / cell).astype(np.int64)
-        key = (q[:, 0] * 100003 + q[:, 1]) * 100003 + q[:, 2]
-        uk, inv = np.unique(key, return_inverse=True)
-        c = inv[T]
-        ok = (c[:, 0] != c[:, 1]) & (c[:, 1] != c[:, 2]) & (c[:, 0] != c[:, 2])
-        tri = np.sort(c[ok], axis=1)
-        n = len(np.unique(tri, axis=0))
-        best = (cell, inv, uk, c, ok)
-        if n > target: lo_s = cell
-        else: hi_s = cell
-    cell, inv, uk, c, ok = best
-    cnt = np.bincount(inv, minlength=len(uk)).astype(np.float64)
-    NP = np.zeros((len(uk), 3))
-    for k in range(3): NP[:, k] = np.bincount(inv, weights=P[:, k], minlength=len(uk)) / cnt
-    return NP, c, ok
-
-
 def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    work = os.path.join(here, '_props_work'); os.makedirs(work, exist_ok=True)
+    os.makedirs('public/models/props', exist_ok=True)
     packs = {}
     for name, path in zip(('urban', 'street', 'nature'), sys.argv[1:4]):
         pos, uv, idx, tex = load(path)
-        packs[name] = (pos, uv, idx, tex, pieces(pos, idx))
-    import os
-    os.makedirs('public/models/props', exist_ok=True)
+        packs[name] = (pos, uv, idx, pieces(pos, idx))
+        tex.resize((TEX, TEX), Image.LANCZOS).save('public/models/props/%s.jpg' % name, quality=86, optimize=True)
+    meta = {}
     for key, (pack, n, height, target, yaw, fit) in SPEC.items():
-        pos, uv, idx, tex, ps = packs[pack]
+        pos, uv, idx, ps = packs[pack]
         ks = ps[n]; T = idx[ks]
         vs = np.unique(T.ravel()); remap = np.zeros(len(pos), np.int64); remap[vs] = np.arange(len(vs))
-        P = pos[vs]; T = remap[T]
-        # colour of every original triangle from the texture at its uv centroid
-        th, tw = tex.shape[:2]
-        u = uv[idx[ks]].mean(1)
-        col = tex[np.clip((u[:, 1] * th).astype(int), 0, th - 1), np.clip((u[:, 0] * tw).astype(int), 0, tw - 1)].astype(np.float64)
-        NP, c, ok = simplify(P, T, target)
-        tri = np.sort(c[ok], axis=1)
-        ut, inv = np.unique(tri, axis=0, return_inverse=True)
-        cols = np.zeros((len(ut), 3)); cn = np.bincount(inv, minlength=len(ut)).astype(np.float64)
-        for k in range(3): cols[:, k] = np.bincount(inv, weights=col[ok][:, k], minlength=len(ut)) / cn
-        # keep the winding of the original triangles: take it from the first member of each group
-        first = np.zeros(len(ut), np.int64); first[inv[::-1]] = np.arange(len(inv))[::-1]
-        oc = c[ok][first]
-        a = NP[oc[:, 1]] - NP[oc[:, 0]]; b = NP[oc[:, 2]] - NP[oc[:, 0]]
-        # the original triangle's winding: compare the new face normal with the old one
-        old = T[ok][first]
-        oa = P[old[:, 1]] - P[old[:, 0]]; ob = P[old[:, 2]] - P[old[:, 0]]
-        flip = np.einsum('ij,ij->i', np.cross(a, b), np.cross(oa, ob)) < 0
-        oc[flip] = oc[flip][:, [0, 2, 1]]
-        V = NP[oc]                                          # (n, 3, 3)
-        # turned, then to metres: the height as asked and, when `fit` is given, the width and depth too; the foot of the prop (not the middle of its box) at the origin
+        P = pos[vs].copy(); U = uv[vs].copy(); T = remap[T]
+        if fit:
+            # the pack lays some props at an angle: turn the long side of the footprint onto x (principal axis of the outline), then the spec's 0/180
+            xz = P[:, [0, 2]] - P[:, [0, 2]].mean(0); w_, v_ = np.linalg.eigh(np.cov(xz.T)); major = v_[:, 1]
+            yaw = yaw + np.degrees(np.arctan2(major[1], major[0]))
         t = np.radians(yaw); R = np.array([[np.cos(t), 0, np.sin(t)], [0, 1, 0], [-np.sin(t), 0, np.cos(t)]])
-        V = V @ R.T
-        flat = V.reshape(-1, 3)
-        lo = flat.min(0); hi = flat.max(0)
-        sy = height / (hi[1] - lo[1])
-        sx, sz = (fit[0] / (hi[0] - lo[0]), fit[1] / (hi[2] - lo[2])) if fit else (sy, sy)
-        foot = flat[flat[:, 1] < lo[1] + 0.04 * (hi[1] - lo[1])]
+        P = P @ R.T
+        if key == 'bench':                                   # the back of the bench (where the upper part sits) is at -z, the seat faces +z
+            up = P[P[:, 1] > P[:, 1].min() + 0.6 * np.ptp(P[:, 1])]; low = P[P[:, 1] < P[:, 1].min() + 0.3 * np.ptp(P[:, 1])]
+            if up[:, 2].mean() > low[:, 2].mean(): P = P @ np.array([[-1, 0, 0], [0, 1, 0], [0, 0, -1]]).T
+        lo = P.min(0); hi = P.max(0)
+        sc = fit / max(hi[0] - lo[0], hi[2] - lo[2]) if fit else height / (hi[1] - lo[1])
+        foot = P[P[:, 1] < lo[1] + 0.04 * (hi[1] - lo[1])]
         origin = np.array([(foot[:, 0].min() + foot[:, 0].max()) / 2, lo[1], (foot[:, 2].min() + foot[:, 2].max()) / 2])
-        V = (V - origin) * np.array([sx, sy, sz])
-        out = 'public/models/props/%s.wpn' % key
-        with open(out, 'wb') as f:
-            f.write(b'WPN1' + struct.pack('<I', len(V)) + V.astype('<f4').tobytes() + np.clip(cols, 0, 255).astype(np.uint8).tobytes())
-        ext = V.reshape(-1, 3).max(0) - V.reshape(-1, 3).min(0)
-        print('%-10s %5d triangles (of %6d)  %5d KB  size %s' % (key, len(V), len(ks), (8 + V.nbytes // 2 + len(V) * 3) // 1024, np.round(ext, 2)))
+        P = (P - origin) * sc
+        # glTF uvs have v = 0 at the top of the image, as three's flipY = false expects: kept as they are
+        with open(os.path.join(work, key + '.bin'), 'wb') as f:
+            f.write(struct.pack('<III', len(P), len(T) * 3, target * 3))
+            f.write(P.astype('<f4').tobytes()); f.write(U.astype('<f4').tobytes()); f.write(T.astype('<u4').ravel().tobytes())
+        meta[key] = pack
+        print('%-10s %6d triangles  size %s' % (key, len(T), [round(float(v), 2) for v in (P.max(0) - P.min(0))]))
+    json.dump(meta, open(os.path.join(work, 'packs.json'), 'w'))
 
 
 if __name__ == '__main__':

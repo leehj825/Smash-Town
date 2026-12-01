@@ -1,3 +1,4 @@
+import { PROP_PACK } from './propmodels';
 import * as THREE from 'three';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import type { SmashRef, World } from './world';
@@ -269,7 +270,10 @@ export interface Props {
   /** Where the bus shelters stand (they are the stops of the bus line). */
   busStops(): { x: number; z: number }[];
   /** Swap in the props' own models (propmodels.ts) by key: palm, tree, pine, lamp, hydrant, bench, newsstand, trash and the street furniture. */
-  setModels(geo: Map<string, THREE.BufferGeometry>): void;
+  setModels(geo: Map<string, THREE.BufferGeometry>, mat: Map<string, THREE.Material>): void;
+  /** Where the player is, and how far (metres) the props are drawn: the ones beyond are left out of the instanced meshes, not just hidden. */
+  setFocus(x: number, z: number, dirX?: number, dirZ?: number): void;
+  setDrawRadius(r: number): void;
   /** Where the benches stand and which way they face (the way a person sitting on one looks). */
   benches(): { x: number; z: number; rot: number }[];
 }
@@ -457,6 +461,51 @@ export function buildProps(world: World, vfx: Vfx): Props {
   const dradius: Partial<Record<keyof typeof decor, number>> = { barrier: 1.0, dumpster: 1.3, crane: 1.0, planter: 0.7, mailbox: 0.35, bollard: 0.2, bikerack: 1.0, busstop: 1.4, sign: 0.15 };
   for (const k of Object.keys(dradius) as (keyof typeof decor)[]) for (const p of decor[k]) world.circles.push({ x: p.x, z: p.z, r: dradius[k]! });
 
+  // ---- distance culling: only the instances near the player are in the instanced meshes (the props are models with thousands of triangles, and a city has
+  // hundreds of them: drawing a far one costs its vertices even when fog hides it). Everything else (smash, the lamp heads, the decor switches) keeps using the
+  // instance's own index: the meshes' setMatrixAt writes to the full list and, when the instance is in the drawn set, to its slot too.
+  interface Cull { mesh: THREE.InstancedMesh; full: Float32Array; slotOf: Int32Array; n: number }
+  const culls: Cull[] = [];
+  const cullable = (mesh: THREE.InstancedMesh): void => {
+    const n = mesh.count, full = Float32Array.from(mesh.instanceMatrix.array as Float32Array), slotOf = new Int32Array(n);
+    for (let i = 0; i < n; i++) slotOf[i] = i;
+    const c: Cull = { mesh, full, slotOf, n };
+    mesh.setMatrixAt = (i: number, m: THREE.Matrix4): THREE.InstancedMesh => {
+      m.toArray(full, i * 16);
+      const s = slotOf[i];
+      if (s >= 0) { m.toArray(mesh.instanceMatrix.array as Float32Array, s * 16); mesh.instanceMatrix.needsUpdate = true; }
+      return mesh;
+    };
+    culls.push(c);
+  };
+  for (const k of Object.keys(lists) as PropType[]) cullable(meshes[k]);
+  cullable(lampHeads);
+  for (const m of decorMeshes) cullable(m);
+  let drawRadius = 170, fx = 0, fz = 0, dx0 = 0, dz0 = 1, lastFx = 1e9, lastFz = 1e9, lastDx = 0, lastDz = 0, cullT = 0;
+  const refreshCull = (): void => {
+    lastFx = fx; lastFz = fz; lastDx = dx0; lastDz = dz0;
+    for (const c of culls) {
+      const g = c.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      const h = g.boundingBox!.max.y;
+      const R = drawRadius * (h > 12 ? 1.6 : 1), R2 = R * R;
+      const arr = c.mesh.instanceMatrix.array as Float32Array, full = c.full;
+      let n = 0;
+      c.slotOf.fill(-1);
+      for (let i = 0; i < c.n; i++) {
+        const o = i * 16;
+        if (full[o + 5] === 0) continue;                                  // smashed
+        const dx = full[o + 12] - fx, dz = full[o + 14] - fz, d2 = dx * dx + dz * dz;
+        if (d2 > R2) continue;
+        // behind the camera (more than ~100 degrees off its direction) and not close: not drawn (they are not in the picture; the near ones still cast their shadows)
+        if (d2 > 3600 && dx * dx0 + dz * dz0 < -0.15 * Math.sqrt(d2)) continue;
+        for (let k = 0; k < 16; k++) arr[n * 16 + k] = full[o + k];
+        c.slotOf[i] = n++;
+      }
+      c.mesh.count = n;
+      c.mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+
   // ---- lamp light pools on the ground (additive, only visible at night)
   const poolTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -503,13 +552,15 @@ export function buildProps(world: World, vfx: Vfx): Props {
   });
   const geysers: { x: number; z: number; t: number; acc: number }[] = [];
 
-  /** The props' own models replace the boxy ones (the instanced meshes, the tumbling copies and, for the lamp, the glowing head). */
-  function setModels(geo: Map<string, THREE.BufferGeometry>): void {
-    const swap = (m: THREE.Mesh | undefined, g: THREE.BufferGeometry) => { if (m) { m.geometry.dispose(); m.geometry = g; } };
+  /** The props' own models replace the boxy ones (the instanced meshes, the tumbling copies and, for the lamp, the glowing head). Both faces are drawn. */
+  function setModels(geo: Map<string, THREE.BufferGeometry>, mats: Map<string, THREE.Material>): void {
+    const PACK: Record<string, string> = PROP_PACK;
+    const swap = (m: THREE.Mesh | undefined, g: THREE.BufferGeometry, material?: THREE.Material) => { if (m) { m.geometry.dispose(); m.geometry = g; if (material) m.material = material; } };
     for (const [k, g] of geo) {
+      const material = mats.get(PACK[k]);
       if (k in meshes) {
         const pk = k as PropType;
-        swap(meshes[pk], g); for (const f of flyers[pk]) f.mesh.geometry = g;
+        swap(meshes[pk], g, material); for (const f of flyers[pk]) { f.mesh.geometry = g; if (material) f.mesh.material = material; }
         if (pk === 'lamp') {
           // the model carries its own lamp head: the glow (lit at night) is a flat plate under it, at the far end of the arm
           g.computeBoundingBox(); const bb = g.boundingBox!; const pos = g.getAttribute('position');
@@ -519,9 +570,9 @@ export function buildProps(world: World, vfx: Vfx): Props {
           const plate = new THREE.BoxGeometry(0.9, 0.06, 0.42); plate.translate(hx, bb.max.y - 0.4, 0);
           swap(lampHeads, plate);
         }
-      } else if (k === 'tree') swap(treeMesh, g);
-      else if (k === 'pine') swap(pineMesh, g);
-      else { const i = decorKinds.indexOf(k); if (i >= 0) swap(decorMeshes[i], g); }
+      } else if (k === 'tree') swap(treeMesh, g, material);
+      else if (k === 'pine') swap(pineMesh, g, material);
+      else { const i = decorKinds.indexOf(k); if (i >= 0) swap(decorMeshes[i], g, material); }
     }
   }
 
@@ -556,6 +607,8 @@ export function buildProps(world: World, vfx: Vfx): Props {
   }
 
   function update(dt: number): void {
+    cullT -= dt;
+    if (cullT <= 0 || Math.hypot(fx - lastFx, fz - lastFz) > 10 || dx0 * lastDx + dz0 * lastDz < 0.94) { cullT = 0.5; refreshCull(); }
     for (const k of Object.keys(flyers) as PropType[]) {
       for (const f of flyers[k]) {
         if (f.ttl <= 0) continue;
@@ -608,5 +661,5 @@ export function buildProps(world: World, vfx: Vfx): Props {
     }
   }
 
-  return { group, lampHeadMaterial, smash, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, benches: () => lists.bench.map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
+  return { group, lampHeadMaterial, smash, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, setFocus: (x: number, z: number, dirX = 0, dirZ = 1) => { fx = x; fz = z; const l = Math.hypot(dirX, dirZ) || 1; dx0 = dirX / l; dz0 = dirZ / l; }, setDrawRadius: (r: number) => { drawRadius = r; lastFx = 1e9; }, benches: () => lists.bench.map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
 }

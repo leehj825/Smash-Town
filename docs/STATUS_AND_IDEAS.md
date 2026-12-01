@@ -546,8 +546,12 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 
 ### 27. The prop packs (urban, street, nature)
-- Three uploaded glb packs (each one mesh with many props on one 8192 texture) are cut into pieces and simplified by `tools/pack_props.py` (vertex clustering to a triangle target per prop, colour per triangle from the texture, scaled to the height and footprint of the prop it replaces) into `public/models/props/*.wpn`: palm, tree, pine, lamp, hydrant, bench, newsstand (the kiosk), trash can, barrier, dumpster, crane, bush, flower, grass, planter, mailbox, bollard, bike rack, bus stop, traffic cone, stop sign.
-- Loaded by `src/propmodels.ts` and swapped in by `Props.setModels` (also for the tumbling copies; the lamp's glow is a plate under the model's head).
+- Three uploaded glb packs (each one mesh with many props, one 8192 texture used by all of them) are cut into pieces by `tools/pack_props.py` (turned, scaled with ONE scale to the size of the prop they replace) and reduced by `tools/simplify_props.mjs` (meshoptimizer, keeping the uvs) into `public/models/props/<key>.prp`; each pack's texture is shrunk to 2048 (`urban.jpg`, `street.jpg`, `nature.jpg`). So the props look as in the pack (textured), not flat-coloured. An earlier flat-colour version (vertex clustering, a few hundred triangles each) looked broken and was replaced.
+- Loaded by `src/propmodels.ts` and swapped in by `Props.setModels` (also the tumbling copies; the lamp's glow is a plate under the model's head); both faces are drawn.
+- Draw radius: the instanced props only contain the instances within `drawRadius` of the player (170 m High, 120 Medium, 80 Low; the crane 1.6x) and not behind the camera beyond 60 m; smashing and the decor switches still use the instance's own index (the meshes' `setMatrixAt` writes the full list and the drawn slot).
+- Worst case at High: about 1.47M triangles (the test limit is 2M).
 - Not used: the traffic light (the game's own lights are separate), the pack's slab and its letter labels.
-- The packs are heavy to draw because every instance is always drawn: the triangle counts were cut to keep the worst case near 1.16M (the test limit is 1.25M). More detail would need a distance LOD.
-- Also in this round: police stages named in the radio line, hiding cools the heat, the ending counts your friends, good deeds in a row link up.
+
+### 28. Vehicles, second pack
+- `vehicles.glb` (police car, interceptor, SWAT truck, ambulance, fire truck, bus, motorbike, bicycle: one mesh, one 8192 texture) is cut and simplified by model_check's `tools/vehicles_pack_to_cmf.py` (each triangle gets a block of its own in a 512 atlas; wheels split off by `vehicle_to_cmf.py`, with `--axles` for the ones the search could not find). Used for every kind including the armoured truck (the SWAT model) when it is the player's or near the camera.
+- Sizes were raised to fit the models (`SPECS` in vehicle.ts: police 5.0 m, SWAT 6.0, ambulance 6.2, fire truck 9.0, bus 10.2, motorbike 2.3, bicycle 1.8), the chase camera sits further back for long vehicles (`camBase`), and the emergency vehicles' lit lenses are small boxes on top of the models' housings.
