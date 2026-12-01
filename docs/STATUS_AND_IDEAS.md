@@ -526,3 +526,15 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Districts (districts.ts): the haze takes each district's tint and thickness; the name shows once when you enter it.
 - Models load in two groups (the hero, police and crowd first).
 - Not done yet from the code-only list: daily routines, crowd reactions, police phases, car damage, per-car engine sounds, price changes, inventory weight, NPC relations/endings, more interiors, weather effects on driving, sky/water shaders.
+
+### 25. The code-only list, part two
+- Loading screen with progress and tips before the title opens (`#loading`, `game.loadProgress`).
+- GEAR and PHONE share the AIM/AUTO/R row on touch (always shown); TOOL and WPN are gone.
+- Crowd: shots and blasts stop strollers who look that way (`Humans.gather`); two stopped people turn to each other and talk.
+- Routine: day-shift NPCs (Pete, Grandma May, Ted, Kai, Dave, Lou) go home at night and return in the morning (`SLEEPS` in npcs.ts).
+- Police sight depends on weather and night (`Game.policeSight`); traffic eases off for a siren coming up behind (ai.ts).
+- Cars: damage makes the body sag and lean; each kind has an engine voice (`ENGINES` in audio.ts); parked and passing cars near the camera get their models, budget by quality (`carModelBudget`).
+- Hits show a red arc on the side of the screen they came from (`Juice.hitFrom`).
+- Economy: the market moves prices by day (`Clock.market`), friendly/hostile districts change what shopkeepers ask, night and rush-hour work pays more (`Clock.workPay`).
+- Load: a heavy kit slows the walk a little (`Gear.load`, `loadSpeed`).
+- Still open: sit/phone animations (no clips), police phase names and new escape routes, NPC relations in the endings, linked side quests, more interiors, sky and water shaders, wet-road and puddle looks, touch button size settings, camera and HUD polish, more help text.
