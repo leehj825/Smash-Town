@@ -268,6 +268,8 @@ export interface Props {
   setDecor(level: number): void;
   /** Where the bus shelters stand (they are the stops of the bus line). */
   busStops(): { x: number; z: number }[];
+  /** Swap in the props' own models (propmodels.ts) by key: palm, tree, pine, lamp, hydrant, bench, newsstand, trash and the street furniture. */
+  setModels(geo: Map<string, THREE.BufferGeometry>): void;
   /** Where the benches stand and which way they face (the way a person sitting on one looks). */
   benches(): { x: number; z: number; rot: number }[];
 }
@@ -501,6 +503,29 @@ export function buildProps(world: World, vfx: Vfx): Props {
   });
   const geysers: { x: number; z: number; t: number; acc: number }[] = [];
 
+  /** The props' own models replace the boxy ones (the instanced meshes, the tumbling copies and, for the lamp, the glowing head). */
+  function setModels(geo: Map<string, THREE.BufferGeometry>): void {
+    const swap = (m: THREE.Mesh | undefined, g: THREE.BufferGeometry) => { if (m) { m.geometry.dispose(); m.geometry = g; } };
+    for (const [k, g] of geo) {
+      if (k in meshes) {
+        const pk = k as PropType;
+        swap(meshes[pk], g); for (const f of flyers[pk]) f.mesh.geometry = g;
+        if (pk === 'lamp') {
+          // the model carries its own lamp head: the glow (lit at night) is a flat plate under it, at the far end of the arm
+          g.computeBoundingBox(); const bb = g.boundingBox!; const pos = g.getAttribute('position');
+          let sx = 0, n = 0;
+          for (let i = 0; i < pos.count; i++) if (pos.getY(i) > bb.max.y - 0.7 && pos.getX(i) > bb.max.x * 0.45) { sx += pos.getX(i); n++; }
+          const hx = n ? sx / n : bb.max.x * 0.85;
+          const plate = new THREE.BoxGeometry(0.9, 0.06, 0.42); plate.translate(hx, bb.max.y - 0.4, 0);
+          swap(lampHeads, plate);
+        }
+      } else if (k === 'tree') swap(treeMesh, g);
+      else if (k === 'pine') swap(pineMesh, g);
+      else { const i = decorKinds.indexOf(k); if (i >= 0) swap(decorMeshes[i], g); }
+    }
+  }
+
+
   function smash(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
     const p = lists[ref.type][ref.index];
     meshes[ref.type].setMatrixAt(ref.index, zero);
@@ -583,5 +608,5 @@ export function buildProps(world: World, vfx: Vfx): Props {
     }
   }
 
-  return { group, lampHeadMaterial, smash, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), benches: () => lists.bench.map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
+  return { group, lampHeadMaterial, smash, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, benches: () => lists.bench.map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
 }

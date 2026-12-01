@@ -52,6 +52,7 @@ import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
 import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
+import { loadPropModels, PROP_KEYS } from './propmodels';
 import { VehicleLibrary, VEHICLE_FILES } from './vehiclemodels';
 import { FriendStories } from './friendstories';
 import { NightMarket } from './nightmarket';
@@ -155,11 +156,12 @@ export class Game {
   modelsDone = false;
   private peopleLibrary!: AvatarLibrary;
   private weaponsLoaded = 0;
+  private propsLoaded = 0;
   /** How much of the models has arrived, 0 to 1 (for the loading bar). */
   get loadProgress(): number {
     if (this.modelsDone) return 1;
-    const total = Object.keys(MODEL_FILES).length + Object.keys(WEAPON_MODELS).length + Object.keys(VEHICLE_FILES).length;
-    return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + this.vehicleLibrary.data.size) / total);
+    const total = Object.keys(MODEL_FILES).length + Object.keys(WEAPON_MODELS).length + Object.keys(VEHICLE_FILES).length + PROP_KEYS.length;
+    return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + this.vehicleLibrary.data.size + this.propsLoaded) / total);
   }
   readonly districts: Districts;
   readonly sitters: Sitters;
@@ -313,6 +315,7 @@ export class Game {
       people.loadAll('./models/', () => this.humans.renderer.setLibrary(people)),
       loadWeaponModels('./models/', (geo) => { this.weaponsLoaded = geo.size; this.humans.renderer.setWeaponModels(geo); }),
     ];
+    loads.push(loadPropModels('./models/', (geo) => { this.propsLoaded = geo.size; this.props.setModels(geo); }).then(() => undefined));
     VehicleFactory.library = this.vehicleLibrary;
     loads.push(this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); }));
     this.modelsLoaded = Promise.all(loads).then(() => { this.modelsDone = true; this.weaponsLoaded = Math.max(this.weaponsLoaded, 0); });

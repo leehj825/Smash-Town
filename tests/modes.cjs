@@ -1137,6 +1137,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'good deeds in a row link up: a friend after two, a bonus after three', JSON.stringify(r));
+    // the street furniture, trees and benches have their own models too
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      out.loaded = G.propsLoaded === 21;
+      const kids = G.props.group.children.filter((m) => m.isInstancedMesh);
+      const mod = kids.filter((m) => m.geometry.userData.model);
+      out.models = mod.length >= 18;
+      out.colours = mod.every((m) => !!m.geometry.attributes.color);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the props (trees, lamps, benches, hydrants and the rest) have their own models', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');

@@ -543,3 +543,11 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - New clips in `src/data/anims.json` (from the Mixamo files, converted in model_check with `tools/fbx_pack_to_anims.mjs`, also in `data/anims_social.js` there): `sitDown`, `sitIdle`, `sitIdle2`, `phoneOut`, `phoneTalk` (the last two cut to 6 s and an 8 s loop).
 - People sit on benches by day (`sitters.ts`, 3 seats in `humans.ts`): they appear out of view on a bench 25-75 m away, sit down and stay; they get up when it is night, the police are about, or a fight starts near them.
 - A witness who calls the police now holds a phone to their ear (`phoneTalk`), and one in nine strollers who stop is on a call.
+
+
+### 27. The prop packs (urban, street, nature)
+- Three uploaded glb packs (each one mesh with many props on one 8192 texture) are cut into pieces and simplified by `tools/pack_props.py` (vertex clustering to a triangle target per prop, colour per triangle from the texture, scaled to the height and footprint of the prop it replaces) into `public/models/props/*.wpn`: palm, tree, pine, lamp, hydrant, bench, newsstand (the kiosk), trash can, barrier, dumpster, crane, bush, flower, grass, planter, mailbox, bollard, bike rack, bus stop, traffic cone, stop sign.
+- Loaded by `src/propmodels.ts` and swapped in by `Props.setModels` (also for the tumbling copies; the lamp's glow is a plate under the model's head).
+- Not used: the traffic light (the game's own lights are separate), the pack's slab and its letter labels.
+- The packs are heavy to draw because every instance is always drawn: the triangle counts were cut to keep the worst case near 1.16M (the test limit is 1.25M). More detail would need a distance LOD.
+- Also in this round: police stages named in the radio line, hiding cools the heat, the ending counts your friends, good deeds in a row link up.

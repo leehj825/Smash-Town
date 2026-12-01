@@ -40,6 +40,7 @@ export function parseWeapon(buf: ArrayBuffer): THREE.BufferGeometry | null {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
+  g.userData.model = true;   // (a packed model, not one of the boxy stand-ins)
   return g;
 }
 
