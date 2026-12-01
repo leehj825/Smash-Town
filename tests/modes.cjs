@@ -1033,6 +1033,20 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a hit shows on the side of the screen it came from', JSON.stringify(r));
+    // load: a few tools weigh nothing, a heavy kit slows the walk a little (never by much)
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const save = JSON.stringify(G.save.gear ?? {}), guns = G.guns.owned.slice(), res = { ...G.guns.reserve };
+      G.save.gear = { smoke: 0, c4: 0, spikes: 0, donut: 0, vest: 0 };
+      const light = G.gear.loadSpeed();
+      G.save.gear = { smoke: 6, c4: 4, spikes: 4, donut: 9, vest: 5 }; for (const id of ['smg', 'shotgun', 'rocket']) if (!G.guns.owned.includes(id)) G.guns.owned.push(id);
+      for (const id of Object.keys(G.guns.reserve)) G.guns.reserve[id] = 300;
+      const heavy = G.gear.loadSpeed();
+      out.light = light > 0.97; out.heavy = heavy < light && heavy >= 0.86;
+      G.save.gear = JSON.parse(save); G.guns.owned.length = 0; G.guns.owned.push(...guns); Object.assign(G.guns.reserve, res);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a heavy kit slows the walk a little, a light one not at all', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');

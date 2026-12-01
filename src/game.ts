@@ -1545,6 +1545,7 @@ export class Game {
       policeCars: this.copCars,
       time: this.time,
     };
+    this.humans.loadSpeed = this.gear.loadSpeed();
     this.humans.renderer.focusX = this.focusX; this.humans.renderer.focusZ = this.focusZ;   // (the models are for the people near you: on foot the player, in a car the car)
     this.humans.update(dt, ctx);
     this.climber.apply(dt);
