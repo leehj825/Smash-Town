@@ -12,7 +12,7 @@ import type { CircleCollider, Lot, World } from './world';
 
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
-const N = 78;
+const N = 82;
 const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand']);
 const COP_FIRST = 1, COP_LAST = 10;
 /** Gang members: their own pool of slots, so they never mix with the police. */
@@ -21,7 +21,9 @@ const GANG_FIRST = 11, GANG_LAST = 16;
 const NAMED_FIRST = 17, NAMED_LAST = 30;
 /** The one bodyguard friend (see buddy.ts). */
 const ALLY_SLOT = 31;
-const CIV_FIRST = 32;
+/** Paramedics and firefighters who step out of a van (see medics.ts): four slots, so that two crews can work at once. */
+const CREW_FIRST = 32, CREW_LAST = 35;
+const CIV_FIRST = 36;
 const GROUND = 0.1;
 /** How people who are not fighting stand about (idleEase = upright, hands relaxed; idleHold = hands held in front). Picked per person. */
 const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine'];
@@ -778,6 +780,20 @@ export class Humans {
     }
   }
 
+  /** Put an emergency crew member at a spot (paramedic / firefighter model). Returns null if the four crew slots are taken. */
+  spawnCrew(x: number, z: number, heading: number, model: string): Human | null {
+    let h: Human | null = null;
+    for (let i = CREW_FIRST; i <= CREW_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
+    if (!h) return null;
+    h.active = true; h.role = Role.Civ; h.named = true; h.gang = false; h.ally = false; h.ko = false; h.leaving = false; h.hostile = false;
+    h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
+    h.state = St.Idle; h.hp = h.maxHp = 200; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
+    h.heading = heading;
+    h.look = { shirt: 0xffffff, pants: 0x222222, skin: 0xe0ac69, hair: 0x222222, shoe: 0x111111, cap: false, model };
+    this.renderer.setLook(h.slot, h.look);
+    return h;
+  }
+
   /** Put a named person at their spot. Returns null if all slots are taken. */
   spawnNamed(x: number, z: number, heading: number, look: { shirt: number; pants: number; skin: number; hair: number; shoe: number; cap: boolean; model?: string }): Human | null {
     let h: Human | null = null;
@@ -811,7 +827,7 @@ export class Humans {
     return h;
   }
   /** Take a gang member off the street. */
-  removeGang(h: Human): void { h.active = false; h.gang = false; h.hostile = false; this.hide(h); }
+  removeGang(h: Human): void { h.active = false; h.gang = false; h.hostile = false; h.named = false; this.hide(h); }
   /** A knocked-out gang member lies there for a moment, then goes (used when their block is taken). */
   removeGangLater(h: Human): void { h.ko = true; h.leaving = true; h.leaveT = 3; h.hostile = false; }
   gangMembers(): Human[] { return this.list.slice(GANG_FIRST, GANG_LAST + 1).filter((h) => h.active && h.gang); }

@@ -810,7 +810,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.named = ['donna', 'park', 'bonnie', 'kane'].every((id) => { const n = named(id); return n && n.human && n.human.look.model === n.def.model && !!n.def.model; });
       out.standIns = H.list.filter((h) => h.active && h.named).every((h) => !!h.look.model && R.library.get(h.look.model));   // (a stand-in model for everybody whose own has not arrived)
       // pedestrians get one of three models
-      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 32);   // (the pedestrians' own slots)
+      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);   // (the pedestrians' own slots)
       out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'dave'].includes(h.look.model));
       // the budget: only people near you, at most `budget` at a time, none on Low
       R.budget = 3; for (let i = 0; i < 3; i++) await frame();
@@ -881,6 +881,26 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
 
     ok(Object.values(r).every((v) => v === true), 'the player shot down falls and stays down, then respawns standing', JSON.stringify(r));
+    // emergency crews on foot: a body gets two paramedics, a fire two firefighters, with their own models; the fire is put out
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      const seg = G.world.segments.find((s) => s.len >= 34 && s.hw >= 5.5);
+      H.setPlayerActive(true, seg.x + 30, seg.z + 30, 0);
+      const fire = G.fires.ignite(seg.x - seg.dz * (seg.hw + 1.8), seg.z + seg.dx * (seg.hw + 1.8));
+      let crewSeen = 0, models = '';
+      for (let i = 0; i < 1100 && !fire.out; i++) {
+        G.update(0.1); H.player.hp = H.player.maxHp; fire.t = Math.max(fire.t, 60);
+        const c = G.medics.crewCount; if (c >= crewSeen) { crewSeen = c; models = H.list.filter((h) => h.active && h.look && /firefighter|paramedic/.test(h.look.model || '')).map((h) => h.look.model).join(); }
+      }
+      out.crew = crewSeen === 2 && models === 'firefighter,firefighter';
+      out.out = fire.out === true;
+      for (let i = 0; i < 30; i++) G.update(0.1);
+      out.gone = G.medics.crewCount === 0 && !H.list.some((h) => h.active && /firefighter|paramedic/.test(h.look.model || ''));
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); for (let i = 0; i < 10; i++) G.update(0.05);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a fire gets a truck with two firefighters on foot who put it out and leave', JSON.stringify(r));
     // in a car the models are for the people near the car, not near where the player got out
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};
@@ -900,6 +920,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.loaded = [1, 2, 3, 4, 5, 6, 7, 8].every((w) => R.hasWeaponModel(w));
       G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      for (const h of H.list) if (h !== H.player && h.active && h.role !== 0) H.removeGang(h);    // (nobody else holds a weapon in the count)
       H.guns = [true, true, true, true, true, true]; H.batOwned = true; H.unlockedBaton = true;
       const counts = [];
       for (const w of [1, 2, 3, 4, 5, 6, 7, 8]) {
@@ -927,7 +948,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // outside Kids Play the defeated stay down (nobody gets up and runs off), and smoke is see-through
     r = await p.evaluate(() => { const G = g(); const H = G.humans; const out = {};
       out.kidsOff = G.mode !== 'kids' && H.kids === false;
-      const civ = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 32);
+      const civ = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);
       const att = H.player; civ.hp = 1; civ.state = 1; civ.x = att.x + 1.2; civ.z = att.z; civ.invuln = 0;
       civ.hp = civ.maxHp; H.gunHit(att, civ, 999, 1, 0, true);   // a shot that kills
       out.dead = civ.state === 8;
