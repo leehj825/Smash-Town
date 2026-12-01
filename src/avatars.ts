@@ -135,7 +135,16 @@ export class AvatarLibrary {
 
   /** Fetch every model; each becomes available as it arrives. `onReady` is called after each one. */
   async loadAll(baseUrl: string, onReady: () => void): Promise<void> {
-    await Promise.all(Object.entries(MODEL_FILES).map(async ([key, file]) => {
+    // the ones you see first come first: the hero, the police and the crowd, then the named people, then the rest (a phone does not have to wait for all of them)
+    const first = ['player', 'police_officer', 'ped_female', 'ped_male', 'civic', 'gang0', 'gang1', 'gang2', 'gang3', 'gang4'];
+    const entries = Object.entries(MODEL_FILES);
+    const early = entries.filter(([k]) => first.includes(k)), late = entries.filter(([k]) => !first.includes(k));
+    await this.fetchSome(early, baseUrl, onReady);
+    await this.fetchSome(late, baseUrl, onReady);
+  }
+
+  private async fetchSome(list: [string, string][], baseUrl: string, onReady: () => void): Promise<void> {
+    await Promise.all(list.map(async ([key, file]) => {
       try {
         const res = await fetch(`${baseUrl}${file}.cmf`);
         if (!res.ok) return;                      // (a model that is not there yet: its people keep their box figure)

@@ -518,3 +518,11 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Leo is the hoodie with the backpack and Ted the ranger, Hale the man in the suit with glasses: matched by how they look, change the `model` key in `src/npcs.ts` to swap.
 
 - The models face +z with their left at +x: the converter now detects a model that faces sideways (shoulders apart along z) and turns it (the first conversion of these 16 left them turned 90 degrees, so every clip twisted them). Dave is the mechanic; the young man in the denim vest (`dave`) is in the crowd.
+
+### 24. Touch buttons, crews, rockets, falls, districts
+- Touch: GEAR and PHONE are always visible; TOOL and WPN are gone (the gear wheel holds weapons and tools; a tool picked there is used at once on touch). The F button keeps its name (the prompt above it says what it does).
+- Emergency crews on foot (medics.ts): an ambulance brings two paramedics who stand by the body; a fire that has burned ~22 s gets a fire truck with two firefighters who put it out (4 crew slots in `humans.ts`).
+- Rockets rise and fall with the crosshair (`Rocket.slope`); heavy blows (not only bullets) drop people the way they were hit.
+- Districts (districts.ts): the haze takes each district's tint and thickness; the name shows once when you enter it.
+- Models load in two groups (the hero, police and crowd first).
+- Not done yet from the code-only list: daily routines, crowd reactions, police phases, car damage, per-car engine sounds, price changes, inventory weight, NPC relations/endings, more interiors, weather effects on driving, sky/water shaders.
