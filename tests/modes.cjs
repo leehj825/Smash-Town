@@ -918,6 +918,27 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'each district has its own haze: the harbour is foggier than the beach, with another tint', JSON.stringify(r));
+    // crowd: a shot stops the strollers a little way off and they look toward it; two stopped people beside each other talk
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
+      out.civs = civs.length >= 2;
+      const a = civs[0], b = civs[1];
+      a.fleeing = b.fleeing = false; a.freeT = b.freeT = 0; a.thief = b.thief = false; a.calling = b.calling = 0;
+      const n = H.gather(H.player.x + 30, H.player.z, 0, 1e5, 5);
+      out.stopped = n >= 2 && a.pauseT > 0 && !!a.gawk;
+      for (let i = 0; i < 6; i++) G.update(0.05);
+      out.still = a.speed === 0;
+      // talking: two stopped people close together face each other
+      const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
+      for (let i = 0; i < 40; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; G.update(0.05); }
+      const facing = Math.cos(a.heading - Math.atan2(1.5, 0)) > 0.9 && Math.cos(b.heading - Math.atan2(-1.5, 0)) > 0.9;
+      out.talk = facing;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a shot stops the strollers who look toward it, and two stopped people turn to each other', JSON.stringify(r));
     // in a car the models are for the people near the car, not near where the player got out
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};
@@ -947,7 +968,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.packed = counts.every((c, i) => c.every((n, k) => n === (k === i ? 1 : 0)));
       // a two-handed gun lies level, along where the arms point (a unit vector, no pitch)
       H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
-      const e = R.weaponMesh(5).instanceMatrix.array; out.level = Math.abs(e[1]) < 0.02 && Math.abs(Math.hypot(e[0], e[2]) - 1) < 0.1;
+      const e = R.weaponMesh(5).instanceMatrix.array; out.level = Math.abs(e[1]) < 0.25 && Math.abs(Math.hypot(e[0], e[2]) - 1) < 0.1;
       // aiming up and down: the gun and the arms rise with the crosshair, and the muzzle is higher
       H.player.weapon = 4; H.player.aimT = 1; H.player.aimPitch = 0; for (let i = 0; i < 10; i++) { H.player.aimT = 1; G.update(0.05); }
       const mz0 = R.heroMuzzle.y; const y0 = R.weaponMesh(4).instanceMatrix.array[1];

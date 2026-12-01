@@ -68,6 +68,8 @@ export class Human {
   vaults = 0;
   /** Seconds left of a pause in a stroll (looking at the phone, window shopping). */
   pauseT = 0;
+  /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
+  gawk: { x: number; z: number } | null = null; chatWith: Human | null = null; chatCheck = 0;
   scale = 1;
   look: Look = { shirt: 0xffffff, pants: 0x222222, skin: 0xf1c27d, shoe: 0x222222, hair: 0x222222, cap: false };
   anim = new AnimPlayer();
@@ -1065,6 +1067,19 @@ export class Humans {
     return shouters;
   }
 
+  /** A shot, a blast or a fight: strollers a little way off stop and look toward it for a few seconds (the ones close by run, see `scare`). */
+  gather(x: number, z: number, near: number, far: number, secs: number): number {
+    let n = 0;
+    for (const h of this.list) {
+      if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0) continue;
+      const d2 = (h.x - x) ** 2 + (h.z - z) ** 2;
+      if (d2 < near * near || d2 > far * far) continue;
+      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 120 * 120) continue;
+      h.pauseT = secs * (0.7 + this.rng() * 0.6); h.gawk = { x, z }; n++;
+    }
+    return n;
+  }
+
   /** Civilians nearby who saw a crime take out a phone. Returns how many started calling. */
   startWitnesses(x: number, z: number, r: number, max: number): number {
     let n = 0;
@@ -1110,8 +1125,26 @@ export class Humans {
       || ((h.x - ctx.playerCarX) ** 2 + (h.z - ctx.playerCarZ) ** 2 < 100 && ctx.playerCarSpeed > 9);
     if (near || h.thief) h.fleeing = true; else if (h.fleeing && this.rng() < dt * 0.15) h.fleeing = false;
     // everyday routine: now and then a stroller stops for a moment (phone, window shopping), unless something scary is going on
-    if (h.pauseT > 0 && !h.fleeing && !h.thief) { h.pauseT -= dt; h.speed = 0; h.mvx = h.mvz = 0; return; }
-    h.pauseT = 0;
+    if (h.pauseT > 0 && !h.fleeing && !h.thief) {
+      h.pauseT -= dt; h.speed = 0; h.mvx = h.mvz = 0;
+      // a stopped stroller looks at what is going on (a shot, a blast), or turns to the person beside them and talks
+      let look: { x: number; z: number } | null = h.gawk;
+      if (!look) {
+        h.chatCheck -= dt;
+        if (h.chatCheck <= 0) {
+          h.chatCheck = 0.6 + this.rng() * 0.4; h.chatWith = null;
+          for (const o of this.list) {
+            if (o === h || !o.active || o.role !== Role.Civ || o.ally || o.pauseT <= 0 || o.fleeing || o.state !== St.Walk) continue;
+            if ((o.x - h.x) ** 2 + (o.z - h.z) ** 2 < 3.2 * 3.2) { h.chatWith = o; break; }
+          }
+        }
+        if (h.chatWith && h.chatWith.active && h.chatWith.pauseT > 0) look = h.chatWith;
+      }
+      if (look) h.heading += wrap(Math.atan2(look.x - h.x, look.z - h.z) - h.heading) * Math.min(1, dt * 5);
+      if (h.pauseT <= 0) { h.gawk = null; h.chatWith = null; }
+      return;
+    }
+    h.pauseT = 0; h.gawk = null; h.chatWith = null;
     if (!h.fleeing && !h.thief && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
     const v = h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace;
     const p = this.perim(h.lot);

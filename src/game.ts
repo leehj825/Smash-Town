@@ -401,6 +401,9 @@ export class Game {
     this.crime = new Crime(this);
     this.medics = new Medics(this);
     this.districts = new Districts(this);
+    // a shot or a blast somewhere: the strollers a little way off stop and look that way
+    this.bus.on('gunshot', (e) => { this.humans.gather(e.x, e.z, 14, 55, 5); });
+    this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); });
     this.sideQuests = new SideQuests(this);
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.mood = new Mood(this);
