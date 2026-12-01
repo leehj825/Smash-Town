@@ -109,6 +109,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { launched, left: gs.rockets.length };
     });
     ok(rk.launched === 1 && rk.left === 0, 'a rocket flies and explodes', JSON.stringify(rk));
+    // a rocket fired at a point high above flies up, one at a point on the ground low; it explodes when it reaches the ground
+    const rk2 = await S(async () => {
+      const G = g(); const pl = G.humans.player; const gs = G.guns; const out = {};
+      G.humans.equip(6); G.aimOn = true; G.input.padActive = false;
+      const fire = (ay) => { gs.mag.rocket = 1; gs.cool = 0; gs.reloading = null; gs.rockets.length = 0; gs.aimPoint = { x: pl.x + 20, y: ay, z: pl.z + 20, t: 28, hostile: false, heli: false, auto: true }; gs.update(0.016, false, true); return gs.rockets[0]; };
+      const up = fire(12); out.up = !!up && up.slope > 0.2; gs.rockets.length = 0;
+      const down = fire(0.3); out.down = !!down && down.slope <= 0.0; gs.rockets.length = 0;
+      G.aimOn = false;
+      return out;
+    });
+    ok(rk2.up && rk2.down, 'a rocket rises toward a high crosshair and does not climb at a low one', JSON.stringify(rk2));
     // Kids Play: gunfire never kills
     const kids = await S(() => {
       const G = g(); const pl = G.humans.player;

@@ -893,7 +893,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         G.update(0.1); H.player.hp = H.player.maxHp; fire.t = Math.max(fire.t, 60);
         const c = G.medics.crewCount; if (c >= crewSeen) { crewSeen = c; models = H.list.filter((h) => h.active && h.look && /firefighter|paramedic/.test(h.look.model || '')).map((h) => h.look.model).join(); }
       }
-      out.crew = crewSeen === 2 && models === 'firefighter,firefighter';
+      out.crew = crewSeen >= 2 && crewSeen % 2 === 0 && models.split(',').every((m) => m === 'firefighter');   // (two firefighters per truck: another fire may have called a second truck)
       out.out = fire.out === true;
       for (let i = 0; i < 30; i++) G.update(0.1);
       out.gone = G.medics.crewCount === 0 && !H.list.some((h) => h.active && /firefighter|paramedic/.test(h.look.model || ''));

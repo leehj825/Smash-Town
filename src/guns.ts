@@ -42,7 +42,7 @@ export const SLOT_OF = (id: GunId): number => 3 + GUN_ORDER.indexOf(id);
 
 interface Tracer { mesh: THREE.Mesh; life: number }
 interface Grenade { mesh: THREE.Mesh; x: number; z: number; y: number; vx: number; vz: number; vy: number; life: number }
-interface Rocket { mesh: THREE.Mesh; x: number; z: number; dx: number; dz: number; life: number; homing: boolean; d0: number }
+interface Rocket { mesh: THREE.Mesh; x: number; z: number; /** Height and climb per metre along the ground (the crosshair's up and down). */ y: number; slope: number; dx: number; dz: number; life: number; homing: boolean; d0: number }
 interface Hit { t: number; kind: 'human' | 'vehicle' | 'box' | 'circle' | 'target'; target?: { x: number; z: number }; box?: { minX: number; maxX: number; minZ: number; maxZ: number }; human?: Human; vehicle?: GameVehicle; circle?: { x: number; z: number; r: number; smash?: unknown } }
 
 const WRAP = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -219,25 +219,26 @@ export class Guns {
           r.dx = (hc.x - r.x) / hd; r.dz = (hc.z - r.z) / hd;
           r.mesh.rotation.y = Math.atan2(r.dx, r.dz);
           r.x += r.dx * step; r.z += r.dz * step; r.life -= dt;
-          r.mesh.position.set(r.x, 1.3 + (hc.y - 1.3) * Math.max(0, Math.min(1, 1 - hd / r.d0)), r.z);
+          r.mesh.position.set(r.x, r.y + (hc.y - r.y) * Math.max(0, Math.min(1, 1 - hd / r.d0)), r.z);
           this.game.vfx.emitSmoke(r.x, r.mesh.position.y, r.z, false, 1);
           if (r.life <= 0) { this.explode(r.x, r.z, 8, this.pow('rocket')); r.mesh.removeFromParent(); this.rockets.splice(i, 1); }
           continue;
         }
       }
-      const hit = this.trace(r.x, r.z, r.dx, r.dz, step + 0.6, this.game.driving);
+      const hit = this.trace(r.x, r.z, r.dx, r.dz, step + 0.6, this.game.driving, r.y, r.slope);
       r.life -= dt;
-      if (hit || r.life <= 0) {
+      const grounded = r.y + r.slope * step <= 0.25;
+      if (hit || grounded || r.life <= 0) {
         const d = hit ? hit.t : step;
         this.explode(r.x + r.dx * d, r.z + r.dz * d, 8, this.pow('rocket'));
         r.mesh.removeFromParent();
         this.rockets.splice(i, 1);
         continue;
       }
-      r.x += r.dx * step; r.z += r.dz * step;
-      r.mesh.position.set(r.x, 1.3, r.z);
-      this.game.vfx.emitSmoke(r.x, 1.3, r.z, false, 1);
-      this.game.vfx.emitSparks(r.x, 1.3, r.z, 1);
+      r.x += r.dx * step; r.z += r.dz * step; r.y += r.slope * step;
+      r.mesh.position.set(r.x, r.y, r.z);
+      this.game.vfx.emitSmoke(r.x, r.y, r.z, false, 1);
+      this.game.vfx.emitSparks(r.x, r.y, r.z, 1);
     }
   }
 
@@ -430,8 +431,10 @@ export class Guns {
 
     if (g.id === 'rocket') {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.7), new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
-      mesh.rotation.y = Math.atan2(aim.dx, aim.dz);
-      mesh.position.set(ox, 1.3, oz);
+      const apt0 = this.aimPoint;
+      const rslope = apt0 && this.pointed() ? Math.max(-1.2, Math.min(1.2, (apt0.y - y0) / Math.max(2, Math.hypot(apt0.x - ox, apt0.z - oz)))) : 0;
+      mesh.rotation.set(-Math.atan(rslope), Math.atan2(aim.dx, aim.dz), 0, 'YXZ');
+      mesh.position.set(ox, y0, oz);
       this.group.add(mesh);
       // a rocket aimed near the police helicopter locks on to it
       const hc = G.heli;
@@ -441,7 +444,7 @@ export class Guns {
         const da = Math.abs(WRAP(Math.atan2(hc.x - ox, hc.z - oz) - Math.atan2(aim.dx, aim.dz)));
         if ((hd < 85 && da < 0.5) || (this.aimPoint?.heli && hd < 130)) { homing = true; d0 = Math.max(10, hd); }
       }
-      this.rockets.push({ mesh, x: ox, z: oz, dx: aim.dx, dz: aim.dz, life: g.range / 46 + 0.5, homing, d0 });
+      this.rockets.push({ mesh, x: ox, z: oz, y: y0, slope: rslope, dx: aim.dx, dz: aim.dz, life: g.range / 46 + 0.5, homing, d0 });
       return;
     }
     const base = Math.atan2(aim.dx, aim.dz);

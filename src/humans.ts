@@ -597,7 +597,7 @@ export class Humans {
     const faced = Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz;
     t.fallClip = '';
     t.heading = Math.atan2(-nx, -nz);
-    if (a.gun && heavy) {
+    if (heavy) {   // (a bullet or a heavy blow: the body falls the way it was hit)
       if (faced < -0.35) { t.fallClip = 'proDieBack'; t.heading = Math.atan2(nx, nz); }
       else if (faced < 0.35) { t.fallClip = 'proDieRight'; t.heading = Math.atan2(-nx, -nz) + Math.PI / 2; }
       else t.fallClip = 'proDieFront';
