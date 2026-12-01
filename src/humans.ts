@@ -12,7 +12,7 @@ import type { CircleCollider, Lot, World } from './world';
 
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
-const N = 82;
+const N = 85;
 const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand']);
 const COP_FIRST = 1, COP_LAST = 10;
 /** Gang members: their own pool of slots, so they never mix with the police. */
@@ -23,10 +23,12 @@ const NAMED_FIRST = 17, NAMED_LAST = 30;
 const ALLY_SLOT = 31;
 /** Paramedics and firefighters who step out of a van (see medics.ts): four slots, so that two crews can work at once. */
 const CREW_FIRST = 32, CREW_LAST = 35;
-const CIV_FIRST = 36;
+/** People sitting on benches (see sitters.ts). */
+const SIT_FIRST = 36, SIT_LAST = 38;
+const CIV_FIRST = 39;
 const GROUND = 0.1;
 /** How people who are not fighting stand about (idleEase = upright, hands relaxed; idleHold = hands held in front). Picked per person. */
-const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine'];
+const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine', 'phoneTalk'];
 /** The model the police wear. */
 const COP_MODEL = 'police_officer';
 const SHIRTS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4];
@@ -69,6 +71,8 @@ export class Human {
   /** Seconds left of a pause in a stroll (looking at the phone, window shopping). */
   pauseT = 0;
   /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
+  /** Sitting on a bench (the sit-down clip, then the sitting loop) and for how long. */
+  seated = false; sitT = 0;
   gawk: { x: number; z: number } | null = null; chatWith: Human | null = null; chatCheck = 0;
   scale = 1;
   look: Look = { shirt: 0xffffff, pants: 0x222222, skin: 0xf1c27d, shoe: 0x222222, hair: 0x222222, cap: false };
@@ -784,6 +788,24 @@ export class Humans {
     }
   }
 
+  /** Put somebody on a bench: they sit down and stay. Returns null if the three seats are taken. */
+  spawnSitter(x: number, z: number, heading: number, model: string): Human | null {
+    let h: Human | null = null;
+    for (let i = SIT_FIRST; i <= SIT_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
+    if (!h) return null;
+    h.active = true; h.role = Role.Civ; h.named = true; h.gang = false; h.ally = false; h.ko = false; h.leaving = false; h.hostile = false;
+    h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
+    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
+    h.heading = heading; h.seated = true; h.sitT = 0;
+    h.look = { shirt: 0xffffff, pants: 0x222222, skin: 0xe0ac69, hair: 0x222222, shoe: 0x111111, cap: false, model };
+    this.renderer.setLook(h.slot, h.look);
+    return h;
+  }
+  standUp(h: Human): void { h.seated = false; this.removeGang(h); }
+  /** Everybody in the bench slots, sitting or not (one who got up stays standing until they are far away). */
+  get sitSlots(): Human[] { return this.list.slice(SIT_FIRST, SIT_LAST + 1).filter((h) => h.active); }
+  get sitters(): Human[] { return this.list.slice(SIT_FIRST, SIT_LAST + 1).filter((h) => h.active && h.seated); }
+
   /** Put an emergency crew member at a spot (paramedic / firefighter model). Returns null if the four crew slots are taken. */
   spawnCrew(x: number, z: number, heading: number, model: string): Human | null {
     let h: Human | null = null;
@@ -1243,6 +1265,7 @@ export class Humans {
 
   private chooseClip(h: Human, dt: number): void {
     const civ = h.role === Role.Civ;
+    if (h.seated && h.state !== St.Idle) h.seated = false;   // knocked off the bench: a person like any other from here
     this.selFade = 0.15;
     switch (h.state) {
       case St.Attack: {
@@ -1282,6 +1305,19 @@ export class Humans {
       return;
     }
     const speed = h.speed;
+    if (h.seated && h.state === St.Idle) {
+      // on a bench: sit down once, then sit (and, now and then, shift)
+      h.sitT += dt;
+      const dur = CLIPS.sitDown.d;
+      if (h.sitT < dur) { this.selName = 'sitDown'; this.selU = h.sitT / dur; this.selFade = 0.2; }
+      else { this.selName = 'sitIdle'; this.selU = ((h.sitT - dur) / CLIPS.sitIdle.d + h.slot * 0.31) % 1; this.selFade = 0.2; }
+      return;
+    }
+    if (h.role === Role.Civ && h.calling > 0 && h.state === St.Walk) {
+      // a witness on the phone
+      this.selName = 'phoneTalk'; h.clipU += dt / CLIPS.phoneTalk.d; this.selU = h.clipU % 1; this.selFade = 0.25;
+      return;
+    }
     if (speed < 0.4) {
       // people standing about: each has their own way of standing (by character); the armed keep the combat stance, the police stay alert
       this.selName = h.role === Role.Player ? (h.weapon > 0 ? 'idle' : 'idleEase')

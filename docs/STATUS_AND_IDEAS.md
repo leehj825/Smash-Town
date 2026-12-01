@@ -538,3 +538,8 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Economy: the market moves prices by day (`Clock.market`), friendly/hostile districts change what shopkeepers ask, night and rush-hour work pays more (`Clock.workPay`).
 - Load: a heavy kit slows the walk a little (`Gear.load`, `loadSpeed`).
 - Still open: sit/phone animations (no clips), police phase names and new escape routes, NPC relations in the endings, linked side quests, more interiors, sky and water shaders, wet-road and puddle looks, touch button size settings, camera and HUD polish, more help text.
+
+### 26. Sitting and phone clips
+- New clips in `src/data/anims.json` (from the Mixamo files, converted in model_check with `tools/fbx_pack_to_anims.mjs`, also in `data/anims_social.js` there): `sitDown`, `sitIdle`, `sitIdle2`, `phoneOut`, `phoneTalk` (the last two cut to 6 s and an 8 s loop).
+- People sit on benches by day (`sitters.ts`, 3 seats in `humans.ts`): they appear out of view on a bench 25-75 m away, sit down and stay; they get up when it is night, the police are about, or a fight starts near them.
+- A witness who calls the police now holds a phone to their ear (`phoneTalk`), and one in nine strollers who stop is on a call.

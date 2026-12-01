@@ -1068,6 +1068,29 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a parked car near the camera gets its model, within a budget', JSON.stringify(r));
+    // bench sitters: by day a few people sit on benches out of view, sit down and stay; at a shot they get up
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play';
+      G.clock.hour = 12; G.clock.auto = false;
+      const b = G.props.benches(); out.benches = b.length > 10;
+      const bn = b[Math.floor(b.length / 2)];
+      H.setPlayerActive(true, bn.x + 40, bn.z + 40, 0); G.cameraRig.snap();
+      for (let i = 0; i < 60; i++) G.update(0.1);
+      const sit = H.sitters;
+      out.spawned = sit.length >= 1;
+      const h = sit[0];
+      out.model = !!h && /./.test(h.look.model);
+      for (let i = 0; i < 80; i++) G.update(0.1);
+      out.sat = !!h && h.seated && h.sitT > 5;
+      // a person knocked off the bench stops sitting
+      if (h) { h.state = 5; h.stateT = 0.2; for (let i = 0; i < 3; i++) G.update(0.1); out.up = !h.seated; }
+      for (const q of H.sitSlots) H.standUp(q);
+      G.clock.auto = true;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a few people sit on the benches by day and stop sitting when knocked off', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');

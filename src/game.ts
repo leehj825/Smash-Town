@@ -67,6 +67,7 @@ import { Skills } from './skills';
 import { Buddy } from './buddy';
 import { Medics } from './medics';
 import { Districts } from './districts';
+import { Sitters } from './sitters';
 import { Machines } from './machines';
 import { TrafficLights } from './lights';
 import { News } from './news';
@@ -161,6 +162,7 @@ export class Game {
     return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + this.vehicleLibrary.data.size) / total);
   }
   readonly districts: Districts;
+  readonly sitters: Sitters;
   machines!: Machines;
   lights!: TrafficLights;
   news!: News;
@@ -401,6 +403,7 @@ export class Game {
     this.crime = new Crime(this);
     this.medics = new Medics(this);
     this.districts = new Districts(this);
+    this.sitters = new Sitters(this);
     // a shot or a blast somewhere: the strollers a little way off stop and look that way
     this.bus.on('gunshot', (e) => { this.humans.gather(e.x, e.z, 14, 55, 5); });
     this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); });
@@ -1251,7 +1254,7 @@ export class Game {
     if (!side) this.hideSideBeacons();
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
-      this.mood.update(dt); this.districts.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
+      this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
       this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.kidsMode.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
@@ -1796,7 +1799,7 @@ export class Game {
     if (best) best.ensureFull();
   }
 
-  private inCameraView(x: number, z: number): boolean {
+  inCameraView(x: number, z: number): boolean {
     const cam = this.cameraRig.camera;
     cam.getWorldDirection(this.camDir);
     const dx = x - cam.position.x, dz = z - cam.position.z;
