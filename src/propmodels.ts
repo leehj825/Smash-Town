@@ -29,8 +29,9 @@ export function parseProp(buf: ArrayBuffer): THREE.BufferGeometry | null {
 }
 
 /** Fetch them all; `onReady` once with the geometries and the material of each (a prop whose file is missing keeps its boxy stand-in). Returns how many arrived. */
-export async function loadPropModels(baseUrl: string, onReady: (geo: Map<string, THREE.BufferGeometry>, mat: Map<string, THREE.Material>) => void): Promise<number> {
+export async function loadPropModels(baseUrl: string, onReady: (geo: Map<string, THREE.BufferGeometry>, mat: Map<string, THREE.Material>, far: Map<string, THREE.BufferGeometry>) => void): Promise<number> {
   const out = new Map<string, THREE.BufferGeometry>();
+  const far = new Map<string, THREE.BufferGeometry>();
   const mats = new Map<string, THREE.Material>();
   const textures = new Map<string, THREE.Texture>();
   const texture = async (pack: string): Promise<THREE.Texture | null> => {
@@ -47,14 +48,15 @@ export async function loadPropModels(baseUrl: string, onReady: (geo: Map<string,
   };
   await Promise.all(PROP_KEYS.map(async (k) => {
     try {
-      const [r, tex] = await Promise.all([fetch(`${baseUrl}props/${k}.prp`), texture(PROP_PACK[k])]);
+      const [r, tex, rl] = await Promise.all([fetch(`${baseUrl}props/${k}.prp`), texture(PROP_PACK[k]), fetch(`${baseUrl}props/${k}.lod.prp`).catch(() => null)]);
       if (!r.ok || !tex) return;
       const g = parseProp(await r.arrayBuffer());
       if (!g) return;
       out.set(k, g);
+      if (rl && rl.ok) { const lg = parseProp(await rl.arrayBuffer()); if (lg) far.set(k, lg); }
       if (!mats.has(PROP_PACK[k])) mats.set(PROP_PACK[k], new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
     } catch { /* keep the stand-in */ }
   }));
-  if (out.size) onReady(out, mats);
+  if (out.size) onReady(out, mats, far);
   return out.size;
 }

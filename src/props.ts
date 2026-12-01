@@ -270,7 +270,7 @@ export interface Props {
   /** Where the bus shelters stand (they are the stops of the bus line). */
   busStops(): { x: number; z: number }[];
   /** Swap in the props' own models (propmodels.ts) by key: palm, tree, pine, lamp, hydrant, bench, newsstand, trash and the street furniture. */
-  setModels(geo: Map<string, THREE.BufferGeometry>, mat: Map<string, THREE.Material>): void;
+  setModels(geo: Map<string, THREE.BufferGeometry>, mat: Map<string, THREE.Material>, far?: Map<string, THREE.BufferGeometry>): void;
   /** Where the player is, and how far (metres) the props are drawn: the ones beyond are left out of the instanced meshes, not just hidden. */
   setFocus(x: number, z: number, dirX?: number, dirZ?: number): void;
   setDrawRadius(r: number): void;
@@ -464,7 +464,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
   // ---- distance culling: only the instances near the player are in the instanced meshes (the props are models with thousands of triangles, and a city has
   // hundreds of them: drawing a far one costs its vertices even when fog hides it). Everything else (smash, the lamp heads, the decor switches) keeps using the
   // instance's own index: the meshes' setMatrixAt writes to the full list and, when the instance is in the drawn set, to its slot too.
-  interface Cull { mesh: THREE.InstancedMesh; full: Float32Array; slotOf: Int32Array; n: number }
+  interface Cull { mesh: THREE.InstancedMesh; full: Float32Array; slotOf: Int32Array; n: number; far?: THREE.InstancedMesh; farSlot?: Int32Array }
   const culls: Cull[] = [];
   const cullable = (mesh: THREE.InstancedMesh): void => {
     const n = mesh.count, full = Float32Array.from(mesh.instanceMatrix.array as Float32Array), slotOf = new Int32Array(n);
@@ -474,9 +474,20 @@ export function buildProps(world: World, vfx: Vfx): Props {
       m.toArray(full, i * 16);
       const s = slotOf[i];
       if (s >= 0) { m.toArray(mesh.instanceMatrix.array as Float32Array, s * 16); mesh.instanceMatrix.needsUpdate = true; }
+      else if (c.far && c.farSlot![i] >= 0) { m.toArray(c.far.instanceMatrix.array as Float32Array, c.farSlot![i] * 16); c.far.instanceMatrix.needsUpdate = true; }
       return mesh;
     };
     culls.push(c);
+  };
+  /** The far version of a prop (a tenth of the triangles) for the instances beyond the near distance: a second instanced mesh sharing the first one's material. */
+  const addFar = (near: THREE.InstancedMesh, geo: THREE.BufferGeometry, material?: THREE.Material): void => {
+    const c = culls.find((q) => q.mesh === near); if (!c || c.far) return;
+    const far = new THREE.InstancedMesh(geo, material ?? near.material, c.n);
+    far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    far.frustumCulled = false; far.castShadow = false; far.receiveShadow = true; far.count = 0;
+    group.add(far);
+    c.far = far; c.farSlot = new Int32Array(c.n).fill(-1);
+    lastFx = 1e9;
   };
   for (const k of Object.keys(lists) as PropType[]) cullable(meshes[k]);
   cullable(lampHeads);
@@ -484,13 +495,16 @@ export function buildProps(world: World, vfx: Vfx): Props {
   let drawRadius = 170, fx = 0, fz = 0, dx0 = 0, dz0 = 1, lastFx = 1e9, lastFz = 1e9, lastDx = 0, lastDz = 0, cullT = 0;
   const refreshCull = (): void => {
     lastFx = fx; lastFz = fz; lastDx = dx0; lastDz = dz0;
+    const nearR2 = (drawRadius * 0.42) ** 2;
     for (const c of culls) {
       const g = c.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
       const h = g.boundingBox!.max.y;
       const R = drawRadius * (h > 12 ? 1.6 : 1), R2 = R * R;
+      const nR2 = c.far ? nearR2 * (h > 12 ? 2.5 : 1) : R2;
       const arr = c.mesh.instanceMatrix.array as Float32Array, full = c.full;
-      let n = 0;
-      c.slotOf.fill(-1);
+      const farArr = c.far ? (c.far.instanceMatrix.array as Float32Array) : null;
+      let n = 0, nf = 0;
+      c.slotOf.fill(-1); if (c.farSlot) c.farSlot.fill(-1);
       for (let i = 0; i < c.n; i++) {
         const o = i * 16;
         if (full[o + 5] === 0) continue;                                  // smashed
@@ -498,11 +512,17 @@ export function buildProps(world: World, vfx: Vfx): Props {
         if (d2 > R2) continue;
         // behind the camera (more than ~100 degrees off its direction) and not close: not drawn (they are not in the picture; the near ones still cast their shadows)
         if (d2 > 3600 && dx * dx0 + dz * dz0 < -0.15 * Math.sqrt(d2)) continue;
-        for (let k = 0; k < 16; k++) arr[n * 16 + k] = full[o + k];
-        c.slotOf[i] = n++;
+        if (d2 <= nR2 || !farArr) {
+          for (let k = 0; k < 16; k++) arr[n * 16 + k] = full[o + k];
+          c.slotOf[i] = n++;
+        } else {
+          for (let k = 0; k < 16; k++) farArr[nf * 16 + k] = full[o + k];
+          c.farSlot![i] = nf++;
+        }
       }
       c.mesh.count = n;
       c.mesh.instanceMatrix.needsUpdate = true;
+      if (c.far) { c.far.count = nf; c.far.instanceMatrix.needsUpdate = true; c.far.visible = c.mesh.visible; }
     }
   };
 
@@ -553,7 +573,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
   const geysers: { x: number; z: number; t: number; acc: number }[] = [];
 
   /** The props' own models replace the boxy ones (the instanced meshes, the tumbling copies and, for the lamp, the glowing head). Both faces are drawn. */
-  function setModels(geo: Map<string, THREE.BufferGeometry>, mats: Map<string, THREE.Material>): void {
+  function setModels(geo: Map<string, THREE.BufferGeometry>, mats: Map<string, THREE.Material>, far?: Map<string, THREE.BufferGeometry>): void {
     const PACK: Record<string, string> = PROP_PACK;
     const swap = (m: THREE.Mesh | undefined, g: THREE.BufferGeometry, material?: THREE.Material) => { if (m) { m.geometry.dispose(); m.geometry = g; if (material) m.material = material; } };
     for (const [k, g] of geo) {
@@ -561,6 +581,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
       if (k in meshes) {
         const pk = k as PropType;
         swap(meshes[pk], g, material); for (const f of flyers[pk]) { f.mesh.geometry = g; if (material) f.mesh.material = material; }
+        const fg = far?.get(k); if (fg) addFar(meshes[pk], fg, material);
         if (pk === 'lamp') {
           // the model carries its own lamp head: the glow (lit at night) is a flat plate under it, at the far end of the arm
           g.computeBoundingBox(); const bb = g.boundingBox!; const pos = g.getAttribute('position');
@@ -572,7 +593,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
         }
       } else if (k === 'tree') swap(treeMesh, g, material);
       else if (k === 'pine') swap(pineMesh, g, material);
-      else { const i = decorKinds.indexOf(k); if (i >= 0) swap(decorMeshes[i], g, material); }
+      else { const i = decorKinds.indexOf(k); if (i >= 0) { swap(decorMeshes[i], g, material); const fg = far?.get(k); if (fg) addFar(decorMeshes[i], fg, material); } }
     }
   }
 

@@ -60,6 +60,10 @@ export interface World {
   group: THREE.Group;
   /** Fine building detail; hidden on lower quality settings. */
   detail: THREE.Group;
+  /** The chunks of the buildings and of their detail (about 200 m each): the game leaves out the ones far from the player (see `cullChunks`). */
+  chunks: THREE.Mesh[];
+  /** Show only the chunks within `r` metres of (x, z) (a chunk counts by its bounding sphere). */
+  cullChunks(x: number, z: number, r: number): void;
   lots: Lot[];
   boxes: BoxCollider[];
   circles: CircleCollider[];
@@ -1012,11 +1016,13 @@ export function buildWorld(): World {
       roofs.push({ box: c.box, minX: c.box.minX, maxX: c.box.maxX, minZ: c.box.minZ, maxZ: c.box.maxZ, h: c.h, ladder: { x: bx, z: bz, nx: c.nx, nz: c.nz } });
     }
   }
+  const chunkMeshes: THREE.Mesh[] = [];
   for (const bb of bldChunks.values()) {
     const m = new THREE.Mesh(bb.build(), windowMaterial);
     m.castShadow = true;
     m.receiveShadow = true;
     group.add(m);
+    chunkMeshes.push(m);
   }
   const detail = new THREE.Group();
   for (const bb of detChunks.values()) {
@@ -1024,6 +1030,7 @@ export function buildWorld(): World {
     m.castShadow = true;
     m.receiveShadow = true;
     detail.add(m);
+    chunkMeshes.push(m);
   }
   group.add(detail);
   const ramps: Ramp[] = []; // no jump ramps: the city has no stunt wedges on its roads
@@ -1186,7 +1193,13 @@ export function buildWorld(): World {
   }
 
   return {
-    group, detail, homes, waterRects, lots, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
+    group, detail, chunks: chunkMeshes, cullChunks: (x: number, z: number, r: number) => {
+      for (const m of chunkMeshes) {
+        const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+        const s = g.boundingSphere!;
+        m.visible = Math.hypot(s.center.x - x, s.center.z - z) < r + s.radius;
+      }
+    }, homes, waterRects, lots, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
     windowMaterial, signMaterial, spawn, minimap: { canvas: mm, scale: MM, pad: PAD },
   };
 }

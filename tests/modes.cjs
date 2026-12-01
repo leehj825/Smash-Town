@@ -1149,7 +1149,21 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the props (trees, lamps, benches, hydrants and the rest) have their own models', JSON.stringify(r));
-    // every vehicle has its own engine voice
+    // far from the player the buildings are left out, and the far props use their short version
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.world.cullChunks(G.focusX, G.focusZ, 100000); const all = G.world.chunks.filter((m) => m.visible).length;
+      G.world.cullChunks(G.focusX, G.focusZ, 150); const near = G.world.chunks.filter((m) => m.visible).length;
+      G.world.cullChunks(G.focusX, G.focusZ, G.chunkRadius);
+      out.chunks = all > 4 && near < all;
+      const far = G.props.group.children.filter((m) => m.isInstancedMesh && m.geometry.userData.model);
+      const tris = (m) => m.geometry.index.count / 3;
+      const lamps = far.filter((m) => m.count > 0 && tris(m) < 200 && tris(m) > 80);
+      out.lod = lamps.length >= 3;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the far buildings are left out and the far props use a short version', JSON.stringify(r));
+
     {
       const fs = require('fs');
       const kinds = [...fs.readFileSync('src/vehicle.ts', 'utf8').match(/export type VehicleKind =([^;]+);/)[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);

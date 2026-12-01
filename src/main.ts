@@ -125,6 +125,7 @@ function applyQuality(q: Quality): void {
   // the people's own models cost triangles (about 10,000 each): everybody in the picture on High, the nearer ones on Medium, only the closest on Low (the hero always has his)
   const r = game.humans.renderer;
   r.budget = q === 'high' ? 30 : q === 'medium' ? 14 : 6; r.radius = q === 'high' ? 70 : q === 'medium' ? 45 : 28;
+  game.chunkRadius = q === 'high' ? 520 : q === 'medium' ? 380 : 280;
   props.setDrawRadius(q === 'high' ? 170 : q === 'medium' ? 120 : 80);
   game.carModelBudget = q === 'high' ? 24 : q === 'medium' ? 12 : 5;   // (parked and passing cars near the camera with their models)
   props.setVegetation(q === 'high' ? 0.7 : q === 'medium' ? 0.4 : 0.25);

@@ -315,7 +315,7 @@ export class Game {
       people.loadAll('./models/', () => this.humans.renderer.setLibrary(people)),
       loadWeaponModels('./models/', (geo) => { this.weaponsLoaded = geo.size; this.humans.renderer.setWeaponModels(geo); }),
     ];
-    loads.push(loadPropModels('./models/', (geo, mat) => { this.propsLoaded = geo.size; this.props.setModels(geo, mat); }).then(() => undefined));
+    loads.push(loadPropModels('./models/', (geo, mat, far) => { this.propsLoaded = geo.size; this.props.setModels(geo, mat, far); }).then(() => undefined));
     VehicleFactory.library = this.vehicleLibrary;
     loads.push(this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); }));
     this.modelsLoaded = Promise.all(loads).then(() => { this.modelsDone = true; this.weaponsLoaded = Math.max(this.weaponsLoaded, 0); });
@@ -1240,6 +1240,8 @@ export class Game {
     this.collideVehicles();
     this.collidePeds();
 
+    this.worldCullT -= dt;
+    if (this.worldCullT <= 0) { this.worldCullT = 0.7; this.world.cullChunks(this.focusX, this.focusZ, this.chunkRadius); }
     { const cd = this.cameraRig.camera.getWorldDirection(this.camDirTmp); this.props.setFocus(this.focusX, this.focusZ, cd.x, cd.z); }
     this.props.update(dt);
     this.assaultCooldown = Math.max(0, this.assaultCooldown - dt);
@@ -1783,6 +1785,9 @@ export class Game {
   private camDir = new THREE.Vector3();
   /** Is the ground point in front of the camera (roughly on screen) and not too far? */
   private camDirTmp = new THREE.Vector3();
+  private worldCullT = 0;
+  /** How far (m) the buildings are drawn: beyond it the fog has hidden them anyway. */
+  chunkRadius = 520;
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
   carModelBudget = 24;
