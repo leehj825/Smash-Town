@@ -66,6 +66,7 @@ import { Npcs } from './npcs';
 import { Skills } from './skills';
 import { Buddy } from './buddy';
 import { Medics } from './medics';
+import { Districts } from './districts';
 import { Machines } from './machines';
 import { TrafficLights } from './lights';
 import { News } from './news';
@@ -148,6 +149,7 @@ export class Game {
   readonly range: RangeGig;
   readonly shops: Shops;
   readonly medics: Medics;
+  readonly districts: Districts;
   machines!: Machines;
   lights!: TrafficLights;
   news!: News;
@@ -383,6 +385,7 @@ export class Game {
     this.street = new StreetLife(this);
     this.crime = new Crime(this);
     this.medics = new Medics(this);
+    this.districts = new Districts(this);
     this.sideQuests = new SideQuests(this);
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.mood = new Mood(this);
@@ -1227,7 +1230,7 @@ export class Game {
     if (!side) this.hideSideBeacons();
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
-      this.mood.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
+      this.mood.update(dt); this.districts.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
       this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.kidsMode.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }

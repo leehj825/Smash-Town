@@ -901,6 +901,23 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a fire gets a truck with two firefighters on foot who put it out and leave', JSON.stringify(r));
+    // districts: crossing into another part of the city changes the haze (its tint and thickness) and is named once
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play';
+      const lot = (d) => G.world.lots.find((l) => l.district === d);
+      const at = (d) => { const l = lot(d); H.setPlayerActive(true, (l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, 0); };
+      const D = G.districts;
+      const run = (d) => { at(d); for (let i = 0; i < 150; i++) D.update(0.1); return { cur: D.current, fog: D.look.fog, tint: D.tint.getHex(), str: D.look.strength }; };
+      const a = run('harbor'), b = run('beach');
+      out.names = a.cur === 'harbor' && b.cur === 'beach';
+      out.thicker = a.fog > b.fog * 1.4;
+      out.tint = a.tint !== b.tint && a.str > 0.2;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); for (let i = 0; i < 10; i++) G.update(0.05);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'each district has its own haze: the harbour is foggier than the beach, with another tint', JSON.stringify(r));
     // in a car the models are for the people near the car, not near where the player got out
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};

@@ -50,6 +50,8 @@ export class Environment {
   timeOfDay: TimeOfDay = 'noon';
 
   private wDim = 0; private wFog = 0; private wGrey = 0; private wFlash = 0;
+  /** The district's haze (see districts.ts): a tint, how strongly it shows, and a fog thickness factor. */
+  private dTint = new THREE.Color(0xffffff); private dStrength = 0; private dFog = 1;
   private tmpTop = new THREE.Color();
   private tmpHor = new THREE.Color();
   private shadowSize = 40;
@@ -164,6 +166,8 @@ export class Environment {
     return next;
   }
 
+  setDistrict(tint: THREE.Color, strength: number, fog: number): void { this.dTint.copy(tint); this.dStrength = strength; this.dFog = fog; }
+
   /** Weather look: dimmer sun, thicker fog, greyer sky, and a lightning flash. */
   setWeather(dim: number, fog: number, grey: number, flash: number): void {
     this.wDim = dim; this.wFog = fog; this.wGrey = grey; this.wFlash = flash;
@@ -221,8 +225,9 @@ export class Environment {
     this.tmpTop.copy(c.skyTop).lerp(GREY_TOP, this.wGrey * 0.7 * lit);
     this.tmpHor.copy(c.horizon).lerp(GREY_HOR, this.wGrey * 0.7 * lit);
     if (this.wFlash > 0.02) { this.tmpTop.lerp(FLASH, this.wFlash * 0.6); this.tmpHor.lerp(FLASH, this.wFlash * 0.6); }
+    if (this.dStrength > 0.001) this.tmpHor.lerp(this.dTint, this.dStrength * (1 - c.night * 0.7) * (1 - this.wGrey * 0.6));   // the district's haze (less at night and in bad weather)
     this.fog.color.copy(this.tmpHor);
-    this.fog.density = c.fog * (1 + this.wFog * 3);
+    this.fog.density = c.fog * (1 + this.wFog * 3) * this.dFog;
     this.scene.background = null;
     this.skyMat.uniforms.top.value = this.tmpTop;
     this.skyMat.uniforms.bottom.value = this.tmpHor;
