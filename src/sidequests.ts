@@ -56,6 +56,24 @@ export class SideQuests {
     return null;
   }
 
+  /** Helping out one after another gets around: the street's good words come back as friendships and, after three in a row, a bonus. */
+  private streak = 0; private streakAt = -1e9;
+  chainStep(): number {
+    const g = this.game;
+    this.streak = g.time - this.streakAt < 600 ? this.streak + 1 : 1;
+    this.streakAt = g.time;
+    if (this.streak === 2) {
+      g.npcs.befriend('donna', 1);
+      g.hud.toast(bi('Word gets around Old Town: you are the one who helps. Donna smiles at that.', '올드타운에 소문이 났어요. 도와주는 사람이라고요. 도나가 흐뭇해해요.'), 3400);
+    } else if (this.streak >= 3) {
+      g.npcs.befriend('rosa', 1); g.npcs.befriend('pete', 1);
+      g.addCash(600, 'gigs');
+      g.hud.toast(bi('Three good deeds in a row! Old Town thanks you: +$600', '선행 세 번 연속! 올드타운이 고마워해요: +$600'), 3800);
+      this.streak = 0;
+    }
+    return this.streak;
+  }
+
   private finish(ok: boolean, reward = 0, label = ''): void {
     const g = this.game;
     this.mode = 'idle';
@@ -63,7 +81,7 @@ export class SideQuests {
     this.thief = null;
     this.cool = 50;
     g.hud.showGig(false);
-    if (ok) { reward = g.scaled(reward, 0.5); g.addCash(reward, 'gigs'); g.progress.add('quests'); g.hud.toast(`${label} +$${reward.toLocaleString('en-US')}`, 3200); }
+    if (ok) { reward = g.scaled(reward, 0.5); g.addCash(reward, 'gigs'); g.progress.add('quests'); g.hud.toast(`${label} +$${reward.toLocaleString('en-US')}`, 3200); this.chainStep(); }
     else if (label) g.hud.toast(label, 2600);
   }
 

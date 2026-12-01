@@ -1124,6 +1124,19 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the ending counts your friends: a thank-you and a little money for each', JSON.stringify(r));
+    // side quests link up: two good deeds in a row make a friend, three pay a bonus
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const Q = G.sideQuests;
+      const cash = G.cash, fr = JSON.stringify(G.save.friends ?? {});
+      Q.streak = 0; Q.streakAt = -1e9;
+      out.one = Q.chainStep() === 1;
+      const d0 = G.npcs.friendship('donna'); out.two = Q.chainStep() === 2 && G.npcs.friendship('donna') === d0 + 1;
+      const c1 = G.cash; Q.chainStep(); out.three = G.cash === c1 + 600;
+      G.time += 700; out.later = Q.chainStep() === 1;
+      G.cash = cash; G.save.friends = JSON.parse(fr);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'good deeds in a row link up: a friend after two, a bonus after three', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');
