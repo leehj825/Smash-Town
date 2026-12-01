@@ -992,7 +992,9 @@ export class Game {
   }
 
   pay(price: number): boolean {
-    price = Math.round(price * this.skills.priceMul); // charm gets you a discount
+    // charm gets you a discount; the market moves from day to day; and shopkeepers are kinder to people they like (the district's feeling for you)
+    const tier = this.reputation.tier(this.focusX, this.focusZ);
+    price = Math.round(price * this.skills.priceMul * this.clock.market() * (tier === 'friendly' ? 0.93 : tier === 'hostile' ? 1.18 : 1));
     if (this.cash < price) { this.hud.toast(t('ui.toast.notenough')); return false; }
     this.cash -= price;
     this.saveDirty = true;

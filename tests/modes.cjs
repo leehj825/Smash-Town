@@ -992,6 +992,24 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(r.found && r.yields === true, 'traffic slows to let a siren come by', JSON.stringify(r));
+    // the market: day 0 is ordinary, later days move the prices by up to ~10% either way
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const m = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((d) => G.clock.market(d));
+      out.first = m[0] === 1;
+      out.range = m.every((x) => x >= 0.9 && x <= 1.12);
+      out.moves = new Set(m.slice(1).map((x) => x.toFixed(3))).size >= 6;
+      // paying uses it: a $100 payment on a dearer day costs more than on a cheaper one
+      const cash0 = G.cash; G.cash = 100000; const day0 = G.clock.day;
+      const cost = (d) => { G.clock.day = d; const c = G.cash; G.pay(1000); return c - G.cash; };
+      const hi = Math.max(...m.slice(1)), lo = Math.min(...m.slice(1));
+      const dHi = m.indexOf(hi), dLo = m.indexOf(lo);
+      const a = cost(dHi), b = cost(dLo);
+      out.pays = a > b;
+      G.clock.day = day0; G.cash = cash0;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the market moves the prices from day to day', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');

@@ -1,4 +1,5 @@
 import type { Game } from './game';
+import { bi } from './i18n';
 import type { TimeOfDay } from './environment';
 
 export type DayPhase = 'morning' | 'day' | 'evening' | 'night';
@@ -12,6 +13,8 @@ export type DayPhase = 'morning' | 'day' | 'evening' | 'night';
 export class Clock {
   /** Game hours, 0 to 24. */
   hour = 12;
+  /** The day count since this session began (the market's mood changes with it). */
+  day = 0;
   auto = typeof navigator !== 'undefined' ? !navigator.webdriver : true;
   /** Real seconds per game hour. */
   static readonly SECONDS_PER_HOUR = 60;
@@ -34,6 +37,12 @@ export class Clock {
     if (h < 10) return 'morning';
     if (h < 17) return 'day';
     return 'evening';
+  }
+  /** What things cost today (0.9 to 1.12 of the usual price): the market moves from day to day. */
+  market(day = this.day): number {
+    if (day === 0) return 1;   // (the first day is an ordinary one)
+    const x = Math.sin(day * 12.9898 + 4.1414) * 43758.5453;
+    return 0.9 + (x - Math.floor(x)) * 0.22;
   }
   get rush(): boolean { const h = this.hour; return (h >= 7 && h < 9.5) || (h >= 17 && h < 19.5); }
   get lunch(): boolean { return this.hour >= 11.5 && this.hour < 13.5; }
@@ -60,7 +69,15 @@ export class Clock {
 
   update(dt: number): void {
     const G = this.game;
-    if (this.auto && !G.inside) this.hour = (this.hour + dt / Clock.SECONDS_PER_HOUR) % 24;
+    if (this.auto && !G.inside) {
+      const before = this.hour;
+      this.hour = (this.hour + dt / Clock.SECONDS_PER_HOUR) % 24;
+      if (this.hour < before) {
+        this.day++;
+        const m = this.market();
+        if (G.state === 'play') G.hud.toast(m > 1.06 ? bi('Prices are up today.', '오늘은 물가가 올랐어요.') : m < 0.96 ? bi('Prices are down today: a good day to shop.', '오늘은 물가가 내렸어요. 쇼핑하기 좋은 날이에요.') : bi('A new day.', '새로운 하루가 시작됐어요.'), 2400);
+      }
+    }
     const band = this.band;
     if (this.auto && band !== this.lastBand) {
       this.lastBand = band;
