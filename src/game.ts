@@ -2058,6 +2058,7 @@ export class Game {
       throttle: this.input.throttle,
       slip: d && d.ctrl.drifting ? Math.min(1, Math.abs(d.ctrl.lateralSpeed) / 10) : 0,
       nitro: !!d && d.ctrl.nitroActive,
+      kind: d ? d.kind : undefined,
       sirenDist: this.stars > 0 || this.roadblocks.length ? siren : null,
     });
   }

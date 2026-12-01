@@ -971,6 +971,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a damaged car sags and leans; the police see less in fog and rain', JSON.stringify(r));
+    // every vehicle has its own engine voice
+    {
+      const fs = require('fs');
+      const kinds = [...fs.readFileSync('src/vehicle.ts', 'utf8').match(/export type VehicleKind =([^;]+);/)[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+      const eng = fs.readFileSync('src/audio.ts', 'utf8');
+      const missing = kinds.filter((k) => !new RegExp(`\\b${k}: \\{ pitch`).test(eng));
+      ok(kinds.length >= 18 && missing.length === 0, 'every kind of vehicle has an engine voice of its own', missing.join(','));
+    }
     // in a car the models are for the people near the car, not near where the player got out
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};

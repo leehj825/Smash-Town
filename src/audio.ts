@@ -7,7 +7,32 @@ export interface AudioState {
   nitro: boolean;
   /** Distance to the nearest active siren (m), or null. */
   sirenDist: number | null;
+  /** Which vehicle the player is in (its engine has its own voice). */
+  kind?: string;
 }
+
+/** The voice of each engine: pitch (1 = the old single sound), brightness of the filter, loudness, the second oscillator's ratio and the waveform. */
+export const ENGINES: Record<string, { pitch: number; bright: number; vol: number; ratio: number; wave: OscillatorType }> = {
+  sports: { pitch: 1.2, bright: 1.25, vol: 1.0, ratio: 0.5, wave: 'sawtooth' },
+  supercar: { pitch: 1.4, bright: 1.5, vol: 1.1, ratio: 0.5, wave: 'sawtooth' },
+  muscle: { pitch: 0.78, bright: 0.9, vol: 1.2, ratio: 0.5, wave: 'square' },
+  sedan: { pitch: 1, bright: 0.9, vol: 0.85, ratio: 0.5, wave: 'triangle' },
+  taxi: { pitch: 1, bright: 0.85, vol: 0.9, ratio: 0.5, wave: 'triangle' },
+  limo: { pitch: 0.9, bright: 0.7, vol: 0.8, ratio: 0.5, wave: 'triangle' },
+  pickup: { pitch: 0.75, bright: 0.8, vol: 1.1, ratio: 0.5, wave: 'sawtooth' },
+  monster: { pitch: 0.6, bright: 0.8, vol: 1.4, ratio: 0.5, wave: 'square' },
+  bus: { pitch: 0.62, bright: 0.65, vol: 1.2, ratio: 0.5, wave: 'sawtooth' },
+  ambulance: { pitch: 0.85, bright: 0.85, vol: 1.0, ratio: 0.5, wave: 'sawtooth' },
+  firetruck: { pitch: 0.7, bright: 0.75, vol: 1.2, ratio: 0.5, wave: 'sawtooth' },
+  police: { pitch: 1.05, bright: 1.1, vol: 1.0, ratio: 0.5, wave: 'sawtooth' },
+  interceptor: { pitch: 1.3, bright: 1.35, vol: 1.05, ratio: 0.5, wave: 'sawtooth' },
+  swat: { pitch: 0.7, bright: 0.8, vol: 1.2, ratio: 0.5, wave: 'sawtooth' },
+  armored: { pitch: 0.65, bright: 0.7, vol: 1.3, ratio: 0.5, wave: 'square' },
+  scooter: { pitch: 1.7, bright: 1.6, vol: 0.7, ratio: 0.75, wave: 'sawtooth' },
+  motorbike: { pitch: 1.5, bright: 1.7, vol: 0.9, ratio: 0.75, wave: 'sawtooth' },
+  bicycle: { pitch: 1, bright: 1, vol: 0, ratio: 0.5, wave: 'triangle' },
+  boat: { pitch: 0.55, bright: 0.7, vol: 1.1, ratio: 0.5, wave: 'sawtooth' },
+};
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -123,11 +148,13 @@ export class AudioEngine {
     const now = this.ctx.currentTime;
     this.t += dt;
     const rpm = s.inCar ? 0.12 + Math.min(1.4, s.speedRatio) * 0.9 + s.throttle * 0.06 + (s.nitro ? 0.15 : 0) : 0;
-    const base = 52 + rpm * 120;
+    const e = ENGINES[s.kind ?? ''] ?? { pitch: 1, bright: 1, vol: 1, ratio: 0.5, wave: 'sawtooth' as OscillatorType };
+    if (this.o1.type !== e.wave) this.o1.type = e.wave;
+    const base = (52 + rpm * 120) * e.pitch;
     this.o1.frequency.setTargetAtTime(base, now, 0.05);
-    this.o2.frequency.setTargetAtTime(base * 0.5, now, 0.05);
-    this.engFilter.frequency.setTargetAtTime(260 + rpm * 900, now, 0.08);
-    this.engGain.gain.setTargetAtTime(s.inCar ? 0.09 + Math.max(0, s.throttle) * 0.05 : 0, now, 0.1);
+    this.o2.frequency.setTargetAtTime(base * e.ratio, now, 0.05);
+    this.engFilter.frequency.setTargetAtTime((260 + rpm * 900) * e.bright, now, 0.08);
+    this.engGain.gain.setTargetAtTime(s.inCar ? (0.09 + Math.max(0, s.throttle) * 0.05) * e.vol : 0, now, 0.1);
 
     this.scrGain.gain.setTargetAtTime(s.inCar ? Math.min(0.2, s.slip * 0.22) : 0, now, 0.05);
     this.scrFilter.frequency.setTargetAtTime(1400 + s.slip * 900, now, 0.1);
