@@ -50,9 +50,9 @@ import { Kids } from './kids';
 import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
-import { AvatarLibrary } from './avatars';
-import { loadWeaponModels } from './weaponmodels';
-import { VehicleLibrary } from './vehiclemodels';
+import { AvatarLibrary, MODEL_FILES } from './avatars';
+import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
+import { VehicleLibrary, VEHICLE_FILES } from './vehiclemodels';
 import { FriendStories } from './friendstories';
 import { NightMarket } from './nightmarket';
 import { Trophies } from './trophies';
@@ -149,6 +149,17 @@ export class Game {
   readonly range: RangeGig;
   readonly shops: Shops;
   readonly medics: Medics;
+  /** Resolves when every model (people, weapons, vehicles) has been fetched, or has failed (the opening screen waits for it). */
+  readonly modelsLoaded: Promise<void>;
+  modelsDone = false;
+  private peopleLibrary!: AvatarLibrary;
+  private weaponsLoaded = 0;
+  /** How much of the models has arrived, 0 to 1 (for the loading bar). */
+  get loadProgress(): number {
+    if (this.modelsDone) return 1;
+    const total = Object.keys(MODEL_FILES).length + Object.keys(WEAPON_MODELS).length + Object.keys(VEHICLE_FILES).length;
+    return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + this.vehicleLibrary.data.size) / total);
+  }
   readonly districts: Districts;
   machines!: Machines;
   lights!: TrafficLights;
@@ -295,10 +306,14 @@ export class Game {
     this.humans = new Humans(d.world, this.humanHooks());
     // the people's own models replace the box figures once they have loaded (public/models, see avatars.ts)
     const people = new AvatarLibrary();
-    void people.loadAll('./models/', () => this.humans.renderer.setLibrary(people));
-    void loadWeaponModels('./models/', (geo) => this.humans.renderer.setWeaponModels(geo));
+    this.peopleLibrary = people;
+    const loads = [
+      people.loadAll('./models/', () => this.humans.renderer.setLibrary(people)),
+      loadWeaponModels('./models/', (geo) => { this.weaponsLoaded = geo.size; this.humans.renderer.setWeaponModels(geo); }),
+    ];
     VehicleFactory.library = this.vehicleLibrary;
-    void this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); });
+    loads.push(this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); }));
+    this.modelsLoaded = Promise.all(loads).then(() => { this.modelsDone = true; this.weaponsLoaded = Math.max(this.weaponsLoaded, 0); });
     this.scene.add(this.humans.group, this.popups.group, this.slash.mesh);
     this.gigs = new GigManager(this, this.scene);
 

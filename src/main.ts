@@ -212,6 +212,31 @@ document.getElementById('dialog')!.addEventListener('click', () => game.advanceD
 
 // ---------------------------------------------------------------- UI wiring
 const titleEl = document.getElementById('title')!;
+// the opening: a loading screen while the models are fetched, then the title (a slow connection gets a way in after a while)
+{
+  const loadingEl = document.getElementById('loading')!, fill = document.getElementById('loading-fill')!, text = document.getElementById('loading-text')!, hint = document.getElementById('loading-hint')!;
+  const HINTS: [string, string][] = [
+    ['Tip: the GEAR button opens your weapons and tools.', '팁: GEAR 버튼으로 무기와 도구를 골라요.'],
+    ['Tip: a fire gets a fire crew, and the ambulance comes for the fallen.', '팁: 불이 나면 소방대가, 쓰러진 사람에게는 구급차가 와요.'],
+    ['Tip: every part of the city has its own light.', '팁: 도시의 구역마다 분위기가 달라요.'],
+    ['Tip: AUTO locks on to the closest cop.', '팁: AUTO는 가장 가까운 경찰을 겨눠요.'],
+  ];
+  titleEl.hidden = true;
+  const t0 = performance.now();
+  let hi = Math.floor(Math.random() * HINTS.length), shown = 0;
+  const finish = (): void => { if (loadingEl.hidden) return; loadingEl.hidden = true; if (state === 'title') titleEl.hidden = false; };   // (a game started meanwhile, by a test or a quick tap, keeps the title closed)
+  const tick = (): void => {
+    if (loadingEl.hidden) return;
+    const p = game.loadProgress;
+    fill.style.width = `${Math.round(Math.max(p, 0.04) * 100)}%`;
+    text.textContent = `${bi('Loading the town', '도시를 불러오는 중')} ${Math.round(p * 100)}%`;
+    if (performance.now() - shown > 2500) { shown = performance.now(); hint.textContent = bi(HINTS[hi][0], HINTS[hi][1]); hi = (hi + 1) % HINTS.length; }
+    if (game.modelsDone || performance.now() - t0 > 90000) { fill.style.width = '100%'; window.setTimeout(finish, 200); return; }
+    requestAnimationFrame(tick);
+  };
+  tick();
+  void game.modelsLoaded.then(finish);
+}
 const pauseEl = document.getElementById('pause')!;
 const hudEl = document.getElementById('hud')!;
 let state: 'title' | 'playing' | 'paused' = 'title';

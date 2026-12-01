@@ -471,3 +471,10 @@ html.big-ui .title-panel { zoom: 1; }
 .is-touch #gig-time { font-size: 13px; margin-top: 0; }
 .is-touch #prompt { bottom: 14%; padding: 4px 12px; font-size: 12px; border-width: 1.5px; border-radius: 8px; }
 .is-touch #toast { top: 78px; padding: 4px 12px; font-size: 12px; border-width: 1.5px; border-radius: 9px; max-width: 70vw; }
+
+/* the opening: the models are fetched while this shows, then the title opens */
+#loading[hidden] { display: none; }
+#loading-bar { height: 14px; border-radius: 8px; background: rgba(255,255,255,.14); overflow: hidden; margin: 14px 0 8px; }
+#loading-fill { height: 100%; width: 0; background: linear-gradient(90deg, #ffb347, #ff6a3d); border-radius: 8px; transition: width .25s ease-out; }
+#loading-hint { font-size: 12px; opacity: .65; min-height: 1.4em; margin: 6px 0 0; }
+body:has(#loading:not([hidden])) #touch, body:has(#loading:not([hidden])) #hud { visibility: hidden; }
