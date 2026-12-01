@@ -385,11 +385,12 @@ html.cb-safe #news b { color: #14378c; }
 #clock { position: fixed; top: 6px; right: 70px; z-index: 30; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; font: 600 12px/1.4 ui-monospace, Menlo, monospace; pointer-events: none; }
 
 #gear { position: fixed; top: 26px; right: 70px; z-index: 30; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; font: 600 11px/1.4 ui-monospace, Menlo, monospace; pointer-events: none; white-space: nowrap; }
-body:not(.is-touch) .utilrow { display: none; }
-#touch .utilrow { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 6px; }
-#touch .utilrow button { position: static; width: 52px; height: 52px; font-size: 11px; }
-@media (max-height: 460px) { #touch .utilrow { gap: 8px; } #touch .utilrow button { width: 46px; height: 46px; } }
-body.mode-kids #touch .utilrow { display: none; }
+body:not(.is-touch) #btn-gear, body:not(.is-touch) #btn-phone { display: none; }
+/* GEAR and PHONE are always there (on foot and in a car); AIM, AUTO, R and ROB only with a gun out */
+#touch .gunrow { display: flex; }
+body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunrow #btn-auto, body:not(.foot-mode) #touch .gunrow #btn-reload, body:not(.gun-out) #touch .gunrow #btn-aim, body:not(.gun-out) #touch .gunrow #btn-auto, body:not(.gun-out) #touch .gunrow #btn-reload { display: none; }
+#touch .gunrow #btn-gear, #touch .gunrow #btn-phone { position: static; width: 52px; height: 52px; font-size: 11px; }
+body.mode-kids #touch .gunrow #btn-gear, body.mode-kids #touch .gunrow #btn-phone { display: none; }
 #wheel { position: fixed; inset: 0; z-index: 60; display: none; background: radial-gradient(circle, rgba(0,0,0,.35), rgba(0,0,0,.6)); }
 #wheel.open { display: block; }
 #wheel .wheel-item { position: absolute; transform: translate(-50%, -50%); min-width: 96px; max-width: 130px; padding: 8px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.7); background: rgba(14,18,28,.85); color: #fff; font: inherit; font-size: 13px; line-height: 1.25; cursor: pointer; touch-action: manipulation; }
