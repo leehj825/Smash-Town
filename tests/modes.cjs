@@ -956,6 +956,21 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the day-shift people go home at night and return in the morning; Donna keeps the shop', JSON.stringify(r));
+    // damage shows in the body (it sags and leans), and the police see less in fog, rain and at night
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const car = G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 8, G.world.spawn.z, 0, 'parked', true);
+      const y0 = car.ctrl.model.chassis.scale.y;
+      car.ctrl.hp = 0.3; for (let i = 0; i < 5; i++) G.update(0.05);
+      out.sag = car.ctrl.model.chassis.scale.y < y0 - 0.04 && Math.abs(car.ctrl.model.chassis.rotation.z) > 0.02;
+      G.removeVehicle(car);
+      const clear = (G.weatherKind = 'clear', G.policeSight()), fog = (G.weatherKind = 'fog', G.policeSight()), rain = (G.weatherKind = 'rain', G.policeSight());
+      G.weatherKind = 'clear';
+      out.sight = fog < clear * 0.7 && rain < clear && clear >= 0.65;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a damaged car sags and leans; the police see less in fog and rain', JSON.stringify(r));
     // in a car the models are for the people near the car, not near where the player got out
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};

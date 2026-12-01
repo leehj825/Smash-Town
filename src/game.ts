@@ -1730,6 +1730,15 @@ export class Game {
         if (v.wreckTimer <= 0) this.removeVehicle(v);
         continue;
       }
+      // the body sags and leans as it takes damage (a hurt car looks hurt before it burns)
+      if (!c.wrecked && this.nearPlayer(v.x, v.z, 90)) {
+        const dmg = Math.max(0, 1 - c.hp), ch = v.ctrl.model.chassis;
+        if (Math.abs(dmg - v.dmgShown) > 0.02) {
+          v.dmgShown = dmg;
+          ch.scale.set(1 + 0.025 * dmg, 1 - 0.09 * dmg, 1 + 0.02 * dmg);
+          ch.rotation.z = (Math.round(v.x) % 2 ? 1 : -1) * 0.05 * dmg;
+        }
+      }
       // damage smoke / flames at the hood
       if (!c.wrecked && c.hp < 0.6 && this.nearPlayer(v.x, v.z, 80)) {
         v.smokeAcc += dt;
@@ -1782,6 +1791,12 @@ export class Game {
     }
   }
 
+  /** How far the police can see, as a fraction of the clear-day range: night, rain, snow and above all fog and storms hide you better. */
+  policeSight(): number {
+    const w: Record<string, number> = { clear: 1, rain: 0.8, snow: 0.75, fog: 0.55, storm: 0.6 };
+    return Math.max(0.4, (w[this.weatherKind] ?? 1) * (1 - 0.3 * this.env.night));
+  }
+
   private updateWanted(dt: number): void {
     if (this.stars === 0) {
       this.police.manage(dt);
@@ -1795,7 +1810,7 @@ export class Game {
     this.crimeT += dt;
     // Kids Play: get a short way off and they lose you within seconds
     const easy = this.mode === 'kids';
-    this.unseen = nearest > (easy ? 45 : 85) ? this.unseen + dt : 0;
+    this.unseen = nearest > (easy ? 45 : 85 * this.policeSight()) ? this.unseen + dt : 0;
     if (this.unseen > (easy ? 1.5 : 6) && this.crimeT > (easy ? 2 : 12) && this.heat > (easy ? 0 : this.minHeat)) {
       this.heat = Math.max(easy ? 0 : this.minHeat, this.heat - (easy ? 45 : 12) * dt);
       let s = 0;

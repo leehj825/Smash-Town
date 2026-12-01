@@ -26,6 +26,8 @@ export class GameVehicle {
   police: PoliceBrain | null = null;
   wreckTimer = 0;
   smokeAcc = 0;
+  /** The damage (0-1) the body's sag and lean were last set for. */
+  dmgShown = 0;
   isGigTarget = false;
   /** A tyre was shot out or shredded: slower and loose. Garage repair fixes it. */
   flat = false;
