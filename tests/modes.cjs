@@ -1176,6 +1176,21 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the night sky has stars, the roads and the water shimmer are there', JSON.stringify(r));
+    // four more rooms: the clinic heals, the police station takes a fine, the fire station sells a vest, the cafe sells coffee
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const I = G.interiors;
+      const ids = ['hospital', 'police', 'firehouse', 'cafe'];
+      out.rooms = ids.every((id) => I.rooms.some((q) => q.id === id && Math.hypot(q.door.x, q.door.z) > 1));
+      const pl = G.humans.player; G.cash = 5000; G.stars = 0;
+      const act = (id) => { G.shops.action(I.rooms.find((q) => q.id === id)); };
+      pl.hp = 10; G.humans.armor = 0; act('hospital'); out.heal = pl.hp === pl.maxHp && G.humans.armor >= 50 && G.cash === 5000 - 120;
+      pl.hp = 20; const c0 = G.cash; act('cafe'); out.coffee = pl.hp > 20 && G.cash === c0 - 8;
+      G.humans.armor = 0; const c1 = G.cash; act('firehouse'); out.vest = G.humans.armor === 50 && G.cash === c1 - 120;
+      G.stars = 2; G.heat = 200; const c2 = G.cash; act('police'); out.fine = G.stars === 0 && G.cash === c2 - 800;
+      G.cash = 100000; G.stars = 0;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the clinic, police station, fire station and cafe work', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');
