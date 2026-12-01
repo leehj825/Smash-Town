@@ -1840,7 +1840,7 @@ export class Game {
     const easy = this.mode === 'kids';
     this.unseen = nearest > (easy ? 45 : 85 * this.policeSight()) ? this.unseen + dt : 0;
     if (this.unseen > (easy ? 1.5 : 6) && this.crimeT > (easy ? 2 : 12) && this.heat > (easy ? 0 : this.minHeat)) {
-      this.heat = Math.max(easy ? 0 : this.minHeat, this.heat - (easy ? 45 : 12) * dt);
+      this.heat = Math.max(easy ? 0 : this.minHeat, this.heat - (easy ? 45 : 12) * this.hideMul() * dt);
       let s = 0;
       for (let i = 0; i < STAR_HEAT.length; i++) if (this.heat >= STAR_HEAT[i]) s = i + 1;
       if (s < this.stars) {
@@ -1988,6 +1988,23 @@ export class Game {
   private radioText = '';
   private radioSeen = '';
   /** The police radio: what the cops are told about you. Refreshed every few seconds; reacts to a car swap and to losing them. */
+  /** Standing still on foot in the dark or among trees (a park, the woods) with no one in sight lets the heat drop much faster: hiding is a way out. */
+  hideMul(): number {
+    if (!this.onFoot || this.humans.player.speed > 0.6) return 1;
+    const cover = this.env.night > 0.5 || this.districts.current === 'park' || this.districts.current === 'forest';
+    return cover ? 2.4 : 1;
+  }
+
+  /** Which stage of the police response this is (shown at the start of the radio line). */
+  policePhase(): { id: string; en: string; ko: string } {
+    if (this.stars <= 0) return { id: 'patrol', en: 'Patrol', ko: '순찰' };
+    if (this.unseen > 2) return { id: 'search', en: 'Search', ko: '수색' };
+    if (this.stars >= 5) return { id: 'manhunt', en: 'Manhunt', ko: '대규모 수색' };
+    if (this.stars === 4) return { id: 'swat', en: 'SWAT', ko: '특수부대' };
+    if (this.stars === 3 || this.roadblocks.length > 0) return { id: 'blockade', en: 'Blockade', ko: '봉쇄' };
+    return { id: 'pursuit', en: 'Pursuit', ko: '추격' };
+  }
+
   private radioLine(dt: number): string {
     this.radioT -= dt;
     if (this.radioT > 0) return this.radioText;
@@ -2018,6 +2035,8 @@ export class Game {
     this.radioText = swapped ? bi('Suspect switched vehicles!', '용의자가 차를 바꿨다!')
       : seen ? bi(`Suspect in sight: ${what}, ${place}`, `용의자 확인: ${what}, ${place}`)
       : bi(`Lost visual. Last seen in ${place}`, `시야에서 놓침. 마지막 위치: ${place}`);
+    const ph = this.policePhase();
+    this.radioText = `${bi(ph.en, ph.ko).toUpperCase()} · ${this.radioText}`;
     return this.radioText;
   }
 

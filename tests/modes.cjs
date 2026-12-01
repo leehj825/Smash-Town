@@ -1091,6 +1091,25 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a few people sit on the benches by day and stop sitting when knocked off', JSON.stringify(r));
+    // the stages of the police response are named, and hiding (still, on foot, in the dark or among trees) cools the heat faster
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const st = (n, u = 0) => { G.stars = n; G.unseen = u; return G.policePhase().id; };
+      const rb = G.roadblocks.length; G.roadblocks.length = 0;
+      out.patrol = st(0) === 'patrol'; out.pursuit = st(1) === 'pursuit' && st(2) === 'pursuit'; out.blockade = st(3) === 'blockade';
+      out.swat = st(4) === 'swat'; out.manhunt = st(5) === 'manhunt'; out.search = st(2, 5) === 'search';
+      G.stars = 0; G.unseen = 0; void rb;
+      const H = G.humans; G.onFoot = true; const sp = H.player.speed;
+      H.player.speed = 0; G.districts.current = 'oldtown'; const n0 = G.env.night; G.env.night = 0;
+      const openAir = G.hideMul();
+      G.districts.current = 'park'; const park = G.hideMul();
+      G.districts.current = 'oldtown'; G.env.night = 1; const dark = G.hideMul();
+      H.player.speed = 5; const moving = G.hideMul();
+      G.env.night = n0; H.player.speed = sp;
+      out.hide = openAir === 1 && park > 2 && dark > 2 && moving === 1;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the police response has named stages, and hiding in the dark or the trees cools the heat faster', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');
