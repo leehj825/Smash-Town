@@ -1047,6 +1047,23 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a heavy kit slows the walk a little, a light one not at all', JSON.stringify(r));
+    // cars near the camera get their models too (parked ones as well), the budget keeps it to a few
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      G.cameraRig.snap(); for (let i = 0; i < 6; i++) G.update(0.05);
+      const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone()); const l = Math.hypot(d.x, d.z);
+      const car = G.spawnVehicle('musclecar' in {} ? 'muscle' : 'muscle', 0xe85a4f, G.focusX + d.x / l * 14, G.focusZ + d.z / l * 14, 0, 'parked');
+      const had = car.ctrl.model.glb === true;
+      for (let i = 0; i < 40; i++) G.update(0.05);
+      out.before = !had;
+      out.after = car.ctrl.model.glb === true;
+      const n = G.vehicles.filter((v) => v.ctrl.model.glb).length;
+      out.budget = n <= G.carModelBudget + 1;
+      G.removeVehicle(car);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a parked car near the camera gets its model, within a budget', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');

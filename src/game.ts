@@ -1242,6 +1242,7 @@ export class Game {
 
     this.vehicleLifecycle(dt);
     this.maintainTraffic();
+    this.dressNearbyCars(dt);
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);
@@ -1774,6 +1775,27 @@ export class Game {
 
   private camDir = new THREE.Vector3();
   /** Is the ground point in front of the camera (roughly on screen) and not too far? */
+  private dressT = 0;
+  /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
+  carModelBudget = 10;
+  private dressNearbyCars(dt: number): void {
+    this.dressT -= dt;
+    if (this.dressT > 0) return;
+    this.dressT = 0.6;
+    const lib = VehicleFactory.library;
+    if (!lib || lib.data.size === 0) return;
+    let used = 0;
+    for (const v of this.vehicles) if (v.ctrl.model.glb) used++;
+    if (used >= this.carModelBudget) return;
+    let best: GameVehicle | null = null, bd = 55 * 55;
+    for (const v of this.vehicles) {
+      if (v.ctrl.model.glb || v.ctrl.model.full || v.isPolice || v.ctrl.wrecked || v.kind === 'bus' || !lib.get(v.kind)) continue;
+      const d2 = (v.x - this.focusX) ** 2 + (v.z - this.focusZ) ** 2;
+      if (d2 < bd && this.inCameraView(v.x, v.z)) { bd = d2; best = v; }
+    }
+    if (best) best.ensureFull();
+  }
+
   private inCameraView(x: number, z: number): boolean {
     const cam = this.cameraRig.camera;
     cam.getWorldDirection(this.camDir);
