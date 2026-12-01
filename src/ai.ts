@@ -140,6 +140,9 @@ export class TrafficBrain {
       if (o === v) continue;
       const rx = o.x - px, rz = o.z - pz;
       const ahead = rx * fx + rz * fz;
+      // a siren coming up from behind (a chasing police car, an ambulance or a fire truck at speed): ease off and let it by
+      if (ahead < -3 && ahead > -48 && (o.ai === 'police' || o.kind === 'ambulance' || o.kind === 'firetruck') && !v.isPolice && o.ctrl.speed > 7 && Math.abs(rx * fz - rz * fx) < 9
+        && Math.sin(o.ctrl.heading) * fx + Math.cos(o.ctrl.heading) * fz > 0.5) target = Math.min(target, 3.5);
       if (ahead < 0 || ahead > 16) continue;
       const lat = Math.abs(rx * fz - rz * fx);
       if (lat < 2.7) target = Math.min(target, Math.max(0, (ahead - 6.5) * 1.1));

@@ -971,6 +971,27 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a damaged car sags and leans; the police see less in fog and rain', JSON.stringify(r));
+    // traffic lets a siren by: an ordinary car with a police car racing up behind it slows right down
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      for (let i = 0; i < 60; i++) G.update(0.05);
+      const t = G.vehicles.find((v) => v.ai === 'traffic' && !v.isPolice && v.ctrl.speed > 4 && Math.hypot(v.x - H.player.x, v.z - H.player.z) < 80);
+      out.found = !!t;
+      if (t) {
+        const calm = (() => { for (let i = 0; i < 30; i++) G.update(0.05); return t.ctrl.speed; })();
+        const hd = t.ctrl.heading, fx = Math.sin(hd), fz = Math.cos(hd);
+        const o = G.spawnVehicle('ambulance', 0xffffff, t.x - fx * 18, t.z - fz * 18, hd, 'parked');
+        let sp = 99;
+        Object.defineProperty(o.ctrl, 'speed', { get: () => 18, configurable: true });   // (the siren is racing up behind: its speed is fixed for the check)
+        for (let i = 0; i < 40; i++) { o.ctrl.position.set(t.x - fx * 18, o.ctrl.position.y, t.z - fz * 18); o.ctrl.heading = hd; G.update(0.05); sp = Math.min(sp, t.ctrl.speed); }
+        G.removeVehicle(o);
+        out.yields = sp < Math.max(5, calm * 0.6) && calm > 4;
+      }
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      return out;
+    });
+    ok(r.found && r.yields === true, 'traffic slows to let a siren come by', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');
