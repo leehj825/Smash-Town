@@ -939,6 +939,23 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a shot stops the strollers who look toward it, and two stopped people turn to each other', JSON.stringify(r));
+    // routine: the people who keep day hours are at home at night, and are back on the street in the morning
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play';
+      const N = G.npcs; const pete = () => N.humanOf('pete');
+      G.clock.hour = 12; for (let i = 0; i < 20; i++) N.update(0.1);
+      out.day = !!pete() && pete().active;
+      G.clock.hour = 2; for (let i = 0; i < 20; i++) N.update(0.1);
+      out.night = !N.humanOf('pete') || !N.humanOf('pete').active;
+      out.donna = !!N.humanOf('donna') && N.humanOf('donna').active;
+      G.clock.hour = 9; for (let i = 0; i < 20; i++) N.update(0.1);
+      out.morning = !!pete() && pete().active;
+      G.clock.hour = 12;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the day-shift people go home at night and return in the morning; Donna keeps the shop', JSON.stringify(r));
     // in a car the models are for the people near the car, not near where the player got out
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};

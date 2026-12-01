@@ -5,6 +5,9 @@ import { bi } from './i18n';
 
 type P2 = { x: number; z: number };
 type Tier = 'friendly' | 'neutral' | 'hostile';
+/** Who goes home to sleep, and between which hours (the others keep late hours: the motel, the donut shop, the street racer, the guards). */
+const SLEEPS: Record<string, [number, number]> = { pete: [20, 6], may: [19.5, 7], ted: [19, 6], kai: [22.5, 6.5], dave: [20.5, 6.5], lou: [21, 5.5] };
+
 interface NpcDef {
   id: string;
   name: [string, string];
@@ -242,11 +245,23 @@ export class Npcs {
     return to?.human ? [{ x: to.human.x, z: to.human.z }] : [];
   }
 
+  /** Is this person at home asleep now? (Not while the story or an errand needs them.) */
+  sleeping(id: string): boolean {
+    const s = SLEEPS[id], G = this.game;
+    if (!s) return false;
+    const h = G.clock.hour;
+    const asleep = s[0] > s[1] ? h >= s[0] || h < s[1] : h >= s[0] && h < s[1];
+    if (!asleep) return false;
+    if (G.story.questNpc() === id || G.story.talkFor(id) || this.errand?.to === id || this.errand?.from === id) return false;
+    return true;
+  }
+
   /** Put the named people on the street the first time they are needed (the interiors and gangs exist by then). */
   private place(): void {
     const G = this.game;
     for (const n of this.list) {
       if (n.human || n.pos) continue;
+      if (this.sleeping(n.def.id)) continue;
       const p = n.def.where();
       if (!p) continue;
       n.pos = p;
@@ -381,6 +396,12 @@ export class Npcs {
 
   update(dt: number): void {
     this.clock += dt;
+    // the ones who keep day hours go home at night (and come back in the morning)
+    for (const n of this.list) {
+      if (n.human && n.human.active && this.sleeping(n.def.id) && Math.hypot(n.human.x - this.game.humans.player.x, n.human.z - this.game.humans.player.z) > 14) {
+        this.game.humans.removeGang(n.human); n.human = null; n.pos = null;
+      }
+    }
     this.place();
     this.updateTags();
     const G = this.game;
