@@ -72,6 +72,7 @@ export class GameVehicle {
     // Only the player's car climbs ramps by default; AI cars drive straight over.
     this.ctrl.useRamps = full;
     this.ctrl.boat = kind === 'boat';
+    this.ctrl.camBase = Math.max(0.85, Math.min(2.0, Math.pow(dimsOf(kind).len / 4.6, 0.8)));
   }
 
   get isPolice(): boolean {
@@ -97,7 +98,7 @@ export class GameVehicle {
   /** Once this kind's model has loaded: swap a full (player's) low-poly vehicle for the model. */
   reskin(): void {
     const old = this.ctrl.model;
-    if (!old.full || old.glb || this.kind === 'police') return;
+    if (!old.full || old.glb) return;
     const model = VehicleFactory.create(this.kind, this.color, true);
     if (!model.glb) { VehicleFactory.dispose(model); return; }
     this.scene.add(model.root);

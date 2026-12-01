@@ -834,8 +834,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
       const lib = G.vehicleLibrary;
-      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 8) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
-      out.library = !!lib && lib.data.size === 8;
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 17) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.library = !!lib && lib.data.size === 17;
       G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
       const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
@@ -845,7 +845,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.limo = make('limo').ctrl.model.wheelMeshes.length === 6;
       out.scooter = make('scooter').ctrl.model.wheelMeshes.length === 2;
       // the others stay low-poly (a police car, a bus), and a car that is not the player's has the cheap model
-      out.others = make('police').ctrl.model.glb !== true && make('bus').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
+      out.others = make('police').ctrl.model.glb === true && make('bus').ctrl.model.glb === true && make('boat').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
       // spin and steer
       G.boardVehicle(car);
       car.control.throttle = 1; car.control.steer = 1;
@@ -1144,7 +1144,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const kids = G.props.group.children.filter((m) => m.isInstancedMesh);
       const mod = kids.filter((m) => m.geometry.userData.model);
       out.models = mod.length >= 18;
-      out.colours = mod.every((m) => !!m.geometry.attributes.color);
+      out.textured = mod.every((m) => !!m.geometry.attributes.uv && !!m.material.map);
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the props (trees, lamps, benches, hydrants and the rest) have their own models', JSON.stringify(r));

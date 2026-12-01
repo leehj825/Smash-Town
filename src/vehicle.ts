@@ -64,17 +64,23 @@ const SPECS: Record<VehicleKind, Spec> = {
   pickup:  { w: 2.0, len: 5.2, bodyH: 0.7, clr: 0.45, hoodLen: 1.4, wedge: false, trunkLen: 1.9, cabinLen: 1.7, cabinH: 0.65, cabinZ: 0.2, taper: 0.82, cabinColor: DARK, wheelR: 0.5, wheelX: 1.0, wheelZ: 1.6, bed: true },
   limo:    { w: 1.95, len: 6.6, bodyH: 0.66, clr: 0.3, hoodLen: 1.4, wedge: false, trunkLen: 1.3, cabinLen: 3.9, cabinH: 0.62, cabinZ: -0.2, taper: 0.82, cabinColor: DARK, wheelR: 0.4, wheelX: 0.97, wheelZ: 2.1, stripe: 0xc9ccd6 },
   monster: { w: 2.3, len: 5.4, bodyH: 0.85, clr: 1.0, hoodLen: 1.5, wedge: false, trunkLen: 1.8, cabinLen: 1.7, cabinH: 0.7, cabinZ: 0.2, taper: 0.82, cabinColor: DARK, wheelR: 0.95, wheelX: 1.25, wheelZ: 1.7, bed: true, stripe: 0x1a1a24 },
-  police:  { w: 1.9, len: 4.7, bodyH: 0.62, clr: 0.3, hoodLen: 1.3, wedge: false, trunkLen: 1.1, cabinLen: 2.2, cabinH: 0.62, cabinZ: -0.1, taper: 0.8, cabinColor: DARK, wheelR: 0.39, wheelX: 0.95, wheelZ: 1.45, bar: true, police: true },
-  interceptor: { w: 1.95, len: 4.6, bodyH: 0.5, clr: 0.28, hoodLen: 1.7, wedge: true, trunkLen: 1.2, cabinLen: 1.9, cabinH: 0.52, cabinZ: -0.15, taper: 0.7, cabinColor: DARK, wheelR: 0.39, wheelX: 0.98, wheelZ: 1.4, bar: true, police: true, spoiler: true },
+  police:  { w: 2.1, len: 5.0, bodyH: 0.62, clr: 0.3, hoodLen: 1.3, wedge: false, trunkLen: 1.1, cabinLen: 2.2, cabinH: 0.62, cabinZ: -0.1, taper: 0.8, cabinColor: DARK, wheelR: 0.39, wheelX: 0.95, wheelZ: 1.45, bar: true, police: true },
+  interceptor: { w: 2.05, len: 4.8, bodyH: 0.5, clr: 0.28, hoodLen: 1.7, wedge: true, trunkLen: 1.2, cabinLen: 1.9, cabinH: 0.52, cabinZ: -0.15, taper: 0.7, cabinColor: DARK, wheelR: 0.39, wheelX: 0.98, wheelZ: 1.4, bar: true, police: true, spoiler: true },
   boat: { w: 2.3, len: 6.0, bodyH: 0.55, clr: 0.12, hoodLen: 1.2, wedge: false, trunkLen: 0.8, cabinLen: 1.6, cabinH: 0.7, cabinZ: -0.3, taper: 0.8, cabinColor: null, wheelR: 0.05, wheelX: 0.05, wheelZ: 0.05 },
-  bus: { w: 2.4, len: 9, bodyH: 1.5, clr: 0.45, hoodLen: 0.3, wedge: false, trunkLen: 0.2, cabinLen: 8.2, cabinH: 0.95, cabinZ: -0.2, taper: 0.97, cabinColor: null, wheelR: 0.5, wheelX: 1.1, wheelZ: 3.0 },
+  bus: { w: 2.7, len: 10.2, bodyH: 1.5, clr: 0.45, hoodLen: 0.3, wedge: false, trunkLen: 0.2, cabinLen: 8.2, cabinH: 0.95, cabinZ: -0.2, taper: 0.97, cabinColor: null, wheelR: 0.5, wheelX: 1.1, wheelZ: 3.0 },
   scooter: { w: 0.6, len: 1.6, bodyH: 0.3, clr: 0.2, hoodLen: 0.4, wedge: false, trunkLen: 0.3, cabinLen: 0.5, cabinH: 0.2, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.2, wheelX: 0.05, wheelZ: 0.6 },
-  bicycle: { w: 0.5, len: 1.8, bodyH: 0.3, clr: 0.3, hoodLen: 0.4, wedge: false, trunkLen: 0.3, cabinLen: 0.5, cabinH: 0.2, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.36, wheelX: 0.04, wheelZ: 0.7 },
-  motorbike: { w: 0.7, len: 2.1, bodyH: 0.4, clr: 0.4, hoodLen: 0.5, wedge: false, trunkLen: 0.4, cabinLen: 0.6, cabinH: 0.3, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.34, wheelX: 0.07, wheelZ: 0.8 },
-  ambulance: { w: 2.1, len: 5.4, bodyH: 0.95, clr: 0.42, hoodLen: 1.2, wedge: false, trunkLen: 0.2, cabinLen: 4.0, cabinH: 0.8, cabinZ: -0.55, taper: 0.97, cabinColor: null, wheelR: 0.46, wheelX: 1.02, wheelZ: 1.7, bar: true },
-  firetruck: { w: 2.4, len: 7.2, bodyH: 1.1, clr: 0.5, hoodLen: 1.4, wedge: false, trunkLen: 0.3, cabinLen: 3.0, cabinH: 0.8, cabinZ: 1.4, taper: 0.95, cabinColor: null, wheelR: 0.55, wheelX: 1.1, wheelZ: 2.4, bar: true },
-  swat:    { w: 2.15, len: 5.4, bodyH: 0.95, clr: 0.45, hoodLen: 1.2, wedge: false, trunkLen: 0.2, cabinLen: 4.0, cabinH: 0.95, cabinZ: -0.55, taper: 0.97, cabinColor: null, wheelR: 0.5, wheelX: 1.05, wheelZ: 1.7, bar: true, plating: true },
-  armored: { w: 2.4, len: 5.8, bodyH: 1.25, clr: 0.5, hoodLen: 1.5, wedge: false, trunkLen: 0.3, cabinLen: 3.6, cabinH: 0.6, cabinZ: -0.6, taper: 0.9, cabinColor: null, wheelR: 0.55, wheelX: 1.15, wheelZ: 1.9, bar: true, plating: true },
+  bicycle: { w: 0.6, len: 1.8, bodyH: 0.3, clr: 0.3, hoodLen: 0.4, wedge: false, trunkLen: 0.3, cabinLen: 0.5, cabinH: 0.2, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.36, wheelX: 0.04, wheelZ: 0.7 },
+  motorbike: { w: 0.8, len: 2.3, bodyH: 0.4, clr: 0.4, hoodLen: 0.5, wedge: false, trunkLen: 0.4, cabinLen: 0.6, cabinH: 0.3, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.34, wheelX: 0.07, wheelZ: 0.8 },
+  ambulance: { w: 2.3, len: 6.2, bodyH: 0.95, clr: 0.42, hoodLen: 1.2, wedge: false, trunkLen: 0.2, cabinLen: 4.0, cabinH: 0.8, cabinZ: -0.55, taper: 0.97, cabinColor: null, wheelR: 0.46, wheelX: 1.02, wheelZ: 1.7, bar: true },
+  firetruck: { w: 2.9, len: 9.0, bodyH: 1.1, clr: 0.5, hoodLen: 1.4, wedge: false, trunkLen: 0.3, cabinLen: 3.0, cabinH: 0.8, cabinZ: 1.4, taper: 0.95, cabinColor: null, wheelR: 0.55, wheelX: 1.1, wheelZ: 2.4, bar: true },
+  swat:    { w: 2.5, len: 6.0, bodyH: 0.95, clr: 0.45, hoodLen: 1.2, wedge: false, trunkLen: 0.2, cabinLen: 4.0, cabinH: 0.95, cabinZ: -0.55, taper: 0.97, cabinColor: null, wheelR: 0.5, wheelX: 1.05, wheelZ: 1.7, bar: true, plating: true },
+  armored: { w: 2.5, len: 6.0, bodyH: 1.25, clr: 0.5, hoodLen: 1.5, wedge: false, trunkLen: 0.3, cabinLen: 3.6, cabinH: 0.6, cabinZ: -0.6, taper: 0.9, cabinColor: null, wheelR: 0.55, wheelX: 1.15, wheelZ: 1.9, bar: true, plating: true },
+};
+
+/** Where the lit lenses of the siren go on each emergency model (x from the middle line, height as a fraction of the model's height, z along the length), model units. */
+const SIREN_AT: Partial<Record<VehicleKind, { x: number; y: number; z: number }>> = {
+  police: { x: 0.035, y: 1.0, z: -0.07 }, interceptor: { x: 0.035, y: 1.0, z: -0.06 }, swat: { x: 0.03, y: 0.99, z: -0.02 },
+  armored: { x: 0.03, y: 0.99, z: -0.02 }, ambulance: { x: 0.045, y: 0.93, z: 0.13 }, firetruck: { x: 0.04, y: 0.95, z: 0.3 },
 };
 
 /** Body size for the tuning parts (width, length, floor clearance, body height). */
@@ -449,6 +455,15 @@ export class VehicleFactory {
     const chassis = new THREE.Mesh(d.body, mat);
     chassis.castShadow = true; chassis.receiveShadow = true;
     holder.add(chassis);
+    // the flashing lights of the emergency vehicles (the model carries the housings: these are the lit lenses, in the model's units where the length is 1)
+    const siren = SIREN_AT[kind];
+    if (siren) {
+      for (const sx of [-1, 1]) {
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.03), sx < 0 ? this.sirenRed : this.sirenBlue);
+        lens.position.set(sx * siren.x, d.height * siren.y, siren.z);
+        holder.add(lens);
+      }
+    }
     const sideways = d.front[1] === 'x';          // a model that faces along x has its wheel axles along z
     const along = (c: THREE.Vector3): number => (d.front === '+z' ? c.z : d.front === '-z' ? -c.z : d.front === '+x' ? c.x : -c.x);
     const front = Math.max(...d.wheels.map((w) => along(w.center)));

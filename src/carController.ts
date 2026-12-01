@@ -67,7 +67,9 @@ export class CarController {
   get speed(): number {
     return Math.hypot(this.vx, this.vz);
   }
-  get camScale(): number { return 1; }
+  /** How far back the chase camera sits, as a multiple of the usual (a long bus needs more room than a bike). */
+  camBase = 1;
+  get camScale(): number { return this.camBase; }
   get collisionRadius(): number { return this.radius; }
   get collisionOffsets(): number[] { return this.offsets; }
 

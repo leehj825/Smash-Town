@@ -315,7 +315,7 @@ export class Game {
       people.loadAll('./models/', () => this.humans.renderer.setLibrary(people)),
       loadWeaponModels('./models/', (geo) => { this.weaponsLoaded = geo.size; this.humans.renderer.setWeaponModels(geo); }),
     ];
-    loads.push(loadPropModels('./models/', (geo) => { this.propsLoaded = geo.size; this.props.setModels(geo); }).then(() => undefined));
+    loads.push(loadPropModels('./models/', (geo, mat) => { this.propsLoaded = geo.size; this.props.setModels(geo, mat); }).then(() => undefined));
     VehicleFactory.library = this.vehicleLibrary;
     loads.push(this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); }));
     this.modelsLoaded = Promise.all(loads).then(() => { this.modelsDone = true; this.weaponsLoaded = Math.max(this.weaponsLoaded, 0); });
@@ -1240,6 +1240,7 @@ export class Game {
     this.collideVehicles();
     this.collidePeds();
 
+    { const cd = this.cameraRig.camera.getWorldDirection(this.camDirTmp); this.props.setFocus(this.focusX, this.focusZ, cd.x, cd.z); }
     this.props.update(dt);
     this.assaultCooldown = Math.max(0, this.assaultCooldown - dt);
     this.updateHumans(dt, playing);
@@ -1781,6 +1782,7 @@ export class Game {
 
   private camDir = new THREE.Vector3();
   /** Is the ground point in front of the camera (roughly on screen) and not too far? */
+  private camDirTmp = new THREE.Vector3();
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
   carModelBudget = 10;
@@ -1795,7 +1797,7 @@ export class Game {
     if (used >= this.carModelBudget) return;
     let best: GameVehicle | null = null, bd = 55 * 55;
     for (const v of this.vehicles) {
-      if (v.ctrl.model.glb || v.ctrl.model.full || v.isPolice || v.ctrl.wrecked || v.kind === 'bus' || !lib.get(v.kind)) continue;
+      if (v.ctrl.model.glb || v.ctrl.model.full || v.ctrl.wrecked || !lib.get(v.kind)) continue;
       const d2 = (v.x - this.focusX) ** 2 + (v.z - this.focusZ) ** 2;
       if (d2 < bd && this.inCameraView(v.x, v.z)) { bd = d2; best = v; }
     }
