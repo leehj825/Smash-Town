@@ -385,7 +385,12 @@ html.cb-safe #news b { color: #14378c; }
 #clock { position: fixed; top: 6px; right: 70px; z-index: 30; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; font: 600 12px/1.4 ui-monospace, Menlo, monospace; pointer-events: none; }
 
 #gear { position: fixed; top: 26px; right: 70px; z-index: 30; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; font: 600 11px/1.4 ui-monospace, Menlo, monospace; pointer-events: none; white-space: nowrap; }
-body:not(.is-touch) #btn-gear, body:not(.is-touch) #btn-tool, body:not(.is-touch) #btn-phone { display: none; }
+body:not(.is-touch) #btn-gear, body:not(.is-touch) #btn-phone { display: none; }
+/* GEAR and PHONE are always there (on foot and in a car); AIM, AUTO, R and ROB only with a gun out */
+#touch .gunrow { display: flex; }
+body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunrow #btn-auto, body:not(.foot-mode) #touch .gunrow #btn-reload, body:not(.gun-out) #touch .gunrow #btn-aim, body:not(.gun-out) #touch .gunrow #btn-auto, body:not(.gun-out) #touch .gunrow #btn-reload { display: none; }
+#touch .gunrow #btn-gear, #touch .gunrow #btn-phone { position: static; width: 52px; height: 52px; font-size: 11px; }
+body.mode-kids #touch .gunrow #btn-gear, body.mode-kids #touch .gunrow #btn-phone { display: none; }
 #wheel { position: fixed; inset: 0; z-index: 60; display: none; background: radial-gradient(circle, rgba(0,0,0,.35), rgba(0,0,0,.6)); }
 #wheel.open { display: block; }
 #wheel .wheel-item { position: absolute; transform: translate(-50%, -50%); min-width: 96px; max-width: 130px; padding: 8px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.7); background: rgba(14,18,28,.85); color: #fff; font: inherit; font-size: 13px; line-height: 1.25; cursor: pointer; touch-action: manipulation; }
@@ -452,3 +457,31 @@ body.mode-kids.is-touch .kidsrow { display: flex; }
   .title-panel button.big { font-size: 15px; padding: 8px 30px; margin-top: 4px; letter-spacing: 2px; }
 }
 html.big-ui .title-panel { zoom: 1; }
+
+/* ---- touch screens: the story pill, the job card and the prompt are small, so they do not cover the road ---- */
+.is-touch #story-pill { padding: 3px 10px; border-width: 1.5px; border-radius: 10px; }
+.is-touch #story-title { font-size: 8.5px; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-touch #story-text { font-size: 11px; margin-top: 0; line-height: 1.2; }
+.is-touch #story-nav { margin-top: 1px; font-size: 11px; gap: 5px; }
+.is-touch #nav-arrow { font-size: 11px; line-height: 11px; height: 11px; width: 11px; }
+.is-touch #story-pill::after { line-height: 3px; }
+.is-touch #top-center { gap: 3px; top: 8px; max-width: min(380px, 44vw); }
+.is-touch #top-center #gig { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: 8px; padding: 3px 10px; border-width: 1.5px; border-radius: 10px; }
+.is-touch #gig-title { font-size: 9px; letter-spacing: 1px; }
+.is-touch #gig-obj { font-size: 11px; margin-top: 0; }
+.is-touch #gig-time { font-size: 13px; margin-top: 0; }
+.is-touch #prompt { bottom: 14%; padding: 4px 12px; font-size: 12px; border-width: 1.5px; border-radius: 8px; }
+.is-touch #toast { top: 78px; padding: 4px 12px; font-size: 12px; border-width: 1.5px; border-radius: 9px; max-width: 70vw; }
+
+/* the opening: the models are fetched while this shows, then the title opens */
+#loading[hidden] { display: none; }
+#loading-bar { height: 14px; border-radius: 8px; background: rgba(255,255,255,.14); overflow: hidden; margin: 14px 0 8px; }
+#loading-fill { height: 100%; width: 0; background: linear-gradient(90deg, #ffb347, #ff6a3d); border-radius: 8px; transition: width .25s ease-out; }
+#loading-hint { font-size: 12px; opacity: .65; min-height: 1.4em; margin: 6px 0 0; }
+body:has(#loading:not([hidden])) #touch, body:has(#loading:not([hidden])) #hud { visibility: hidden; }
+
+/* where a hit came from: a red arc on the side of the screen it came from (turns with the camera) */
+#hurtdir { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 21; opacity: 0; }
+#hurtdir i { position: absolute; left: -90px; top: -34vh; width: 180px; height: 26px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(ellipse at 50% 0%, rgba(255,40,40,.85), rgba(255,40,40,0) 70%); }
+#hurtdir.go { animation: hurtdir .9s ease-out; }
+@keyframes hurtdir { 0% { opacity: 1; } 100% { opacity: 0; } }

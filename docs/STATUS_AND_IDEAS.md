@@ -456,3 +456,98 @@ Gemini의 검토를 코드와 맞춰 보고 정리했어요. 각 항목에 "조�
 
 ### 아직 사람이 확인할 것
 실제 터치 화면에서 방 안 [F] 프롬프트, 새 방 두 곳의 모양과 조사 표시 위치(좌표는 방 크기 기준으로 잡았어요), 싸움 상대가 생기는 자리(문 앞 보도)가 건물이나 벽에 끼지 않는지.
+
+## 22. 사람들의 모델 (주인공, 이름 있는 사람, 갱, 시민)
+모델은 model_check에서 `.cmf`로 바꿔(`tools/convert_glb.py --cmf`) `public/models/`에 넣었어요. 게임은 시작할 때 16개를 백그라운드로 불러오고(약 7MB), 불러오기 전이거나 실패하면 상자 캐릭터를 그대로 써요(`src/avatars.ts`, `characters.ts`).
+
+| 누구 | 모델 | 비고 |
+|---|---|---|
+| 주인공 | Smash Town player | 항상 모델. 손가락(주먹, 쥐기)과 무기 잡는 위치 포함 |
+| 도나 | Donna | 처음 받은 파일은 뼈대가 없어서 임시로 다른 여성 모델의 스킨을 옮겨 붙였고(`model_check/tools/rig_by_transfer.py`), 뼈대가 있는 `donna_1.glb`를 받은 뒤 그것으로 바꿨어요 |
+| 미스터 박, 보니, 케인 | mr_park, bonnie, kane | 보니는 고용 후 따라다니는 보니도 같은 모델 |
+| 갱 구역 사람들 | gang0~gang4 | 흰 셔츠 모델 5종을 섞어 쓰고, **구역 색으로 셔츠를 칠해요**(레즈 빨강, 바이올렛 보라, 그린즈 초록, 마피아 검정). 몸, 바지, 신발은 그대로 |
+| 빅스비 패거리(오프닝, 2장 이후 싸움) | street_brawler | 셔츠는 원래 색 |
+| 시청 경호원(8장 문 앞 싸움) | wealthy_bodyguard | |
+| 시민 | street_pedestrian_female / male / civic | 눈앞의 시민에게만(아래 한도) |
+| 빅스비 시장 | mayor_bigsby | **파일은 들어갔지만 화면에 나올 자리가 없어요**(대사에서 이름으로만 나오고, 결말 장면에도 사람이 없음) |
+
+### 한도(성능)
+모델 하나가 삼각형 약 1만 개라서, 플레이어 외에는 **가까운 26m 안**의 사람에게만 모델을 써요. 동시에 High 8명, Medium 4명, Low 0명(Low에서는 주인공만). 나머지와 멀리 있는 사람은 상자 캐릭터예요. 최악 장면 삼각형은 90.2만이에요. 차 모델(그림자 포함 약 1.7만)이 들어가며 예전 한도 90만을 조금 넘어서, 성능 테스트의 한도를 95만으로 올렸어요. 화질(나무, 그림자, 모델 수)은 줄이지 않았어요.
+
+### 아직 모델이 없는 사람들
+- 이름 있는 사람: **데이브(정비사), 로사(간호사), 올드 피트(낚시꾼), 제이(레이서), 캡틴 루(부두 관리인), 그랜마 메이, 카이(서퍼), 레오(거리 악사), 레인저 테드, 헤일 부시장**
+- 경찰(순경, 진압 경찰, 슈터), 구급대원과 소방관 같은 응급 직업, 택시 손님, 현상금 사냥꾼, 은행 직원과 강도 등 역할 사람들
+- 헤일 부시장은 이야기에 자주 나오지만 모델이 없어요.
+- 이번에 받은 `civic` 모델은 회색 티에 두건을 쓴 남자라서 부시장이 아니라 시민 한 종류로 썼어요. 부시장 모델이라면 알려 주세요.
+
+### 알아둘 점
+- 옷 가게에서 옷을 바꿔도 주인공의 옷 색은 안 바뀌고, 모델 전체에 옷 색이 은은하게 입혀지는 정도예요(텍스처 그림이라서).
+- 갱 구역은 코드에 4곳(레즈, 바이올렛, 그린즈, 마피아)이에요. 모델은 5종이라 한 구역 안에서도 모델이 섞여요.
+
+## 23. 차와 스쿠터의 모델
+model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/models/vehicles/*.cmf`에 넣었어요(`src/vehiclemodels.ts`, `vehicle.ts`).
+
+| 종류 | 모델 | 바퀴 |
+|---|---|---|
+| 스포츠카, 슈퍼카, 머슬카, 세단, 택시, 픽업 | sports_car, supercar, musclecar, sedan, taxi, pickup_truck | 4개(앞 둘은 조향) |
+| 리무진 | limo | 6개(뒤 4개) |
+| 스쿠터 | scooter | 2개(앞바퀴 조향). 모델이 -x 방향을 보고 있어서 게임에서 돌려 놨어요 |
+
+- **어디에 쓰이나:** 플레이어가 타는 차(완전한 모델이 필요한 차)에만 써요. 길을 달리는 교통, 주차된 차, 경찰차, 버스, 구급차 같은 다른 차는 지금처럼 단순한 모양이에요. 한 대가 약 7,000 삼각형이라 모든 차에 쓰면 성능 한도를 넘어요. 차를 훔쳐 타면 그 순간 모델로 바뀌어요.
+- **색:** 모델의 원래 색이 그 차의 기본 색이에요. 차고에서 다른 색으로 도색하면 그림에서 차체의 선명한 색 부분만 새 색으로 칠해요(그림자 명암은 유지, 창문, 타이어, 줄무늬, 크롬은 그대로).
+- **망가진 차:** 차체가 검게 그을려요. 헤드라이트와 브레이크등은 차체에 작은 빛 패널을 붙였어요(밤에 켜져요). 스쿠터에는 없어요.
+- **아직 없는 것:** 경찰차, SWAT, 장갑차, 구급차, 소방차, 버스, 보트, 몬스터 트럭, 오토바이, 자전거 모델.
+- 스쿠터의 운전자(상자 모양)는 새 모델의 안장 위치에 딱 맞지는 않을 수 있어요.
+
+### 22b. Everybody visible wears a model
+- Anyone inside the camera's view and near enough gets a custom model (High 30 within 70 m, Medium 14/45 m, Low 6/28 m); people behind the camera are not drawn. Shadows only within 38 m.
+- Cops wear `wealthy_bodyguard`. Mayor Bigsby stands behind the guards in chapter 8 and at City Hall in the ending.
+- Stand-ins (change the `model` key in `src/npcs.ts` when the real model arrives): dave/jay/kai/ted → ped_male, rosa/may → ped_female, pete/lou/leo → civic, hale → wealthy_bodyguard.
+- Worst case with ~30 models in view is roughly 1.2M triangles; the perf test limit is 1.25M. Quality was not lowered; auto-quality still downgrades slow devices.
+
+### 22c. Weapons with their own models
+- `public/models/weapons/*.wpn` (packed by `tools/pack_weapons.py` from model_check's weapons pack): bat, nightstick, pistol, SMG, shotgun, rocket launcher, paintball gun, grenade. Loaded by `src/weaponmodels.ts`; the boxy stand-ins stay for anything not loaded (and for the C4, smoke grenade and spike strip, which have no hand-held use yet).
+- A gun lies level along where the stance aims (from the middle of the shoulders to the middle of the hands), top up; in two hands the middle of its two grips is between the hands (`CharacterRenderer.placeWeapon`). Sticks are held as before.
+- Weapons are packed at the front of their instanced meshes each frame, so a weapon is drawn only where it is held (the worst case dropped from 902k to 835k triangles).
+
+
+### 22d. The second set of people (16 models)
+- Added to `public/models/` (converted in model_check with `tools/convert_glb.py --cmf`; `taxi_passenger` has no left hand in its skeleton, so the converter mirrors the missing joints from the right side): `police_officer`, `dave`, `rosa`, `old_pete`, `jay`, `captain_lou`, `grandma_may`, `kai`, `leo`, `ranger_ted`, `hale`, `mechanic`, `student_girl`, `taxi_passenger`, `paramedic`, `firefighter` (32 models in all).
+- Used: every NPC has their own model (Dave, Rosa, Old Pete, Jay, Captain Lou, Grandma May, Kai, Leo, Ranger Ted, Deputy Hale); the police wear `police_officer`; the crowd draws from the pedestrian set plus `student_girl`, `taxi_passenger` and `mechanic`.
+- Not in the street yet: `paramedic` and `firefighter` (the ambulance and fire jobs have no crew on foot); the models are loaded and ready.
+- Leo is the hoodie with the backpack and Ted the ranger, Hale the man in the suit with glasses: matched by how they look, change the `model` key in `src/npcs.ts` to swap.
+
+- The models face +z with their left at +x: the converter now detects a model that faces sideways (shoulders apart along z) and turns it (the first conversion of these 16 left them turned 90 degrees, so every clip twisted them). Dave is the mechanic; the young man in the denim vest (`dave`) is in the crowd.
+
+### 24. Touch buttons, crews, rockets, falls, districts
+- Touch: GEAR and PHONE are always visible; TOOL and WPN are gone (the gear wheel holds weapons and tools; a tool picked there is used at once on touch). The F button keeps its name (the prompt above it says what it does).
+- Emergency crews on foot (medics.ts): an ambulance brings two paramedics who stand by the body; a fire that has burned ~22 s gets a fire truck with two firefighters who put it out (4 crew slots in `humans.ts`).
+- Rockets rise and fall with the crosshair (`Rocket.slope`); heavy blows (not only bullets) drop people the way they were hit.
+- Districts (districts.ts): the haze takes each district's tint and thickness; the name shows once when you enter it.
+- Models load in two groups (the hero, police and crowd first).
+- Not done yet from the code-only list: daily routines, crowd reactions, police phases, car damage, per-car engine sounds, price changes, inventory weight, NPC relations/endings, more interiors, weather effects on driving, sky/water shaders.
+
+### 25. The code-only list, part two
+- Loading screen with progress and tips before the title opens (`#loading`, `game.loadProgress`).
+- GEAR and PHONE share the AIM/AUTO/R row on touch (always shown); TOOL and WPN are gone.
+- Crowd: shots and blasts stop strollers who look that way (`Humans.gather`); two stopped people turn to each other and talk.
+- Routine: day-shift NPCs (Pete, Grandma May, Ted, Kai, Dave, Lou) go home at night and return in the morning (`SLEEPS` in npcs.ts).
+- Police sight depends on weather and night (`Game.policeSight`); traffic eases off for a siren coming up behind (ai.ts).
+- Cars: damage makes the body sag and lean; each kind has an engine voice (`ENGINES` in audio.ts); parked and passing cars near the camera get their models, budget by quality (`carModelBudget`).
+- Hits show a red arc on the side of the screen they came from (`Juice.hitFrom`).
+- Economy: the market moves prices by day (`Clock.market`), friendly/hostile districts change what shopkeepers ask, night and rush-hour work pays more (`Clock.workPay`).
+- Load: a heavy kit slows the walk a little (`Gear.load`, `loadSpeed`).
+- Still open: sit/phone animations (no clips), police phase names and new escape routes, NPC relations in the endings, linked side quests, more interiors, sky and water shaders, wet-road and puddle looks, touch button size settings, camera and HUD polish, more help text.
+
+### 26. Sitting and phone clips
+- New clips in `src/data/anims.json` (from the Mixamo files, converted in model_check with `tools/fbx_pack_to_anims.mjs`, also in `data/anims_social.js` there): `sitDown`, `sitIdle`, `sitIdle2`, `phoneOut`, `phoneTalk` (the last two cut to 6 s and an 8 s loop).
+- People sit on benches by day (`sitters.ts`, 3 seats in `humans.ts`): they appear out of view on a bench 25-75 m away, sit down and stay; they get up when it is night, the police are about, or a fight starts near them.
+- A witness who calls the police now holds a phone to their ear (`phoneTalk`), and one in nine strollers who stop is on a call.
+
+
+### 27. The prop packs (urban, street, nature)
+- Three uploaded glb packs (each one mesh with many props on one 8192 texture) are cut into pieces and simplified by `tools/pack_props.py` (vertex clustering to a triangle target per prop, colour per triangle from the texture, scaled to the height and footprint of the prop it replaces) into `public/models/props/*.wpn`: palm, tree, pine, lamp, hydrant, bench, newsstand (the kiosk), trash can, barrier, dumpster, crane, bush, flower, grass, planter, mailbox, bollard, bike rack, bus stop, traffic cone, stop sign.
+- Loaded by `src/propmodels.ts` and swapped in by `Props.setModels` (also for the tumbling copies; the lamp's glow is a plate under the model's head).
+- Not used: the traffic light (the game's own lights are separate), the pack's slab and its letter labels.
+- The packs are heavy to draw because every instance is always drawn: the triangle counts were cut to keep the worst case near 1.16M (the test limit is 1.25M). More detail would need a distance LOD.
+- Also in this round: police stages named in the radio line, hiding cools the heat, the ending counts your friends, good deeds in a row link up.

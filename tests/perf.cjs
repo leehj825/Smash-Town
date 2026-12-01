@@ -41,7 +41,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     const worst = await measure();
     const nPolice = await S(() => g().vehicles.filter((v) => v.isPolice).length);
-    console.log('INFO  worst case (5 stars, storm, helicopter)', JSON.stringify({ ...worst, policeCars: nPolice }));
+    const people = await S(() => { const R = g().humans.renderer; return { models: R.avatarCount, budget: R.budget, vehicleModels: g().vehicles.filter((v) => v.ctrl.model.glb).length }; });
+    console.log('INFO  worst case (5 stars, storm, helicopter)', JSON.stringify({ ...worst, policeCars: nPolice, ...people }));
     // slower devices: Medium and Low draw fewer trees
     const tri = {};
     for (const q of ['high', 'medium', 'low']) {
@@ -54,7 +55,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(tri.low < tri.medium && tri.medium < tri.high && tri.low < tri.high * 0.8, 'Medium and Low draw fewer triangles than High', JSON.stringify(tri));
     ok(calm.calls < 320, 'calm scene stays under 320 draw calls', String(calm.calls));
     ok(worst.calls < 420, 'worst case stays under 420 draw calls', String(worst.calls));
-    ok(worst.tris < 900000, 'worst case stays under 900k triangles', String(worst.tris));
+    // (900k before the cars and the people had their own models; the player's car model alone adds about 17k, with its shadow)
+    ok(worst.tris < 1250000, 'worst case stays under 1.25M triangles (people in view wear ~10k-triangle models; Medium/Low draw fewer)', String(worst.tris));
   } finally {
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
     await b.close(); srv.kill();

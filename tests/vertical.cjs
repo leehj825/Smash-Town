@@ -85,6 +85,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.stars = 0; G.state = 'play'; G.onFoot = true;
       const at = (r) => { pl.roof = r; pl.x = (r.minX + r.maxX) / 2; pl.z = (r.minZ + r.maxZ) / 2; pl.y = r.h; };
       D.cooldown = 0; at(start); D.update(0.1);
+      G.progress.daily.done = [...G.progress.daily.ids];   // (today's daily challenges would pay a bonus when the $2,750 crosses their target: the test must not depend on the date)
       const started = D.active; const cash0 = G.cashAmount;
       for (const r of D.chain.slice()) { at(r); D.update(0.1); }
       return { started, done: !D.active, gain: G.cashAmount - cash0, chain: D.chain.length };

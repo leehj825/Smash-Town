@@ -6,13 +6,14 @@ const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 /** All low-poly particle effects: dust, smoke, fire, sparks, water, debris, skid marks. */
 export class Vfx {
   readonly group = new THREE.Group();
+  // dust and smoke are see-through, so a cloud (a smoke grenade, a burning car) does not hide the road
   private dust = new ParticlePool({
     geometry: new THREE.IcosahedronGeometry(0.5, 0),
-    material: new THREE.MeshLambertMaterial({ flatShading: true }), max: 160, gravity: -0.5, mode: 'puff',
+    material: new THREE.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.5, depthWrite: false }), max: 160, gravity: -0.5, mode: 'puff',
   });
   private smoke = new ParticlePool({
     geometry: new THREE.IcosahedronGeometry(0.5, 0),
-    material: new THREE.MeshLambertMaterial({ flatShading: true }), max: 120, gravity: -2, mode: 'puff',
+    material: new THREE.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.32, depthWrite: false }), max: 120, gravity: -2, mode: 'puff',
   });
   private fire = new ParticlePool({
     geometry: new THREE.OctahedronGeometry(0.5, 0),

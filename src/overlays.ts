@@ -76,7 +76,7 @@ export class HowToPlay implements Modal {
     const map = touch ? bi('Tap the map button for the big map.', '지도 버튼으로 큰 지도를 열어요.')
       : pad ? bi('Click the right stick for the big map.', '오른쪽 스틱을 눌러 큰 지도를 열어요.')
       : bi('Press M for the big map.', 'M 키로 큰 지도를 열어요.');
-    const guns = touch ? bi('Buy guns at a garage (Arms) or the Gun Shop. Tap WPN to switch, AIM for the crosshair, AUTO to lock on to the closest cop, R to reload.', '차고(무기)나 총기 상점에서 총을 사세요. WPN으로 교체, AIM으로 조준점, AUTO로 가장 가까운 경찰 자동 조준, R로 재장전.')
+    const guns = touch ? bi('Buy guns at a garage (Arms) or the Gun Shop. Open GEAR to switch weapons and use tools, AIM for the crosshair, AUTO to lock on to the closest cop, R to reload.', '차고(무기)나 총기 상점에서 총을 사세요. GEAR로 무기 교체와 도구 사용, AIM으로 조준점, AUTO로 가장 가까운 경찰 자동 조준, R로 재장전.')
       : pad ? bi('Buy guns at a garage or the Gun Shop. RT fires, LT turns aiming on and off, D-pad down is auto-aim, Back reloads, LB switches weapons.', '차고나 총기 상점에서 총을 사세요. RT 발사, LT 조준 켜기/끄기, 아래 방향키 자동 조준, Back 재장전, LB 무기 교체.')
       : bi('Buy guns at a garage (Arms) or the Gun Shop and press 4-9. Right click or X aims (crosshair), B turns auto-aim on, left click fires, R reloads.', '차고(무기)나 총기 상점에서 총을 사고 4-9를 누르세요. 우클릭 또는 X로 조준, B로 자동 조준, 좌클릭 발사, R 재장전.');
     this.el.innerHTML = `<div class="panel wide"><h2>${bi('HOW TO PLAY', '플레이 방법')}</h2>

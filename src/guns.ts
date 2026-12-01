@@ -42,7 +42,7 @@ export const SLOT_OF = (id: GunId): number => 3 + GUN_ORDER.indexOf(id);
 
 interface Tracer { mesh: THREE.Mesh; life: number }
 interface Grenade { mesh: THREE.Mesh; x: number; z: number; y: number; vx: number; vz: number; vy: number; life: number }
-interface Rocket { mesh: THREE.Mesh; x: number; z: number; dx: number; dz: number; life: number; homing: boolean; d0: number }
+interface Rocket { mesh: THREE.Mesh; x: number; z: number; /** Height and climb per metre along the ground (the crosshair's up and down). */ y: number; slope: number; dx: number; dz: number; life: number; homing: boolean; d0: number }
 interface Hit { t: number; kind: 'human' | 'vehicle' | 'box' | 'circle' | 'target'; target?: { x: number; z: number }; box?: { minX: number; maxX: number; minZ: number; maxZ: number }; human?: Human; vehicle?: GameVehicle; circle?: { x: number; z: number; r: number; smash?: unknown } }
 
 const WRAP = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -219,25 +219,26 @@ export class Guns {
           r.dx = (hc.x - r.x) / hd; r.dz = (hc.z - r.z) / hd;
           r.mesh.rotation.y = Math.atan2(r.dx, r.dz);
           r.x += r.dx * step; r.z += r.dz * step; r.life -= dt;
-          r.mesh.position.set(r.x, 1.3 + (hc.y - 1.3) * Math.max(0, Math.min(1, 1 - hd / r.d0)), r.z);
+          r.mesh.position.set(r.x, r.y + (hc.y - r.y) * Math.max(0, Math.min(1, 1 - hd / r.d0)), r.z);
           this.game.vfx.emitSmoke(r.x, r.mesh.position.y, r.z, false, 1);
           if (r.life <= 0) { this.explode(r.x, r.z, 8, this.pow('rocket')); r.mesh.removeFromParent(); this.rockets.splice(i, 1); }
           continue;
         }
       }
-      const hit = this.trace(r.x, r.z, r.dx, r.dz, step + 0.6, this.game.driving);
+      const hit = this.trace(r.x, r.z, r.dx, r.dz, step + 0.6, this.game.driving, r.y, r.slope);
       r.life -= dt;
-      if (hit || r.life <= 0) {
+      const grounded = r.y + r.slope * step <= 0.25;
+      if (hit || grounded || r.life <= 0) {
         const d = hit ? hit.t : step;
         this.explode(r.x + r.dx * d, r.z + r.dz * d, 8, this.pow('rocket'));
         r.mesh.removeFromParent();
         this.rockets.splice(i, 1);
         continue;
       }
-      r.x += r.dx * step; r.z += r.dz * step;
-      r.mesh.position.set(r.x, 1.3, r.z);
-      this.game.vfx.emitSmoke(r.x, 1.3, r.z, false, 1);
-      this.game.vfx.emitSparks(r.x, 1.3, r.z, 1);
+      r.x += r.dx * step; r.z += r.dz * step; r.y += r.slope * step;
+      r.mesh.position.set(r.x, r.y, r.z);
+      this.game.vfx.emitSmoke(r.x, r.y, r.z, false, 1);
+      this.game.vfx.emitSparks(r.x, r.y, r.z, 1);
     }
   }
 
@@ -343,12 +344,19 @@ export class Guns {
     }
   }
 
-  private aim(): { dx: number; dz: number } {
+  /** Do shots go to the point under the crosshair (a mouse; or touch and pad while the aim is on; or the auto-aim's target), rather than straight ahead of the camera? */
+  private pointed(): boolean {
+    const ap = this.aimPoint, G = this.game;
+    return !!ap && (ap.auto === true || G.aimOn || (!G.input.padActive && !document.body.classList.contains('is-touch')));
+  }
+
+  private aim(fromX?: number, fromZ?: number): { dx: number; dz: number } {
     const G = this.game;
     const org = this.org;
     // keyboard and mouse aim exactly where the crosshair points: the shot goes from the gun to the point under the crosshair
-    if (this.aimPoint && (this.aimPoint.auto || (!G.input.padActive && !document.body.classList.contains('is-touch')))) {
-      const ox = org.x, oz = org.z;
+    if (this.pointed()) {
+      if (!this.aimPoint) return { dx: 0, dz: 1 };
+      const ox = fromX ?? org.x, oz = fromZ ?? org.z;
       const dx = this.aimPoint.x - ox, dz = this.aimPoint.z - oz;
       const L = Math.hypot(dx, dz);
       if (L > 2.5) return { dx: dx / L, dz: dz / L };
@@ -382,8 +390,17 @@ export class Guns {
     if (this.mag[g.id] <= 0) { if (g.infinite || this.reserve[g.id] > 0) this.reload(); else G.audio.click(); this.cool = 0.25; return; }
     this.mag[g.id]--;
     this.cool = g.rate;
-    const aim = this.aim();
-    pl.heading = Math.atan2(aim.dx, aim.dz);
+    // the shot leaves the muzzle of the gun in the hands (when the gun has its own model, and the muzzle is not through a wall), toward the point under the crosshair: seen
+    // from the muzzle, so a shot at something close goes where the crosshair is
+    const rd = G.humans.renderer;
+    let mz: THREE.Vector3 | null = null;
+    if (rd.heroMuzzleOk) {
+      const ux = rd.heroMuzzle.x - org.x, uz = rd.heroMuzzle.z - org.z, ul = Math.hypot(ux, uz);
+      if (ul < 0.3 || !this.trace(org.x, org.z, ux / ul, uz / ul, ul, G.driving, 1.4, 0)) mz = rd.heroMuzzle;
+    }
+    const body = this.aim();                       // the body turns to the target as seen from the body, the bullet goes as seen from the muzzle
+    const aim = mz ? this.aim(mz.x, mz.z) : body;
+    pl.heading = Math.atan2(body.dx, body.dz);
     pl.aimYaw = pl.heading; pl.aimT = 1.6; pl.recoil = 1;
     if (g.heat) G.addHeat(g.heat);
     if (g.id === 'grenade') {
@@ -394,15 +411,15 @@ export class Guns {
       G.audio.click();
       return;
     }
-    const ox = org.x + aim.dx * 0.7, oz = org.z + aim.dz * 0.7;
+    const ox = mz ? mz.x : org.x + aim.dx * 0.7, oz = mz ? mz.z : org.z + aim.dz * 0.7, y0 = mz ? mz.y : 1.4;
     this.curX = ox; this.curZ = oz;
     G.audio.gun(g.id as 'pistol' | 'smg' | 'shotgun' | 'rocket' | 'paint');
     G.cameraRig.shake(g.kick);
     G.input.rumble(0.4, 0.6, 70);
-    this.flash.position.set(ox, 1.4, oz);
+    this.flash.position.set(ox, y0, oz);
     this.flashT = 0.06;
     G.bus.emit({ type: 'gunshot', x: ox, z: oz });
-    this.flashMesh.position.set(ox, 1.4, oz);
+    this.flashMesh.position.set(ox, y0, oz);
     this.flashMesh.scale.setScalar((g.id === 'shotgun' ? 1.1 : g.id === 'smg' ? 0.55 : 0.75) * (0.8 + Math.random() * 0.4));
     G.vfx.emitSparks(ox, 1.3, oz, 3);
     // a brass case flips out to the right of the gun
@@ -414,8 +431,10 @@ export class Guns {
 
     if (g.id === 'rocket') {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.7), new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
-      mesh.rotation.y = Math.atan2(aim.dx, aim.dz);
-      mesh.position.set(ox, 1.3, oz);
+      const apt0 = this.aimPoint;
+      const rslope = apt0 && this.pointed() ? Math.max(-1.2, Math.min(1.2, (apt0.y - y0) / Math.max(2, Math.hypot(apt0.x - ox, apt0.z - oz)))) : 0;
+      mesh.rotation.set(-Math.atan(rslope), Math.atan2(aim.dx, aim.dz), 0, 'YXZ');
+      mesh.position.set(ox, y0, oz);
       this.group.add(mesh);
       // a rocket aimed near the police helicopter locks on to it
       const hc = G.heli;
@@ -425,19 +444,19 @@ export class Guns {
         const da = Math.abs(WRAP(Math.atan2(hc.x - ox, hc.z - oz) - Math.atan2(aim.dx, aim.dz)));
         if ((hd < 85 && da < 0.5) || (this.aimPoint?.heli && hd < 130)) { homing = true; d0 = Math.max(10, hd); }
       }
-      this.rockets.push({ mesh, x: ox, z: oz, dx: aim.dx, dz: aim.dz, life: g.range / 46 + 0.5, homing, d0 });
+      this.rockets.push({ mesh, x: ox, z: oz, y: y0, slope: rslope, dx: aim.dx, dz: aim.dz, life: g.range / 46 + 0.5, homing, d0 });
       return;
     }
     const base = Math.atan2(aim.dx, aim.dz);
     // the bullet climbs or falls from the gun to the point under the crosshair
     const apt = this.aimPoint;
-    const slope = apt && (apt.auto || (!G.input.padActive && !document.body.classList.contains('is-touch'))) ? (apt.y - 1.4) / Math.max(2, Math.hypot(apt.x - ox, apt.z - oz)) : 0;
+    const slope = apt && this.pointed() ? (apt.y - y0) / Math.max(2, Math.hypot(apt.x - ox, apt.z - oz)) : 0;
     for (let i = 0; i < g.pellets; i++) {
       const a = base + (Math.random() - 0.5) * 2 * g.spread;
       const dx = Math.sin(a), dz = Math.cos(a);
-      const hit = this.trace(ox, oz, dx, dz, g.range, G.driving, 1.4, slope);
+      const hit = this.trace(ox, oz, dx, dz, g.range, G.driving, y0, slope);
       let len = hit ? hit.t : g.range;
-      if (hit && hit.kind === 'box' && hit.box) this.mark(ox + dx * hit.t, 1.4 + slope * hit.t, oz + dz * hit.t, hit.box);
+      if (hit && hit.kind === 'box' && hit.box) this.mark(ox + dx * hit.t, y0 + slope * hit.t, oz + dz * hit.t, hit.box);
       // the helicopter is above the flat shot: the crosshair ray decides whether a bullet reaches it
       const ap = this.aimPoint;
       if (ap && ap.heli && g.dmg > 0 && (!hit || ap.t * 0.99 < hit.t + 8)) {
@@ -450,7 +469,7 @@ export class Guns {
           if (G.heli.hp <= 0) G.heliDown();
         }
       }
-      this.tracer(ox, oz, dx, dz, len, g.id === 'paint' ? 0xff4dd2 : 0xffe9a0);
+      this.tracer(ox, oz, dx, dz, len, g.id === 'paint' ? 0xff4dd2 : 0xffe9a0, y0, slope);
       if (hit) this.impact(hit, dx, dz, g);
     }
   }
@@ -481,14 +500,14 @@ export class Guns {
     m.life = 25;
   }
 
-  private tracer(ox: number, oz: number, dx: number, dz: number, len: number, color: number): void {
+  private tracer(ox: number, oz: number, dx: number, dz: number, len: number, color: number, y0 = 1.3, slope = 0): void {
     const t = this.tracers.find((q) => q.life <= 0);
     if (!t) return;
     const m = t.mesh;
     (m.material as THREE.MeshBasicMaterial).color.set(color);
-    m.position.set(ox + dx * len * 0.5, 1.3, oz + dz * len * 0.5);
-    m.scale.set(1, 1, Math.max(0.3, len));
-    m.rotation.set(0, Math.atan2(dx, dz), 0);
+    m.position.set(ox + dx * len * 0.5, y0 + slope * len * 0.5, oz + dz * len * 0.5);
+    m.scale.set(1, 1, Math.max(0.3, len * Math.hypot(1, slope)));
+    m.rotation.set(-Math.atan(slope), Math.atan2(dx, dz), 0, 'YXZ');
     m.visible = true;
     t.life = 0.07;
   }

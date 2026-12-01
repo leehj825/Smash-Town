@@ -38,7 +38,7 @@ type Step =
   | { k: 'ride'; text: Pair }
   /** Three of the mayor's thugs are wrecking Donna's shop: they taunt you, then you fight them. */
   /** A fight: thugs stand at `at` (default: Donna's shop) and `count` of them (default 3); `taunt` is their line before it starts. */
-  | { k: 'brawl'; text: Pair; at?: SpotKey; count?: number; taunt?: { script: DScript; start: string } }
+  | { k: 'brawl'; text: Pair; at?: SpotKey; count?: number; model?: string; /** Somebody who stands behind them, watching (Mayor Bigsby), with this model. */ boss?: string; taunt?: { script: DScript; start: string } }
   /** A thief runs off with something: catch them on foot. */
   /** A chase on foot: someone runs off with something (from Donna's shop, or `from`); `msg` is the line when it starts. */
   | { k: 'runner'; text: Pair; from?: SpotKey; msg?: Pair }
@@ -253,6 +253,32 @@ export class StoryManager {
   private escapeT = 0;
   private pendingTeaser: DScript | null = null;
   private pendingEnding = false;
+  /** Mayor Bigsby, when he is on the street (watching the fight at City Hall, and in the ending): a person standing there, not a fighter. */
+  private boss: import('./humans').Human | null = null;
+
+  private spawnBoss(x: number, z: number, model: string): void {
+    const g = this.game;
+    this.removeBoss();
+    const h = g.humans.spawnGang(x, z, 0x000000, false, model);
+    if (!h) return;
+    h.hostile = false; h.maxHp = h.hp = 400;
+    h.heading = Math.atan2(g.focusX - x, g.focusZ - z);
+    this.boss = h;
+  }
+  /** After the ending: the people who came to count you as a friend stand by you (a thank-you and a little money for each; best friends more). */
+  friendsEpilogue(): string[] {
+    const g = this.game;
+    const f = g.npcs.friendList().filter((x) => x.level >= 1);
+    if (!f.length) { g.hud.toast(bi('You walked these streets alone. Next time, say hello to people.', '이 거리를 혼자 걸었어요. 다음에는 사람들에게 인사를 건네 보세요.'), 4200); return []; }
+    const best = f.filter((x) => x.level === 2).length;
+    const pay = f.length * 200 + best * 400;
+    g.addCash(pay, 'other');
+    g.hud.toast(`${bi('Friends who stood by you', '당신 곁을 지킨 친구들')}: ${f.map((x) => x.name).join(', ')} (+$${pay})`, 5200);
+    return f.map((x) => x.name);
+  }
+  private removeBoss(): void {
+    if (this.boss) { this.game.humans.removeGang(this.boss); this.boss = null; }
+  }
 
   constructor(game: Game, scene: THREE.Scene, saved?: StorySave) {
     this.game = game;
@@ -306,6 +332,7 @@ export class StoryManager {
     this.prog = 0;
     this.idleT = 0;
     this.base = null;
+    this.removeBoss();
     this.monoStarted = false;
     this.brawl = 'idle'; this.escapeT = 0; this.runnerT = 0; this.carHint = false; this.walkHint = false;
     this.game.delivery.untimed = false;
@@ -393,6 +420,8 @@ export class StoryManager {
     }
     if (this.pendingEnding && g.state === 'play' && !g.dialogue.active && !this.dialog && g.stars === 0 && !g.truckHeist.active) {
       this.pendingEnding = false;
+      const hall = g.interiors.rooms.find((r) => r.id === 'cityhall');
+      if (hall) this.spawnBoss(hall.door.x + Math.cos(hall.door.h) * 4, hall.door.z - Math.sin(hall.door.h) * 4, 'mayor_bigsby');
       const n = g.save.clues?.length ?? 0;
       if (n >= 2) {
         const e0: DScript = {
@@ -401,8 +430,8 @@ export class StoryManager {
             ? ['You pieced it together: the grey coat, the leaked patrol times, the Harbor Stash, the letter G. Bigsby was only the mask. When he kneels, he whispers the name you already knew.', '당신은 퍼즐을 맞췄어요. 회색 코트, 새어 나간 순찰 시간, 항구 창고, 그리고 글자 G. 빅스비는 가면일 뿐이었죠. 그가 무릎을 꿇자 당신이 이미 아는 이름을 속삭여요.']
             : ['You have a few pieces of the puzzle: the letter G keeps turning up. Bigsby kneels, and for a moment he looks at the crowd as if waiting for somebody else.', '퍼즐 조각이 몇 개 모였어요. 글자 G가 계속 나타나요. 빅스비는 무릎을 꿇고 누군가를 기다리는 듯 군중을 둘러봐요.'], next: 'e1' },
         };
-        g.dialogue.start(e0, 'e0', null);
-      } else g.dialogue.start(ENDING, 'e1', null);
+        g.dialogue.start(e0, 'e0', null, () => { this.removeBoss(); this.friendsEpilogue(); });
+      } else g.dialogue.start(ENDING, 'e1', null, () => { this.removeBoss(); this.friendsEpilogue(); });
     }
     // a call from the stranger after some chapters, once nothing else is going on
     if (this.pendingTeaser && g.state === 'play' && !g.dialogue.active && !this.dialog && g.stars === 0 && !g.jobOnDuty(null) && !g.truckHeist.active) {
@@ -647,7 +676,7 @@ export class StoryManager {
     for (let k = 0; k < 2; k++) {
       const side = (k - 0.5) * 3.2;
       const x = drop.x + ux * 7 - uz * side, z = drop.z + uz * 7 + ux * side;
-      const h = g.humans.spawnGang(x, z, 0x7a3a3a, false);
+      const h = g.humans.spawnGang(x, z, 0x7a3a3a, false, 'street_brawler');
       if (h) { h.hp = h.maxHp = 40; this.thugs.push(h); }
     }
   }
@@ -667,9 +696,10 @@ export class StoryManager {
       for (let k = 0; k < n; k++) {
         const along = 5 + k * 1.8, side = (k - 1) * 2.2;
         const x = d.x + Math.cos(h0) * along + Math.sin(h0) * side, z = d.z - Math.sin(h0) * along + Math.cos(h0) * side;
-        const h = g.humans.spawnGang(x, z, 0x7a3a3a, false);
+        const h = g.humans.spawnGang(x, z, 0x7a3a3a, false, cur && cur.k === 'brawl' && cur.model ? cur.model : 'street_brawler');
         if (h) { h.hp = h.maxHp = 40; this.thugs.push(h); }
       }
+      if (this.thugs.length && cur && cur.k === 'brawl' && cur.boss) this.spawnBoss(d.x + Math.cos(h0) * (5 + n * 1.8 + 3), d.z - Math.sin(h0) * (5 + n * 1.8 + 3), cur.boss);   // (behind the last of them)
       this.brawl = this.thugs.length ? 'staged' : 'idle';
       if (!this.thugs.length) { this.next(); }
       return;

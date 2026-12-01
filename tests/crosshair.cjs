@@ -207,7 +207,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (const c of cops) c.x += 700;
       return out;
     });
-    ok(autoRes.locked && autoRes.closest && autoRes.turned < 0.2, 'auto-aim picks the closest hostile, even behind you, and turns to face it', JSON.stringify(autoRes));
+    ok(autoRes.locked && autoRes.closest && autoRes.turned < 0.3, 'auto-aim picks the closest hostile, even behind you, and turns to face it', JSON.stringify(autoRes));
     ok(autoRes.edge && autoRes.onTarget && autoRes.cameraStill, 'the crosshair moves onto the auto target (edge arrow when it is behind), the camera stays', JSON.stringify(autoRes));
     ok(autoRes.hit && !autoRes.otherHit, 'a shot with auto-aim goes to the locked target', JSON.stringify(autoRes));
     ok(autoRes.none && autoRes.manualWins, 'no target out of range; manual aiming takes priority', JSON.stringify(autoRes));

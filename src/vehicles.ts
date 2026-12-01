@@ -26,6 +26,8 @@ export class GameVehicle {
   police: PoliceBrain | null = null;
   wreckTimer = 0;
   smokeAcc = 0;
+  /** The damage (0-1) the body's sag and lean were last set for. */
+  dmgShown = 0;
   isGigTarget = false;
   /** A tyre was shot out or shredded: slower and loose. Garage repair fixes it. */
   flat = false;
@@ -88,6 +90,20 @@ export class GameVehicle {
     if (this.wreckedLook) model.chassis.material = VehicleFactory.charred;
     VehicleFactory.dispose(old);
     this.ctrl.useRamps = true;
+    if (this.neonColor) this.applyNeon();
+    if (this.modLevel) this.applyMods();
+  }
+
+  /** Once this kind's model has loaded: swap a full (player's) low-poly vehicle for the model. */
+  reskin(): void {
+    const old = this.ctrl.model;
+    if (!old.full || old.glb || this.kind === 'police') return;
+    const model = VehicleFactory.create(this.kind, this.color, true);
+    if (!model.glb) { VehicleFactory.dispose(model); return; }
+    this.scene.add(model.root);
+    this.ctrl.setModel(model);
+    if (this.wreckedLook) model.chassis.material = VehicleFactory.charred;
+    VehicleFactory.dispose(old);
     if (this.neonColor) this.applyNeon();
     if (this.modLevel) this.applyMods();
   }

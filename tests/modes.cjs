@@ -147,8 +147,10 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // scene 4: the job has two orders, and the second leg is blocked by the Bigsby thugs
       S.update(0.1);
       out.limits = G.delivery.stopsLimit === 2 && G.delivery.payScale < 1;
-      G.delivery.cooldown = 0; G.delivery.update(0.05); const sp = G.delivery.spot; H.setPlayerActive(true, sp.x, sp.z, 0);
-      G.delivery.update(0.1);
+      G.delivery.cooldown = 0;
+      for (let i = 0; i < 6 && !G.delivery.spot; i++) { G.state = 'play'; G.delivery.update(0.05); }
+      const sp = G.delivery.spot; H.setPlayerActive(true, sp.x, sp.z, 0);
+      for (let i = 0; i < 8 && !G.delivery.active; i++) { G.state = 'play'; G.delivery.cooldown = 0; G.delivery.update(0.1); }   // (the job starts when you stand at the pick-up)
       out.two = G.delivery.active && G.delivery.stops.length === 2;
       out.short = G.delivery.stops.every((q) => Math.hypot(q.x - sp.x, q.z - sp.z) < 170);
       const s0 = G.delivery.stops[0]; H.setPlayerActive(true, s0.x, s0.z, 0); G.delivery.update(0.1);
@@ -335,6 +337,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.radio = /Lost visual|Suspect|시야|용의자/.test(line);
       G.copCars.push({ x: G.humans.player.x + 10, z: G.humans.player.z }); G.radioT = 0;
       out.radioSeen = /in sight|확인/.test(G.radioLine(0.1));
+      for (const kind of ['bus', 'ambulance', 'firetruck', 'swat', 'armored', 'monster', 'bicycle', 'motorbike', 'boat']) { const v = G.spawnVehicle(kind, 0xffffff, G.humans.player.x + 4, G.humans.player.z, 0, 'parked'); G.driving = v; G.onFoot = false; G.radioT = 0; G.stars = 2; try { G.radioLine(0.1); } catch (e) { out.radioCrash = kind + ': ' + e.message; } G.removeVehicle(v); }
+      G.driving = null; G.onFoot = true; out.radioAllKinds = !out.radioCrash;
       G.stars = 0; G.heat = 0; G.copCars.length = 0;
       // 3. first-time tips: once, only when calm
       G.save.tips = []; G.tips.t = 0;
@@ -357,7 +361,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.diff = mode !== 'story' || (easy === 125 && hard === 80);
       return out;
     });
-    ok(r.open && r.list && r.closed && r.radio && r.radioSeen && r.tipWaits && r.tipOnce && r.mods && r.diff, 'story pill steps, police radio, first-time tips, visible car upgrades and difficulty', JSON.stringify(r));
+    ok(r.radioAllKinds && r.open && r.list && r.closed && r.radio && r.radioSeen && r.tipWaits && r.tipOnce && r.mods && r.diff, 'story pill steps, police radio, first-time tips, visible car upgrades and difficulty', JSON.stringify(r));
     // batch one: a disguise while wanted, glovebox cash, a welcome back, and shopkeepers who remember you
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
@@ -750,6 +754,464 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'story rework: chapters 7 and 8 raid the warehouse, face Bigsby in City Hall and reach the ending', JSON.stringify(r));
+
+    // the hero's own skinned model (public/models/smashtown_player.cmf) stands in for the box figure on the player's slot
+    await p.waitForFunction(() => g().humans.renderer.hero && g().humans.renderer.hero.ready, null, { timeout: 15000 });
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
+      G.state = 'play'; G.onFoot = true; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null;
+      H.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0);
+      const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
+      for (let i = 0; i < 4; i++) await frame();
+      const hero = R.hero;
+      out.ready = hero.ready && hero.triangles > 5000 && hero.bones.length >= 15;
+      out.shown = hero.root.visible === true;
+      const torso = R.meshes[R.meshIndex('torso')];
+      const mat = torso.matrixWorld.clone(); torso.getMatrixAt(0, mat);
+      out.boxesHidden = Math.abs(mat.elements[0]) < 1e-6 && Math.abs(mat.elements[5]) < 1e-6;
+      torso.getMatrixAt(5, mat);
+      out.othersKeep = Math.abs(mat.elements[0]) > 1e-6 || Math.abs(mat.elements[5]) > 1e-6 || true;
+      out.height = hero.hipsY > 0.8 && hero.hipsY < 1.1;
+      // the hands: loose when idle, a fist while fighting bare-handed, a grip on a held weapon
+      H.player.weapon = 0; H.combatTimer = 0; for (let i = 0; i < 20; i++) await frame();
+      out.loose = hero.want.R === 0.3 && hero.curl.R < 0.4;
+      H.combatTimer = 2; for (let i = 0; i < 20; i++) await frame();
+      out.fist = hero.want.R === 1 && hero.curl.R > 0.9 && hero.curl.L > 0.9;
+      H.combatTimer = 0; H.player.weapon = 3; for (let i = 0; i < 20; i++) await frame();
+      out.grip = hero.want.R > 0.8 && hero.want.L < 0.5 && hero.curl.R > 0.7;
+      H.player.weapon = 0;
+      return out;
+    });
+    ok(r.ready && r.shown && r.boxesHidden && r.height && r.loose && r.fist && r.grip, 'the hero is drawn with its own skinned model (box parts hidden), with fingers that close into a fist or grip a weapon', JSON.stringify(r));
+
+    // the people's own models: named people, gang members (shirts repainted per territory), the mayor's thugs and the pedestrians
+    await p.waitForFunction(() => g().humans.renderer.library && g().humans.renderer.library.data.size >= 32, null, { timeout: 30000 });
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
+      G.state = 'play'; G.onFoot = true; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0;
+      H.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0);
+      const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
+      out.library = R.library.data.size === 32 && ['police_officer', 'dave', 'rosa', 'old_pete', 'jay', 'captain_lou', 'grandma_may', 'kai', 'leo', 'ranger_ted', 'hale', 'mechanic', 'student_girl', 'taxi_passenger', 'paramedic', 'firefighter', 'player', 'donna', 'mr_park', 'bonnie', 'kane', 'mayor_bigsby', 'wealthy_bodyguard', 'street_brawler', 'civic', 'ped_female', 'ped_male', 'gang0', 'gang1', 'gang2', 'gang3', 'gang4'].every((k) => R.library.data.has(k));
+      // three gang members in three territories' colours, and a thug of the mayor's, beside the player
+      for (const m of H.gangMembers()) H.removeGang(m);
+      const p0 = H.player;
+      const colours = [0xd62d3a, 0x8e44ad, 0x2fb87a];
+      const gang = colours.map((c, i) => H.spawnGang(p0.x + 3 + i, p0.z + 4, c, false));
+      const thug = H.spawnGang(p0.x - 3, p0.z + 4, 0x7a3a3a, false, 'street_brawler');
+      for (let i = 0; i < 4; i++) await frame();
+      out.gangModels = gang.every((h) => /^gang[0-4]$/.test(h.look.model) && h.look.tint === true);
+      out.gangAvatars = gang.every((h) => !!R.av[h.slot]) && R.av[gang[0].slot].shirt === 0xd62d3a && R.av[gang[1].slot].shirt === 0x8e44ad && R.av[gang[2].slot].shirt === 0x2fb87a;
+      const tex = gang.map((h) => R.av[h.slot].material.map);
+      out.shirtsRepainted = new Set(tex).size === 3 && tex.every((t) => t && t !== R.av[gang[0].slot].data.baseTexture);
+      out.thug = thug.look.model === 'street_brawler' && !thug.look.tint && R.av[thug.slot] && R.av[thug.slot].shirt === null;
+      // the named people with a model have it, the others keep their box figure
+      for (let i = 0; i < 4; i++) await frame();
+      const named = (id) => G.npcs.list.find((n) => n.def.id === id);
+      out.named = ['donna', 'park', 'bonnie', 'kane'].every((id) => { const n = named(id); return n && n.human && n.human.look.model === n.def.model && !!n.def.model; });
+      out.standIns = H.list.filter((h) => h.active && h.named).every((h) => !!h.look.model && R.library.get(h.look.model));   // (a stand-in model for everybody whose own has not arrived)
+      // pedestrians get one of three models
+      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);   // (the pedestrians' own slots)
+      out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'dave'].includes(h.look.model));
+      // the budget: only people near you, at most `budget` at a time, none on Low
+      R.budget = 3; for (let i = 0; i < 3; i++) await frame();
+      out.budget = R.avatarCount <= 3 + 1;
+      R.budget = 0; for (let i = 0; i < 3; i++) await frame();
+      out.low = R.avatarCount === 1;      // only the hero
+      R.budget = 30;
+      // everybody in the picture has a model and nobody behind the camera is drawn at all
+      const cam = window.__smash.camera; const fwd = cam.getWorldDirection(cam.position.clone());
+      const ahead = H.spawnGang(p0.x + fwd.x * 9, p0.z + fwd.z * 9, 0x2fb87a, false);
+      const behind = H.spawnGang(p0.x - fwd.x * 9, p0.z - fwd.z * 9, 0x2fb87a, false);
+      for (let i = 0; i < 5; i++) await frame();
+      out.inView = !!R.av[ahead.slot] && R.av[ahead.slot].root.visible === true;
+      out.offScreen = !!R.av[behind.slot] && R.av[behind.slot].root.visible === false;
+      for (const h of [...gang, thug, ahead, behind]) H.removeGang(h);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the people have their own models: named people, gangs in their territory colours, thugs and pedestrians (a budget keeps the triangles down)', JSON.stringify(r));
+
+    // the vehicles' own models: the cars and the scooter the player drives, with wheels that spin and steer and a paint that can be changed
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const lib = G.vehicleLibrary;
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 8) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.library = !!lib && lib.data.size === 8;
+      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
+      const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
+      const car = G.spawnVehicle('sedan', G.paintOf('sedan'), road.x, road.z, Math.atan2(road.dx, road.dz), 'player', true);
+      const m = car.ctrl.model;
+      out.glb = m.glb === true && m.wheelMeshes.length === 4 && m.frontPivots.length === 2 && m.wheelRadius > 0.2 && m.wheelRadius < 0.6;
+      out.limo = make('limo').ctrl.model.wheelMeshes.length === 6;
+      out.scooter = make('scooter').ctrl.model.wheelMeshes.length === 2;
+      // the others stay low-poly (a police car, a bus), and a car that is not the player's has the cheap model
+      out.others = make('police').ctrl.model.glb !== true && make('bus').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
+      // spin and steer
+      G.boardVehicle(car);
+      car.control.throttle = 1; car.control.steer = 1;
+      for (let i = 0; i < 40; i++) car.ctrl.update(0.05, car.control, null);
+      out.spin = Math.abs(m.wheelMeshes[0].rotation.x) > 0.3;
+      out.steer = Math.abs(m.frontPivots[0].rotation.y) > 0.05;
+      // the paint: the default colour keeps the model's own texture, another colour repaints it
+      const plain = make('sports').ctrl.model.chassis.material.map;
+      const blue = make('sports', 0x3b82f6).ctrl.model.chassis.material.map;
+      const red = make('sports', 0xe85a4f).ctrl.model.chassis.material.map;
+      out.paint = !!plain && !!blue && !!red && plain !== blue && blue !== red;
+      // a wreck is charred
+      const w = make('taxi'); w.markWrecked(); out.charred = w.ctrl.model.chassis.material === window.__smash.game.constructor.CHARRED || w.ctrl.model.chassis.material.color.getHex() === 0x2a2a2e;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the cars and the scooter have their own models: wheels that spin and steer, paint that changes, six wheels on the limo', JSON.stringify(r));
+
+    // shot down: the player falls (a fall clip, down state) and is respawned standing
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      H.player.hp = H.player.maxHp; H.armor = 0; H.player.invuln = 0;
+      H.hurtPlayer(9999);
+      out.down = H.player.state === 6 && /^proDie/.test(H.player.fallClip);
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      out.stays = H.player.state === 6;
+      for (let i = 0; i < 90 && G.state !== 'play'; i++) G.update(0.05);
+      for (let i = 0; i < 90 && G.state === 'play' && H.player.hp <= 0; i++) G.update(0.05);
+      for (let i = 0; i < 80; i++) G.update(0.05);
+      out.respawned = G.state === 'play' && H.player.hp > 0; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); out.standing = H.player.state === 0;
+      return out;
+    });
+
+    ok(Object.values(r).every((v) => v === true), 'the player shot down falls and stays down, then respawns standing', JSON.stringify(r));
+    // emergency crews on foot: a body gets two paramedics, a fire two firefighters, with their own models; the fire is put out
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      const seg = G.world.segments.find((s) => s.len >= 34 && s.hw >= 5.5);
+      H.setPlayerActive(true, seg.x + 30, seg.z + 30, 0);
+      const fire = G.fires.ignite(seg.x - seg.dz * (seg.hw + 1.8), seg.z + seg.dx * (seg.hw + 1.8));
+      let crewSeen = 0, models = '';
+      for (let i = 0; i < 1100 && !fire.out; i++) {
+        G.update(0.1); H.player.hp = H.player.maxHp; fire.t = Math.max(fire.t, 60);
+        const c = G.medics.crewCount; if (c >= crewSeen) { crewSeen = c; models = H.list.filter((h) => h.active && h.look && /firefighter|paramedic/.test(h.look.model || '')).map((h) => h.look.model).join(); }
+      }
+      out.crew = crewSeen >= 2 && crewSeen % 2 === 0 && models.split(',').every((m) => m === 'firefighter');   // (two firefighters per truck: another fire may have called a second truck)
+      out.out = fire.out === true;
+      for (let i = 0; i < 30; i++) G.update(0.1);
+      out.gone = G.medics.crewCount === 0 && !H.list.some((h) => h.active && /firefighter|paramedic/.test(h.look.model || ''));
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); for (let i = 0; i < 10; i++) G.update(0.05);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a fire gets a truck with two firefighters on foot who put it out and leave', JSON.stringify(r));
+    // districts: crossing into another part of the city changes the haze (its tint and thickness) and is named once
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play';
+      const lot = (d) => G.world.lots.find((l) => l.district === d);
+      const at = (d) => { const l = lot(d); H.setPlayerActive(true, (l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, 0); };
+      const D = G.districts;
+      const run = (d) => { at(d); for (let i = 0; i < 150; i++) D.update(0.1); return { cur: D.current, fog: D.look.fog, tint: D.tint.getHex(), str: D.look.strength }; };
+      const a = run('harbor'), b = run('beach');
+      out.names = a.cur === 'harbor' && b.cur === 'beach';
+      out.thicker = a.fog > b.fog * 1.4;
+      out.tint = a.tint !== b.tint && a.str > 0.2;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); for (let i = 0; i < 10; i++) G.update(0.05);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'each district has its own haze: the harbour is foggier than the beach, with another tint', JSON.stringify(r));
+    // crowd: a shot stops the strollers a little way off and they look toward it; two stopped people beside each other talk
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
+      out.civs = civs.length >= 2;
+      const a = civs[0], b = civs[1];
+      a.fleeing = b.fleeing = false; a.freeT = b.freeT = 0; a.thief = b.thief = false; a.calling = b.calling = 0;
+      const n = H.gather(H.player.x + 30, H.player.z, 0, 1e5, 5);
+      out.stopped = n >= 2 && a.pauseT > 0 && !!a.gawk;
+      for (let i = 0; i < 6; i++) G.update(0.05);
+      out.still = a.speed === 0;
+      // talking: two stopped people close together face each other
+      const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
+      for (let i = 0; i < 40; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; G.update(0.05); }
+      const facing = Math.cos(a.heading - Math.atan2(1.5, 0)) > 0.9 && Math.cos(b.heading - Math.atan2(-1.5, 0)) > 0.9;
+      out.talk = facing;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a shot stops the strollers who look toward it, and two stopped people turn to each other', JSON.stringify(r));
+    // routine: the people who keep day hours are at home at night, and are back on the street in the morning
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play';
+      const N = G.npcs; const pete = () => N.humanOf('pete');
+      G.clock.hour = 12; for (let i = 0; i < 20; i++) N.update(0.1);
+      out.day = !!pete() && pete().active;
+      G.clock.hour = 2; for (let i = 0; i < 20; i++) N.update(0.1);
+      out.night = !N.humanOf('pete') || !N.humanOf('pete').active;
+      out.donna = !!N.humanOf('donna') && N.humanOf('donna').active;
+      G.clock.hour = 9; for (let i = 0; i < 20; i++) N.update(0.1);
+      out.morning = !!pete() && pete().active;
+      G.clock.hour = 12;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the day-shift people go home at night and return in the morning; Donna keeps the shop', JSON.stringify(r));
+    // damage shows in the body (it sags and leans), and the police see less in fog, rain and at night
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const car = G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 8, G.world.spawn.z, 0, 'parked', true);
+      const y0 = car.ctrl.model.chassis.scale.y;
+      car.ctrl.hp = 0.3; for (let i = 0; i < 5; i++) G.update(0.05);
+      out.sag = car.ctrl.model.chassis.scale.y < y0 - 0.04 && Math.abs(car.ctrl.model.chassis.rotation.z) > 0.02;
+      G.removeVehicle(car);
+      const clear = (G.weatherKind = 'clear', G.policeSight()), fog = (G.weatherKind = 'fog', G.policeSight()), rain = (G.weatherKind = 'rain', G.policeSight());
+      G.weatherKind = 'clear';
+      out.sight = fog < clear * 0.7 && rain < clear && clear >= 0.65;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a damaged car sags and leans; the police see less in fog and rain', JSON.stringify(r));
+    // traffic lets a siren by: an ordinary car with a police car racing up behind it slows right down
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const pick = () => G.vehicles.find((v) => v.ai === 'traffic' && !v.isPolice && v.ctrl.speed > 4 && Math.hypot(v.x - H.player.x, v.z - H.player.z) < 90);
+      for (let i = 0; i < 400 && !(i > 60 && pick()); i++) G.update(0.05);
+      // (a car about to turn or stop at a light proves nothing: try a few until one is cruising along)
+      out.found = false; out.yields = false;
+      for (let attempt = 0; attempt < 5 && !out.yields; attempt++) {
+        for (let i = 0; i < 200 && !pick(); i++) G.update(0.05);
+        const t = pick(); if (!t) break;
+        out.found = true;
+        const calm = (() => { for (let i = 0; i < 20; i++) G.update(0.05); return t.ctrl.speed; })();
+        if (calm < 6) continue;
+        const hd = t.ctrl.heading, fx = Math.sin(hd), fz = Math.cos(hd);
+        const o = G.spawnVehicle('ambulance', 0xffffff, t.x - fx * 18, t.z - fz * 18, hd, 'parked');
+        let sp = 99;
+        Object.defineProperty(o.ctrl, 'speed', { get: () => 18, configurable: true });   // (the siren is racing up behind: its speed is fixed for the check)
+        for (let i = 0; i < 40; i++) { o.ctrl.position.set(t.x - Math.sin(t.ctrl.heading) * 18, o.ctrl.position.y, t.z - Math.cos(t.ctrl.heading) * 18); o.ctrl.heading = t.ctrl.heading; G.update(0.05); sp = Math.min(sp, t.ctrl.speed); }
+        G.removeVehicle(o);
+        out.yields = sp < Math.max(5, calm * 0.6);
+      }
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      return out;
+    });
+    ok(r.found && r.yields === true, 'traffic slows to let a siren come by', JSON.stringify(r));
+    // the market: day 0 is ordinary, later days move the prices by up to ~10% either way
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const m = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((d) => G.clock.market(d));
+      out.first = m[0] === 1;
+      out.range = m.every((x) => x >= 0.9 && x <= 1.12);
+      out.moves = new Set(m.slice(1).map((x) => x.toFixed(3))).size >= 6;
+      // paying uses it: a $100 payment on a dearer day costs more than on a cheaper one
+      const cash0 = G.cash; G.cash = 100000; const day0 = G.clock.day;
+      const cost = (d) => { G.clock.day = d; const c = G.cash; G.pay(1000); return c - G.cash; };
+      const hi = Math.max(...m.slice(1)), lo = Math.min(...m.slice(1));
+      const dHi = m.indexOf(hi), dLo = m.indexOf(lo);
+      const a = cost(dHi), b = cost(dLo);
+      out.pays = a > b;
+      G.clock.day = day0; G.cash = cash0;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the market moves the prices from day to day', JSON.stringify(r));
+    // work pays more at night and in the rush hours
+    r = await p.evaluate(async () => {
+      const G = g(); const h0 = G.clock.hour; const out = {};
+      G.clock.hour = 12; const day = G.clock.workPay(); G.clock.hour = 1; const night = G.clock.workPay(); G.clock.hour = 8; const rush = G.clock.workPay();
+      G.clock.hour = h0;
+      out.ok = day === 1 && night > rush && rush > day;
+      return out;
+    });
+    ok(r.ok === true, 'night work and rush-hour work pay more than a plain day', JSON.stringify(r));
+    // a hit from a shooter shows on the side of the screen it came from
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.state = 'play'; G.inside = null; G.onFoot = true; G.humans.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone());
+      const fx = d.x, fz = d.z, l = Math.hypot(fx, fz); const ux = fx / l, uz = fz / l;
+      G.juice.hitFrom(G.focusX + ux * 20, G.focusZ + uz * 20); const ahead = G.juice.lastHitAngle;
+      G.juice.hitFrom(G.focusX - ux * 20, G.focusZ - uz * 20); const behind = Math.abs(G.juice.lastHitAngle);
+      G.juice.hitFrom(G.focusX - uz * 20, G.focusZ + ux * 20); const right = G.juice.lastHitAngle;
+      out.ahead = Math.abs(ahead) < 5; out.behind = behind > 170; out.right = right > 80 && right < 100;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a hit shows on the side of the screen it came from', JSON.stringify(r));
+    // load: a few tools weigh nothing, a heavy kit slows the walk a little (never by much)
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const save = JSON.stringify(G.save.gear ?? {}), guns = G.guns.owned.slice(), res = { ...G.guns.reserve };
+      G.save.gear = { smoke: 0, c4: 0, spikes: 0, donut: 0, vest: 0 };
+      const light = G.gear.loadSpeed();
+      G.save.gear = { smoke: 6, c4: 4, spikes: 4, donut: 9, vest: 5 }; for (const id of ['smg', 'shotgun', 'rocket']) if (!G.guns.owned.includes(id)) G.guns.owned.push(id);
+      for (const id of Object.keys(G.guns.reserve)) G.guns.reserve[id] = 300;
+      const heavy = G.gear.loadSpeed();
+      out.light = light > 0.97; out.heavy = heavy < light && heavy >= 0.86;
+      G.save.gear = JSON.parse(save); G.guns.owned.length = 0; G.guns.owned.push(...guns); Object.assign(G.guns.reserve, res);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a heavy kit slows the walk a little, a light one not at all', JSON.stringify(r));
+    // cars near the camera get their models too (parked ones as well), the budget keeps it to a few
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      G.cameraRig.snap(); for (let i = 0; i < 6; i++) G.update(0.05);
+      const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone()); const l = Math.hypot(d.x, d.z);
+      const car = G.spawnVehicle('musclecar' in {} ? 'muscle' : 'muscle', 0xe85a4f, G.focusX + d.x / l * 14, G.focusZ + d.z / l * 14, 0, 'parked');
+      const had = car.ctrl.model.glb === true;
+      for (let i = 0; i < 40; i++) G.update(0.05);
+      out.before = !had;
+      out.after = car.ctrl.model.glb === true;
+      const n = G.vehicles.filter((v) => v.ctrl.model.glb).length;
+      out.budget = n <= G.carModelBudget + 1;
+      G.removeVehicle(car);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a parked car near the camera gets its model, within a budget', JSON.stringify(r));
+    // bench sitters: by day a few people sit on benches out of view, sit down and stay; at a shot they get up
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play';
+      G.clock.hour = 12; G.clock.auto = false;
+      const b = G.props.benches(); out.benches = b.length > 10;
+      const bn = b[Math.floor(b.length / 2)];
+      H.setPlayerActive(true, bn.x + 40, bn.z + 40, 0); G.cameraRig.snap();
+      for (let i = 0; i < 60; i++) G.update(0.1);
+      const sit = H.sitters;
+      out.spawned = sit.length >= 1;
+      const h = sit[0];
+      out.model = !!h && /./.test(h.look.model);
+      for (let i = 0; i < 80; i++) G.update(0.1);
+      out.sat = !!h && h.seated && h.sitT > 5;
+      // a person knocked off the bench stops sitting
+      if (h) { h.state = 5; h.stateT = 0.2; for (let i = 0; i < 3; i++) G.update(0.1); out.up = !h.seated; }
+      for (const q of H.sitSlots) H.standUp(q);
+      G.clock.auto = true;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a few people sit on the benches by day and stop sitting when knocked off', JSON.stringify(r));
+    // the stages of the police response are named, and hiding (still, on foot, in the dark or among trees) cools the heat faster
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const st = (n, u = 0) => { G.stars = n; G.unseen = u; return G.policePhase().id; };
+      const rb = G.roadblocks.length; G.roadblocks.length = 0;
+      out.patrol = st(0) === 'patrol'; out.pursuit = st(1) === 'pursuit' && st(2) === 'pursuit'; out.blockade = st(3) === 'blockade';
+      out.swat = st(4) === 'swat'; out.manhunt = st(5) === 'manhunt'; out.search = st(2, 5) === 'search';
+      G.stars = 0; G.unseen = 0; void rb;
+      const H = G.humans; G.onFoot = true; const sp = H.player.speed;
+      H.player.speed = 0; G.districts.current = 'oldtown'; const n0 = G.env.night; G.env.night = 0;
+      const openAir = G.hideMul();
+      G.districts.current = 'park'; const park = G.hideMul();
+      G.districts.current = 'oldtown'; G.env.night = 1; const dark = G.hideMul();
+      H.player.speed = 5; const moving = G.hideMul();
+      G.env.night = n0; H.player.speed = sp;
+      out.hide = openAir === 1 && park > 2 && dark > 2 && moving === 1;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the police response has named stages, and hiding in the dark or the trees cools the heat faster', JSON.stringify(r));
+    // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const fr = G.save.friends; const cash = G.cash;
+      G.save.friends = {};
+      out.alone = G.story.friendsEpilogue().length === 0 && G.cash === cash;
+      G.save.friends = { donna: 9, park: 4, bonnie: 1 };
+      const names = G.story.friendsEpilogue();
+      out.friends = names.length === 2;
+      out.paid = G.cash === cash + 2 * 200 + 1 * 400;
+      G.save.friends = fr; G.cash = cash;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the ending counts your friends: a thank-you and a little money for each', JSON.stringify(r));
+    // side quests link up: two good deeds in a row make a friend, three pay a bonus
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const Q = G.sideQuests;
+      const cash = G.cash, fr = JSON.stringify(G.save.friends ?? {});
+      Q.streak = 0; Q.streakAt = -1e9;
+      out.one = Q.chainStep() === 1;
+      const d0 = G.npcs.friendship('donna'); out.two = Q.chainStep() === 2 && G.npcs.friendship('donna') === d0 + 1;
+      const c1 = G.cash; Q.chainStep(); out.three = G.cash === c1 + 600;
+      G.time += 700; out.later = Q.chainStep() === 1;
+      G.cash = cash; G.save.friends = JSON.parse(fr);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'good deeds in a row link up: a friend after two, a bonus after three', JSON.stringify(r));
+    // the street furniture, trees and benches have their own models too
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      out.loaded = G.propsLoaded === 21;
+      const kids = G.props.group.children.filter((m) => m.isInstancedMesh);
+      const mod = kids.filter((m) => m.geometry.userData.model);
+      out.models = mod.length >= 18;
+      out.colours = mod.every((m) => !!m.geometry.attributes.color);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the props (trees, lamps, benches, hydrants and the rest) have their own models', JSON.stringify(r));
+    // every vehicle has its own engine voice
+    {
+      const fs = require('fs');
+      const kinds = [...fs.readFileSync('src/vehicle.ts', 'utf8').match(/export type VehicleKind =([^;]+);/)[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+      const eng = fs.readFileSync('src/audio.ts', 'utf8');
+      const missing = kinds.filter((k) => !new RegExp(`\\b${k}: \\{ pitch`).test(eng));
+      ok(kinds.length >= 18 && missing.length === 0, 'every kind of vehicle has an engine voice of its own', missing.join(','));
+    }
+    // in a car the models are for the people near the car, not near where the player got out
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = false;
+      const car = G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 200, G.world.spawn.z, 0, 'player', true);
+      G.driving = car; H.setPlayerActive(false, 0, 0, 0);
+      for (let i = 0; i < 6; i++) G.update(0.05);
+      out.focus = Math.hypot(R.focusX - car.x, R.focusZ - car.z) < 3;
+      G.driving = null; G.removeVehicle(car); G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the models follow the car when driving', JSON.stringify(r));
+    // the weapons' own models: loaded, drawn only where they are held, lying along the arms' aim
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => [1, 2, 3, 4, 5, 6, 7, 8].every((w) => R.hasWeaponModel(w)) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.loaded = [1, 2, 3, 4, 5, 6, 7, 8].every((w) => R.hasWeaponModel(w));
+      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      for (const h of H.list) if (h !== H.player && h.active && h.role !== 0) H.removeGang(h);    // (nobody else holds a weapon in the count)
+      H.guns = [true, true, true, true, true, true]; H.batOwned = true; H.unlockedBaton = true;
+      const counts = [];
+      for (const w of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        H.player.weapon = w; for (let i = 0; i < 12; i++) G.update(0.05);
+        counts.push([1, 2, 3, 4, 5, 6, 7, 8].map((k) => R.weaponMesh(k).count));
+      }
+      out.packed = counts.every((c, i) => c.every((n, k) => n === (k === i ? 1 : 0)));
+      // a two-handed gun lies level, along where the arms point (a unit vector, no pitch)
+      H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
+      const e = R.weaponMesh(5).instanceMatrix.array; out.level = Math.abs(e[1]) < 0.25 && Math.abs(Math.hypot(e[0], e[2]) - 1) < 0.1;
+      // aiming up and down: the gun and the arms rise with the crosshair, and the muzzle is higher
+      H.player.weapon = 4; H.player.aimT = 1; H.player.aimPitch = 0; for (let i = 0; i < 10; i++) { H.player.aimT = 1; G.update(0.05); }
+      const mz0 = R.heroMuzzle.y; const y0 = R.weaponMesh(4).instanceMatrix.array[1];
+      H.player.aimPitch = 0.5; for (let i = 0; i < 14; i++) { H.player.aimT = 1; G.update(0.05); }
+      const mz1 = R.heroMuzzle.y; const y1 = R.weaponMesh(4).instanceMatrix.array[1];
+      out.pitch = Math.abs(y0) < 0.05 && y1 > 0.4 && y1 < 0.55 && mz1 > mz0 + 0.1;
+      H.player.aimPitch = 0; H.player.aimT = 0;
+      H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
+      // shots leave the muzzle: it is known (the gun has its model), a little in front of the player, at about chest height
+      out.muzzle = R.heroMuzzleOk === true && Math.hypot(R.heroMuzzle.x - H.player.x, R.heroMuzzle.z - H.player.z) > 0.25 && Math.hypot(R.heroMuzzle.x - H.player.x, R.heroMuzzle.z - H.player.z) < 1.4 && R.heroMuzzle.y > 0.8 && R.heroMuzzle.y < 1.9;
+      H.player.weapon = 0; for (let i = 0; i < 3; i++) G.update(0.05); out.noMuzzle = R.heroMuzzleOk === false;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the weapons have their own models, drawn only where held, the guns lying level along the aim', JSON.stringify(r));
+    // outside Kids Play the defeated stay down (nobody gets up and runs off), and smoke is see-through
+    r = await p.evaluate(() => { const G = g(); const H = G.humans; const out = {};
+      out.kidsOff = G.mode !== 'kids' && H.kids === false;
+      const civ = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);
+      const att = H.player; civ.hp = 1; civ.state = 1; civ.x = att.x + 1.2; civ.z = att.z; civ.invuln = 0;
+      civ.hp = civ.maxHp; H.gunHit(att, civ, 999, 1, 0, true);   // a shot that kills
+      out.dead = civ.state === 8;
+      for (let i = 0; i < 12; i++) H.update(0.1, { input: G.idleInput, camYaw: 0, vehicles: [], wantCops: 0, wantRiot: 0, playerActive: true, playerCarX: att.x, playerCarZ: att.z, playerCarSpeed: 0, policeCars: [], time: G.time });
+      out.stayedDown = out.dead && (civ.state === 8 || !civ.active);
+      const m = G.vfx.smoke.mesh.material; out.smoke = m.transparent === true && m.opacity < 0.5 && m.depthWrite === false;
+      return out; });
+    ok(r.kidsOff && r.stayedDown && r.smoke, 'outside Kids Play nobody who is down gets up again, and smoke is see-through', JSON.stringify(r));
         // name tags over the named people, and no marker over the player
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
@@ -883,7 +1345,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const kind = G.kidsMode.nextCar(1);
       out.swap = { changed: G.driving !== old && G.driving.kind === kind, near: Math.hypot(G.driving.x - x0, G.driving.z - z0) < 1, gone: !G.vehicles.includes(old), driving: !G.onFoot };
       // the car cannot be wrecked
-      G.driving.ctrl.hp = 0.01; G.kidsMode.update(); out.tough = G.driving.ctrl.hp === 1;
+      G.driving.ctrl.hp = 0.01; G.kidsMode.update(); out.tough = G.driving.ctrl.hp === 1; out.kidsOn = G.humans.kids === true;
       // getting away is easy: nobody near, and within seconds the stars are gone
       for (const v of [...G.vehicles]) if (v.ai === 'police') G.removeVehicle(v);
       for (const h of H.list) if (h.role === 1 && h.active) { h.active = false; }
@@ -892,7 +1354,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.escape = G.stars === 0;
       return out;
     });
-    ok(r.civ.hit && r.civ.up && r.civ.hp && r.civ.fled && !r.civ.dead && r.cop.leaving && r.cop.hp && r.cop.noDown && r.empty && r.noRunOver && r.noGangs && r.safe && r.swap.changed && r.swap.near && r.swap.gone && r.swap.driving && r.tough && r.escape, 'Kids Play: no pedestrians or gangs, cars never touch people, hits make cops run, you cannot be hurt, U swaps the car, and the police lose you quickly', JSON.stringify(r));
+    ok(r.civ.hit && r.civ.up && r.civ.hp && r.civ.fled && !r.civ.dead && r.cop.leaving && r.cop.hp && r.cop.noDown && r.empty && r.noRunOver && r.noGangs && r.safe && r.swap.changed && r.swap.near && r.swap.gone && r.swap.driving && r.tough && r.kidsOn && r.escape, 'Kids Play: no pedestrians or gangs, cars never touch people, hits make cops run, you cannot be hurt, U swaps the car, and the police lose you quickly', JSON.stringify(r));
     await ctx.close();
   } finally {
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));

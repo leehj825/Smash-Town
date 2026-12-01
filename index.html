@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Smash Town</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&family=Noto+Sans+KR:wght@500;800&display=swap" rel="stylesheet" />
@@ -90,7 +92,16 @@
       </div>
     </div>
 
-    <div id="title" class="overlay">
+    <div id="loading" class="overlay">
+      <div class="panel title-panel">
+        <h1>SMASH TOWN</h1>
+        <p id="loading-text">Loading the town...</p>
+        <div id="loading-bar"><div id="loading-fill"></div></div>
+        <p id="loading-hint" class="muted"></p>
+      </div>
+    </div>
+
+    <div id="title" class="overlay" hidden>
       <div class="panel title-panel">
         <h1 data-i18n="ui.title">SMASH TOWN</h1>
         <p data-i18n="ui.tagline"></p>
@@ -192,6 +203,7 @@
     <div id="fade"></div>
     <div id="boomflash"></div>
     <div id="hurtflash"></div>
+    <div id="hurtdir" aria-hidden="true"><i></i></div>
 
     <div id="touch" hidden>
       <!-- left zone: steering arrows while driving, analog stick on foot (forward / back / strafe) -->
@@ -201,7 +213,7 @@
       </div>
       <!-- right zone: action buttons -->
       <div class="zone-right">
-        <div class="gunrow"><button id="btn-aim" data-tap="AimToggle">AIM</button><button id="btn-auto" data-tap="AutoToggle">AUTO</button><button id="btn-reload" data-tap="KeyR">R</button><button id="btn-rob" data-tap="KeyG">ROB</button><button id="btn-gear" data-tap="KeyG">GEAR</button><button id="btn-tool" data-tap="KeyZ">TOOL</button><button id="btn-phone" data-tap="KeyO">PHONE</button></div>
+        <div class="gunrow"><button id="btn-aim" data-tap="AimToggle">AIM</button><button id="btn-auto" data-tap="AutoToggle">AUTO</button><button id="btn-reload" data-tap="KeyR">R</button><button id="btn-rob" data-tap="KeyG">ROB</button><button id="btn-gear" data-tap="KeyG">GEAR</button><button id="btn-phone" data-tap="KeyO">PHONE</button></div>
         <div class="kidsrow"><button id="btn-car" data-tap="KeyU">CAR</button></div>
         <div class="grid3 only-car">
           <button data-vbtn="nitro">N2O</button><button data-vbtn="hand">DRIFT</button><button data-tap="KeyF">F</button>
@@ -209,7 +221,7 @@
         </div>
         <div class="grid3 only-foot">
           <button data-tap="KeyK">KICK</button><button data-tap="Space">DODGE</button><button data-tap="KeyC">JUMP</button>
-          <button data-tap="KeyV">WPN</button><button data-tap="KeyF">F</button><button data-vbtn="fire" data-tap="KeyJ" class="hit">HIT</button>
+          <span></span><button data-tap="KeyF">F</button><button data-vbtn="fire" data-tap="KeyJ" class="hit">HIT</button>
         </div>
       </div>
     </div>

@@ -12,7 +12,7 @@ import type { CircleCollider, Lot, World } from './world';
 
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
-const N = 78;
+const N = 85;
 const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand']);
 const COP_FIRST = 1, COP_LAST = 10;
 /** Gang members: their own pool of slots, so they never mix with the police. */
@@ -21,8 +21,16 @@ const GANG_FIRST = 11, GANG_LAST = 16;
 const NAMED_FIRST = 17, NAMED_LAST = 30;
 /** The one bodyguard friend (see buddy.ts). */
 const ALLY_SLOT = 31;
-const CIV_FIRST = 32;
+/** Paramedics and firefighters who step out of a van (see medics.ts): four slots, so that two crews can work at once. */
+const CREW_FIRST = 32, CREW_LAST = 35;
+/** People sitting on benches (see sitters.ts). */
+const SIT_FIRST = 36, SIT_LAST = 38;
+const CIV_FIRST = 39;
 const GROUND = 0.1;
+/** How people who are not fighting stand about (idleEase = upright, hands relaxed; idleHold = hands held in front). Picked per person. */
+const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine', 'phoneTalk'];
+/** The model the police wear. */
+const COP_MODEL = 'police_officer';
 const SHIRTS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4];
 const PANTS = [0x2c3e50, 0x4a4e59, 0x6b4f3a, 0x1f2d3d, 0x7f8c8d, 0x3b5a8c];
 const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
@@ -62,6 +70,10 @@ export class Human {
   vaults = 0;
   /** Seconds left of a pause in a stroll (looking at the phone, window shopping). */
   pauseT = 0;
+  /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
+  /** Sitting on a bench (the sit-down clip, then the sitting loop) and for how long. */
+  seated = false; sitT = 0;
+  gawk: { x: number; z: number } | null = null; chatWith: Human | null = null; chatCheck = 0;
   scale = 1;
   look: Look = { shirt: 0xffffff, pants: 0x222222, skin: 0xf1c27d, shoe: 0x222222, hair: 0x222222, cap: false };
   anim = new AnimPlayer();
@@ -88,6 +100,8 @@ export class Human {
   /** Fires at the player from a distance instead of closing in (decided when the cop appears, by wanted level). */
   shooter = false;
   /** Gun handling (player): seconds the weapon stays raised after a shot, where it points, how raised it is now, and shot / reload kicks. */
+  /** How far the gun is raised or lowered (radians, + up) to reach the point under the crosshair, and its smoothed value. */
+  aimPitch = 0; aimPitchS = 0;
   aimT = 0; aimYaw = 0; aimBlend = 0; recoil = 0; reloadK = 0;
   /** Reload progress 0..1 while the rifle reload clip is driving the arms (-1 = not reloading) and the grenade throw timer. */
   reloadU = -1; throwT = 0; throwDur = 1;
@@ -152,8 +166,8 @@ export class Humans {
   batOwned = true;
   /** Which guns the player owns (pistol, SMG, shotgun, rocket, paintball). */
   guns: boolean[] = [true, false, false, false, false, false];
-  /** Kids Play: nobody dies. Defeated cops and the player are only knocked out. */
-  kids = true;
+  /** Kids Play (its own mode): nobody dies. Defeated cops and the player are only knocked out. Off in every other mode: the defeated stay down. */
+  kids = false;
   /** Set by the game while it rains: passers-by put up umbrellas. */
   raining = false;
   copsDefeated = 0;
@@ -183,7 +197,7 @@ export class Humans {
     }
     this.player = this.list[0];
     this.player.role = Role.Player;
-    this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false };
+    this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false, model: 'player' };
     this.player.weapon = 0;
     this.player.atkScale = 0.75; // punches, kicks and swings play ~30 % slower than the raw GDD frame data
     this.renderer.setLook(0, this.player.look); // bright red hoodie, jeans, white sneakers
@@ -217,9 +231,15 @@ export class Humans {
     return [p.x0, p.z0 + p.d - s];
   }
 
+  /** A model for an ordinary pedestrian: the woman, the man in the hoodie, or the man in the grey tee. */
+  private civModel(): string {
+    const r = this.rng();
+    return r < 0.22 ? 'ped_female' : r < 0.42 ? 'ped_male' : r < 0.55 ? 'civic' : r < 0.67 ? 'student_girl' : r < 0.79 ? 'taxi_passenger' : r < 0.9 ? 'dave' : 'ped_male';
+  }
+
   private initCivilian(h: Human): void {
     h.role = Role.Civ;
-    h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false };
+    h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
     h.scale = 0.92 + this.rng() * 0.16;
     this.renderer.setLook(h.slot, h.look);
     this.assign(h, -9999, -9999);
@@ -265,6 +285,8 @@ export class Humans {
   /** Armor absorbs damage before health (0..50). */
   armor = 0;
   bodySpeed = 1;
+  /** The load's drag on the player's speed (set by the game from the gear: 1 = none). */
+  loadSpeed = 1;
   setBody(health: number, power: number, speed: number): void {
     this.player.maxHp = 100 + 20 * health;
     this.player.hp = Math.min(this.player.hp, this.player.maxHp);
@@ -281,6 +303,12 @@ export class Humans {
     p.hp -= take;
     p.flash = 0.14;
     p.invuln = 0.25;
+    if (p.hp <= 0) {
+      // shot down: falls the way a bullet would drop anybody and stays down until the game respawns them
+      p.attack = null; p.buffered = 0; p.vx = p.vz = p.mvx = p.mvz = 0; p.speed = 0;
+      p.fallClip = this.rng() < 0.5 ? 'proDieFront' : 'proDieBack';
+      p.state = St.Down; p.stateDur = p.stateT = 99;
+    }
     this.hooks.onPlayerHurt(dmg);
   }
 
@@ -375,7 +403,7 @@ export class Humans {
     // locomotion
     if (free || !h.grounded) {
       const sprint = inp.nitro && h.grounded;
-      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed : 1);
+      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.loadSpeed : 1);
       const dvx = (mag > 0.05 ? (mx / Math.max(mag, 1e-4)) * max : 0) - h.mvx;
       const dvz = (mag > 0.05 ? (mz / Math.max(mag, 1e-4)) * max : 0) - h.mvz;
       const dl = Math.hypot(dvx, dvz);
@@ -577,7 +605,7 @@ export class Humans {
     const faced = Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz;
     t.fallClip = '';
     t.heading = Math.atan2(-nx, -nz);
-    if (a.gun && heavy) {
+    if (heavy) {   // (a bullet or a heavy blow: the body falls the way it was hit)
       if (faced < -0.35) { t.fallClip = 'proDieBack'; t.heading = Math.atan2(nx, nz); }
       else if (faced < 0.35) { t.fallClip = 'proDieRight'; t.heading = Math.atan2(-nx, -nz) + Math.PI / 2; }
       else t.fallClip = 'proDieFront';
@@ -678,7 +706,7 @@ export class Humans {
     h.atkScale = 0.55; h.scale = h.riot ? 1.12 : 1.03; h.attack = null; h.invuln = 0;
     h.heading = Math.atan2(px - x, pz - z);
     h.slotAngle = (count * TWO_PI) / Math.max(3, this.ctx.wantCops) + this.rng() * 0.4;
-    h.look = { shirt: h.riot ? 0x23262f : 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true };
+    h.look = { shirt: h.riot ? 0x23262f : 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true, model: COP_MODEL };
     this.renderer.setLook(h.slot, h.look);
   }
 
@@ -696,7 +724,7 @@ export class Humans {
       h.active = true; h.role = Role.Cop; h.ko = false; h.freeT = 0; h.riot = false; h.shooter = false;
       h.hp = h.maxHp = 60; h.weapon = 2; h.atkScale = 0.55; h.scale = 1.03; h.cd = 1.2 + this.rng();
       h.slotAngle = this.rng() * TWO_PI;
-      h.look = { shirt: 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true };
+      h.look = { shirt: 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true, model: COP_MODEL };
     } else {
       // the civilian farthest from the car takes the driver's place
       let far = -1;
@@ -708,7 +736,7 @@ export class Humans {
       }
       if (!h) return;
       h.freeT = 5; h.fleeing = true; h.ko = false;
-      h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false };
+      h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
     }
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.heading = Math.atan2(Math.cos(carHeading), -Math.sin(carHeading)); // facing away from the car's side
@@ -724,7 +752,7 @@ export class Humans {
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.state = St.Idle; h.hp = h.maxHp = 110; h.weapon = 1; h.cd = 0.5; h.atkScale = 0.6; h.scale = 1.05; h.attack = null; h.invuln = 0;
     h.heading = heading;
-    h.look = { shirt: 0x14141f, pants: 0x1a1a24, skin: 0xc68642, shoe: 0x111111, hair: 0x0a0a0a, cap: false };
+    h.look = { shirt: 0x14141f, pants: 0x1a1a24, skin: 0xc68642, shoe: 0x111111, hair: 0x0a0a0a, cap: false, model: 'bonnie' };
     this.renderer.setLook(h.slot, h.look);
     return h;
   }
@@ -760,8 +788,40 @@ export class Humans {
     }
   }
 
+  /** Put somebody on a bench: they sit down and stay. Returns null if the three seats are taken. */
+  spawnSitter(x: number, z: number, heading: number, model: string): Human | null {
+    let h: Human | null = null;
+    for (let i = SIT_FIRST; i <= SIT_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
+    if (!h) return null;
+    h.active = true; h.role = Role.Civ; h.named = true; h.gang = false; h.ally = false; h.ko = false; h.leaving = false; h.hostile = false;
+    h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
+    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
+    h.heading = heading; h.seated = true; h.sitT = 0;
+    h.look = { shirt: 0xffffff, pants: 0x222222, skin: 0xe0ac69, hair: 0x222222, shoe: 0x111111, cap: false, model };
+    this.renderer.setLook(h.slot, h.look);
+    return h;
+  }
+  standUp(h: Human): void { h.seated = false; this.removeGang(h); }
+  /** Everybody in the bench slots, sitting or not (one who got up stays standing until they are far away). */
+  get sitSlots(): Human[] { return this.list.slice(SIT_FIRST, SIT_LAST + 1).filter((h) => h.active); }
+  get sitters(): Human[] { return this.list.slice(SIT_FIRST, SIT_LAST + 1).filter((h) => h.active && h.seated); }
+
+  /** Put an emergency crew member at a spot (paramedic / firefighter model). Returns null if the four crew slots are taken. */
+  spawnCrew(x: number, z: number, heading: number, model: string): Human | null {
+    let h: Human | null = null;
+    for (let i = CREW_FIRST; i <= CREW_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
+    if (!h) return null;
+    h.active = true; h.role = Role.Civ; h.named = true; h.gang = false; h.ally = false; h.ko = false; h.leaving = false; h.hostile = false;
+    h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
+    h.state = St.Idle; h.hp = h.maxHp = 200; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
+    h.heading = heading;
+    h.look = { shirt: 0xffffff, pants: 0x222222, skin: 0xe0ac69, hair: 0x222222, shoe: 0x111111, cap: false, model };
+    this.renderer.setLook(h.slot, h.look);
+    return h;
+  }
+
   /** Put a named person at their spot. Returns null if all slots are taken. */
-  spawnNamed(x: number, z: number, heading: number, look: { shirt: number; pants: number; skin: number; hair: number; shoe: number; cap: boolean }): Human | null {
+  spawnNamed(x: number, z: number, heading: number, look: { shirt: number; pants: number; skin: number; hair: number; shoe: number; cap: boolean; model?: string }): Human | null {
     let h: Human | null = null;
     for (let i = NAMED_FIRST; i <= NAMED_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
     if (!h) return null;
@@ -774,8 +834,12 @@ export class Humans {
     return h;
   }
 
-  /** Put a gang member on their turf. `color` is the gang's colour. Returns null if all gang slots are taken. */
-  spawnGang(x: number, z: number, color: number, armed: boolean): Human | null {
+  private gangPick = 0;
+  /**
+   * Put a gang member on their turf. `color` is the gang's colour (their shirt is repainted in it). `model`: a model of their own (the mayor's thugs and
+   * guards, whose clothes stay as they are); by default each member wears the next of the five gang models. Returns null if all gang slots are taken.
+   */
+  spawnGang(x: number, z: number, color: number, armed: boolean, model?: string): Human | null {
     let h: Human | null = null;
     for (let i = GANG_FIRST; i <= GANG_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
     if (!h) return null;
@@ -784,12 +848,12 @@ export class Humans {
     h.state = St.Idle; h.hp = h.maxHp = 70; h.weapon = armed ? 1 : 0; h.cd = 0.8 + this.rng(); h.atkScale = 0.6; h.scale = 1.04; h.attack = null; h.invuln = 0;
     h.slotAngle = this.rng() * TWO_PI;
     h.heading = this.rng() * TWO_PI;
-    h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false };
+    h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false, model: model ?? `gang${this.gangPick++ % 5}`, tint: !model };
     this.renderer.setLook(h.slot, h.look);
     return h;
   }
   /** Take a gang member off the street. */
-  removeGang(h: Human): void { h.active = false; h.gang = false; h.hostile = false; this.hide(h); }
+  removeGang(h: Human): void { h.active = false; h.gang = false; h.hostile = false; h.named = false; this.hide(h); }
   /** A knocked-out gang member lies there for a moment, then goes (used when their block is taken). */
   removeGangLater(h: Human): void { h.ko = true; h.leaving = true; h.leaveT = 3; h.hostile = false; }
   gangMembers(): Human[] { return this.list.slice(GANG_FIRST, GANG_LAST + 1).filter((h) => h.active && h.gang); }
@@ -1027,6 +1091,19 @@ export class Humans {
     return shouters;
   }
 
+  /** A shot, a blast or a fight: strollers a little way off stop and look toward it for a few seconds (the ones close by run, see `scare`). */
+  gather(x: number, z: number, near: number, far: number, secs: number): number {
+    let n = 0;
+    for (const h of this.list) {
+      if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0) continue;
+      const d2 = (h.x - x) ** 2 + (h.z - z) ** 2;
+      if (d2 < near * near || d2 > far * far) continue;
+      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 120 * 120) continue;
+      h.pauseT = secs * (0.7 + this.rng() * 0.6); h.gawk = { x, z }; n++;
+    }
+    return n;
+  }
+
   /** Civilians nearby who saw a crime take out a phone. Returns how many started calling. */
   startWitnesses(x: number, z: number, r: number, max: number): number {
     let n = 0;
@@ -1072,8 +1149,26 @@ export class Humans {
       || ((h.x - ctx.playerCarX) ** 2 + (h.z - ctx.playerCarZ) ** 2 < 100 && ctx.playerCarSpeed > 9);
     if (near || h.thief) h.fleeing = true; else if (h.fleeing && this.rng() < dt * 0.15) h.fleeing = false;
     // everyday routine: now and then a stroller stops for a moment (phone, window shopping), unless something scary is going on
-    if (h.pauseT > 0 && !h.fleeing && !h.thief) { h.pauseT -= dt; h.speed = 0; h.mvx = h.mvz = 0; return; }
-    h.pauseT = 0;
+    if (h.pauseT > 0 && !h.fleeing && !h.thief) {
+      h.pauseT -= dt; h.speed = 0; h.mvx = h.mvz = 0;
+      // a stopped stroller looks at what is going on (a shot, a blast), or turns to the person beside them and talks
+      let look: { x: number; z: number } | null = h.gawk;
+      if (!look) {
+        h.chatCheck -= dt;
+        if (h.chatCheck <= 0) {
+          h.chatCheck = 0.6 + this.rng() * 0.4; h.chatWith = null;
+          for (const o of this.list) {
+            if (o === h || !o.active || o.role !== Role.Civ || o.ally || o.pauseT <= 0 || o.fleeing || o.state !== St.Walk) continue;
+            if ((o.x - h.x) ** 2 + (o.z - h.z) ** 2 < 3.2 * 3.2) { h.chatWith = o; break; }
+          }
+        }
+        if (h.chatWith && h.chatWith.active && h.chatWith.pauseT > 0) look = h.chatWith;
+      }
+      if (look) h.heading += wrap(Math.atan2(look.x - h.x, look.z - h.z) - h.heading) * Math.min(1, dt * 5);
+      if (h.pauseT <= 0) { h.gawk = null; h.chatWith = null; }
+      return;
+    }
+    h.pauseT = 0; h.gawk = null; h.chatWith = null;
     if (!h.fleeing && !h.thief && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
     const v = h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace;
     const p = this.perim(h.lot);
@@ -1170,6 +1265,7 @@ export class Humans {
 
   private chooseClip(h: Human, dt: number): void {
     const civ = h.role === Role.Civ;
+    if (h.seated && h.state !== St.Idle) h.seated = false;   // knocked off the bench: a person like any other from here
     this.selFade = 0.15;
     switch (h.state) {
       case St.Attack: {
@@ -1209,10 +1305,26 @@ export class Humans {
       return;
     }
     const speed = h.speed;
+    if (h.seated && h.state === St.Idle) {
+      // on a bench: sit down once, then sit (and, now and then, shift)
+      h.sitT += dt;
+      const dur = CLIPS.sitDown.d;
+      if (h.sitT < dur) { this.selName = 'sitDown'; this.selU = h.sitT / dur; this.selFade = 0.2; }
+      else { this.selName = 'sitIdle'; this.selU = ((h.sitT - dur) / CLIPS.sitIdle.d + h.slot * 0.31) % 1; this.selFade = 0.2; }
+      return;
+    }
+    if (h.role === Role.Civ && h.calling > 0 && h.state === St.Walk) {
+      // a witness on the phone
+      this.selName = 'phoneTalk'; h.clipU += dt / CLIPS.phoneTalk.d; this.selU = h.clipU % 1; this.selFade = 0.25;
+      return;
+    }
     if (speed < 0.4) {
-      this.selName = civ ? 'idleCalm' : h.role === Role.Cop ? 'idleAlert' : h.weapon > 0 ? 'idle' : 'idleEase';
+      // people standing about: each has their own way of standing (by character); the armed keep the combat stance, the police stay alert
+      this.selName = h.role === Role.Player ? (h.weapon > 0 ? 'idle' : 'idleEase')
+        : h.role === Role.Cop ? 'idleAlert'
+        : h.weapon > 0 ? 'idle' : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
       h.clipU += dt / CLIPS[this.selName].d;
-      this.selU = h.clipU;
+      this.selU = h.role === Role.Player ? h.clipU : (h.clipU + h.slot * 0.137) % 1;
       return;
     }
     // locomotion direction relative to facing: forward / backward / strafe left or right
@@ -1310,6 +1422,15 @@ export class Humans {
         this.qa.slerp(this.qb, Math.max(0, w)).toArray(out, j * 4);
       }
     }
+    {
+      // aiming up or down: the body leans back or forward and the arms follow, so the gun rises or falls with the crosshair
+      const aiming = h.role === Role.Player && h.weapon >= 3 && h.weapon !== 8 && h.aimT > 0;
+      h.aimPitchS += ((aiming ? h.aimPitch : 0) - h.aimPitchS) * Math.min(1, dt * 12);
+      if (Math.abs(h.aimPitchS) > 0.01) {
+        const p = h.aimPitchS;
+        this.rot(out, J.torso, -0.4 * p); this.rot(out, J.shR, -0.6 * p); this.rot(out, J.shL, -0.6 * p);
+      }
+    }
     if (h.recoil > 0.01) {
       // the body kicks back and the arms rise a little
       this.rot(out, J.torso, -0.16 * h.recoil);
@@ -1351,7 +1472,7 @@ export class Humans {
     if (h.weapon !== h.prevWeapon) { h.prevWeapon = h.weapon; h.equipT = 0.15; }
     h.equipT = Math.max(0, h.equipT - dt);
     const pop = 1 + (h.equipT / 0.15) * 0.7;
-    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0);
+    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0, h.role === Role.Player ? (h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0) : h.state === St.Attack, h.role === Role.Player && h.weapon >= 3 && h.weapon !== 8 && h.aimT > 0 ? h.aimPitchS : NaN);
     h.rendered = true;
   }
 

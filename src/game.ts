@@ -50,6 +50,10 @@ import { Kids } from './kids';
 import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
+import { AvatarLibrary, MODEL_FILES } from './avatars';
+import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
+import { loadPropModels, PROP_KEYS } from './propmodels';
+import { VehicleLibrary, VEHICLE_FILES } from './vehiclemodels';
 import { FriendStories } from './friendstories';
 import { NightMarket } from './nightmarket';
 import { Trophies } from './trophies';
@@ -63,6 +67,8 @@ import { Npcs } from './npcs';
 import { Skills } from './skills';
 import { Buddy } from './buddy';
 import { Medics } from './medics';
+import { Districts } from './districts';
+import { Sitters } from './sitters';
 import { Machines } from './machines';
 import { TrafficLights } from './lights';
 import { News } from './news';
@@ -129,6 +135,8 @@ export class Game {
   readonly input: Input;
   readonly env: Environment;
   readonly cameraRig: CameraRig;
+  /** The vehicle models (the cars and the scooter the player drives), loaded in the background. */
+  readonly vehicleLibrary = new VehicleLibrary();
   readonly audio = new AudioEngine();
   readonly humans: Humans;
   readonly popups = new Popups();
@@ -143,6 +151,20 @@ export class Game {
   readonly range: RangeGig;
   readonly shops: Shops;
   readonly medics: Medics;
+  /** Resolves when every model (people, weapons, vehicles) has been fetched, or has failed (the opening screen waits for it). */
+  readonly modelsLoaded: Promise<void>;
+  modelsDone = false;
+  private peopleLibrary!: AvatarLibrary;
+  private weaponsLoaded = 0;
+  private propsLoaded = 0;
+  /** How much of the models has arrived, 0 to 1 (for the loading bar). */
+  get loadProgress(): number {
+    if (this.modelsDone) return 1;
+    const total = Object.keys(MODEL_FILES).length + Object.keys(WEAPON_MODELS).length + Object.keys(VEHICLE_FILES).length + PROP_KEYS.length;
+    return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + this.vehicleLibrary.data.size + this.propsLoaded) / total);
+  }
+  readonly districts: Districts;
+  readonly sitters: Sitters;
   machines!: Machines;
   lights!: TrafficLights;
   news!: News;
@@ -286,6 +308,17 @@ export class Game {
     this.scene = d.scene; this.world = d.world; this.props = d.props; this.vfx = d.vfx;
     this.hud = d.hud; this.input = d.input; this.env = d.env; this.cameraRig = d.cameraRig;
     this.humans = new Humans(d.world, this.humanHooks());
+    // the people's own models replace the box figures once they have loaded (public/models, see avatars.ts)
+    const people = new AvatarLibrary();
+    this.peopleLibrary = people;
+    const loads = [
+      people.loadAll('./models/', () => this.humans.renderer.setLibrary(people)),
+      loadWeaponModels('./models/', (geo) => { this.weaponsLoaded = geo.size; this.humans.renderer.setWeaponModels(geo); }),
+    ];
+    loads.push(loadPropModels('./models/', (geo) => { this.propsLoaded = geo.size; this.props.setModels(geo); }).then(() => undefined));
+    VehicleFactory.library = this.vehicleLibrary;
+    loads.push(this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); }));
+    this.modelsLoaded = Promise.all(loads).then(() => { this.modelsDone = true; this.weaponsLoaded = Math.max(this.weaponsLoaded, 0); });
     this.scene.add(this.humans.group, this.popups.group, this.slash.mesh);
     this.gigs = new GigManager(this, this.scene);
 
@@ -344,7 +377,7 @@ export class Game {
     this.voices = new StreetVoices(this);
     this.progression = new Progression(this);
     if (this.mode === 'sandbox' || this.mode === 'kids') { this.noSave = true; this.story.done = true; }
-    if (this.mode === 'kids') this.humans.gentle = true;
+    if (this.mode === 'kids') { this.humans.gentle = true; this.humans.kids = true; }
     this.fires = new Fires(this);
     this.thieves = new Thieves(this);
     this.factions = new Factions(this);
@@ -372,6 +405,11 @@ export class Game {
     this.street = new StreetLife(this);
     this.crime = new Crime(this);
     this.medics = new Medics(this);
+    this.districts = new Districts(this);
+    this.sitters = new Sitters(this);
+    // a shot or a blast somewhere: the strollers a little way off stop and look that way
+    this.bus.on('gunshot', (e) => { this.humans.gather(e.x, e.z, 14, 55, 5); });
+    this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); });
     this.sideQuests = new SideQuests(this);
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.mood = new Mood(this);
@@ -960,7 +998,9 @@ export class Game {
   }
 
   pay(price: number): boolean {
-    price = Math.round(price * this.skills.priceMul); // charm gets you a discount
+    // charm gets you a discount; the market moves from day to day; and shopkeepers are kinder to people they like (the district's feeling for you)
+    const tier = this.reputation.tier(this.focusX, this.focusZ);
+    price = Math.round(price * this.skills.priceMul * this.clock.market() * (tier === 'friendly' ? 0.93 : tier === 'hostile' ? 1.18 : 1));
     if (this.cash < price) { this.hud.toast(t('ui.toast.notenough')); return false; }
     this.cash -= price;
     this.saveDirty = true;
@@ -1208,6 +1248,7 @@ export class Game {
 
     this.vehicleLifecycle(dt);
     this.maintainTraffic();
+    this.dressNearbyCars(dt);
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);
@@ -1216,7 +1257,7 @@ export class Game {
     if (!side) this.hideSideBeacons();
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
-      this.mood.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
+      this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
       this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.kidsMode.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
@@ -1297,6 +1338,7 @@ export class Game {
     if (gun && manual) {
       this.guns.updateAim();
       const ap = this.guns.aimPoint!;
+      pl.aimPitch = Math.max(-0.8, Math.min(0.9, Math.atan2(ap.y - 1.4, Math.max(1.5, Math.hypot(ap.x - pl.x, ap.z - pl.z)))));
       const base: Record<GunId, number> = { pistol: 6, smg: 12, shotgun: 24, rocket: 18, paint: 10, grenade: 20 };
       const gap = base[gun.id] + Math.min(14, pl.speed * 1.8) + pl.recoil * 10;
       const round = gun.id === 'shotgun' || gun.id === 'rocket' || gun.id === 'grenade';
@@ -1311,6 +1353,7 @@ export class Game {
         // turn to the target, even if it is behind you
         pl.aimT = Math.max(pl.aimT, 0.3);
         pl.aimYaw = Math.atan2(ap.x - pl.x, ap.z - pl.z);
+        pl.aimPitch = Math.max(-0.8, Math.min(0.9, Math.atan2(ap.y - 1.4, Math.max(1.5, Math.hypot(ap.x - pl.x, ap.z - pl.z)))));
         // the crosshair itself moves onto the target (the camera stays put); a target off the screen or behind the camera gets the
         // crosshair on the screen edge with an arrow pointing toward it
         const v = this.autoV.set(ap.x, ap.y, ap.z).project(this.cameraRig.camera);
@@ -1509,6 +1552,8 @@ export class Game {
       policeCars: this.copCars,
       time: this.time,
     };
+    this.humans.loadSpeed = this.gear.loadSpeed();
+    this.humans.renderer.focusX = this.focusX; this.humans.renderer.focusZ = this.focusZ;   // (the models are for the people near you: on foot the player, in a car the car)
     this.humans.update(dt, ctx);
     this.climber.apply(dt);
     this.policeFire.update(dt);
@@ -1695,6 +1740,15 @@ export class Game {
         if (v.wreckTimer <= 0) this.removeVehicle(v);
         continue;
       }
+      // the body sags and leans as it takes damage (a hurt car looks hurt before it burns)
+      if (!c.wrecked && this.nearPlayer(v.x, v.z, 90)) {
+        const dmg = Math.max(0, 1 - c.hp), ch = v.ctrl.model.chassis;
+        if (Math.abs(dmg - v.dmgShown) > 0.02) {
+          v.dmgShown = dmg;
+          ch.scale.set(1 + 0.025 * dmg, 1 - 0.09 * dmg, 1 + 0.02 * dmg);
+          ch.rotation.z = (Math.round(v.x) % 2 ? 1 : -1) * 0.05 * dmg;
+        }
+      }
       // damage smoke / flames at the hood
       if (!c.wrecked && c.hp < 0.6 && this.nearPlayer(v.x, v.z, 80)) {
         v.smokeAcc += dt;
@@ -1727,7 +1781,28 @@ export class Game {
 
   private camDir = new THREE.Vector3();
   /** Is the ground point in front of the camera (roughly on screen) and not too far? */
-  private inCameraView(x: number, z: number): boolean {
+  private dressT = 0;
+  /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
+  carModelBudget = 10;
+  private dressNearbyCars(dt: number): void {
+    this.dressT -= dt;
+    if (this.dressT > 0) return;
+    this.dressT = 0.6;
+    const lib = VehicleFactory.library;
+    if (!lib || lib.data.size === 0) return;
+    let used = 0;
+    for (const v of this.vehicles) if (v.ctrl.model.glb) used++;
+    if (used >= this.carModelBudget) return;
+    let best: GameVehicle | null = null, bd = 55 * 55;
+    for (const v of this.vehicles) {
+      if (v.ctrl.model.glb || v.ctrl.model.full || v.isPolice || v.ctrl.wrecked || v.kind === 'bus' || !lib.get(v.kind)) continue;
+      const d2 = (v.x - this.focusX) ** 2 + (v.z - this.focusZ) ** 2;
+      if (d2 < bd && this.inCameraView(v.x, v.z)) { bd = d2; best = v; }
+    }
+    if (best) best.ensureFull();
+  }
+
+  inCameraView(x: number, z: number): boolean {
     const cam = this.cameraRig.camera;
     cam.getWorldDirection(this.camDir);
     const dx = x - cam.position.x, dz = z - cam.position.z;
@@ -1747,6 +1822,12 @@ export class Game {
     }
   }
 
+  /** How far the police can see, as a fraction of the clear-day range: night, rain, snow and above all fog and storms hide you better. */
+  policeSight(): number {
+    const w: Record<string, number> = { clear: 1, rain: 0.8, snow: 0.75, fog: 0.55, storm: 0.6 };
+    return Math.max(0.4, (w[this.weatherKind] ?? 1) * (1 - 0.3 * this.env.night));
+  }
+
   private updateWanted(dt: number): void {
     if (this.stars === 0) {
       this.police.manage(dt);
@@ -1760,9 +1841,9 @@ export class Game {
     this.crimeT += dt;
     // Kids Play: get a short way off and they lose you within seconds
     const easy = this.mode === 'kids';
-    this.unseen = nearest > (easy ? 45 : 85) ? this.unseen + dt : 0;
+    this.unseen = nearest > (easy ? 45 : 85 * this.policeSight()) ? this.unseen + dt : 0;
     if (this.unseen > (easy ? 1.5 : 6) && this.crimeT > (easy ? 2 : 12) && this.heat > (easy ? 0 : this.minHeat)) {
-      this.heat = Math.max(easy ? 0 : this.minHeat, this.heat - (easy ? 45 : 12) * dt);
+      this.heat = Math.max(easy ? 0 : this.minHeat, this.heat - (easy ? 45 : 12) * this.hideMul() * dt);
       let s = 0;
       for (let i = 0; i < STAR_HEAT.length; i++) if (this.heat >= STAR_HEAT[i]) s = i + 1;
       if (s < this.stars) {
@@ -1910,6 +1991,23 @@ export class Game {
   private radioText = '';
   private radioSeen = '';
   /** The police radio: what the cops are told about you. Refreshed every few seconds; reacts to a car swap and to losing them. */
+  /** Standing still on foot in the dark or among trees (a park, the woods) with no one in sight lets the heat drop much faster: hiding is a way out. */
+  hideMul(): number {
+    if (!this.onFoot || this.humans.player.speed > 0.6) return 1;
+    const cover = this.env.night > 0.5 || this.districts.current === 'park' || this.districts.current === 'forest';
+    return cover ? 2.4 : 1;
+  }
+
+  /** Which stage of the police response this is (shown at the start of the radio line). */
+  policePhase(): { id: string; en: string; ko: string } {
+    if (this.stars <= 0) return { id: 'patrol', en: 'Patrol', ko: '순찰' };
+    if (this.unseen > 2) return { id: 'search', en: 'Search', ko: '수색' };
+    if (this.stars >= 5) return { id: 'manhunt', en: 'Manhunt', ko: '대규모 수색' };
+    if (this.stars === 4) return { id: 'swat', en: 'SWAT', ko: '특수부대' };
+    if (this.stars === 3 || this.roadblocks.length > 0) return { id: 'blockade', en: 'Blockade', ko: '봉쇄' };
+    return { id: 'pursuit', en: 'Pursuit', ko: '추격' };
+  }
+
   private radioLine(dt: number): string {
     this.radioT -= dt;
     if (this.radioT > 0) return this.radioText;
@@ -1932,7 +2030,7 @@ export class Game {
     if (d && d.kind !== 'police') {
       const h = hue(d.color);
       const nm = t(('veh.' + d.kind) as Parameters<typeof t>[0]);
-      const name = nm.startsWith('veh.') ? d.kind : nm;
+      const name = !nm || nm.startsWith('veh.') ? d.kind : nm;   // (a kind with no translated name, such as the bus or the ambulance, is called by its code name)
       what = bi(`${h[0]} ${name.toLowerCase()}`, `${h[1]} ${name}`);
     } else what = bi('suspect on foot', '도보 용의자');
     const swapped = !!this.radioSeen && this.radioSeen !== what;
@@ -1940,6 +2038,8 @@ export class Game {
     this.radioText = swapped ? bi('Suspect switched vehicles!', '용의자가 차를 바꿨다!')
       : seen ? bi(`Suspect in sight: ${what}, ${place}`, `용의자 확인: ${what}, ${place}`)
       : bi(`Lost visual. Last seen in ${place}`, `시야에서 놓침. 마지막 위치: ${place}`);
+    const ph = this.policePhase();
+    this.radioText = `${bi(ph.en, ph.ko).toUpperCase()} · ${this.radioText}`;
     return this.radioText;
   }
 
@@ -1969,11 +2069,9 @@ export class Game {
 
   private updatePrompt(): void {
     if (this.state !== 'play') { this.hud.setPrompt(null); return; }
-    if (!this.onFoot) this.hud.setActionLabel('F');
     if (this.onFoot) {
       const lo = this.climber.option();
       const door = this.climb ? null : this.interiors.roomAt(this.humans.player.x, this.humans.player.z, 2.6);
-      this.hud.setActionLabel(lo ? bi('CLIMB', '오르기') : door && !this.humans.player.roof ? bi('ENTER', '입장') : 'F');
       if (lo) this.hud.setPrompt(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'));
       else if (door && !this.humans.player.roof) this.hud.setPrompt(this.shopClosed(door) ? `${bi(door.en, door.ko)} - ${bi('closed for the night', '밤에는 닫았어요')}` : `${bi('[F] Enter', '[F] 들어가기')} ${bi(door.en, door.ko)}`);
       else {
@@ -2010,6 +2108,7 @@ export class Game {
       throttle: this.input.throttle,
       slip: d && d.ctrl.drifting ? Math.min(1, Math.abs(d.ctrl.lateralSpeed) / 10) : 0,
       nitro: !!d && d.ctrl.nitroActive,
+      kind: d ? d.kind : undefined,
       sirenDist: this.stars > 0 || this.roadblocks.length ? siren : null,
     });
   }

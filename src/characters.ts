@@ -1,5 +1,7 @@
+import { WEAPON_MODELS } from './weaponmodels';
 import * as THREE from 'three';
 import { MeshBuilder } from './geo';
+import { Avatar, type AvatarLibrary } from './avatars';
 
 // ---------------------------------------------------------------------------------------------
 // Humanoid rig. Same 15 joints, parents-first order and Left = +x convention as the `model_check`
@@ -77,6 +79,7 @@ function gunGeometry(kind: number): THREE.BufferGeometry {
   const b = new MeshBuilder();
   const dark = 0x23252b, metal = 0x6b7080;
   // barrel points along +y from the grip, so the socket's tilt aims it forward
+  if (kind !== 3 && kind !== 5) b.box(0.05, 0.05, 0.13, 0, 0.0, 0.02, dark);   // the handle, across the barrel: the fist closes round it
   if (kind === 0) { b.box(0.05, 0.2, 0.06, 0, 0.08, 0, dark); b.box(0.04, 0.2, 0.05, 0, 0.26, 0.01, metal); }
   else if (kind === 1) { b.box(0.06, 0.26, 0.08, 0, 0.1, 0, dark); b.box(0.035, 0.3, 0.04, 0, 0.36, 0.01, metal); b.box(0.04, 0.12, 0.05, 0.05, 0.02, 0, dark); }
   else if (kind === 2) { b.box(0.06, 0.3, 0.07, 0, 0.14, 0, 0x6b3d1d); b.box(0.045, 0.5, 0.045, 0, 0.55, 0.01, metal); }
@@ -99,10 +102,29 @@ function weaponGeometry(kind: 'bat' | 'baton'): THREE.BufferGeometry {
 }
 
 /** Palette for one character. */
-export interface Look { shirt: number; pants: number; skin: number; shoe: number; hair: number; cap: boolean }
+/** `model`: the key of a model that replaces the box figure (see avatars.ts); `tint`: recolour its shirt with `shirt` (the gang colours). */
+export interface Look { shirt: number; pants: number; skin: number; shoe: number; hair: number; cap: boolean; model?: string; tint?: boolean }
 
 export class CharacterRenderer {
   readonly group = new THREE.Group();
+  /** The people's own models, once loaded: a slot whose look names one gets a skinned model instead of the box figure (nearby ones only, up to `budget` at a time). */
+  library: AvatarLibrary | null = null;
+  private av: (Avatar | null)[] = [];
+  private looks: (Look | null)[] = [];
+  /** Everybody who can be seen and is near enough wears a model (the box figure is only for people who have none, or are far or off screen). The most models at once and how near (metres): set by the quality. */
+  budget = 30; radius = 70;
+  /** The game's camera: a person outside the picture gets no model (it would not be seen). */
+  viewCamera: THREE.Camera | null = null;
+  private frustum = new THREE.Frustum();
+  private pv = new THREE.Matrix4();
+  private ball = new THREE.Sphere();
+  private viewStale = true;
+  private used = 0;
+  focusX = 0; focusZ = 0;
+  /** The player's model (slot 0), if it has loaded. */
+  get hero(): Avatar | null { return this.av[0] ?? null; }
+  /** How many models are on screen this frame (for tests). */
+  get avatarCount(): number { return this.av.filter((a) => a && a.root.visible).length; }
   private meshes: THREE.InstancedMesh[] = [];
   private weapons: Record<'bat' | 'baton', THREE.InstancedMesh>;
   private gunMeshes: THREE.InstancedMesh[] = [];
@@ -116,6 +138,15 @@ export class CharacterRenderer {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private p = new THREE.Vector3();
+  /** The weapons' own models (weaponmodels.ts), by the game's weapon number, once loaded; the boxy stand-ins are used for any that have not. */
+  private weaponGeo = new Map<number, THREE.BufferGeometry>();
+  /** Where each gun's muzzle is, in the model's own axes (the middle of its far end). */
+  private muzzleLocal = new Map<number, THREE.Vector3>();
+  /** The player's muzzle in the world, from the last draw (valid when `heroMuzzleOk`: the player holds a gun that has its own model). Shots start here. */
+  readonly heroMuzzle = new THREE.Vector3();
+  heroMuzzleOk = false;
+  private wn = new Array<number>(9).fill(0);   // how many of each weapon are drawn this frame (they are packed at the front of their instanced mesh)
+  private wA = new THREE.Vector3(); private wB = new THREE.Vector3(); private wC = new THREE.Vector3(); private wR = new THREE.Vector3(); private wL = new THREE.Vector3();
   private s = new THREE.Vector3(1, 1, 1);
   private one = new THREE.Vector3(1, 1, 1);
   private zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -125,6 +156,10 @@ export class CharacterRenderer {
   private shieldOff = new THREE.Matrix4().compose(new THREE.Vector3(-0.1, -0.16, 0.2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0)), new THREE.Vector3(1, 1, 1));
   // gun clips point the hand along its own -y (the fingers), so a gun's barrel (+y in its geometry) is turned to point down the hand
   private gunGrip = new THREE.Matrix4().compose(new THREE.Vector3(0, -0.02, 0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)), new THREE.Vector3(1, 1, 1));
+  // the hero's hand is a real fist: the weapon goes through the hollow of the closed fingers (found by fitting a bat's axis to the finger joints in model_check: about
+  // 1 cm toward the palm and 7 cm down from the wrist), the bat pointing forward and a little up, a gun along the forearm with its handle through the fist
+  private heroGrip = new THREE.Matrix4().compose(new THREE.Vector3(0.01, -0.07, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(70 * Math.PI / 180, 10 * Math.PI / 180, 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
+  private heroGunGrip = new THREE.Matrix4().compose(new THREE.Vector3(0.01, -0.07, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)), new THREE.Vector3(1, 1, 1));
   private grip = new THREE.Matrix4().compose(
     new THREE.Vector3(-0.003, -0.09, -0.002),
     new THREE.Quaternion(0.7931, -0.1585, 0.1425, 0.5706),
@@ -168,6 +203,122 @@ export class CharacterRenderer {
     }
   }
 
+  /** The mesh that draws a weapon (1 bat, 2 nightstick, 3-8 the guns). */
+  private weaponMesh(w: number): THREE.InstancedMesh { return w === 1 ? this.weapons.bat : w === 2 ? this.weapons.baton : this.gunMeshes[w - 3]; }
+
+  /** Use the weapons' own models (weaponmodels.ts) in place of the boxy ones. */
+  setWeaponModels(geo: Map<number, THREE.BufferGeometry>): void {
+    for (const [w, g] of geo) {
+      const m = this.weaponMesh(w);
+      m.geometry.dispose(); m.geometry = g; this.weaponGeo.set(w, g);
+      if (!WEAPON_MODELS[w].stick) {                       // the muzzle: the middle of the far end of the barrel (+x)
+        const pos = g.getAttribute('position'); let mx = -Infinity;
+        for (let i = 0; i < pos.count; i++) mx = Math.max(mx, pos.getX(i));
+        const c = new THREE.Vector3(); let n = 0;
+        for (let i = 0; i < pos.count; i++) if (pos.getX(i) > mx - 0.03) { c.y += pos.getY(i); c.z += pos.getZ(i); n++; }
+        this.muzzleLocal.set(w, new THREE.Vector3(mx, c.y / Math.max(1, n), c.z / Math.max(1, n)));
+      }
+    }
+  }
+  /** True once a weapon has its own model. */
+  hasWeaponModel(w: number): boolean { return this.weaponGeo.has(w); }
+
+  /**
+   * Where a weapon with its own model goes (into `tmp`). A stick is held as the boxy ones were. A gun lies along the way the character faces (and, held in two hands, along the
+   * line from the grip hand to the supporting hand when that points about the same way), its top up, the grip in the fist (the middle of the two grips between the two hands).
+   */
+  private placeWeapon(weapon: number, heading: number, scale: number, lie: number, hero: boolean, aimPitch = NaN): void {
+    const spec = WEAPON_MODELS[weapon];
+    if (spec.stick) {
+      this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
+      if (scale !== 1) this.tmp.scale(this.s.setScalar(scale));
+      return;
+    }
+    const X = this.wA, Y = this.wB, Z = this.wC;
+    this.wR.set(-0.003, -0.09, -0.002).applyMatrix4(this.world[J.wrR]);
+    // the supporting hand is open: its palm (where the gun rests) is further down the hand than the middle of a fist (the paintball gun is held in the pistol stance, its hand closed)
+    this.wL.set(-0.003, weapon === 7 ? -0.09 : -0.15, -0.002).applyMatrix4(this.world[J.wrL]);
+    let at = this.wR;
+    if (lie !== 0) {                                     // knocked down: along the hand (the wrist's -y), its top to the wrist's +z
+      const e = this.world[J.wrR].elements;
+      X.set(-e[4], -e[5], -e[6]).normalize(); Y.set(e[8], e[9], e[10]).normalize();
+    } else {
+      // the way the stance aims: from the middle of the shoulders to the middle of the hands, level (a stance turns the body, so this is not always the way the character
+      // faces); the top of the gun up, whatever the pitch
+      const sx = this.world[J.shL].elements, sy = this.world[J.shR].elements;
+      const dx = (this.wR.x + this.wL.x - sx[12] - sy[12]) / 2, dz = (this.wR.z + this.wL.z - sx[14] - sy[14]) / 2, len = Math.hypot(dx, dz);
+      if (len > 0.08) X.set(dx / len, 0, dz / len); else X.set(Math.sin(heading), 0, Math.cos(heading));
+      // the gun rests on the supporting hand: the barrel points from the grip hand over the other hand, when that is a way the arms aim (hands within reach of each other,
+      // the line between them within about 70 degrees of the aim); otherwise the way the arms aim
+      const hx = this.wL.x - this.wR.x, hy = this.wL.y - this.wR.y, hz = this.wL.z - this.wR.z, hl = Math.hypot(hx, hy, hz), hh = Math.hypot(hx, hz);
+      if (hl > 0.2 && hl < 0.9 && hh > 0.08 && (spec.two || (hx * X.x + hz * X.z) / hh > 0.3)) X.set(hx / hl, hy / hl, hz / hl);
+      if (!Number.isNaN(aimPitch)) {   // aiming: the gun lies exactly along the aim, up or down as far as the crosshair is (so the shots leave along its barrel)
+        const cp = Math.cos(aimPitch);
+        X.set(Math.sin(heading) * cp, Math.sin(aimPitch), Math.cos(heading) * cp);
+      }
+      if (spec.two) at = this.wR.add(this.wL).multiplyScalar(0.5);   // the middle of the two grips between the two hands
+      if (spec.two) at.y += 0.05 * scale;   // resting on top of the supporting hand, not level with it
+      Y.set(0, 1, 0).addScaledVector(X, -X.y).normalize();
+    }
+    Z.crossVectors(X, Y);
+    this.tmp.makeBasis(X, Y, Z);
+    if (scale !== 1) this.tmp.scale(this.s.setScalar(scale));
+    this.tmp.setPosition(at);
+  }
+
+  /** Use these models from now on (called once they have loaded; the looks already set are dressed again). */
+  setLibrary(lib: AvatarLibrary): void {
+    this.library = lib;
+    this.refreshAvatars();
+  }
+
+  refreshAvatars(): void {
+    for (let slot = 0; slot < this.looks.length; slot++) { const l = this.looks[slot]; if (l) this.dress(slot, l, 0); }
+  }
+
+  /** Give a slot the model its look names (made once and kept while the look keeps naming it), or none. */
+  private dress(slot: number, look: Look, flash: number): void {
+    const data = this.library?.get(look.model);
+    const cur = this.av[slot] ?? null;
+    if (!data) { if (cur) { cur.dispose(); this.av[slot] = null; } return; }
+    let av = cur;
+    if (!av || av.data !== data) {
+      av?.dispose();
+      av = new Avatar(data);
+      this.group.add(av.root);
+      this.av[slot] = av;
+    }
+    // a textured model cannot be recoloured as a whole: the player's changed outfit tints it, a gang's shirt is repainted
+    const multiply = slot === 0 && look.shirt !== 0xd93636 ? this.col.setHex(0xffffff).lerp(new THREE.Color(look.shirt), 0.55).getHex() : null;
+    av.look(Math.min(1, flash * 7) * 0.7, multiply, look.tint ? look.shirt : null);
+  }
+
+  /** The model to draw this slot with now: the player's always; the others while they are near and the budget lasts. */
+  private avatarFor(slot: number, x: number, z: number): Avatar | null {
+    const av = this.av[slot];
+    if (!av) return null;
+    if (slot !== 0) {
+      const dx = x - this.focusX, dz = z - this.focusZ, d2 = dx * dx + dz * dz;
+      if (d2 > this.radius * this.radius || this.used >= this.budget || !this.inView(x, z)) { av.hide(); return null; }
+      this.used++;
+      av.shadow(d2 < 38 * 38);
+    }
+    return av;
+  }
+
+  /** Is a person standing at x, z inside the picture? (A person off screen is not drawn at all, with a model or without.) */
+  private inView(x: number, z: number): boolean {
+    const cam = this.viewCamera;
+    if (!cam) return true;
+    if (this.viewStale) {
+      cam.updateMatrixWorld();
+      this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      this.frustum.setFromProjectionMatrix(this.pv);
+      this.viewStale = false;
+    }
+    return this.frustum.intersectsSphere(this.ball.set(this.p.set(x, 1, z), 1.6));
+  }
+
   private meshIndex(name: string): number {
     return MESHES.findIndex((m) => m.name === name);
   }
@@ -188,17 +339,17 @@ export class CharacterRenderer {
     set('pelvis', look.pants); set('torso', look.shirt); set('head', look.skin); set('hair', look.hair); set('cap', 0x23386b); set('umbrella', [0xd62d3a, 0x2a6bd6, 0xffd23a, 0x2fb87a, 0x8e44ad, 0xff7aa8][slot % 6]);
     set('armU', look.shirt); set('armF', look.skin); set('thigh', look.pants); set('shin', look.pants); set('foot', look.shoe);
     this.colorsDirty = true;
+    this.looks[slot] = look;
+    this.dress(slot, look, flash);
   }
   private colorsDirty = false;
 
   hide(slot: number): void {
+    this.av[slot]?.hide();
     for (let mi = 0; mi < MESHES.length; mi++) {
       const per = MESHES[mi].joints.length;
       for (let k = 0; k < per; k++) this.meshes[mi].setMatrixAt(slot * per + k, this.zero);
     }
-    this.weapons.bat.setMatrixAt(slot, this.zero);
-    this.weapons.baton.setMatrixAt(slot, this.zero);
-    for (const g of this.gunMeshes) g.setMatrixAt(slot, this.zero);
     this.shields.setMatrixAt(slot, this.zero);
   }
 
@@ -206,21 +357,31 @@ export class CharacterRenderer {
    * FK for one character and write all part instances.
    * `lie` rotates the whole body about the hips (knockdown), `weapon` 0 none / 1 bat / 2 baton.
    */
-  draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false): void {
+  draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false, fist = false, aimPitch = NaN): void {
+    if (slot === 0) this.heroMuzzleOk = false;
+    const hero = this.avatarFor(slot, x, z);
+    if (hero) {   // the hands: fists while fighting bare-handed, a grip on a held weapon, loose otherwise
+      const w = hero.want;
+      if (weapon >= 3) { w.R = 0.85; w.L = 0.45; }
+      else if (weapon > 0) { w.R = 0.9; w.L = fist ? 0.9 : 0.3; }
+      else { w.R = w.L = fist ? 1 : 0.3; }
+    }
+    const rest = hero ? hero.rest : REST;
+    const hipsY = hero ? hero.hipsY : HIPS_Y;
     // base transform: root position, facing, and a hips-pivoted lie rotation
     this.q.setFromEuler(this.e.set(0, heading, 0));
     this.base.compose(this.p.set(x, y - Math.abs(Math.sin(lie)) * 0.62 * scale, z), this.q, this.s.setScalar(scale));
     if (lie !== 0) {
-      this.pivot.makeTranslation(0, HIPS_Y, 0);
+      this.pivot.makeTranslation(0, hipsY, 0);
       this.base.multiply(this.pivot);
       this.q.setFromEuler(this.e.set(lie, 0, 0));
       this.tmp.compose(this.p.set(0, 0, 0), this.q, this.one);
       this.base.multiply(this.tmp);
-      this.pivot.makeTranslation(0, -HIPS_Y, 0);
+      this.pivot.makeTranslation(0, -hipsY, 0);
       this.base.multiply(this.pivot);
     }
     for (let i = 0; i < BONES.length; i++) {
-      const r = REST[i];
+      const r = rest[i];
       const oy = i === 0 ? pose[HIPS_OFF_Y] : 0;
       const oz = i === 0 ? pose[HIPS_OFF_Z] : 0;
       this.q.fromArray(pose, i * 4);
@@ -228,10 +389,12 @@ export class CharacterRenderer {
       const parent = PARENT_IDX[i];
       this.world[i].copy(parent < 0 ? this.base : this.world[parent]).multiply(this.localM);
     }
+    if (hero) hero.pose(this.base, pose, pose[HIPS_OFF_Y], pose[HIPS_OFF_Z]);
     for (let mi = 0; mi < MESHES.length; mi++) {
       const spec = MESHES[mi];
       const mesh = this.meshes[mi];
       const per = spec.joints.length;
+      if (hero && spec.name !== 'umbrella') { for (let k = 0; k < per; k++) mesh.setMatrixAt(slot * per + k, this.zero); continue; }   // the hero's own model replaces the box parts
       if (spec.name === 'umbrella' && !umbrella) { mesh.setMatrixAt(slot, this.zero); continue; }
       if (spec.name === 'cap' && !hasCap) { mesh.setMatrixAt(slot, this.zero); continue; }
       if (spec.name === 'hair' && hasCap) { mesh.setMatrixAt(slot, this.zero); continue; }
@@ -239,19 +402,18 @@ export class CharacterRenderer {
     }
     if (shield) { this.tmp.copy(this.world[J.wrL]).multiply(this.shieldOff); this.shields.setMatrixAt(slot, this.tmp); }
     else this.shields.setMatrixAt(slot, this.zero);
-    const wb = this.weapons.bat, wt = this.weapons.baton;
-    for (let k = 0; k < 6; k++) this.gunMeshes[k].setMatrixAt(slot, this.zero);
-    if (weapon >= 3) {
-      this.tmp.copy(this.world[J.wrR]).multiply(this.gunGrip);
-      this.gunMeshes[weapon - 3].setMatrixAt(slot, this.tmp);
-      wb.setMatrixAt(slot, this.zero); wt.setMatrixAt(slot, this.zero);
-    } else if (weapon > 0) {
-      this.tmp.copy(this.world[J.wrR]).multiply(this.grip);
-      if (weaponScale !== 1) this.tmp.scale(this.s.setScalar(weaponScale));
-      (weapon === 1 ? wb : wt).setMatrixAt(slot, this.tmp);
-      (weapon === 1 ? wt : wb).setMatrixAt(slot, this.zero);
+    // a weapon is written at the next free place of its own mesh (they are packed at the front, and `finish` draws only those: models with thousands of triangles would
+    // otherwise be drawn once for every slot)
+    if (weapon > 0) {
+      if (this.weaponGeo.has(weapon)) this.placeWeapon(weapon, heading, scale, lie, !!hero, aimPitch);
+      else if (weapon >= 3) this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGunGrip : this.gunGrip);
+      else {
+        this.tmp.copy(this.world[J.wrR]).multiply(hero ? this.heroGrip : this.grip);
+        if (weaponScale !== 1) this.tmp.scale(this.s.setScalar(weaponScale));
+      }
+      this.weaponMesh(weapon).setMatrixAt(this.wn[weapon]++, this.tmp);
+      if (slot === 0 && this.muzzleLocal.has(weapon)) { this.heroMuzzle.copy(this.muzzleLocal.get(weapon)!).applyMatrix4(this.tmp); this.heroMuzzleOk = true; }
     }
-    else { wb.setMatrixAt(slot, this.zero); wt.setMatrixAt(slot, this.zero); }
   }
 
   /** World matrix of the right-hand weapon socket (valid after `draw`). */
@@ -260,13 +422,12 @@ export class CharacterRenderer {
   }
 
   finish(): void {
+    this.used = 0; this.viewStale = true;
     for (const m of this.meshes) {
       m.instanceMatrix.needsUpdate = true;
       if (this.colorsDirty && m.instanceColor) m.instanceColor.needsUpdate = true;
     }
-    this.weapons.bat.instanceMatrix.needsUpdate = true;
-    this.weapons.baton.instanceMatrix.needsUpdate = true;
-    for (const g of this.gunMeshes) g.instanceMatrix.needsUpdate = true;
+    for (let w = 1; w <= 8; w++) { const m = this.weaponMesh(w); m.count = this.wn[w]; m.instanceMatrix.needsUpdate = true; this.wn[w] = 0; }
     this.shields.instanceMatrix.needsUpdate = true;
     this.colorsDirty = false;
   }

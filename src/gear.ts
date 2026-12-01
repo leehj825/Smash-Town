@@ -6,6 +6,9 @@ import { GUNS, GUN_ORDER } from './guns';
 import { GEAR_STAGE } from './progression';
 
 export type GearId = 'smoke' | 'c4' | 'spikes' | 'donut' | 'vest';
+/** The load (kg) the player carries without noticing. */
+export const LOAD_FREE = 14;
+
 interface GearDef { id: GearId; en: string; ko: string; icon: string; price: number; max: number; tool: boolean }
 export const GEAR: GearDef[] = [
   { id: 'smoke', en: 'Smoke grenade', ko: '연막탄', icon: '\u{1F32B}', price: 150, max: 6, tool: true },
@@ -54,6 +57,20 @@ export class Gear {
   }
 
   count(id: GearId): number { return this.game.save.gear?.[id] ?? 0; }
+
+  /** How heavy the load is (kg): the tools, the guns and the spare ammunition. Over `LOAD_FREE` the player slows down a little. */
+  load(): number {
+    const G = this.game;
+    const w: Record<GearId, number> = { smoke: 0.5, c4: 1.5, spikes: 2, donut: 0.2, vest: 3 };
+    let kg = 0;
+    for (const d of GEAR) kg += this.count(d.id) * (w[d.id] ?? 1);
+    const gunKg: Record<string, number> = { pistol: 1, smg: 3, shotgun: 4, rocket: 7, paint: 2, grenade: 0.4 };
+    for (const id of GUN_ORDER) if (G.guns.has(id)) kg += gunKg[id] ?? 1;
+    for (const id of GUN_ORDER) kg += (G.guns.reserve[id] ?? 0) * 0.02;
+    return kg;
+  }
+  /** 1 when the load is light, down to 0.86 when it is very heavy. */
+  loadSpeed(): number { return 1 - Math.min(0.14, Math.max(0, this.load() - LOAD_FREE) / 120); }
   /** Hand over some of something (a gift or a reward). */
   give(id: GearId, n = 1): void { this.add(id, n); }
   /** Use up one of something. */
@@ -167,7 +184,7 @@ export class Gear {
       const g = GUNS[id];
       items.push({ label: `${g.icon} ${bi(g.en, g.ko)}`, sub: g.infinite ? '∞' : String(G.guns.reserve[id]), pick: () => { G.humans.player.weapon = 3 + GUN_ORDER.indexOf(id); } });
     }
-    for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); } });
+    for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); if (document.body.classList.contains('is-touch')) window.setTimeout(() => this.useTool(), 0); } });   // (on touch there is no Z: a tool picked in the wheel is used at once)
     this.wheel.innerHTML = '';
     const n = items.length;
     items.forEach((it, i) => {
@@ -182,7 +199,7 @@ export class Gear {
     });
     const hint = document.createElement('div');
     hint.className = 'wheel-hint';
-    hint.textContent = bi('Pick one (G to close)', '하나를 고르세요 (G로 닫기)');
+    hint.textContent = `${bi('Pick one (G to close)', '하나를 고르세요 (G로 닫기)')} · ${bi('Load', '짐')} ${this.load().toFixed(1)} kg${this.load() > LOAD_FREE ? bi(' - heavy, you are slower', ' - 무거워서 느려져요') : ''}`;
     this.wheel.appendChild(hint);
   }
 
