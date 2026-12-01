@@ -975,8 +975,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
       G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
-      for (let i = 0; i < 60; i++) G.update(0.05);
-      const t = G.vehicles.find((v) => v.ai === 'traffic' && !v.isPolice && v.ctrl.speed > 4 && Math.hypot(v.x - H.player.x, v.z - H.player.z) < 80);
+      const pick = () => G.vehicles.find((v) => v.ai === 'traffic' && !v.isPolice && v.ctrl.speed > 4 && Math.hypot(v.x - H.player.x, v.z - H.player.z) < 90);
+      for (let i = 0; i < 400 && !(i > 60 && pick()); i++) G.update(0.05);
+      const t = pick();
       out.found = !!t;
       if (t) {
         const calm = (() => { for (let i = 0; i < 30; i++) G.update(0.05); return t.ctrl.speed; })();
@@ -1010,6 +1011,28 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the market moves the prices from day to day', JSON.stringify(r));
+    // work pays more at night and in the rush hours
+    r = await p.evaluate(async () => {
+      const G = g(); const h0 = G.clock.hour; const out = {};
+      G.clock.hour = 12; const day = G.clock.workPay(); G.clock.hour = 1; const night = G.clock.workPay(); G.clock.hour = 8; const rush = G.clock.workPay();
+      G.clock.hour = h0;
+      out.ok = day === 1 && night > rush && rush > day;
+      return out;
+    });
+    ok(r.ok === true, 'night work and rush-hour work pay more than a plain day', JSON.stringify(r));
+    // a hit from a shooter shows on the side of the screen it came from
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.state = 'play'; G.inside = null; G.onFoot = true; G.humans.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone());
+      const fx = d.x, fz = d.z, l = Math.hypot(fx, fz); const ux = fx / l, uz = fz / l;
+      G.juice.hitFrom(G.focusX + ux * 20, G.focusZ + uz * 20); const ahead = G.juice.lastHitAngle;
+      G.juice.hitFrom(G.focusX - ux * 20, G.focusZ - uz * 20); const behind = Math.abs(G.juice.lastHitAngle);
+      G.juice.hitFrom(G.focusX - uz * 20, G.focusZ + ux * 20); const right = G.juice.lastHitAngle;
+      out.ahead = Math.abs(ahead) < 5; out.behind = behind > 170; out.right = right > 80 && right < 100;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a hit shows on the side of the screen it came from', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');

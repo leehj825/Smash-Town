@@ -479,3 +479,9 @@ html.big-ui .title-panel { zoom: 1; }
 #loading-fill { height: 100%; width: 0; background: linear-gradient(90deg, #ffb347, #ff6a3d); border-radius: 8px; transition: width .25s ease-out; }
 #loading-hint { font-size: 12px; opacity: .65; min-height: 1.4em; margin: 6px 0 0; }
 body:has(#loading:not([hidden])) #touch, body:has(#loading:not([hidden])) #hud { visibility: hidden; }
+
+/* where a hit came from: a red arc on the side of the screen it came from (turns with the camera) */
+#hurtdir { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 21; opacity: 0; }
+#hurtdir i { position: absolute; left: -90px; top: -34vh; width: 180px; height: 26px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(ellipse at 50% 0%, rgba(255,40,40,.85), rgba(255,40,40,0) 70%); }
+#hurtdir.go { animation: hurtdir .9s ease-out; }
+@keyframes hurtdir { 0% { opacity: 1; } 100% { opacity: 0; } }

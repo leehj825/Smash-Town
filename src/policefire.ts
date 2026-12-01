@@ -74,7 +74,7 @@ export class PoliceFire {
     this.tracer(x, y, z, sx, ty, sz);
     if (this.sound <= 0 && dist < 40) { G.audio.gun('pistol'); this.sound = 0.15; }
     if (!hit) return;
-    if (foot) G.humans.hurtPlayer(kind === 'heli' ? 5 : 6);
+    if (foot) { G.humans.hurtPlayer(kind === 'heli' ? 5 : 6); G.juice.hitFrom(x, z); }
     else if (G.driving) {
       G.driving.ctrl.damage(kind === 'car' ? 0.014 : kind === 'heli' ? 0.01 : 0.012);
       G.vfx.emitSparks(tx, 0.9, tz, 3);

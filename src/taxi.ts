@@ -101,7 +101,7 @@ export class TaxiJob {
     G.hud.showGig(true, bi('TAXI', '택시'), `${bi('Destination', '목적지')}: ${Math.round(left)} m`, `${Math.max(0, Math.ceil(this.time))}s`);
     if (left < 8 && sp < 8) {
       const damage = Math.max(0, this.hpAtStart - d!.ctrl.hp);
-      const mult = this.kind === 'vip' ? 2 : this.kind === 'rush' ? 1.5 : 1;
+      const mult = (this.kind === 'vip' ? 2 : this.kind === 'rush' ? 1.5 : 1) * G.clock.workPay();   // (night and rush-hour work pays more)
       const base = 120 + this.dist * 0.5;
       const bonus = Math.max(0, this.time) * (this.kind === 'rush' ? 6 : 3);
       const fare = Math.max(40, Math.round((base + bonus) * mult - damage * 250));

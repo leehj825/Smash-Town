@@ -44,6 +44,8 @@ export class Clock {
     const x = Math.sin(day * 12.9898 + 4.1414) * 43758.5453;
     return 0.9 + (x - Math.floor(x)) * 0.22;
   }
+  /** What work pays now compared with a plain day: night shifts and the rush hours pay more, the quiet middle of the day the usual. */
+  workPay(): number { return this.phase === 'night' ? 1.25 : this.rush ? 1.12 : 1; }
   get rush(): boolean { const h = this.hour; return (h >= 7 && h < 9.5) || (h >= 17 && h < 19.5); }
   get lunch(): boolean { return this.hour >= 11.5 && this.hour < 13.5; }
 

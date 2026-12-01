@@ -109,7 +109,7 @@ export class DeliveryJob {
     G.hud.showGig(true, bi('DELIVERY', '배달'), `${bi('Order', '주문')} ${this.i + 1}/${this.stops.length} · ${Math.round(left)} m`, this.untimed ? '' : `${Math.max(0, Math.ceil(this.time))}s`);
     if (left < 7.5 && !G.story.blocksDelivery()) {
       const dist = Math.hypot(s.x - this.legStart.x, s.z - this.legStart.z);
-      const pay = Math.round((120 + dist * 0.35) * this.payScale * this.weatherMul());
+      const pay = Math.round((120 + dist * 0.35) * this.payScale * this.weatherMul() * G.clock.workPay());
       this.earned += pay;
       G.addCash(pay, 'gigs');
       G.popups.spawn(px, 3, pz, `+$${pay}`, '#ff8fb8');
