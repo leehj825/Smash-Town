@@ -558,6 +558,12 @@ function tick(): void {
   weather.indoors = !!game.inside;
   game.humans.raining = weather.rainAmount > 0.3 && !game.inside;
   weather.update(Math.max(dt, 0.001), camera);
+  {
+    // wet roads: darker, glossier, as the ground gets wet; the water shimmers
+    const wet = weather.wet;
+    for (const m of game.world.roadMaterials) { m.roughness = 0.95 - 0.55 * wet; m.metalness = 0.18 * wet; m.color.setScalar(1 - 0.3 * wet); }
+    game.world.waterShimmer.uniforms.time.value = performance.now() / 1000;
+  }
   env.update(Math.max(dt, 0.016), game.followable.position, camera);
   composer.render();
   if (photoSave) {

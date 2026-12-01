@@ -1164,6 +1164,19 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(Object.values(r).every((v) => v === true), 'the far buildings are left out and the far props use a short version', JSON.stringify(r));
 
+    // the sky has stars at night and none by day; wet ground darkens and polishes the roads
+    r = await p.evaluate(async () => {
+      const S = window.__smash; const G = g(); const out = {};
+      S.weather.setMode('clear'); S.weather.wet = 0;
+      S.applyTime('night'); for (let i = 0; i < 60; i++) S.env.update(0.2, G.followable.position, S.camera);
+      const nightStars = S.env.starMat.opacity;
+      S.applyTime('noon'); for (let i = 0; i < 80; i++) S.env.update(0.2, G.followable.position, S.camera);
+      out.stars = nightStars > 0.5 && S.env.starMat.opacity < 0.05;
+      out.water = G.world.waterShimmer.uniforms.time.value >= 0 && G.world.roadMaterials.length === 3;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the night sky has stars, the roads and the water shimmer are there', JSON.stringify(r));
+    // every vehicle has its own engine voice
     {
       const fs = require('fs');
       const kinds = [...fs.readFileSync('src/vehicle.ts', 'utf8').match(/export type VehicleKind =([^;]+);/)[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);

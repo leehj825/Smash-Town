@@ -60,6 +60,10 @@ export interface World {
   group: THREE.Group;
   /** Fine building detail; hidden on lower quality settings. */
   detail: THREE.Group;
+  /** The road surfaces (the game darkens and polishes them as the ground gets wet). */
+  roadMaterials: THREE.MeshStandardMaterial[];
+  /** The shimmer on the water: its `time` uniform is advanced by the game. */
+  waterShimmer: THREE.ShaderMaterial;
   /** The chunks of the buildings and of their detail (about 200 m each): the game leaves out the ones far from the player (see `cullChunks`). */
   chunks: THREE.Mesh[];
   /** Show only the chunks within `r` metres of (x, z) (a chunk counts by its bounding sphere). */
@@ -556,7 +560,8 @@ export function buildWorld(): World {
       }
     }
   }
-  const roadMat = (tex: THREE.Texture) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
+  const roadMaterials: THREE.MeshStandardMaterial[] = [];
+  const roadMat = (tex: THREE.Texture) => { const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }); roadMaterials.push(m); return m; };
   for (const [batch, mat] of [
     [street, roadMat(roadTexture(false))],
     [avenue, roadMat(roadTexture(true))],
@@ -620,6 +625,22 @@ export function buildWorld(): World {
   const waterMesh = new THREE.Mesh(waterB.build(), paletteMaterial({ roughness: 0.3, metalness: 0.1 }));
   waterMesh.receiveShadow = true;
   group.add(waterMesh);
+  // soft bright streaks drifting over the water (a second, additive layer on the same shape, a hair above it; the pattern comes from the world position)
+  const waterShimmer = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float time; varying vec3 vW;
+      void main(){
+        float a = sin(vW.x * 0.33 + time * 0.8 + sin(vW.z * 0.21 + time * 0.5) * 1.6);
+        float b = sin(vW.z * 0.41 - time * 0.65 + sin(vW.x * 0.27 - time * 0.4) * 1.4);
+        float s = smoothstep(0.62, 0.95, a * b * 0.5 + 0.5 * (a + b) * 0.5);
+        gl_FragColor = vec4(vec3(0.75, 0.92, 1.0) * s * 0.22, 1.0);
+      }`,
+  });
+  const shimmerMesh = new THREE.Mesh(waterMesh.geometry, waterShimmer);
+  shimmerMesh.position.y = 0.04; shimmerMesh.frustumCulled = false; shimmerMesh.renderOrder = 1;
+  group.add(shimmerMesh);
   for (const sb of slabChunks.values()) {
     const m = new THREE.Mesh(sb.build(), paletteMaterial());
     m.receiveShadow = true;
@@ -1193,7 +1214,7 @@ export function buildWorld(): World {
   }
 
   return {
-    group, detail, chunks: chunkMeshes, cullChunks: (x: number, z: number, r: number) => {
+    group, detail, roadMaterials, waterShimmer, chunks: chunkMeshes, cullChunks: (x: number, z: number, r: number) => {
       for (const m of chunkMeshes) {
         const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
         const s = g.boundingSphere!;
