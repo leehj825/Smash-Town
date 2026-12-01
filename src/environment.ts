@@ -49,6 +49,7 @@ export class Environment {
   night = 0;
   timeOfDay: TimeOfDay = 'noon';
 
+  stars!: THREE.Points; starMat!: THREE.PointsMaterial; private moon!: THREE.Mesh; private sunDisc!: THREE.Mesh;
   private wDim = 0; private wFog = 0; private wGrey = 0; private wFlash = 0;
   /** The district's haze (see districts.ts): a tint, how strongly it shows, and a fog thickness factor. */
   private dTint = new THREE.Color(0xffffff); private dStrength = 0; private dFog = 1;
@@ -143,6 +144,21 @@ export class Environment {
       scene.add(this.clouds);
     }
     scene.add(this.sky);
+    // stars (a scatter on the upper half of the dome), a moon and a sun disc: the sky dome follows the camera and they ride on it
+    {
+      const rng = (() => { let s = 4242; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+      const n = 650, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const y = 0.06 + rng() * 0.94, a = rng() * Math.PI * 2, r = Math.sqrt(1 - y * y);
+        pos[i * 3] = Math.cos(a) * r * 470; pos[i * 3 + 1] = y * 470; pos[i * 3 + 2] = Math.sin(a) * r * 470;
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+      this.stars = new THREE.Points(g, this.starMat); this.stars.frustumCulled = false; this.stars.renderOrder = -1;
+      this.sky.add(this.stars);
+      const disc = (r: number, color: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, fog: false })); m.frustumCulled = false; m.renderOrder = -1; this.sky.add(m); return m; };
+      this.moon = disc(17, 0xf4f1e2); this.sunDisc = disc(26, 0xfff2c4);
+    }
 
     this.apply();
   }
@@ -210,6 +226,17 @@ export class Environment {
     this.sun.target.updateMatrixWorld();
 
     this.sky.position.copy(camera.position);
+    {
+      // the sun disc sits where the sun is (by day), the moon opposite it (by night), the stars come out as the night comes; cloud and storm hide all three
+      const clear = 1 - Math.min(1, this.wGrey * 1.2);
+      const sd = c.sunDir, up = sd.y > -0.05;
+      this.starMat.opacity = Math.max(0, c.night - 0.2) * 1.25 * clear;
+      const place = (m: THREE.Mesh, dx: number, dy: number, dz: number) => { m.position.set(dx * 440, dy * 440, dz * 440); m.lookAt(0, 0, 0); };
+      place(this.sunDisc, sd.x, sd.y, sd.z);
+      place(this.moon, -sd.x, Math.abs(sd.y) * 0.6 + 0.35, -sd.z);
+      (this.sunDisc.material as THREE.MeshBasicMaterial).opacity = up ? Math.min(1, Math.max(0, sd.y * 4)) * (1 - c.night) * clear * 0.9 : 0;
+      (this.moon.material as THREE.MeshBasicMaterial).opacity = Math.max(0, c.night - 0.3) * 1.4 * clear;
+    }
     // clouds drift on a slow wind and wrap round the camera
     this.clouds.position.set(camera.position.x, 0, camera.position.z);
     for (const c of this.cloudList) {

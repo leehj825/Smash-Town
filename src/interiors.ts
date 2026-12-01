@@ -6,7 +6,7 @@ import type { BoxCollider, World } from './world';
 // Enterable shops. Each room is a small set built far outside the city (a "hidden pocket"); stepping through a door fades out and
 // teleports the player there, so street traffic, police and cameras can never interfere. Walls are ordinary box colliders.
 
-export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall';
+export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe';
 export interface Room {
   id: ShopKind;
   en: string; ko: string;
@@ -42,6 +42,10 @@ const DEFS: { id: ShopKind; en: string; ko: string; color: number; css: string; 
   { id: 'motel', en: '24h Motel', ko: '24시 모텔', color: 0x7dff6a, css: '#7dff6a', floor: 0xcdb99a, wall: 0xd9c9a8, frac: -2 },
   { id: 'warehouse', en: 'Harbor Warehouse', ko: '항구 창고', color: 0xff9a3d, css: '#ff9a3d', floor: 0x55535a, wall: 0x6b5a48, frac: -4 },
   { id: 'cityhall', en: 'City Hall Lobby', ko: '시청 로비', color: 0xffd23a, css: '#ffd23a', floor: 0xcfc6b0, wall: 0x7a6a8a, frac: -5 },
+  { id: 'hospital', en: 'Sunset Clinic', ko: '선셋 병원', color: 0xff5a5a, css: '#ff5a5a', floor: 0xe8eef2, wall: 0xcfe3ee, frac: 0.12 },
+  { id: 'police', en: 'Police Station', ko: '경찰서', color: 0x4d7cff, css: '#4d7cff', floor: 0x6b7280, wall: 0x3b4a78, frac: 0.34 },
+  { id: 'firehouse', en: 'Fire Station', ko: '소방서', color: 0xff7a3d, css: '#ff7a3d', floor: 0x8a8f99, wall: 0xb53a30, frac: 0.6 },
+  { id: 'cafe', en: 'Corner Cafe', ko: '코너 카페', color: 0xc98f5a, css: '#c98f5a', floor: 0xe3cfae, wall: 0x8b5e3c, frac: 0.78 },
 ];
 
 /** What can be examined in the story rooms (offsets from the room centre). */
@@ -147,6 +151,25 @@ export class Interiors {
         b.box(0.9, 1.7, 0.6, ox - 4.8, 0.85, oz - 0.4, 0x6b7280);                                                                                        // filing cabinet
         for (const sx of [-1, 1]) b.cylinder(0.06, 0.06, 2.6, 6, ox + sx * 2.4, 1.3, oz - D / 2 + 0.9, 0xd8c36a);                                       // flag poles
         b.box(1.0, 0.7, 0.04, ox - 2.4, 2.5, oz - D / 2 + 0.9, 0x2a4a8a); b.box(1.0, 0.7, 0.04, ox + 2.4, 2.5, oz - D / 2 + 0.9, 0xd62d3a);
+      }
+      if (d.id === 'hospital') {
+        for (let i = 0; i < 3; i++) { b.box(1.0, 0.5, 2.2, ox - 4.8 + i * 2.2, 0.45, oz + 2.6, 0xf4f4f4); b.box(0.9, 0.1, 1.2, ox - 4.8 + i * 2.2, 0.78, oz + 2.9, 0x6bb6e8); b.box(0.9, 0.3, 0.1, ox - 4.8 + i * 2.2, 0.8, oz + 1.55, 0xdde6ee); }
+        b.box(0.5, 1.4, 0.12, ox + 4.8, 2.3, oz - D / 2 + 0.2, 0xff4d4d); b.box(1.4, 0.5, 0.12, ox + 4.8, 2.3, oz - D / 2 + 0.2, 0xff4d4d);   // the red cross
+        b.box(0.5, 1.2, 0.5, ox + 5.8, 0.6, oz + 3.2, 0xdfe7ec);                                                                              // a medicine cabinet
+      }
+      if (d.id === 'police') {
+        for (let i = 0; i < 2; i++) { b.box(2.4, 2.0, 0.1, ox - 5.0 + i * 2.6, 1.0, oz + 3.8, 0x2b2f3a); for (let k = 0; k < 7; k++) b.box(0.05, 2.0, 0.05, ox - 6.1 + i * 2.6 + k * 0.37, 1.0, oz + 3.75, 0x9aa3b2); }   // two cells
+        b.box(2.2, 0.8, 1.0, ox + 4.4, 0.4, oz + 1.6, 0x4a3b2e); b.box(1.2, 1.4, 0.06, ox + 4.4, 1.9, oz - D / 2 + 0.2, 0xf2f2f2);          // a desk and the wanted board
+        b.box(0.4, 0.5, 0.04, ox + 4.0, 1.9, oz - D / 2 + 0.24, 0xd62d3a); b.box(0.4, 0.5, 0.04, ox + 4.8, 1.9, oz - D / 2 + 0.24, 0x2a4a8a);
+      }
+      if (d.id === 'firehouse') {
+        for (let i = 0; i < 4; i++) b.box(0.8, 2.0, 0.6, ox - 5.2 + i * 1.0, 1.0, oz + 3.9, 0xd62d3a);                                          // lockers
+        b.cylinder(0.7, 0.7, 0.5, 14, ox + 4.8, 1.0, oz + 3.6, 0xd62d3a, Math.PI / 2, 0, 0); b.box(0.12, 1.6, 0.12, ox + 4.8, 0.8, oz + 3.6, 0x555b66);   // a hose reel
+        b.cylinder(0.08, 0.08, 3.4, 8, ox + 2.8, 1.7, oz + 4.4, 0xc8ccd6);                                                                         // the sliding pole
+      }
+      if (d.id === 'cafe') {
+        for (let i = 0; i < 3; i++) { const tx = ox - 4.8 + i * 3.2; b.cylinder(0.6, 0.6, 0.06, 14, tx, 0.78, oz + 2.6, 0xf2e2c4); b.cylinder(0.07, 0.07, 0.75, 8, tx, 0.4, oz + 2.6, 0x3b2a1c); for (const sx of [-1, 1]) b.box(0.4, 0.45, 0.4, tx + sx * 0.95, 0.23, oz + 2.6, 0xb5453a); }
+        b.box(2.0, 0.5, 0.6, ox + 4.6, 1.4, oz - D / 2 + 0.35, 0x3b2a1c); for (let i = 0; i < 4; i++) b.cylinder(0.12, 0.12, 0.2, 8, ox + 4.0 + i * 0.4, 1.74, oz - D / 2 + 0.35, 0xf4f4f4);   // a shelf of cups
       }
       if (d.id === 'clothes') for (let i = 0; i < 4; i++) b.box(0.7, 1.8, 0.5, ox - 4.5 + i * 3, 0.9, oz + 2.8, [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b][i]);
       const mesh = new THREE.Mesh(b.build(), mat);

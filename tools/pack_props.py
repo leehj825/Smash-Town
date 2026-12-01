@@ -35,10 +35,10 @@ SPEC = {
     # nature pack
     'flower': ('nature', 0, 0.4, 900, 0, 0.6),
     'palm': ('nature', 1, 7.96, 1300, 0, None),
-    'tree': ('nature', 3, 5.56, 1300, 0, None),
+    'tree': ('nature', 3, 5.56, 900, 0, None),
     'grass': ('nature', 4, 0.59, 700, 0, 0.8),
     'planter': ('nature', 6, 1.29, 1200, 180, 1.4),
-    'pine': ('nature', 7, 6.3, 1000, 0, None),
+    'pine': ('nature', 7, 6.3, 700, 0, None),
     'bush': ('nature', 8, 1.0, 1200, 0, 1.5),
     'bench': ('nature', 9, 0.99, 1500, 180, 1.84),
 }

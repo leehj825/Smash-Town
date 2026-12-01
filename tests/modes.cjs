@@ -834,8 +834,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
       const lib = G.vehicleLibrary;
-      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 17) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
-      out.library = !!lib && lib.data.size === 17;
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 18) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.library = !!lib && lib.data.size === 18;
       G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
       const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
@@ -1057,6 +1057,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       G.cameraRig.snap(); for (let i = 0; i < 6; i++) G.update(0.05);
       const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone()); const l = Math.hypot(d.x, d.z);
+      G.carModelBudget = 40;
       const car = G.spawnVehicle('musclecar' in {} ? 'muscle' : 'muscle', 0xe85a4f, G.focusX + d.x / l * 14, G.focusZ + d.z / l * 14, 0, 'parked');
       const had = car.ctrl.model.glb === true;
       for (let i = 0; i < 40; i++) G.update(0.05);
@@ -1148,6 +1149,48 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the props (trees, lamps, benches, hydrants and the rest) have their own models', JSON.stringify(r));
+    // far from the player the buildings are left out, and the far props use their short version
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.world.cullChunks(G.focusX, G.focusZ, 100000); const all = G.world.chunks.filter((m) => m.visible).length;
+      G.world.cullChunks(G.focusX, G.focusZ, 150); const near = G.world.chunks.filter((m) => m.visible).length;
+      G.world.cullChunks(G.focusX, G.focusZ, G.chunkRadius);
+      out.chunks = all > 4 && near < all;
+      const far = G.props.group.children.filter((m) => m.isInstancedMesh && m.geometry.userData.model);
+      const tris = (m) => m.geometry.index.count / 3;
+      const lamps = far.filter((m) => m.count > 0 && tris(m) < 200 && tris(m) > 80);
+      out.lod = lamps.length >= 3;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the far buildings are left out and the far props use a short version', JSON.stringify(r));
+
+    // the sky has stars at night and none by day; wet ground darkens and polishes the roads
+    r = await p.evaluate(async () => {
+      const S = window.__smash; const G = g(); const out = {};
+      S.weather.setMode('clear'); S.weather.wet = 0;
+      S.applyTime('night'); for (let i = 0; i < 60; i++) S.env.update(0.2, G.followable.position, S.camera);
+      const nightStars = S.env.starMat.opacity;
+      S.applyTime('noon'); for (let i = 0; i < 80; i++) S.env.update(0.2, G.followable.position, S.camera);
+      out.stars = nightStars > 0.5 && S.env.starMat.opacity < 0.05;
+      out.water = G.world.waterShimmer.uniforms.time.value >= 0 && G.world.roadMaterials.length === 3;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the night sky has stars, the roads and the water shimmer are there', JSON.stringify(r));
+    // four more rooms: the clinic heals, the police station takes a fine, the fire station sells a vest, the cafe sells coffee
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const I = G.interiors;
+      const ids = ['hospital', 'police', 'firehouse', 'cafe'];
+      out.rooms = ids.every((id) => I.rooms.some((q) => q.id === id && Math.hypot(q.door.x, q.door.z) > 1));
+      const pl = G.humans.player; G.cash = 5000; G.stars = 0;
+      const act = (id) => { G.shops.action(I.rooms.find((q) => q.id === id)); };
+      pl.hp = 10; G.humans.armor = 0; act('hospital'); out.heal = pl.hp === pl.maxHp && G.humans.armor >= 50 && G.cash === 5000 - 120;
+      pl.hp = 20; const c0 = G.cash; act('cafe'); out.coffee = pl.hp > 20 && G.cash === c0 - 8;
+      G.humans.armor = 0; const c1 = G.cash; act('firehouse'); out.vest = G.humans.armor === 50 && G.cash === c1 - 120;
+      G.stars = 2; G.heat = 200; const c2 = G.cash; act('police'); out.fine = G.stars === 0 && G.cash === c2 - 800;
+      G.cash = 100000; G.stars = 0;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the clinic, police station, fire station and cafe work', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');

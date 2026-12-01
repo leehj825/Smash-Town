@@ -315,7 +315,7 @@ export class Game {
       people.loadAll('./models/', () => this.humans.renderer.setLibrary(people)),
       loadWeaponModels('./models/', (geo) => { this.weaponsLoaded = geo.size; this.humans.renderer.setWeaponModels(geo); }),
     ];
-    loads.push(loadPropModels('./models/', (geo, mat) => { this.propsLoaded = geo.size; this.props.setModels(geo, mat); }).then(() => undefined));
+    loads.push(loadPropModels('./models/', (geo, mat, far) => { this.propsLoaded = geo.size; this.props.setModels(geo, mat, far); }).then(() => undefined));
     VehicleFactory.library = this.vehicleLibrary;
     loads.push(this.vehicleLibrary.loadAll('./models/vehicles/', () => { for (const v of this.vehicles) v.reskin(); }));
     this.modelsLoaded = Promise.all(loads).then(() => { this.modelsDone = true; this.weaponsLoaded = Math.max(this.weaponsLoaded, 0); });
@@ -1240,6 +1240,8 @@ export class Game {
     this.collideVehicles();
     this.collidePeds();
 
+    this.worldCullT -= dt;
+    if (this.worldCullT <= 0) { this.worldCullT = 0.7; this.world.cullChunks(this.focusX, this.focusZ, this.chunkRadius); }
     { const cd = this.cameraRig.camera.getWorldDirection(this.camDirTmp); this.props.setFocus(this.focusX, this.focusZ, cd.x, cd.z); }
     this.props.update(dt);
     this.assaultCooldown = Math.max(0, this.assaultCooldown - dt);
@@ -1783,25 +1785,30 @@ export class Game {
   private camDir = new THREE.Vector3();
   /** Is the ground point in front of the camera (roughly on screen) and not too far? */
   private camDirTmp = new THREE.Vector3();
+  private worldCullT = 0;
+  /** How far (m) the buildings are drawn: beyond it the fog has hidden them anyway. */
+  chunkRadius = 520;
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
-  carModelBudget = 10;
+  carModelBudget = 24;
   private dressNearbyCars(dt: number): void {
     this.dressT -= dt;
     if (this.dressT > 0) return;
-    this.dressT = 0.6;
+    this.dressT = 0.3;
     const lib = VehicleFactory.library;
     if (!lib || lib.data.size === 0) return;
     let used = 0;
     for (const v of this.vehicles) if (v.ctrl.model.glb) used++;
     if (used >= this.carModelBudget) return;
-    let best: GameVehicle | null = null, bd = 55 * 55;
+    // up to three cars a time, the nearest ones first, within 170 m and in the picture
+    const cands: { v: GameVehicle; d2: number }[] = [];
     for (const v of this.vehicles) {
       if (v.ctrl.model.glb || v.ctrl.model.full || v.ctrl.wrecked || !lib.get(v.kind)) continue;
       const d2 = (v.x - this.focusX) ** 2 + (v.z - this.focusZ) ** 2;
-      if (d2 < bd && this.inCameraView(v.x, v.z)) { bd = d2; best = v; }
+      if (d2 < 170 * 170 && this.inCameraView(v.x, v.z)) cands.push({ v, d2 });
     }
-    if (best) best.ensureFull();
+    cands.sort((a, b) => a.d2 - b.d2);
+    for (const c of cands.slice(0, Math.min(3, this.carModelBudget - used))) c.v.ensureFull();
   }
 
   inCameraView(x: number, z: number): boolean {

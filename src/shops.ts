@@ -160,6 +160,35 @@ export class Shops {
         this.G.flushSave();
         break;
       }
+      case 'hospital': {
+        const cost = this.G.stars > 0 ? 250 : 120;
+        if (pl.hp >= pl.maxHp && this.G.humans.armor >= 50) { this.G.hud.toast(bi('You are in perfect shape.', '아주 건강해요.')); return; }
+        if (!this.G.pay(cost)) return;
+        pl.hp = pl.maxHp; this.G.humans.armor = Math.max(this.G.humans.armor, 50);
+        this.G.popups.spawn(pl.x, 3, pl.z, bi('Patched up: full HP and armour', '치료 완료: 체력과 방탄'), '#ff8a8a');
+        break;
+      }
+      case 'police': {
+        if (this.G.stars <= 0) { this.G.hud.toast(bi('"Nothing to report. Keep the peace."', '"신고할 건 없네요. 평화롭게 지내세요."'), 2400); return; }
+        if (!this.G.pay(400 * this.G.stars)) return;
+        this.G.clearWanted();
+        this.G.hud.toast(bi('Fine paid. The wanted level is gone.', '벌금을 냈어요. 수배가 풀렸어요.'), 2600);
+        break;
+      }
+      case 'firehouse': {
+        if (this.G.humans.armor >= 50) { this.G.hud.toast(bi('You already have a vest on.', '이미 방탄복을 입고 있어요.')); return; }
+        if (!this.G.pay(120)) return;
+        this.G.humans.armor = 50;
+        this.G.popups.spawn(pl.x, 3, pl.z, bi('Fire crew vest: +50 armour', '소방대 조끼: 방탄 +50'), '#ffb08a');
+        break;
+      }
+      case 'cafe': {
+        if (pl.hp >= pl.maxHp) { this.G.hud.toast(bi('You are not tired.', '피곤하지 않아요.')); return; }
+        if (!this.G.pay(8)) return;
+        pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.3);
+        this.G.popups.spawn(pl.x, 3, pl.z, bi('Coffee! +30% HP', '커피! 체력 +30%'), '#e0b88a');
+        break;
+      }
       case 'gun': this.G.openGarage('arms'); break;
       case 'garage': this.G.hideouts.openCounter(); break;
       case 'home': {
@@ -228,6 +257,10 @@ export class Shops {
         case 'arcade': return this.bowl ? bi('Press [H] to throw!', '[H]를 눌러 던지세요!') : bi('[F] Slots - $50   [H] Bowling - $80', '[F] 게임기 - $50   [H] 볼링 - $80');
         case 'clothes': return this.G.stars > 0 ? bi('[F] Disguise - $100 (halves the heat)', '[F] 변장 - $100 (수배 절반)') : bi('[F] Try a new outfit - $100', '[F] 새 옷 입어보기 - $100');
         case 'bank': return bi('[F] Deposit all cash (safe from busts, +1%/min)', '[F] 전액 입금 (체포 안전, 분당 +1%)');
+        case 'hospital': return bi(`[F] Get patched up - $${this.G.stars > 0 ? 250 : 120} (full HP and armour)`, `[F] 치료받기 - $${this.G.stars > 0 ? 250 : 120} (체력과 방탄 전부)`);
+        case 'police': return this.G.stars > 0 ? bi(`[F] Pay the fine - $${400 * this.G.stars} (the wanted level goes away)`, `[F] 벌금 내기 - $${400 * this.G.stars} (수배가 풀려요)`) : bi('[F] Ask the desk sergeant', '[F] 당직 경사에게 말 걸기');
+        case 'firehouse': return bi('[F] Fire crew vest - $120 (+50 armour)', '[F] 소방대 조끼 - $120 (방탄 +50)');
+        case 'cafe': return bi('[F] Coffee - $8 (+30% HP)', '[F] 커피 - $8 (체력 +30%)');
         case 'gun': return bi('[F] Browse weapons', '[F] 무기 보기');
         case 'home': return this.G.stars > 0 ? bi('[F] Lie low here until the heat is gone', '[F] 수배가 풀릴 때까지 여기서 숨기') : bi('[F] Rest and save (free)', '[F] 쉬기와 저장 (무료)');
         case 'garage': return this.G.stars > 0 ? bi('[F] Garage - lie low here until the heat is gone', '[F] 차고 - 수배가 풀릴 때까지 숨어 있기') : bi('[F] Garage: repair, paint, vehicles', '[F] 차고: 수리, 도색, 차량');

@@ -13,7 +13,7 @@ export class Insides {
     const G = this.game;
     if (G.fading || G.state !== 'play') return;
     if (this.closed(room)) { G.hud.toast(bi('Closed for the night - open again in the daytime.', '밤에는 문을 닫았어요 - 낮에 다시 오세요.'), 2400); return; }
-    if (G.stars > 0 && !((room.id === 'garage' || room.id === 'home') && G.hideouts.canHide())) { G.hud.toast(room.id === 'garage' || room.id === 'home' ? bi('The police are too close to hide!', '경찰이 너무 가까워서 숨을 수 없어요!') : bi('The door is locked - the police are watching!', '문이 잠겨 있어요 - 경찰이 지켜보고 있어요!'), 2400); return; }
+    if (G.stars > 0 && room.id !== 'police' && !((room.id === 'garage' || room.id === 'home') && G.hideouts.canHide())) { G.hud.toast(room.id === 'garage' || room.id === 'home' ? bi('The police are too close to hide!', '경찰이 너무 가까워서 숨을 수 없어요!') : bi('The door is locked - the police are watching!', '문이 잠겨 있어요 - 경찰이 지켜보고 있어요!'), 2400); return; }
     const pl = G.humans.player;
     G.ret = { x: pl.x, z: pl.z, h: pl.heading };
     G.progress.add('shops');

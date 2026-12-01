@@ -12,7 +12,8 @@ import type { VehicleKind } from './vehicle';
 export const VEHICLE_FILES: Partial<Record<VehicleKind, string>> = {
   sports: 'sports_car', supercar: 'supercar', muscle: 'musclecar', sedan: 'sedan', taxi: 'taxi', pickup: 'pickup_truck', limo: 'limo', scooter: 'scooter',
   // the second pack: the emergency vehicles, the bus and the two-wheelers (the armoured truck uses the SWAT truck's model)
-  police: 'police_car', interceptor: 'interceptor', swat: 'swat_truck', armored: 'swat_truck', ambulance: 'ambulance', firetruck: 'fire_truck', bus: 'bus', motorbike: 'motorbike', bicycle: 'bicycle',
+  // (the monster truck wears the pickup's model, repainted)
+  monster: 'pickup_truck', police: 'police_car', interceptor: 'interceptor', swat: 'swat_truck', armored: 'swat_truck', ambulance: 'ambulance', firetruck: 'fire_truck', bus: 'bus', motorbike: 'motorbike', bicycle: 'bicycle',
 };
 
 interface Wheel { geometry: THREE.BufferGeometry; center: THREE.Vector3; radius: number }
