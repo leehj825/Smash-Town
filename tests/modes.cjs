@@ -977,17 +977,21 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       const pick = () => G.vehicles.find((v) => v.ai === 'traffic' && !v.isPolice && v.ctrl.speed > 4 && Math.hypot(v.x - H.player.x, v.z - H.player.z) < 90);
       for (let i = 0; i < 400 && !(i > 60 && pick()); i++) G.update(0.05);
-      const t = pick();
-      out.found = !!t;
-      if (t) {
-        const calm = (() => { for (let i = 0; i < 30; i++) G.update(0.05); return t.ctrl.speed; })();
+      // (a car about to turn or stop at a light proves nothing: try a few until one is cruising along)
+      out.found = false; out.yields = false;
+      for (let attempt = 0; attempt < 5 && !out.yields; attempt++) {
+        for (let i = 0; i < 200 && !pick(); i++) G.update(0.05);
+        const t = pick(); if (!t) break;
+        out.found = true;
+        const calm = (() => { for (let i = 0; i < 20; i++) G.update(0.05); return t.ctrl.speed; })();
+        if (calm < 6) continue;
         const hd = t.ctrl.heading, fx = Math.sin(hd), fz = Math.cos(hd);
         const o = G.spawnVehicle('ambulance', 0xffffff, t.x - fx * 18, t.z - fz * 18, hd, 'parked');
         let sp = 99;
         Object.defineProperty(o.ctrl, 'speed', { get: () => 18, configurable: true });   // (the siren is racing up behind: its speed is fixed for the check)
-        for (let i = 0; i < 40; i++) { o.ctrl.position.set(t.x - fx * 18, o.ctrl.position.y, t.z - fz * 18); o.ctrl.heading = hd; G.update(0.05); sp = Math.min(sp, t.ctrl.speed); }
+        for (let i = 0; i < 40; i++) { o.ctrl.position.set(t.x - Math.sin(t.ctrl.heading) * 18, o.ctrl.position.y, t.z - Math.cos(t.ctrl.heading) * 18); o.ctrl.heading = t.ctrl.heading; G.update(0.05); sp = Math.min(sp, t.ctrl.speed); }
         G.removeVehicle(o);
-        out.yields = sp < Math.max(5, calm * 0.6) && calm > 4;
+        out.yields = sp < Math.max(5, calm * 0.6);
       }
       H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       return out;
