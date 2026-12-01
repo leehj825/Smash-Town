@@ -1785,23 +1785,25 @@ export class Game {
   private camDirTmp = new THREE.Vector3();
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
-  carModelBudget = 10;
+  carModelBudget = 24;
   private dressNearbyCars(dt: number): void {
     this.dressT -= dt;
     if (this.dressT > 0) return;
-    this.dressT = 0.6;
+    this.dressT = 0.3;
     const lib = VehicleFactory.library;
     if (!lib || lib.data.size === 0) return;
     let used = 0;
     for (const v of this.vehicles) if (v.ctrl.model.glb) used++;
     if (used >= this.carModelBudget) return;
-    let best: GameVehicle | null = null, bd = 55 * 55;
+    // up to three cars a time, the nearest ones first, within 170 m and in the picture
+    const cands: { v: GameVehicle; d2: number }[] = [];
     for (const v of this.vehicles) {
       if (v.ctrl.model.glb || v.ctrl.model.full || v.ctrl.wrecked || !lib.get(v.kind)) continue;
       const d2 = (v.x - this.focusX) ** 2 + (v.z - this.focusZ) ** 2;
-      if (d2 < bd && this.inCameraView(v.x, v.z)) { bd = d2; best = v; }
+      if (d2 < 170 * 170 && this.inCameraView(v.x, v.z)) cands.push({ v, d2 });
     }
-    if (best) best.ensureFull();
+    cands.sort((a, b) => a.d2 - b.d2);
+    for (const c of cands.slice(0, Math.min(3, this.carModelBudget - used))) c.v.ensureFull();
   }
 
   inCameraView(x: number, z: number): boolean {

@@ -450,7 +450,7 @@ export class VehicleFactory {
     holder.rotation.y = d.front === '+z' ? 0 : d.front === '-z' ? Math.PI : d.front === '-x' ? Math.PI / 2 : -Math.PI / 2;
     body.add(holder);
     const col = color ?? STATS[kind].color;
-    const map = col === STATS[kind].color ? d.baseTexture : d.paintedTexture(col);
+    const map = col === STATS[kind].color && kind !== 'monster' ? d.baseTexture : d.paintedTexture(col);   // (a kind that borrows another's model is always repainted)
     const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.1 });
     const chassis = new THREE.Mesh(d.body, mat);
     chassis.castShadow = true; chassis.receiveShadow = true;

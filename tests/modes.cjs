@@ -834,8 +834,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
       const lib = G.vehicleLibrary;
-      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 17) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
-      out.library = !!lib && lib.data.size === 17;
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 18) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.library = !!lib && lib.data.size === 18;
       G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
       const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
@@ -1057,6 +1057,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       G.cameraRig.snap(); for (let i = 0; i < 6; i++) G.update(0.05);
       const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone()); const l = Math.hypot(d.x, d.z);
+      G.carModelBudget = 40;
       const car = G.spawnVehicle('musclecar' in {} ? 'muscle' : 'muscle', 0xe85a4f, G.focusX + d.x / l * 14, G.focusZ + d.z / l * 14, 0, 'parked');
       const had = car.ctrl.model.glb === true;
       for (let i = 0; i < 40; i++) G.update(0.05);

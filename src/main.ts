@@ -126,7 +126,7 @@ function applyQuality(q: Quality): void {
   const r = game.humans.renderer;
   r.budget = q === 'high' ? 30 : q === 'medium' ? 14 : 6; r.radius = q === 'high' ? 70 : q === 'medium' ? 45 : 28;
   props.setDrawRadius(q === 'high' ? 170 : q === 'medium' ? 120 : 80);
-  game.carModelBudget = q === 'high' ? 10 : q === 'medium' ? 5 : 2;   // (parked and passing cars near the camera with their models)
+  game.carModelBudget = q === 'high' ? 24 : q === 'medium' ? 12 : 5;   // (parked and passing cars near the camera with their models)
   props.setVegetation(q === 'high' ? 0.7 : q === 'medium' ? 0.4 : 0.25);
   game.world.detail.visible = q === 'high';
   props.setDecor(q === 'high' ? 2 : q === 'medium' ? 1 : 0);
