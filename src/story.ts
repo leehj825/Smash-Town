@@ -265,6 +265,17 @@ export class StoryManager {
     h.heading = Math.atan2(g.focusX - x, g.focusZ - z);
     this.boss = h;
   }
+  /** After the ending: the people who came to count you as a friend stand by you (a thank-you and a little money for each; best friends more). */
+  friendsEpilogue(): string[] {
+    const g = this.game;
+    const f = g.npcs.friendList().filter((x) => x.level >= 1);
+    if (!f.length) { g.hud.toast(bi('You walked these streets alone. Next time, say hello to people.', '이 거리를 혼자 걸었어요. 다음에는 사람들에게 인사를 건네 보세요.'), 4200); return []; }
+    const best = f.filter((x) => x.level === 2).length;
+    const pay = f.length * 200 + best * 400;
+    g.addCash(pay, 'other');
+    g.hud.toast(`${bi('Friends who stood by you', '당신 곁을 지킨 친구들')}: ${f.map((x) => x.name).join(', ')} (+$${pay})`, 5200);
+    return f.map((x) => x.name);
+  }
   private removeBoss(): void {
     if (this.boss) { this.game.humans.removeGang(this.boss); this.boss = null; }
   }
@@ -419,8 +430,8 @@ export class StoryManager {
             ? ['You pieced it together: the grey coat, the leaked patrol times, the Harbor Stash, the letter G. Bigsby was only the mask. When he kneels, he whispers the name you already knew.', '당신은 퍼즐을 맞췄어요. 회색 코트, 새어 나간 순찰 시간, 항구 창고, 그리고 글자 G. 빅스비는 가면일 뿐이었죠. 그가 무릎을 꿇자 당신이 이미 아는 이름을 속삭여요.']
             : ['You have a few pieces of the puzzle: the letter G keeps turning up. Bigsby kneels, and for a moment he looks at the crowd as if waiting for somebody else.', '퍼즐 조각이 몇 개 모였어요. 글자 G가 계속 나타나요. 빅스비는 무릎을 꿇고 누군가를 기다리는 듯 군중을 둘러봐요.'], next: 'e1' },
         };
-        g.dialogue.start(e0, 'e0', null, () => this.removeBoss());
-      } else g.dialogue.start(ENDING, 'e1', null, () => this.removeBoss());
+        g.dialogue.start(e0, 'e0', null, () => { this.removeBoss(); this.friendsEpilogue(); });
+      } else g.dialogue.start(ENDING, 'e1', null, () => { this.removeBoss(); this.friendsEpilogue(); });
     }
     // a call from the stranger after some chapters, once nothing else is going on
     if (this.pendingTeaser && g.state === 'play' && !g.dialogue.active && !this.dialog && g.stars === 0 && !g.jobOnDuty(null) && !g.truckHeist.active) {

@@ -1110,6 +1110,20 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the police response has named stages, and hiding in the dark or the trees cools the heat faster', JSON.stringify(r));
+    // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const fr = G.save.friends; const cash = G.cash;
+      G.save.friends = {};
+      out.alone = G.story.friendsEpilogue().length === 0 && G.cash === cash;
+      G.save.friends = { donna: 9, park: 4, bonnie: 1 };
+      const names = G.story.friendsEpilogue();
+      out.friends = names.length === 2;
+      out.paid = G.cash === cash + 2 * 200 + 1 * 400;
+      G.save.friends = fr; G.cash = cash;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the ending counts your friends: a thank-you and a little money for each', JSON.stringify(r));
     // every vehicle has its own engine voice
     {
       const fs = require('fs');
