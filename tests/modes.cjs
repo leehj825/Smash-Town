@@ -1130,11 +1130,6 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
       G.onFoot = true; G.gear.sel = 'c4'; G.gear.add('c4', 2);
-      G.gear.useTool(); G.gear.update(0.016);
-      out.boom = document.getElementById('btn-boom').hidden === false;
-      document.getElementById('btn-boom').dispatchEvent(new Event('pointerdown'));
-      G.gear.update(0.016);
-      out.gone = document.getElementById('btn-boom').hidden === true && G.gear.charges.length === 0;
       // C4 in hand: HIT plants, HIT again blows, and the attack button swings nothing meanwhile
       G.gear.add('c4', 2); G.gear.enterC4(); G.gear.update(0.016);
       out.c4mode = G.gear.c4Mode === true && G.humans.c4Hold === true && G.guns.c4Hold === true;
@@ -1151,7 +1146,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.part = Array.isArray(G.loadPart()) && G.loadPart().length === 2;
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'C4 has a BOOM button, armed people stand relaxed outside a fight, the loading bar names its part', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'armed people stand relaxed outside a fight, the loading bar names its part', JSON.stringify(r));
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};

@@ -44,7 +44,6 @@ export class Gear {
   private badge: HTMLElement | null = null;
   private smokeT = 0;
 
-  private boomBtn: HTMLElement | null = null;
   /** C4 in hand: HIT plants a charge, HIT again blows it (the weapon stays C4 until another one is picked). */
   c4Mode = false;
   private c4Weapon = 0;
@@ -56,8 +55,6 @@ export class Gear {
   }
   constructor(private game: Game) {
     game.scene.add(this.group);
-    this.boomBtn = document.getElementById('btn-boom');
-    this.boomBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.charges.length) this.detonate(); });
     const s = new MeshBuilder();
     s.box(5.6, 0.06, 0.7, 0, 0.05, 0, 0x23262f);
     for (let i = 0; i < 12; i++) s.box(0.06, 0.2, 0.06, -2.6 + i * 0.47, 0.17, 0, 0xd8dde6);
@@ -158,7 +155,7 @@ export class Gear {
       mesh.position.set(x, 0, z);
       this.group.add(mesh);
       this.charges.push({ x, z, mesh });
-      G.hud.toast(this.c4Mode ? bi('C4 planted. Back off (9 m or more!) and press HIT again to blow it.', 'C4 설치 완료. 9m 넘게 물러나서 HIT를 한 번 더 누르면 폭파돼요.') : document.body.classList.contains('is-touch') ? bi('C4 planted. Back off (9 m or more!) and tap the red BOOM button.', 'C4 설치 완료. 9m 넘게 물러나서 빨간 BOOM 버튼을 누르세요.') : bi('C4 planted. Back off (9 m or more!) and press Z to detonate.', 'C4 설치 완료. 9m 넘게 물러나서 Z를 눌러 폭파하세요.'), 3200);
+      G.hud.toast(this.c4Mode ? bi('C4 planted. Back off (9 m or more!) and press HIT again to blow it.', 'C4 설치 완료. 9m 넘게 물러나서 HIT를 한 번 더 누르면 폭파돼요.') : document.body.classList.contains('is-touch') ? bi('C4 planted. Back off (9 m or more!) and press HIT again.', 'C4 설치 완료. 9m 넘게 물러나서 HIT를 한 번 더 누르세요.') : bi('C4 planted. Back off (9 m or more!) and press Z to detonate.', 'C4 설치 완료. 9m 넘게 물러나서 Z를 눌러 폭파하세요.'), 3200);
     }
     return true;
   }
@@ -248,7 +245,6 @@ export class Gear {
     if (G.state !== 'play' || G.inside || G.mode === 'kids') { if (this.wheelOpen) this.closeWheel(); G.guns.c4Hold = false; G.humans.c4Hold = false; return; }
     if (input.wasPressed('KeyG')) { if (this.wheelOpen) this.closeWheel(); else this.openWheel(); }
     if (input.wasPressed('KeyZ')) { if (this.charges.length && this.sel !== 'c4') this.detonate(); else this.useTool(); }   // (Z blows a planted charge whatever tool is chosen)
-    if (this.boomBtn) this.boomBtn.hidden = this.charges.length === 0;
     // C4 in hand: the HIT button (or the attack key) plants and then blows; it ends when another weapon is chosen or the charges are used up
     const pl = G.humans.player;
     if (this.c4Mode && (!G.onFoot || pl.weapon !== this.c4Weapon || (this.count('c4') <= 0 && !this.charges.length))) this.c4Mode = false;
