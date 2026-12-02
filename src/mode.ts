@@ -3,7 +3,7 @@
  *  - story:   the normal game. Your progress is saved in the chosen slot. (Its starting state is set in game.ts.)
  *  - sandbox: a free playground. Everything is unlocked, ammunition never runs out, the story is switched off and nothing is saved, so it never
  *             touches a story slot. A chaos panel on the phone sets the wanted level, the weather and the time, spawns cars and so on.
- *  - kids:    Kids Play, a separate gentle mode (see kids.ts): fists only, people run instead of falling, easy escapes, quick car swaps, nothing saved.
+ *  - kids:    (removed: no screen or address leads to it any more; the code behind it is still in the files.)
  *  - classic: the starting state the game had before modes existed ($2,000, two cars, a pistol). Automated tests run in it, so they keep their
  *             exact numbers. Pick it by hand with ?mode=classic.
  */
@@ -13,10 +13,10 @@ export const MODE_KEY = 'smashtown.mode';
 export function currentMode(): GameMode {
   try {
     const q = new URLSearchParams(location.search).get('mode');
-    if (q === 'story' || q === 'sandbox' || q === 'kids' || q === 'classic') return q;
+    if (q === 'story' || q === 'sandbox' || q === 'classic') return q;   // (Kids Play is gone: its old address and a saved choice open the story)
     if (navigator.webdriver) return 'classic';
     const m = localStorage.getItem(MODE_KEY);
-    return m === 'sandbox' ? 'sandbox' : m === 'kids' ? 'kids' : 'story';
+    return m === 'sandbox' ? 'sandbox' : 'story';
   } catch { return 'story'; }
 }
 

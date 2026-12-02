@@ -290,11 +290,10 @@ function buildModes(): void {
   const defs: [string, string, string][] = [
     ['story', bi('STORY', '스토리'), bi('start with nothing, grow', '맨몸으로 시작해 성장')],
     ['sandbox', bi('FREE SANDBOX', '프리 샌드박스'), bi('everything unlocked, not saved', '모두 해금, 저장 안 됨')],
-    ['kids', bi('KIDS PLAY', '어린이 모드'), bi('fists only, everyone runs away', '주먹만, 모두 도망가요')],
   ];
   for (const [id, name, sub] of defs) {
     const b = document.createElement('button');
-    const active = game.mode === 'sandbox' ? id === 'sandbox' : game.mode === 'kids' ? id === 'kids' : id === 'story';
+    const active = game.mode === 'sandbox' ? id === 'sandbox' : id === 'story';
     b.className = active ? 'sel' : '';
     b.innerHTML = `${name}<small>${sub}</small>`;
     b.addEventListener('click', () => {
@@ -305,7 +304,7 @@ function buildModes(): void {
     box.appendChild(b);
   }
   const slots = document.getElementById('slots');
-  if (slots) slots.style.display = game.mode === 'sandbox' || game.mode === 'kids' ? 'none' : '';
+  if (slots) slots.style.display = game.mode === 'sandbox' ? 'none' : '';
 }
 /** Story difficulty (easy / normal / hard): shown only for the story mode; a change reloads the page like the mode does. */
 function buildDiffs(): void {
@@ -342,7 +341,7 @@ function startGame(): void {
   hudEl.hidden = false;
   if (!settings.tutorialDone) howto.open();
   window.setTimeout(() => game.welcomeBack(), 900);
-  if (!navigator.webdriver && game.mode !== 'sandbox' && game.mode !== 'kids') window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
+  if (!navigator.webdriver && game.mode !== 'sandbox') window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
   try {
     game.audio.init(); // needs a user gesture
     applyRadio(radioChoice());
@@ -557,7 +556,7 @@ function tick(): void {
     for (let i = 0; i < steps; i++) game.update(dt / steps);
     vfx.update(dt);
     if (clockEl) {
-      const t = (game.mode === 'sandbox' ? 'SANDBOX ' : game.mode === 'kids' ? 'KIDS ' : '') + game.clock.text();
+      const t = (game.mode === 'sandbox' ? 'SANDBOX ' : '') + game.clock.text();
       if (t !== clockEl.textContent) clockEl.textContent = t;
       const b = game.clock.band;
       if (b !== lastClockBand) { lastClockBand = b; document.querySelectorAll<HTMLElement>('.tod').forEach((el) => el.classList.toggle('sel', el.dataset.t === b)); }

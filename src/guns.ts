@@ -155,7 +155,10 @@ export class Guns {
   }
 
   // ------------------------------------------------------------------ per frame
+  /** C4 is in hand (see gear.ts): the fire button belongs to it. */
+  c4Hold = false;
   update(dt: number, fireHeld: boolean, firePressed: boolean): void {
+    if (this.c4Hold) { fireHeld = false; firePressed = false; }
     const g = this.current();
     this.cool = Math.max(0, this.cool - dt);
     const pl = this.game.humans.player;

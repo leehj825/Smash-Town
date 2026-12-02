@@ -410,7 +410,11 @@ export class StoryManager {
   }
 
   // ------------------------------------------------------------------ per frame
+  /** Sandbox has no main story: nothing of it shows, moves or talks. */
+  private get off(): boolean { return this.game.mode === 'sandbox'; }
+
   update(dt: number): void {
+    if (this.off) return;
     const g = this.game;
     this.beacon.update(dt);
     if (this.celebrateT > 0) this.fireworks(dt);
@@ -567,7 +571,7 @@ export class StoryManager {
   }
 
   /** Is Donna's first job the current goal? (It is the one side job that works before the opening is over.) */
-  deliveryStep(): boolean { const s = this.current; return !!s && s.k === 'deliver'; }
+  deliveryStep(): boolean { if (this.off) return false; const s = this.current; return !!s && s.k === 'deliver'; }
 
   // ------------------------------------------------------------------ inside the story rooms
   private hideMarks(): void { for (const m of this.marks) m.visible = false; }
@@ -643,12 +647,14 @@ export class StoryManager {
 
   /** The person the story wants you to talk to now (they get a yellow diamond). */
   questNpc(): string | null {
+    if (this.off) return null;
     const s = this.current;
     return s && s.k === 'talk' && !this.dialog ? s.npc : null;
   }
 
   /** If the current step is a talk with this person: the conversation to start, and what to do when it ends. */
   talkFor(id: string): { script: DScript; start: string; done: () => void } | null {
+    if (this.off) return null;
     const s = this.current;
     if (!s || s.k !== 'talk' || s.npc !== id || this.dialog || this.game.stars > 0) return null;
     return { script: s.script, start: s.start, done: () => this.next() };
@@ -854,6 +860,7 @@ export class StoryManager {
 
   /** Where the player should go next (null while a conversation is the next step). Smash steps point at the nearest unbroken prop. */
   objective(): { x: number; z: number; label: string; prop?: boolean } | null {
+    if (this.off) return null;
     const s = this.current;
     if (!s || this.dialog) return null;
     const g = this.game;
@@ -907,6 +914,7 @@ export class StoryManager {
   // ------------------------------------------------------------------ HUD helpers
   /** The objective pill: chapter title, what to do now, and progress. */
   hudInfo(): { title: string; text: string } | null {
+    if (this.off) return null;
     const c = this.chapter;
     if (!c) return { title: bi('Story complete!', '스토리 완료!'), text: bi('Keep exploring: side jobs and golden stars are still waiting.', '계속 즐겨요: 부업과 황금 별이 아직 기다리고 있어요.') };
     const s = this.current;
@@ -936,6 +944,7 @@ export class StoryManager {
   get limoCar(): GameVehicle | null { return this.limo; }
 
   progressText(): string {
+    if (this.off) return '';
     if (this.done) return bi('Story complete', '스토리 완료');
     const c = this.chapter;
     return c ? `${bi('Chapter', '챕터')} ${this.ch + 1}/${CHAPTERS.length}: ${bi(c.title[0], c.title[1])}` : '';
@@ -943,6 +952,7 @@ export class StoryManager {
 
   /** Where the current objective is (for the minimap). */
   blips(push: (x: number, z: number, color: string, flash?: boolean, size?: number) => void): void {
+    if (this.off) return;
     const s = this.current;
     if (!s || this.dialog) return;
     if (s.k === 'goto') { const p = this.spot(s.spot); push(p.x, p.z, '#ffd23a', false, 6.5); }

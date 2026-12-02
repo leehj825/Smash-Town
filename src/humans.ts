@@ -343,6 +343,9 @@ export class Humans {
     this.player.weapon = slot;
   }
 
+  /** C4 is in hand: the attack button plants or blows it instead of swinging. */
+  c4Hold = false;
+
   inCombat(): boolean { return this.combatContext(); }
 
   /** Is this person in a fight just now (so that the combat stance is right)? The player in his own fight or aiming, a hostile gang member, the police while you are wanted, or anyone armed near a brawl. */
@@ -380,7 +383,7 @@ export class Humans {
     if (inp.wasPressed('WheelDown') || inp.wasPressed('KeyV')) cycle(-1 + (inp.wasPressed('KeyV') ? 2 : 0));
 
     // with a gun in hand the attack button fires (handled by the gun system) instead of starting a melee combo
-    const wantAttack = h.weapon < 3 && (inp.wasPressed('Attack') || inp.wasPressed('KeyJ'));
+    const wantAttack = h.weapon < 3 && !this.c4Hold && (inp.wasPressed('Attack') || inp.wasPressed('KeyJ'));
     const wantKick = inp.wasPressed('Kick') || inp.wasPressed('KeyK') || inp.wasPressed('KeyQ');
     const space = inp.wasPressed('Space');
     const wantJump = inp.wasPressed('KeyC') || (space && !this.combatContext());
