@@ -28,6 +28,8 @@ const SIT_FIRST = 36, SIT_LAST = 38;
 const CIV_FIRST = 39;
 const GROUND = 0.1;
 /** How people who are not fighting stand about (idleEase = upright, hands relaxed; idleHold = hands held in front). Picked per person. */
+/** The same without the ones that need empty hands (the phone, examining something). */
+const ARMED_STAND = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift'];
 const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine', 'phoneTalk'];
 /** The model the police wear. */
 const COP_MODEL = 'police_officer';
@@ -1319,10 +1321,12 @@ export class Humans {
       return;
     }
     if (speed < 0.4) {
-      // people standing about: each has their own way of standing (by character); the armed keep the combat stance, the police stay alert
-      this.selName = h.role === Role.Player ? (h.weapon > 0 ? 'idle' : 'idleEase')
+      // people standing about: each has their own way of standing (by character), the armed too (a bat or a pipe hangs from a relaxed hand); the combat stance
+      // only while there is a fight (the player's own fight, or a brawl going on near enough to be part of it); the police stay alert
+      const fight = h.weapon > 0 && (this.combatContext() && (h.role === Role.Player || (h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 < 40 * 40) || h.aimT > 0 || h.state === St.Attack);
+      this.selName = h.role === Role.Player ? (fight ? 'idle' : 'idleEase')
         : h.role === Role.Cop ? 'idleAlert'
-        : h.weapon > 0 ? 'idle' : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
+        : fight ? 'idle' : h.weapon > 0 ? ARMED_STAND[(h.slot * 7 + 3) % ARMED_STAND.length] : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
       h.clipU += dt / CLIPS[this.selName].d;
       this.selU = h.role === Role.Player ? h.clipU : (h.clipU + h.slot * 0.137) % 1;
       return;
