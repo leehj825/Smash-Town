@@ -3,6 +3,12 @@ import { MeshBuilder, paletteMaterial } from './geo';
 import type { VehicleData, VehicleLibrary } from './vehiclemodels';
 import type { I18nKey } from './i18n';
 
+/** Per model: the height (part of the body's height), the sideways place (part of the width) and the size of the glow panels on the nose and the tail. */
+const LAMPS: Partial<Record<string, { y: number; x: number; s: number }>> = {
+  bus: { y: 0.24, x: 0.34, s: 0.55 }, ambulance: { y: 0.3, x: 0.37, s: 0.4 }, firetruck: { y: 0.3, x: 0.34, s: 0.5 }, swat: { y: 0.37, x: 0.34, s: 0.5 }, armored: { y: 0.37, x: 0.34, s: 0.5 },
+  pickup: { y: 0.4, x: 0.32, s: 0.8 }, monster: { y: 0.4, x: 0.32, s: 0.8 },
+};
+
 export type VehicleKind =
   | 'sports' | 'supercar' | 'muscle' | 'sedan' | 'taxi' | 'pickup' | 'limo' | 'monster'
   | 'police' | 'interceptor' | 'swat' | 'armored' | 'ambulance' | 'firetruck' | 'motorbike' | 'scooter' | 'bicycle' | 'bus' | 'boat';
@@ -482,10 +488,12 @@ export class VehicleFactory {
     // the lights: small glowing panels on the nose and the tail (the textures carry the lamps themselves), not on a two-wheeler
     const head: THREE.Mesh[] = [], tail: THREE.Mesh[] = [];
     if (!sideways) {
-      const lamp = (x: number, z: number, h: number, w: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012)); m.position.set(x, d.height * 0.36, z); return m; };
+      // (where each model keeps its own lamps: y as a part of the height, x as a part of the width, and how big the glow is; cars have them at the bumper's top)
+      const L = LAMPS[kind] ?? { y: 0.44, x: 0.3, s: 1 };
+      const lamp = (x: number, z: number, h: number, w: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * L.s, h * L.s, 0.012)); m.position.set(x, d.height * L.y, z); return m; };
       for (const sx of [-1, 1]) {
         // (kept inside the body's edges: the model's width counts the mirrors)
-        const inside = (w: number): number => Math.min(0.3 * d.width, 0.36 * d.width - w / 2);
+        const inside = (w: number): number => Math.min(L.x * d.width, 0.36 * d.width - w * L.s / 2);
         const a = lamp(sx * inside(0.07), d.length / 2 - 0.004, 0.035, 0.07); head.push(a);
         const b = lamp(sx * inside(0.08), -d.length / 2 + 0.004, 0.03, 0.08); b.rotation.y = Math.PI; tail.push(b);
       }
