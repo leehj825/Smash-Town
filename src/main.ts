@@ -115,13 +115,16 @@ function setPhoto(on: boolean): void {
   hint.textContent = bi('PHOTO MODE - move the mouse to look, [Enter] save a picture, [H] exit', '사진 모드 - 마우스로 둘러보기, [Enter] 사진 저장, [H] 종료');
 }
 
+let appliedTier: Quality | null = null;
 function applyQuality(q: Quality): void {
+  const tierChanged = q !== appliedTier;   // (a finer step of the auto ladder only moves distances and budgets: no shader rebuilds, no resize)
+  appliedTier = q;
   quality = q;
   storedSet(QUALITY_KEY, q);
   const shadows = q !== 'low';
   renderer.shadowMap.enabled = shadows;
   env.sun.castShadow = shadows;
-  env.setShadowMapSize(isMobile ? 512 : 1024);
+  if (tierChanged) env.setShadowMapSize(isMobile ? 512 : 1024);
   bloom.enabled = q === 'high';
   game.useBlob = !shadows;
   game.trafficTarget = TRAFFIC[q];
@@ -137,13 +140,15 @@ function applyQuality(q: Quality): void {
   props.setDecor(q === 'high' ? 2 : q === 'medium' ? 1 : 0);
   game.lights.visible = q !== 'low';
   game.animals.visible = q !== 'low';
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'low' ? 1.25 : 2));
-  resize();
-  scene.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
-    else if (m) m.needsUpdate = true;
-  });
+  if (tierChanged) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'low' ? 1.25 : 2));
+    resize();
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
+      else if (m) m.needsUpdate = true;
+    });
+  }
   document.querySelectorAll<HTMLElement>('.quality').forEach((b) => b.classList.toggle('sel', b.dataset.q === q));
 }
 

@@ -464,12 +464,15 @@ export function buildProps(world: World, vfx: Vfx): Props {
   // ---- distance culling: only the instances near the player are in the instanced meshes (the props are models with thousands of triangles, and a city has
   // hundreds of them: drawing a far one costs its vertices even when fog hides it). Everything else (smash, the lamp heads, the decor switches) keeps using the
   // instance's own index: the meshes' setMatrixAt writes to the full list and, when the instance is in the drawn set, to its slot too.
-  interface Cull { mesh: THREE.InstancedMesh; full: Float32Array; slotOf: Int32Array; n: number; far?: THREE.InstancedMesh; farSlot?: Int32Array }
+  interface Cull { mesh: THREE.InstancedMesh; full: Float32Array; slotOf: Int32Array; n: number; far?: THREE.InstancedMesh; farSlot?: Int32Array; drawN: number; shadowN: number }
   const culls: Cull[] = [];
   const cullable = (mesh: THREE.InstancedMesh): void => {
     const n = mesh.count, full = Float32Array.from(mesh.instanceMatrix.array as Float32Array), slotOf = new Int32Array(n);
     for (let i = 0; i < n; i++) slotOf[i] = i;
-    const c: Cull = { mesh, full, slotOf, n };
+    const c: Cull = { mesh, full, slotOf, n, drawN: n, shadowN: n };
+    // the shadow camera sees about 40 m around the player: the shadow pass draws only the instances sorted first (the near ones), then the count is put back
+    mesh.onBeforeShadow = () => { c.drawN = mesh.count; mesh.count = Math.min(c.shadowN, c.drawN); };
+    mesh.onAfterShadow = () => { mesh.count = c.drawN; };
     mesh.setMatrixAt = (i: number, m: THREE.Matrix4): THREE.InstancedMesh => {
       m.toArray(full, i * 16);
       const s = slotOf[i];
@@ -505,13 +508,17 @@ export function buildProps(world: World, vfx: Vfx): Props {
       const farArr = c.far ? (c.far.instanceMatrix.array as Float32Array) : null;
       let n = 0, nf = 0;
       c.slotOf.fill(-1); if (c.farSlot) c.farSlot.fill(-1);
-      for (let i = 0; i < c.n; i++) {
+      const SH2 = (h > 12 ? 100 : 48) ** 2;   // (the near ones go first in the list: those are the ones the shadow pass draws)
+      for (let pass = 0; pass < 2; pass++) {
+       if (pass === 1) c.shadowN = n;
+       for (let i = 0; i < c.n; i++) {
         const o = i * 16;
         if (full[o + 5] === 0) continue;                                  // smashed
         const dx = full[o + 12] - fx, dz = full[o + 14] - fz, d2 = dx * dx + dz * dz;
         if (d2 > R2) continue;
-        // behind the camera (more than ~100 degrees off its direction) and not close: not drawn (they are not in the picture; the near ones still cast their shadows)
-        if (d2 > 3600 && dx * dx0 + dz * dz0 < -0.15 * Math.sqrt(d2)) continue;
+        if ((d2 <= SH2) !== (pass === 0)) continue;
+        // off to the side or behind the camera and not close: not drawn (they are not in the picture; the near ones still cast their shadows)
+        if (d2 > 3600 && dx * dx0 + dz * dz0 < 0.2 * Math.sqrt(d2)) continue;   // (more than ~78 degrees off the view direction: the widest picture is about 60 each way, and the list is rebuilt when the view turns 16 degrees)
         if (d2 <= nR2 || !farArr) {
           for (let k = 0; k < 16; k++) arr[n * 16 + k] = full[o + k];
           c.slotOf[i] = n++;
@@ -519,6 +526,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
           for (let k = 0; k < 16; k++) farArr[nf * 16 + k] = full[o + k];
           c.farSlot![i] = nf++;
         }
+       }
       }
       c.mesh.count = n;
       c.mesh.instanceMatrix.needsUpdate = true;
@@ -629,7 +637,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
 
   function update(dt: number): void {
     cullT -= dt;
-    if (cullT <= 0 || Math.hypot(fx - lastFx, fz - lastFz) > 10 || dx0 * lastDx + dz0 * lastDz < 0.94) { cullT = 0.5; refreshCull(); }
+    if (cullT <= 0 || Math.hypot(fx - lastFx, fz - lastFz) > 10 || dx0 * lastDx + dz0 * lastDz < 0.96) { cullT = 0.5; refreshCull(); }
     for (const k of Object.keys(flyers) as PropType[]) {
       for (const f of flyers[k]) {
         if (f.ttl <= 0) continue;
