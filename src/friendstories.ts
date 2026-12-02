@@ -48,7 +48,13 @@ const STORIES: Record<string, { who: Pair; stages: Stage[] }> = {
   },
 };
 
-/** Friend stories: three chapters per friend, told as short face-to-face scenes. Never while the main story wants that person or an errand involves them. */
+// A fourth chapter for each, in which they talk about one another (the town's people know each other).
+STORIES.donna.stages.push({ need: 20, a: ['Mr. Park comes by for a coffee cake every Sunday. Thirty years a motel man, and he still counts the change twice.', '박 사장님은 일요일마다 커피 케이크를 사 가요. 모텔만 30년 했는데도 거스름돈을 두 번 세죠.'], b: ['Kane pays in cash and never sits down. Nice boy. Bring him a donut, he will tell you something useful.', '케인은 현금으로 내고 앉지도 않아요. 착한 청년이에요. 도넛을 갖다 주면 쓸 만한 얘기를 해 줄 거예요.'], fx: { gift: 'donut', friend: ['donna', 1], rep: 4 } });
+STORIES.park.stages.push({ need: 20, a: ['Donna sends donuts to my guests when the night shift ends. Bonnie guards my door when the street gets loud. I owe them both.', '도나는 야간 근무가 끝나면 우리 손님들에게 도넛을 보내 줘요. 보니는 거리가 시끄러울 때 우리 문을 지켜 주고요. 둘 다에게 신세를 졌죠.'], b: ['This town only works because people look out for each other. Remember that.', '이 동네는 서로 챙겨 줘서 굴러가요. 그걸 기억해 둬요.'], fx: { friend: ['park', 1], cash: 100 } });
+STORIES.bonnie.stages.push({ need: 20, a: ['Kane and I do not get along. He sells what I would rather keep quiet. But he gave me the name, so I owe him.', '케인이랑은 사이가 안 좋아요. 난 덮어 두고 싶은 걸 그는 팔거든요. 그래도 이름을 알려 줬으니 빚이 있죠.'], b: ['Tell him we are even. And tell Donna her bat polish is the best in town.', '우린 비겼다고 전해 줘요. 그리고 도나한테 방망이 광내는 솜씨가 최고라고요.'], fx: { friend: ['bonnie', 1], rep: 5 } });
+STORIES.kane.stages.push({ need: 20, a: ['Park keeps a ledger of who stays in his rooms. Bonnie keeps a list of who she has hit. I keep both, for a price.', '박 사장은 누가 자기 방에 묵었는지 장부를 써요. 보니는 누굴 때렸는지 목록을 적고요. 난 둘 다 갖고 있죠, 값을 받고요.'], b: ['For you, free. Call it a thank-you.', '당신한테는 공짜예요. 고맙다는 뜻으로요.'], fx: { friend: ['kane', 1], cash: 120 } });
+
+/** Friend stories: four chapters per friend, told as short face-to-face scenes. Never while the main story wants that person or an errand involves them. */
 export class FriendStories {
   constructor(private game: Game) {}
 

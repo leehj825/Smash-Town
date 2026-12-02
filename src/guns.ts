@@ -589,7 +589,8 @@ export class Guns {
         if (v.isPolice) G.addHeat(2);
         // a lucky hit can burst a tyre: slower and less grip
         if (Math.random() < 0.07 && v !== G.driving && v.popTire()) { G.popups.spawn(v.x, 2, v.z, bi('FLAT TIRE', '타이어 펑크'), '#ffd23a'); }
-        G.vfx.emitSparks(px, 1, pz, 5);
+        G.vfx.emitSparks(px, 1, pz, 9);                                      // metal: a bright shower of sparks
+        if (v.ctrl.hp < 0.35) G.vfx.emitDust(px, pz, 0, 0, 2);
       } else G.vfx.emitDebris(px, 1, pz, dx, dz, 0xff4dd2, 5);
     } else if (hit.kind === 'target' && hit.target) {
       G.range.hit(hit.target);
@@ -597,10 +598,16 @@ export class Guns {
     } else if (hit.kind === 'circle' && hit.circle) {
       const c = hit.circle as { x: number; z: number; r: number; smash?: unknown; dead?: boolean };
       if (c.smash && g.dmg > 0) G.smashProp(c as never, dx * 8, dz * 8, 14, true);
-      G.vfx.emitDebris(px, 1, pz, dx, dz, g.id === 'paint' ? 0xff4dd2 : 0xb0b0b0, 3);
+      // by what it is made of: a tree or a bench throws brown chips, a hard prop grey ones
+      const wood = Math.abs(c.r) < 1.2 && !c.smash;
+      G.vfx.emitDebris(px, 1, pz, dx, dz, g.id === 'paint' ? 0xff4dd2 : wood ? 0x8a6038 : 0xb0b0b0, 3);
+    } else if (g.id === 'paint') {
+      G.vfx.emitDebris(px, 1.2, pz, -dx, -dz, 0xff4dd2, 6);                // a splat of paint on the wall
     } else {
-      G.vfx.emitDust(px, pz, dx, dz, 3);
-      G.vfx.emitSparks(px, 1.2, pz, 2);
+      // a wall: grey chips and a puff of plaster dust, a few sparks for the harder shots; the paint shows on the wall
+      G.vfx.emitDebris(px, 1.3, pz, -dx * 0.6, -dz * 0.6, 0x9a9a94, g.pellets > 1 ? 2 : 4);
+      G.vfx.emitDust(px, pz, -dx, -dz, 3);
+      if (g.dmg >= 8) G.vfx.emitSparks(px, 1.2, pz, 3);
     }
   }
   private lastX(h: Hit, dx: number): number { return this.curX + dx * h.t; }

@@ -62,7 +62,7 @@ export class Clock {
   }
 
   /** How crowded the street is compared with a plain daytime (1). */
-  crowd(): number { return this.rush ? 1.25 : this.phase === 'night' ? 0.55 : 1; }
+  crowd(): number { return this.rush ? 1.25 : this.lunch ? 1.15 : this.phase === 'night' ? 0.55 : 1; }
   /** Walking pace of strollers and how often they stop. */
   pace(): number { return this.rush ? 1.3 : this.phase === 'night' ? 0.85 : 1; }
   pauseRate(): number { return this.lunch ? 0.09 : this.rush ? 0.015 : this.phase === 'night' ? 0.02 : 0.04; }

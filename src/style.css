@@ -130,8 +130,8 @@ button.big.ghost { background: transparent; border: 2px solid rgba(255,255,255,.
 #touch button.down, #touch button:active { background: rgba(255,213,0,.45); }
 #touch button.hit { width: 78px; height: 78px; font-size: 16px; background: rgba(220,40,60,.6); }
 #touch button.gas { width: 78px; height: 78px; font-size: 22px; background: rgba(40,160,90,.6); }
-#touch .zone-left { position: absolute; left: 14px; bottom: 14px; pointer-events: auto; touch-action: none; }
-#touch .zone-right { position: absolute; right: 14px; bottom: 14px; pointer-events: auto; touch-action: none; display: grid; gap: 10px; justify-items: end; align-items: end; }
+#touch .zone-left { transform: scale(var(--tbs, 1)); transform-origin: left bottom; position: absolute; left: 14px; bottom: 14px; pointer-events: auto; touch-action: none; }
+#touch .zone-right { transform: scale(var(--tbs, 1)); transform-origin: right bottom; position: absolute; right: 14px; bottom: 14px; pointer-events: auto; touch-action: none; display: grid; gap: 10px; justify-items: end; align-items: end; }
 #touch .steer { display: flex; gap: 16px; }
 #touch .grid3 { display: grid; grid-template-columns: repeat(3, auto); gap: 10px; justify-items: end; align-items: end; }
 /* analog stick: forward/back + strafe left/right */

@@ -100,6 +100,9 @@ let quality: Quality = 'high';
 /** On phones the game steps the graphics down by itself when the frame rate stays low (until the player picks a setting by hand). */
 let autoQuality = isMobile;
 let slowT = 0;
+let fastT = 0;
+/** The fine step of the automatic quality ladder: 1 is the tier's own distances, less shortens them (props, chunks, people, cars) before the tier itself drops. */
+let detailScale = 1;
 /** Photo mode (H): the HUD hides, the world freezes, you look around freely and Enter saves a picture. */
 let photo = false;
 let blackoutT = 0;
@@ -124,10 +127,11 @@ function applyQuality(q: Quality): void {
   game.trafficTarget = TRAFFIC[q];
   // the people's own models cost triangles (about 10,000 each): everybody in the picture on High, the nearer ones on Medium, only the closest on Low (the hero always has his)
   const r = game.humans.renderer;
-  r.budget = q === 'high' ? 30 : q === 'medium' ? 14 : 6; r.radius = q === 'high' ? 70 : q === 'medium' ? 45 : 28;
-  game.chunkRadius = q === 'high' ? 520 : q === 'medium' ? 380 : 280;
-  props.setDrawRadius(q === 'high' ? 170 : q === 'medium' ? 120 : 80);
-  game.carModelBudget = q === 'high' ? 24 : q === 'medium' ? 12 : 5;   // (parked and passing cars near the camera with their models)
+  const ds = detailScale;
+  r.budget = Math.round((q === 'high' ? 30 : q === 'medium' ? 14 : 6) * ds); r.radius = (q === 'high' ? 70 : q === 'medium' ? 45 : 28) * ds;
+  game.chunkRadius = (q === 'high' ? 520 : q === 'medium' ? 380 : 280) * (0.5 + 0.5 * ds);
+  props.setDrawRadius((q === 'high' ? 170 : q === 'medium' ? 120 : 80) * ds);
+  game.carModelBudget = Math.max(3, Math.round((q === 'high' ? 24 : q === 'medium' ? 12 : 5) * ds));   // (parked and passing cars near the camera with their models)
   props.setVegetation(q === 'high' ? 0.7 : q === 'medium' ? 0.4 : 0.25);
   game.world.detail.visible = q === 'high';
   props.setDecor(q === 'high' ? 2 : q === 'medium' ? 1 : 0);
@@ -154,6 +158,14 @@ function resize(): void {
 }
 window.addEventListener('resize', resize);
 
+const TSIZE_KEY = 'smashtown.touchsize';
+function applyTouchSize(v: number): void {
+  document.documentElement.style.setProperty('--tbs', String(v));
+  storedSet(TSIZE_KEY, String(v));
+  document.querySelectorAll<HTMLElement>('.tsize').forEach((b) => b.classList.toggle('sel', Number(b.dataset.t) === v));
+}
+document.querySelectorAll<HTMLElement>('.tsize').forEach((b) => b.addEventListener('click', () => applyTouchSize(Number(b.dataset.t))));
+applyTouchSize([0.85, 1, 1.25].includes(Number(storedGet(TSIZE_KEY))) ? Number(storedGet(TSIZE_KEY)) : 1);
 const savedQ = storedGet(QUALITY_KEY);
 applyQuality(savedQ === 'high' || savedQ === 'medium' || savedQ === 'low' ? savedQ : isMobile ? 'medium' : 'high');
 
@@ -366,7 +378,7 @@ function toggleMap(): void {
 document.getElementById('btn-map')!.addEventListener('click', toggleMap);
 document.getElementById('btn-resume')!.addEventListener('click', () => setPaused(false));
 document.querySelectorAll<HTMLElement>('.lang').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang as Lang)));
-document.querySelectorAll<HTMLElement>('.quality').forEach((b) => b.addEventListener('click', () => { autoQuality = false; slowT = 0; applyQuality(b.dataset.q as Quality); }));
+document.querySelectorAll<HTMLElement>('.quality').forEach((b) => b.addEventListener('click', () => { autoQuality = false; slowT = 0; detailScale = 1; applyQuality(b.dataset.q as Quality); }));
 document.querySelectorAll<HTMLElement>('.tod').forEach((b) => b.addEventListener('click', () => applyTime(b.dataset.t as TimeOfDay)));
 document.querySelectorAll<HTMLElement>('.audio').forEach((b) => b.addEventListener('click', () => applyAudio(b.dataset.a === '1')));
 const segSync = (cls: string, cur: number) =>
@@ -526,8 +538,11 @@ function tick(): void {
 
   if (autoQuality && state === 'playing' && !modal && rawDt > 0 && rawDt < 1) {
     slowT = rawDt > 1 / 24 ? slowT + rawDt : Math.max(0, slowT - rawDt * 2);
-    if (slowT > 6 && quality !== 'low') {
-      slowT = 0;
+    fastT = rawDt < 1 / 50 ? fastT + rawDt : 0;
+    if (slowT > 3 && detailScale > 0.6) { slowT = 0; detailScale = Math.max(0.55, detailScale - 0.15); applyQuality(quality); }   // a finer step first: shorter distances
+    else if (fastT > 25 && detailScale < 1) { fastT = 0; detailScale = Math.min(1, detailScale + 0.15); applyQuality(quality); }
+    else if (slowT > 3 && quality !== 'low') {
+      slowT = 0; detailScale = 1;
       const next: Quality = quality === 'high' ? 'medium' : 'low';
       applyQuality(next);
       hud.toast(bi(`Graphics lowered to ${next} to keep the game smooth`, `부드럽게 하려고 화질을 ${next === 'medium' ? '중간' : '낮음'}으로 낮췄어요`), 3000);
