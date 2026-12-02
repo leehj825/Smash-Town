@@ -46,6 +46,7 @@ export class Gear {
 
   /** C4 in hand: HIT plants a charge, HIT again blows it (the weapon stays C4 until another one is picked). */
   c4Mode = false;
+  private c4Label: HTMLElement | null = null;
   private c4Weapon = 0;
   enterC4(): void {
     const G = this.game;
@@ -242,13 +243,18 @@ export class Gear {
   update(dt: number): void {
     const G = this.game;
     const input = G.input;
-    if (G.state !== 'play' || G.inside || G.mode === 'kids') { if (this.wheelOpen) this.closeWheel(); G.guns.c4Hold = false; G.humans.c4Hold = false; return; }
+    if (G.state !== 'play' || G.inside || G.mode === 'kids') { if (this.wheelOpen) this.closeWheel(); G.guns.c4Hold = false; G.humans.c4Hold = false; if (this.c4Label) this.c4Label.hidden = true; return; }
     if (input.wasPressed('KeyG')) { if (this.wheelOpen) this.closeWheel(); else this.openWheel(); }
     if (input.wasPressed('KeyZ')) { if (this.charges.length && this.sel !== 'c4') this.detonate(); else this.useTool(); }   // (Z blows a planted charge whatever tool is chosen)
     // C4 in hand: the HIT button (or the attack key) plants and then blows; it ends when another weapon is chosen or the charges are used up
     const pl = G.humans.player;
     if (this.c4Mode && (!G.onFoot || pl.weapon !== this.c4Weapon || (this.count('c4') <= 0 && !this.charges.length))) this.c4Mode = false;
     G.guns.c4Hold = this.c4Mode; G.humans.c4Hold = this.c4Mode;
+    this.c4Label ??= document.getElementById('c4-status');
+    if (this.c4Label) {
+      this.c4Label.hidden = !this.c4Mode;
+      if (this.c4Mode) this.c4Label.textContent = this.charges.length ? bi(`C4 planted x${this.charges.length} - HIT to blow it`, `C4 설치됨 x${this.charges.length} - HIT로 폭파`) : bi(`C4 x${this.count('c4')} - HIT to plant`, `C4 x${this.count('c4')} - HIT로 설치`);
+    }
     if (this.c4Mode && (input.wasPressed('Attack') || input.wasPressed('KeyJ'))) { this.sel = 'c4'; this.useTool(); }
     if (input.wasPressed('KeyU')) this.quick('donut');
     if (input.wasPressed('KeyI')) this.quick('vest');

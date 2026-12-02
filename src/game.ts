@@ -1809,6 +1809,7 @@ export class Game {
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
   carModelBudget = 24;
+  private boxWarned = new WeakSet<GameVehicle>();
   private spotT = 0;
   /**
    * Where the street's people stop by, by the time and the weather: at the bus stops in the morning rush and in the rain (they wait under the roof),
@@ -1849,6 +1850,7 @@ export class Game {
       if (d2 < 170 * 170 && this.inCameraView(v.x, v.z)) cands.push({ v, d2 });
     }
     cands.sort((a, b) => a.d2 - b.d2);
+    for (const c of cands) if (c.d2 < 20 * 20 && !this.boxWarned.has(c.v) && lib.get(c.v.kind)) { this.boxWarned.add(c.v); if (used >= this.carModelBudget + 6) console.warn('[cars] a ' + c.v.kind + ' within 20 m still has no model (the budget is spent)'); }
     for (const c of cands.slice(0, 3)) { if (used >= this.carModelBudget && c.d2 > 30 * 30) break; c.v.ensureFull(); used++; }
   }
 

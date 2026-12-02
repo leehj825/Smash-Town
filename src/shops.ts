@@ -14,16 +14,28 @@ export class Shops {
   constructor(private G: Game) {}
 
   private shiftAt: Record<string, number> = {};
+  private working = false;
   /** A short shift in a room where there is nothing to buy: the person behind the counter offers it, it pays by the clock (more at night and in the rush), and the room needs a rest (90 s) before the next. */
   private shift(id: string, base: number, who: [string, string], ask: [string, string], done: [string, string]): void {
     const G = this.G;
     const wait = (this.shiftAt[id] ?? 0) - this.now();
     if (wait > 0) { G.hud.toast(bi(`${who[0]}: "Come back in ${Math.ceil(wait)} s, we are caught up."`, `${who[1]}: "${Math.ceil(wait)}초 뒤에 오세요, 지금은 일이 없어요."`), 2200); return; }
     const pay = Math.round(base * G.clock.workPay() * (0.9 + Math.random() * 0.3));
-    this.shiftAt[id] = this.now() + 90;
-    G.addCash(pay, 'other');
-    G.hud.toast(`${bi(who[0], who[1])}: ${bi(ask[0], ask[1]).replace('#', String(pay))}`, 2600);
-    window.setTimeout(() => G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, `${bi(done[0], done[1])} +$${pay}`, '#3dff8a'), 900);
+    if (this.working) return;
+    this.working = true;
+    G.hud.toast(`${bi(who[0], who[1])}: ${bi(ask[0], ask[1]).replace('#', String(pay))}`, 2400);
+    const room = G.inside;
+    // the shift runs five seconds (a count on the screen); walking out of the room ends it with no pay
+    let left = 5;
+    const tick = (): void => {
+      if (G.inside !== room || G.state !== 'play') { this.working = false; G.hud.toast(bi('You left before the shift ended.', '근무가 끝나기 전에 나갔어요.'), 1600); return; }
+      left--;
+      if (left > 0) { G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, `${bi('Working...', '일하는 중...')} ${left}`, '#cfd8e6'); window.setTimeout(tick, 1000); return; }
+      this.working = false; this.shiftAt[id] = this.now() + 90;
+      G.addCash(pay, 'other');
+      G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, `${bi(done[0], done[1])} +$${pay}`, '#3dff8a');
+    };
+    window.setTimeout(tick, 1000);
   }
 
   wardrobeNear(room: Room): boolean {

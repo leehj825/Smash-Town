@@ -79,11 +79,16 @@ export class HowToPlay implements Modal {
     const guns = touch ? bi('Buy guns at a garage (Arms) or the Gun Shop. Open GEAR to switch weapons and use tools, AIM for the crosshair, AUTO to lock on to the closest cop, R to reload.', '차고(무기)나 총기 상점에서 총을 사세요. GEAR로 무기 교체와 도구 사용, AIM으로 조준점, AUTO로 가장 가까운 경찰 자동 조준, R로 재장전.')
       : pad ? bi('Buy guns at a garage or the Gun Shop. RT fires, LT turns aiming on and off, D-pad down is auto-aim, Back reloads, LB switches weapons.', '차고나 총기 상점에서 총을 사세요. RT 발사, LT 조준 켜기/끄기, 아래 방향키 자동 조준, Back 재장전, LB 무기 교체.')
       : bi('Buy guns at a garage (Arms) or the Gun Shop and press 4-9. Right click or X aims (crosshair), B turns auto-aim on, left click fires, R reloads.', '차고(무기)나 총기 상점에서 총을 사고 4-9를 누르세요. 우클릭 또는 X로 조준, B로 자동 조준, 좌클릭 발사, R 재장전.');
+    const buttons = touch ? bi('HIT attacks (or fires, or plants C4), KICK kicks, DODGE rolls, JUMP jumps, F gets in and out of cars and talks, GEAR picks weapons and tools, PHONE opens the phone.', 'HIT는 공격(총 발사, C4 설치), KICK 발차기, DODGE 구르기, JUMP 점프, F는 차 타기/내리기와 대화, GEAR는 무기와 도구 고르기, PHONE은 휴대폰이에요.')
+      : bi('Left click attacks, Q kicks, Space jumps, F gets in and out and talks, G opens the gear wheel, O is the phone, Z uses a tool.', '좌클릭 공격, Q 발차기, Space 점프, F 타기/내리기/대화, G 장비 휠, O 휴대폰, Z 도구 사용.');
     this.el.innerHTML = `<div class="panel wide"><h2>${bi('HOW TO PLAY', '플레이 방법')}</h2>
       <ul class="howto">
         <li><b>${bi('Drive', '운전')}</b> ${drive}</li>
         <li><b>${bi('On foot', '도보')}</b> ${foot}</li>
         <li><b>${bi('Guns', '총')}</b> ${guns}</li>
+        <li><b>${bi('Buttons', '버튼')}</b> ${buttons}</li>
+        <li><b>${bi('Tools', '도구')}</b> ${bi('Smoke hides you from the police for a while, spike strips pop the tyres of the car behind you, C4: pick it in GEAR, HIT plants it, back off and HIT again to blow it.', '연막은 잠시 경찰을 따돌리고, 스파이크는 뒤따르는 차의 타이어를 터뜨려요. C4는 GEAR에서 고르고 HIT로 설치한 뒤, 물러나서 HIT를 한 번 더 누르면 폭파돼요.')}</li>
+        <li><b>${bi('Rooms', '건물 안')}</b> ${bi('Go in at the doors on the map: shops, the clinic, the police and fire stations and the cafe. With nothing to buy, the person at the counter offers a short shift for pay.', '지도의 문으로 들어가요: 상점, 병원, 경찰서, 소방서, 카페. 살 게 없으면 카운터의 사람이 짧은 근무를 제안해요.')}</li>
         <li><b>${bi('Smash', '부수기')}</b> ${bi('Hit hydrants, benches and cans for cash. Big smashes attract police.', '소화전, 벤치, 쓰레기통을 부숴 돈을 벌어요. 크게 부수면 경찰이 와요.')}</li>
         <li><b>${bi('Story', '스토리')}</b> ${bi('Follow the gold arrow at the top. ', '위쪽의 금색 화살표를 따라가세요. ')}${map}</li>
         <li><b>${bi('Explore', '탐험')}</b> ${bi('Golden stars, side jobs and garages are all on the map.', '황금 별, 부업, 차고가 모두 지도에 있어요.')}</li>

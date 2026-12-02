@@ -486,3 +486,7 @@ body:has(#loading:not([hidden])) #touch, body:has(#loading:not([hidden])) #hud {
 #hurtdir.go { animation: hurtdir .9s ease-out; }
 @keyframes hurtdir { 0% { opacity: 1; } 100% { opacity: 0; } }
 
+
+/* C4 in hand: what the next HIT does */
+#c4-status { position: fixed; left: 50%; bottom: 190px; transform: translateX(-50%); z-index: 6; padding: 6px 16px; border-radius: 16px; background: rgba(20,24,34,.8); border: 2px solid #ff5a5a; color: #fff; font-weight: 700; font-size: 14px; pointer-events: none; }
+#c4-status[hidden] { display: none; }
