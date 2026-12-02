@@ -44,8 +44,11 @@ export class Gear {
   private badge: HTMLElement | null = null;
   private smokeT = 0;
 
+  private boomBtn: HTMLElement | null = null;
   constructor(private game: Game) {
     game.scene.add(this.group);
+    this.boomBtn = document.getElementById('btn-boom');
+    this.boomBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.charges.length) this.detonate(); });
     const s = new MeshBuilder();
     s.box(5.6, 0.06, 0.7, 0, 0.05, 0, 0x23262f);
     for (let i = 0; i < 12; i++) s.box(0.06, 0.2, 0.06, -2.6 + i * 0.47, 0.17, 0, 0xd8dde6);
@@ -135,7 +138,7 @@ export class Gear {
       mesh.position.set(x, 0, z);
       this.group.add(mesh);
       this.charges.push({ x, z, mesh });
-      G.hud.toast(bi('C4 planted. Back off and press Z to detonate.', 'C4 설치 완료. 물러나서 Z를 눌러 폭파하세요.'), 2400);
+      G.hud.toast(document.body.classList.contains('is-touch') ? bi('C4 planted. Back off (9 m or more!) and tap the red BOOM button.', 'C4 설치 완료. 9m 넘게 물러나서 빨간 BOOM 버튼을 누르세요.') : bi('C4 planted. Back off (9 m or more!) and press Z to detonate.', 'C4 설치 완료. 9m 넘게 물러나서 Z를 눌러 폭파하세요.'), 3200);
     }
     return true;
   }
@@ -224,7 +227,8 @@ export class Gear {
     const input = G.input;
     if (G.state !== 'play' || G.inside || G.mode === 'kids') { if (this.wheelOpen) this.closeWheel(); return; }
     if (input.wasPressed('KeyG')) { if (this.wheelOpen) this.closeWheel(); else this.openWheel(); }
-    if (input.wasPressed('KeyZ')) this.useTool();
+    if (input.wasPressed('KeyZ')) { if (this.charges.length && this.sel !== 'c4') this.detonate(); else this.useTool(); }   // (Z blows a planted charge whatever tool is chosen)
+    if (this.boomBtn) this.boomBtn.hidden = this.charges.length === 0;
     if (input.wasPressed('KeyU')) this.quick('donut');
     if (input.wasPressed('KeyI')) this.quick('vest');
     const real = dt / Math.max(0.05, G.timeScale);

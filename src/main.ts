@@ -244,7 +244,9 @@ const titleEl = document.getElementById('title')!;
     if (loadingEl.hidden) return;
     const p = game.loadProgress;
     fill.style.width = `${Math.round(Math.max(p, 0.04) * 100)}%`;
-    text.textContent = `${bi('Loading the town', '도시를 불러오는 중')} ${Math.round(p * 100)}%`;
+    // which part is on its way: the people first, then the weapons, the cars and the props (by how much of each has arrived)
+    const part = game.loadPart();
+    text.textContent = `${bi('Loading the town', '도시를 불러오는 중')} - ${bi(part[0], part[1])} ${Math.round(p * 100)}%`;
     if (performance.now() - shown > 2500) { shown = performance.now(); hint.textContent = bi(HINTS[hi][0], HINTS[hi][1]); hi = (hi + 1) % HINTS.length; }
     if (game.modelsDone || performance.now() - t0 > 90000) { fill.style.width = '100%'; window.setTimeout(finish, 200); return; }
     requestAnimationFrame(tick);

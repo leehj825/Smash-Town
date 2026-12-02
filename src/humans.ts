@@ -345,6 +345,14 @@ export class Humans {
 
   inCombat(): boolean { return this.combatContext(); }
 
+  /** Is this person in a fight just now (so that the combat stance is right)? The player in his own fight or aiming, a hostile gang member, the police while you are wanted, or anyone armed near a brawl. */
+  fighting(h: Human): boolean {
+    if (h.aimT > 0 || h.state === St.Attack || h.state === St.Hit) return true;
+    if (h.role === Role.Player) return this.combatContext();
+    if (h.hostile || (h.role === Role.Cop && (this.ctx?.wantCops ?? 0) > 0)) return true;
+    return this.combatContext() && (h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 < 40 * 40;
+  }
+
   private combatContext(): boolean {
     return this.combatTimer > 0 || this.player.state === St.Attack || this.player.state === St.Hit;
   }
@@ -1323,10 +1331,10 @@ export class Humans {
     if (speed < 0.4) {
       // people standing about: each has their own way of standing (by character), the armed too (a bat or a pipe hangs from a relaxed hand); the combat stance
       // only while there is a fight (the player's own fight, or a brawl going on near enough to be part of it); the police stay alert
-      const fight = h.weapon > 0 && (this.combatContext() && (h.role === Role.Player || (h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 < 40 * 40) || h.aimT > 0 || h.state === St.Attack);
+      const fight = this.fighting(h);
       this.selName = h.role === Role.Player ? (fight ? 'idle' : 'idleEase')
-        : h.role === Role.Cop ? 'idleAlert'
-        : fight ? 'idle' : h.weapon > 0 ? ARMED_STAND[(h.slot * 7 + 3) % ARMED_STAND.length] : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
+        : h.role === Role.Cop ? (fight ? 'idleAlert' : 'idleEase')
+        : fight && h.weapon > 0 ? 'idle' : h.weapon > 0 ? ARMED_STAND[(h.slot * 7 + 3) % ARMED_STAND.length] : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
       h.clipU += dt / CLIPS[this.selName].d;
       this.selU = h.role === Role.Player ? h.clipU : (h.clipU + h.slot * 0.137) % 1;
       return;
@@ -1338,7 +1346,7 @@ export class Humans {
     let name: string;
     if (civ || (Math.abs(left) < Math.abs(fwd) * 0.9 && fwd >= 0) || h.mvx * h.mvx + h.mvz * h.mvz < 0.01) {
       // unarmed characters (player with fists, civilians) use the relaxed Calm clips; armed ones the combat stance
-      const calm = civ || (h.role === Role.Player && h.weapon === 0);
+      const calm = civ || (h.role === Role.Player && h.weapon === 0) || !this.fighting(h);   // (armed ones too, while there is no fight)
       name = calm ? (run ? 'runCalm' : 'walkCalm') : run ? 'run' : 'walk';
     } else if (Math.abs(fwd) >= Math.abs(left) * 0.9 && fwd < 0) name = run ? 'runB' : 'walkB';
     else name = left > 0 ? (run ? 'strafeRunP' : 'strafeWalkP') : (run ? 'strafeRunN' : 'strafeWalkN');
@@ -1366,6 +1374,11 @@ export class Humans {
       return true;
     }
     const aim = h.aimT > 0;
+    if (h.speed < 0.4 && !aim && !this.combatContext()) {
+      // not aiming, no fight: the gun hangs from a relaxed hand
+      this.selName = 'idleEase'; h.clipU += dt / CLIPS.idleEase.d; this.selU = h.clipU;
+      return true;
+    }
     if (h.speed < 0.4) {
       this.selName = pistol ? 'pistolIdle' : rocket ? (aim ? 'rifleAimIdle' : 'proIdle') : aim ? 'proIdleAim' : 'proIdle';
       h.clipU += dt / CLIPS[this.selName].d;

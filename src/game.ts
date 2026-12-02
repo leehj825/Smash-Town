@@ -163,6 +163,13 @@ export class Game {
     const total = Object.keys(MODEL_FILES).length + Object.keys(WEAPON_MODELS).length + Object.keys(VEHICLE_FILES).length + PROP_KEYS.length;
     return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + this.vehicleLibrary.data.size + this.propsLoaded) / total);
   }
+  /** The part of the models still arriving, by name (English, Korean): for the loading bar. */
+  loadPart(): [string, string] {
+    if (this.peopleLibrary.data.size < Object.keys(MODEL_FILES).length) return ['people', '사람들'];
+    if (this.weaponsLoaded < Object.keys(WEAPON_MODELS).length) return ['weapons', '무기'];
+    if (this.vehicleLibrary.data.size < Object.keys(VEHICLE_FILES).length) return ['cars', '자동차'];
+    return ['props', '거리 소품'];
+  }
   readonly districts: Districts;
   readonly sitters: Sitters;
   machines!: Machines;
