@@ -8,7 +8,7 @@ import type { Ramp, RoadSegment } from './world';
  * Ways to get away, beyond just driving fast.
  *  - Shortcuts: a bike or scooter can cut across a park, a plaza or the beach, where a police car will not follow. Stay on one for two seconds
  *    and the cruisers around you turn back and your heat drops. (The city has no alleys narrower than a street, so the footpath areas do the job.)
- *  - Stunt ramps: a few concrete jump ramps stand on the wide roads of the harbour, the beach and downtown. They are marked on the map.
+ *  - Stunt ramps: concrete jump ramps stand on the wide roads of the harbour, the beach, downtown, the old town and the suburb. They are marked on the map.
  *  - (Vaulting low props on foot lives in humans.ts, and the metro takes you away if no cop is on you: see transit.ts.)
  */
 export class Escapes {
@@ -35,10 +35,10 @@ export class Escapes {
   private build(): void {
     const G = this.game;
     this.built = true;
-    const want = ['harbor', 'beach', 'downtown'];
+    const want = ['harbor', 'beach', 'downtown', 'oldtown', 'suburb'];   // (two more jump ramps: the old town and the suburb have a way out too)
     const mat = paletteMaterial();
     for (const area of want) {
-      const segs = G.world.segments.filter((s) => s.len >= 44 && s.hw >= 6 && G.reputation.area(s.x, s.z) === area);
+      const segs = G.world.segments.filter((s) => s.len >= 44 && s.hw >= 5 && G.reputation.area(s.x, s.z) === area);
       const s = segs[Math.floor(segs.length / 2)];
       if (!s) continue;
       // the ramp sits on the road, aimed along it, a third of the way along so cars come at it straight

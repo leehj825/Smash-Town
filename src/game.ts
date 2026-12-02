@@ -1252,6 +1252,7 @@ export class Game {
     this.vehicleLifecycle(dt);
     this.maintainTraffic();
     this.dressNearbyCars(dt);
+    this.lunchCrowd(dt);
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);
@@ -1791,6 +1792,17 @@ export class Game {
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
   carModelBudget = 24;
+  private lunchT = 0;
+  /** At lunch the strollers near a bench stop there for a while (the park and the plaza fill up, then empty again). */
+  private lunchCrowd(dt: number): void {
+    if (this.inside || this.mode === 'kids' || !this.clock.lunch) return;
+    this.lunchT -= dt; if (this.lunchT > 0) return;
+    this.lunchT = 12;
+    const p = this.humans.player; let best: { x: number; z: number } | null = null, bd = 80 * 80;
+    for (const b of this.props.benches()) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd && d > 12 * 12 && Math.random() < 0.5) { bd = d; best = b; } }
+    if (best) this.humans.gather(best.x, best.z, 3, 45, 18);
+  }
+
   private dressNearbyCars(dt: number): void {
     this.dressT -= dt;
     if (this.dressT > 0) return;

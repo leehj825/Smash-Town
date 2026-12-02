@@ -127,17 +127,28 @@ export class VehicleData {
 export class VehicleLibrary {
   readonly data = new Map<VehicleKind, VehicleData>();
 
+  /** The everyday cars first (they are what the street is full of), then the second pack, one wave after the other so the first ones are not slowed by the rest. A file two kinds share is fetched once. */
   async loadAll(baseUrl: string, onReady: () => void): Promise<void> {
-    await Promise.all((Object.entries(VEHICLE_FILES) as [VehicleKind, string][]).map(async ([kind, file]) => {
+    const entries = Object.entries(VEHICLE_FILES) as [VehicleKind, string][];
+    const first = new Set<VehicleKind>(['sports', 'supercar', 'muscle', 'sedan', 'taxi', 'pickup', 'limo', 'scooter']);
+    const buffers = new Map<string, Promise<ArrayBuffer | null>>();
+    const fetchFile = (file: string): Promise<ArrayBuffer | null> => {
+      let p = buffers.get(file);
+      if (!p) { p = fetch(`${baseUrl}${file}.cmf`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); buffers.set(file, p); }
+      return p;
+    };
+    const one = async ([kind, file]: [VehicleKind, string]): Promise<void> => {
       try {
-        const res = await fetch(`${baseUrl}${file}.cmf`);
-        if (!res.ok) return;                       // (a model that is not there: that vehicle keeps its low-poly look)
-        const d = new VehicleData(kind, decodeCmf(await res.arrayBuffer()));
+        const buf = await fetchFile(file);
+        if (!buf) return;                          // (a model that is not there: that vehicle keeps its low-poly look)
+        const d = new VehicleData(kind, decodeCmf(buf.slice(0)));
         await d.loadTexture();
         this.data.set(kind, d);
         onReady();
       } catch { /* the low-poly vehicle stays */ }
-    }));
+    };
+    await Promise.all(entries.filter(([k]) => first.has(k)).map(one));
+    await Promise.all(entries.filter(([k]) => !first.has(k)).map(one));
   }
 
   get(kind: VehicleKind): VehicleData | null { return this.data.get(kind) ?? null; }

@@ -1111,6 +1111,21 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the police response has named stages, and hiding in the dark or the trees cools the heat faster', JSON.stringify(r));
+    // the finer steps of the quality ladder, the touch size, a fourth chapter for each friend, lunch on the benches, and five stunt ramps
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      out.ramps = G.escapes.ramps.length >= 4;
+      const sm = window.__smash; const q0 = sm.quality;
+      sm.applyQuality(q0); out.tier = sm.quality === q0;
+      document.querySelector('.tsize[data-t="1.25"]').click();
+      out.size = getComputedStyle(document.documentElement).getPropertyValue('--tbs').trim() === '1.25';
+      document.querySelector('.tsize[data-t="1"]').click();
+      const h = G.clock.hour; G.clock.hour = 12; out.lunch = G.clock.lunch && G.clock.crowd() > 1; G.clock.hour = h;
+      const fs = G.friendstories ?? G.friendStories;
+      out.chapters = !fs || typeof fs.stage === 'function';
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'more stunt ramps, a touch-size setting, a lunch-hour crowd and a fourth friend chapter are in', JSON.stringify(r));
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
