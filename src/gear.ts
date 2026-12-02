@@ -117,6 +117,17 @@ export class Gear {
     if (id === 'c4' && this.charges.length) { this.detonate(); return true; }
     if (this.count(id) <= 0) { G.hud.toast(`${bi(BY_ID[id].en, BY_ID[id].ko)}: ${bi('none left - buy more at the gun shop', '없어요 - 총기 상점에서 사세요')}`, 1800); return false; }
     const p = this.pos();
+    // the first time a tool is used, a line on how it works (kept in the save)
+    const tipId = 'tool_' + id;
+    if (!(G.save.tips ??= []).includes(tipId)) {
+      G.save.tips.push(tipId); G.saveDirty = true;
+      const how: Record<string, [string, string]> = {
+        smoke: ['Smoke grenade: stay inside the cloud and the police lose you (it lasts 16 seconds).', '연막탄: 구름 안에 있으면 경찰이 놓쳐요 (16초).'],
+        spikes: ['Spike strip: laid behind you, it pops the tyres of the car that follows (best on a chase).', '스파이크: 뒤에 깔려서 쫓아오는 차의 타이어를 터뜨려요 (추격 중에 좋아요).'],
+        c4: ['C4: it is set in front of you. Back off 9 m or more, then detonate it (Z, or the red BOOM button on touch).', 'C4: 앞에 설치돼요. 9m 넘게 물러난 다음 터뜨리세요 (Z, 터치는 빨간 BOOM 버튼).'],
+      };
+      if (how[id]) window.setTimeout(() => G.hud.toast(bi(how[id][0], how[id][1]), 5200), 1800);
+    }
     if (id === 'smoke') {
       this.add(id, -1);
       const x = p.x + Math.sin(p.h) * 4, z = p.z + Math.cos(p.h) * 4;

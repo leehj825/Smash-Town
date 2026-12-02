@@ -13,6 +13,19 @@ export class Shops {
 
   constructor(private G: Game) {}
 
+  private shiftAt: Record<string, number> = {};
+  /** A short shift in a room where there is nothing to buy: the person behind the counter offers it, it pays by the clock (more at night and in the rush), and the room needs a rest (90 s) before the next. */
+  private shift(id: string, base: number, who: [string, string], ask: [string, string], done: [string, string]): void {
+    const G = this.G;
+    const wait = (this.shiftAt[id] ?? 0) - this.now();
+    if (wait > 0) { G.hud.toast(bi(`${who[0]}: "Come back in ${Math.ceil(wait)} s, we are caught up."`, `${who[1]}: "${Math.ceil(wait)}초 뒤에 오세요, 지금은 일이 없어요."`), 2200); return; }
+    const pay = Math.round(base * G.clock.workPay() * (0.9 + Math.random() * 0.3));
+    this.shiftAt[id] = this.now() + 90;
+    G.addCash(pay, 'other');
+    G.hud.toast(`${bi(who[0], who[1])}: ${bi(ask[0], ask[1]).replace('#', String(pay))}`, 2600);
+    window.setTimeout(() => G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, `${bi(done[0], done[1])} +$${pay}`, '#3dff8a'), 900);
+  }
+
   wardrobeNear(room: Room): boolean {
     const pl = this.G.humans.player;
     return room.id === 'home' && Math.hypot(pl.x - (room.ox + 5.6), pl.z - (room.oz + 3.0)) < 2.4;
@@ -162,28 +175,29 @@ export class Shops {
       }
       case 'hospital': {
         const cost = this.G.stars > 0 ? 250 : 120;
-        if (pl.hp >= pl.maxHp && this.G.humans.armor >= 50) { this.G.hud.toast(bi('You are in perfect shape.', '아주 건강해요.')); return; }
+        if (pl.hp >= pl.maxHp && this.G.humans.armor >= 50) { this.shift('hospital', 45, ['Nurse Joy', '조이 간호사'], ['"You are fine! Want to help with the paperwork? $#."', '"건강하네요! 서류 정리 좀 도와줄래요? #달러."'], ['Filed the charts', '차트 정리 완료']); return; }
+        this.G.hud.toast(bi('Dr. Amir: "Sit down. This will not hurt much."', '아미르 선생: "앉으세요. 많이 안 아파요."'), 1800);
         if (!this.G.pay(cost)) return;
         pl.hp = pl.maxHp; this.G.humans.armor = Math.max(this.G.humans.armor, 50);
         this.G.popups.spawn(pl.x, 3, pl.z, bi('Patched up: full HP and armour', '치료 완료: 체력과 방탄'), '#ff8a8a');
         break;
       }
       case 'police': {
-        if (this.G.stars <= 0) { this.G.hud.toast(bi('"Nothing to report. Keep the peace."', '"신고할 건 없네요. 평화롭게 지내세요."'), 2400); return; }
+        if (this.G.stars <= 0) { this.shift('police', 60, ['Sgt. Vega', '베가 경사'], ['"Nothing to report. Care to sort the evidence boxes? $#."', '"신고할 건 없네요. 증거 상자 정리 좀 할래요? #달러."'], ['Sorted the evidence', '증거 정리 완료']); return; }
         if (!this.G.pay(400 * this.G.stars)) return;
         this.G.clearWanted();
         this.G.hud.toast(bi('Fine paid. The wanted level is gone.', '벌금을 냈어요. 수배가 풀렸어요.'), 2600);
         break;
       }
       case 'firehouse': {
-        if (this.G.humans.armor >= 50) { this.G.hud.toast(bi('You already have a vest on.', '이미 방탄복을 입고 있어요.')); return; }
+        if (this.G.humans.armor >= 50) { this.shift('firehouse', 55, ['Chief Okoro', '오코로 대장'], ['"You are kitted out. Help wash the engine? $#."', '"장비는 충분하네요. 소방차 세차 좀 도울래요? #달러."'], ['Washed the engine', '소방차 세차 완료']); return; }
         if (!this.G.pay(120)) return;
         this.G.humans.armor = 50;
         this.G.popups.spawn(pl.x, 3, pl.z, bi('Fire crew vest: +50 armour', '소방대 조끼: 방탄 +50'), '#ffb08a');
         break;
       }
       case 'cafe': {
-        if (pl.hp >= pl.maxHp) { this.G.hud.toast(bi('You are not tired.', '피곤하지 않아요.')); return; }
+        if (pl.hp >= pl.maxHp) { this.shift('cafe', 30, ['Barista Lin', '바리스타 린'], ['"No coffee needed? Help behind the counter for $#."', '"커피는 필요 없죠? 카운터 일 도와주면 #달러."'], ['Served the lunch crowd', '손님들 주문 처리 완료']); return; }
         if (!this.G.pay(8)) return;
         pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.3);
         this.G.popups.spawn(pl.x, 3, pl.z, bi('Coffee! +30% HP', '커피! 체력 +30%'), '#e0b88a');
@@ -259,8 +273,8 @@ export class Shops {
         case 'bank': return bi('[F] Deposit all cash (safe from busts, +1%/min)', '[F] 전액 입금 (체포 안전, 분당 +1%)');
         case 'hospital': return bi(`[F] Get patched up - $${this.G.stars > 0 ? 250 : 120} (full HP and armour)`, `[F] 치료받기 - $${this.G.stars > 0 ? 250 : 120} (체력과 방탄 전부)`);
         case 'police': return this.G.stars > 0 ? bi(`[F] Pay the fine - $${400 * this.G.stars} (the wanted level goes away)`, `[F] 벌금 내기 - $${400 * this.G.stars} (수배가 풀려요)`) : bi('[F] Ask the desk sergeant', '[F] 당직 경사에게 말 걸기');
-        case 'firehouse': return bi('[F] Fire crew vest - $120 (+50 armour)', '[F] 소방대 조끼 - $120 (방탄 +50)');
-        case 'cafe': return bi('[F] Coffee - $8 (+30% HP)', '[F] 커피 - $8 (체력 +30%)');
+        case 'firehouse': return this.G.humans.armor >= 50 ? bi('[F] Help the crew - a short shift', '[F] 소방대 일 돕기 - 짧은 근무') : bi('[F] Fire crew vest - $120 (+50 armour)', '[F] 소방대 조끼 - $120 (방탄 +50)');
+        case 'cafe': return this.G.humans.player.hp >= this.G.humans.player.maxHp ? bi('[F] Work a shift behind the counter', '[F] 카운터 일 돕기 (짧은 근무)') : bi('[F] Coffee - $8 (+30% HP)', '[F] 커피 - $8 (체력 +30%)');
         case 'gun': return bi('[F] Browse weapons', '[F] 무기 보기');
         case 'home': return this.G.stars > 0 ? bi('[F] Lie low here until the heat is gone', '[F] 수배가 풀릴 때까지 여기서 숨기') : bi('[F] Rest and save (free)', '[F] 쉬기와 저장 (무료)');
         case 'garage': return this.G.stars > 0 ? bi('[F] Garage - lie low here until the heat is gone', '[F] 차고 - 수배가 풀릴 때까지 숨어 있기') : bi('[F] Garage: repair, paint, vehicles', '[F] 차고: 수리, 도색, 차량');

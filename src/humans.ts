@@ -856,6 +856,10 @@ export class Humans {
     h.active = true; h.role = Role.Cop; h.gang = true; h.hostile = false; h.ko = false; h.leaving = false; h.riot = false; h.shooter = false;
     h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.state = St.Idle; h.hp = h.maxHp = 70; h.weapon = armed ? 1 : 0; h.cd = 0.8 + this.rng(); h.atkScale = 0.6; h.scale = 1.04; h.attack = null; h.invuln = 0;
+    // three kinds of gang member, by slot: a brute (tall, a lot of health, slow heavy swings), a quick one (lighter, fast, short pauses between swings) and the usual
+    const kind = h.slot % 7;
+    if (kind === 0 || kind === 4) { h.hp = h.maxHp = 130; h.scale = 1.13; h.atkScale = 0.5; h.cd += 0.5; }
+    else if (kind === 2) { h.hp = h.maxHp = 45; h.scale = 0.98; h.atkScale = 0.8; h.cd = Math.max(0.4, h.cd - 0.4); }
     h.slotAngle = this.rng() * TWO_PI;
     h.heading = this.rng() * TWO_PI;
     h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false, model: model ?? `gang${this.gangPick++ % 5}`, tint: !model };
