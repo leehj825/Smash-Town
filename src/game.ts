@@ -77,6 +77,7 @@ import { StreetRace } from './race';
 import { DeliveryJob } from './delivery';
 import { Animals } from './animals';
 import { Festival } from './festival';
+import { Accident } from './accident';
 import { Transit } from './transit';
 import { Fishing } from './fishing';
 import { settings } from './settings';
@@ -180,6 +181,7 @@ export class Game {
   delivery!: DeliveryJob;
   animals!: Animals;
   festival!: Festival;
+  accident!: Accident;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
   firefighter!: EmergencyJob;
@@ -359,6 +361,7 @@ export class Game {
     this.delivery = new DeliveryJob(this);
     this.animals = new Animals(this);
     this.festival = new Festival(this);
+    this.accident = new Accident(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
     this.completion = new Completion(this);
@@ -1266,7 +1269,7 @@ export class Game {
     this.vehicleLifecycle(dt);
     this.maintainTraffic();
     this.dressNearbyCars(dt);
-    this.lunchCrowd(dt);
+    this.crowdSpots(dt);
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);
@@ -1277,7 +1280,7 @@ export class Game {
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
       this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.kidsMode.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
-      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
+      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
     this.dialogue.update(dt);
@@ -1806,15 +1809,25 @@ export class Game {
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
   carModelBudget = 24;
-  private lunchT = 0;
-  /** At lunch the strollers near a bench stop there for a while (the park and the plaza fill up, then empty again). */
-  private lunchCrowd(dt: number): void {
-    if (this.inside || this.mode === 'kids' || !this.clock.lunch) return;
-    this.lunchT -= dt; if (this.lunchT > 0) return;
-    this.lunchT = 12;
-    const p = this.humans.player; let best: { x: number; z: number } | null = null, bd = 80 * 80;
-    for (const b of this.props.benches()) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd && d > 12 * 12 && Math.random() < 0.5) { bd = d; best = b; } }
-    if (best) this.humans.gather(best.x, best.z, 3, 45, 18);
+  private spotT = 0;
+  /**
+   * Where the street's people stop by, by the time and the weather: at the bus stops in the morning rush and in the rain (they wait under the roof),
+   * at the benches at lunch, in the plaza and the park in the evening. Every few seconds the nearest such place within reach of the player holds the
+   * strollers who pass it for a while (they stand there, and then the crowd walks on).
+   */
+  private crowdSpots(dt: number): void {
+    if (this.inside || this.mode === 'kids' || this.state !== 'play') return;
+    this.spotT -= dt; if (this.spotT > 0) return;
+    this.spotT = 10;
+    const c = this.clock, rain = this.weatherKind === 'rain' || this.weatherKind === 'storm';
+    let spots: { x: number; z: number }[] = [];
+    if (rain || c.rush && c.hour < 12) spots = this.props.busStops();
+    else if (c.lunch) spots = this.props.benches();
+    else if (c.hour >= 17 && c.hour < 22) spots = this.world.lots.filter((l) => l.district === 'plaza' || l.district === 'park').map((l) => ({ x: (l.x0 + l.x1) / 2, z: (l.z0 + l.z1) / 2 }));
+    if (!spots.length) return;
+    const p = this.humans.player; let best: { x: number; z: number } | null = null, bd = 90 * 90;
+    for (const b of spots) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd && d > 12 * 12 && Math.random() < 0.55) { bd = d; best = b; } }
+    if (best) this.humans.gather(best.x, best.z, 3, 50, rain ? 26 : 18);
   }
 
   private dressNearbyCars(dt: number): void {

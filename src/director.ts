@@ -20,19 +20,19 @@ export class Director {
   busy(): boolean {
     const G = this.game;
     return !!(G.stars > 0 || G.inside !== null || G.state !== 'play' || G.gigs.active || G.race.active || G.taxi.active || G.delivery.active
-      || G.truckHeist.active || G.jobOnDuty(null) || G.thieves.active || !!G.riots.current || G.fires.list.length > 0 || G.humans.inCombat() || G.fishing.active);
+      || G.truckHeist.active || G.jobOnDuty(null) || G.thieves.active || !!G.riots.current || G.fires.list.length > 0 || G.accident.active || G.humans.inCombat() || G.fishing.active);
   }
 
   /** Throw one event now (used by the timer, and by tests with a chosen kind). */
-  throwOne(kind?: 'thief' | 'fire' | 'riot' | 'truck'): boolean {
+  throwOne(kind?: 'thief' | 'fire' | 'riot' | 'truck' | 'accident'): boolean {
     const G = this.game;
     const stage = G.progression.stage();
-    const pick = kind ?? ((): 'thief' | 'fire' | 'riot' | 'truck' => {
+    const pick = kind ?? ((): 'thief' | 'fire' | 'riot' | 'truck' | 'accident' => {
       // a newcomer only meets small trouble; the cash truck waits for a name
       const r = Math.random();
-      if (stage < 2) return r < 0.6 ? 'thief' : 'fire';
-      if (stage < TRUCK_STAGE) return r < 0.5 ? 'thief' : r < 0.8 ? 'fire' : 'riot';
-      return r < 0.4 ? 'thief' : r < 0.65 ? 'fire' : r < 0.82 ? 'riot' : 'truck';
+      if (stage < 2) return r < 0.45 ? 'thief' : r < 0.75 ? 'fire' : 'accident';
+      if (stage < TRUCK_STAGE) return r < 0.35 ? 'thief' : r < 0.6 ? 'fire' : r < 0.8 ? 'accident' : 'riot';
+      return r < 0.3 ? 'thief' : r < 0.5 ? 'fire' : r < 0.68 ? 'accident' : r < 0.84 ? 'riot' : 'truck';
     })();
     let ok = false;
     const ahead = (d: number) => {
@@ -41,6 +41,7 @@ export class Director {
     };
     if (pick === 'thief') ok = G.thieves.start();
     else if (pick === 'fire') { const p = ahead(80); G.fires.ignite(p.x, p.z); ok = true; }
+    else if (pick === 'accident') { const p = ahead(80); ok = G.accident.start(p.x, p.z); }
     else if (pick === 'riot') { const p = ahead(130); ok = G.riots.start(p.x, p.z); }
     else ok = G.truckHeist.start(true);
     if (ok) { this.last = pick; this.throws++; }

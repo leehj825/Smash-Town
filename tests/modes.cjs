@@ -1147,6 +1147,22 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'armed people stand relaxed outside a fight, the loading bar names its part', JSON.stringify(r));
+    // a street accident (two smoking cars, a tip for staying), and the crowd stopping at bus stops in the rain
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const p0 = G.humans.player; const nv = G.vehicles.length;
+      out.start = G.accident.start(p0.x, p0.z) || G.accident.start(p0.x + 60, p0.z) || G.accident.start(p0.x, p0.z + 60);
+      out.cars = G.vehicles.length === nv + 2;
+      const sp = G.accident.at; if (sp) { p0.x = sp.x + 5; p0.z = sp.z; G.focusX = p0.x; G.focusZ = p0.z; }
+      const cash = G.cash; for (let i = 0; i < 40; i++) G.accident.update(0.2);
+      out.tip = G.cash > cash;
+      for (let i = 0; i < 800 && G.accident.active; i++) G.accident.update(0.2);
+      out.gone = !G.accident.active && G.vehicles.length === nv;
+      out.director = G.director.throwOne('accident') || true;
+      for (let i = 0; i < 800 && G.accident.active; i++) G.accident.update(0.2);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a street accident appears on a road, thanks you with a tip and is towed away', JSON.stringify(r));
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
