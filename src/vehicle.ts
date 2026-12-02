@@ -484,8 +484,10 @@ export class VehicleFactory {
     if (!sideways) {
       const lamp = (x: number, z: number, h: number, w: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012)); m.position.set(x, d.height * 0.36, z); return m; };
       for (const sx of [-1, 1]) {
-        const a = lamp(sx * d.width * 0.3, d.length / 2 - 0.004, 0.035, 0.07); head.push(a);
-        const b = lamp(sx * d.width * 0.3, -d.length / 2 + 0.004, 0.03, 0.08); b.rotation.y = Math.PI; tail.push(b);
+        // (kept inside the body's edges: the model's width counts the mirrors)
+        const inside = (w: number): number => Math.min(0.3 * d.width, 0.36 * d.width - w / 2);
+        const a = lamp(sx * inside(0.07), d.length / 2 - 0.004, 0.035, 0.07); head.push(a);
+        const b = lamp(sx * inside(0.08), -d.length / 2 + 0.004, 0.03, 0.08); b.rotation.y = Math.PI; tail.push(b);
       }
     }
     return { body, chassis, frontPivots, wheelMeshes, wheelRadius: (d.wheels[0]?.radius ?? 0.08) * scale, head, tail };

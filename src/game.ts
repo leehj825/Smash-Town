@@ -1811,7 +1811,9 @@ export class Game {
     if (!lib || lib.data.size === 0) return;
     let used = 0;
     for (const v of this.vehicles) if (v.ctrl.model.glb) used++;
-    if (used >= this.carModelBudget) return;
+    // (the cars within 30 m always get their models, a few beyond the budget: the one you stand next to must never be a box)
+    const extra = Math.max(0, used - this.carModelBudget) < 6;
+    if (used >= this.carModelBudget && !extra) return;
     // up to three cars a time, the nearest ones first, within 170 m and in the picture
     const cands: { v: GameVehicle; d2: number }[] = [];
     for (const v of this.vehicles) {
@@ -1820,7 +1822,7 @@ export class Game {
       if (d2 < 170 * 170 && this.inCameraView(v.x, v.z)) cands.push({ v, d2 });
     }
     cands.sort((a, b) => a.d2 - b.d2);
-    for (const c of cands.slice(0, Math.min(3, this.carModelBudget - used))) c.v.ensureFull();
+    for (const c of cands.slice(0, 3)) { if (used >= this.carModelBudget && c.d2 > 30 * 30) break; c.v.ensureFull(); used++; }
   }
 
   inCameraView(x: number, z: number): boolean {
