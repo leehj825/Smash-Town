@@ -51,7 +51,6 @@ export class NightMarket {
 
   update(dt: number): void {
     const G = this.game;
-    if (G.mode === 'kids') { this.group.visible = false; return; }
     if (!this.built) { this.t -= dt; if (this.t > 0) return; this.t = 5; if (G.world.lots.length) this.build(); else return; }
     const open = G.env.night > 0.55;
     this.group.visible = open && this.stalls.length > 0;

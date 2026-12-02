@@ -54,7 +54,13 @@ STORIES.park.stages.push({ need: 20, a: ['Donna sends donuts to my guests when t
 STORIES.bonnie.stages.push({ need: 20, a: ['Kane and I do not get along. He sells what I would rather keep quiet. But he gave me the name, so I owe him.', '케인이랑은 사이가 안 좋아요. 난 덮어 두고 싶은 걸 그는 팔거든요. 그래도 이름을 알려 줬으니 빚이 있죠.'], b: ['Tell him we are even. And tell Donna her bat polish is the best in town.', '우린 비겼다고 전해 줘요. 그리고 도나한테 방망이 광내는 솜씨가 최고라고요.'], fx: { friend: ['bonnie', 1], rep: 5 } });
 STORIES.kane.stages.push({ need: 20, a: ['Park keeps a ledger of who stays in his rooms. Bonnie keeps a list of who she has hit. I keep both, for a price.', '박 사장은 누가 자기 방에 묵었는지 장부를 써요. 보니는 누굴 때렸는지 목록을 적고요. 난 둘 다 갖고 있죠, 값을 받고요.'], b: ['For you, free. Call it a thank-you.', '당신한테는 공짜예요. 고맙다는 뜻으로요.'], fx: { friend: ['kane', 1], cash: 120 } });
 
-/** Friend stories: four chapters per friend, told as short face-to-face scenes. Never while the main story wants that person or an errand involves them. */
+// A fifth chapter for each: the four of them together (the story ends with the town, not with one person).
+STORIES.donna.stages.push({ need: 28, a: ['I baked for six tonight. Park, Bonnie, Kane, you, and me. The first dinner at my table since the shop opened.', '오늘은 여섯 명 몫을 구웠어요. 박 사장님, 보니, 케인, 당신, 그리고 나. 가게를 연 뒤 처음으로 우리 가게에서 함께하는 저녁이에요.'], b: ['Everyone brought something. Kane even paid for his own plate. Take this, you earned the seat.', '다들 뭔가 가져왔어요. 케인은 자기 몫을 자기가 냈다니까요. 이거 받아요, 그 자리에 앉을 자격이 있어요.'], fx: { gift: 'donut', friend: ['donna', 1], rep: 6 } });
+STORIES.park.stages.push({ need: 28, a: ['I took down the old "No Vacancy" sign. Donna says people will think I have gone soft. Let them.', '낡은 "만실" 간판을 내렸어요. 도나는 사람들이 내가 물러졌다고 할 거래요. 그러라고 하죠.'], b: ['Room 6 is yours whenever you need a quiet place. No questions, no ledger.', '6호실은 조용한 곳이 필요할 때 언제든 써요. 묻지도, 장부에 적지도 않을게요.'], fx: { friend: ['park', 1], cash: 200 } });
+STORIES.bonnie.stages.push({ need: 28, a: ['I put the bat away. Hung it over the door of the gym, with the letter G scratched out.', '방망이는 치웠어요. 체육관 문 위에 걸어 놨어요. 긁어 놓은 G 자는 지웠고요.'], b: ['If trouble comes again, I will take it down. Until then, I teach kids how to fall properly.', '또 문제가 생기면 다시 내릴 거예요. 그때까지는 아이들에게 제대로 넘어지는 법을 가르쳐요.'], fx: { friend: ['bonnie', 1], rep: 8 } });
+STORIES.kane.stages.push({ need: 28, a: ['I closed my ledger. Everything I knew about everyone, burned in a trash can behind the harbour.', '장부를 덮었어요. 내가 아는 모두에 대한 정보를, 항구 뒤 쓰레기통에서 태웠어요.'], b: ['A man who sells secrets has none left to sell. Strangely, I sleep better. Thank you.', '비밀을 파는 사람이 팔 게 없어졌네요. 이상하게도 잠은 더 잘 자요. 고마워요.'], fx: { friend: ['kane', 1], cash: 250 } });
+
+/** Friend stories: five chapters per friend, told as short face-to-face scenes. Never while the main story wants that person or an errand involves them. */
 export class FriendStories {
   constructor(private game: Game) {}
 

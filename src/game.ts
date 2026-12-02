@@ -46,14 +46,13 @@ import { Juice } from './juice';
 import { Barricades } from './barricades';
 import { currentMode, currentDifficulty, DIFFS, type GameMode } from './mode';
 import { Sandbox } from './sandbox';
-import { Kids } from './kids';
 import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
 import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
 import { loadPropModels, PROP_KEYS } from './propmodels';
-import { VehicleLibrary, VEHICLE_FILES } from './vehiclemodels';
+import { VehicleLibrary, VEHICLE_FILES, FIRST_WAVE } from './vehiclemodels';
 import { FriendStories } from './friendstories';
 import { NightMarket } from './nightmarket';
 import { Trophies } from './trophies';
@@ -78,6 +77,7 @@ import { DeliveryJob } from './delivery';
 import { Animals } from './animals';
 import { Festival } from './festival';
 import { Accident } from './accident';
+import { Busker } from './busker';
 import { Transit } from './transit';
 import { Fishing } from './fishing';
 import { settings } from './settings';
@@ -161,14 +161,14 @@ export class Game {
   /** How much of the models has arrived, 0 to 1 (for the loading bar). */
   get loadProgress(): number {
     if (this.modelsDone) return 1;
-    const total = Object.keys(MODEL_FILES).length + Object.keys(WEAPON_MODELS).length + Object.keys(VEHICLE_FILES).length + PROP_KEYS.length;
-    return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + this.vehicleLibrary.data.size + this.propsLoaded) / total);
+    const total = Object.keys(MODEL_FILES).length + Object.keys(WEAPON_MODELS).length + FIRST_WAVE.size + PROP_KEYS.length;
+    return Math.min(0.99, (this.peopleLibrary.data.size + this.weaponsLoaded + [...FIRST_WAVE].filter((k) => this.vehicleLibrary.data.has(k)).length + this.propsLoaded) / total);
   }
   /** The part of the models still arriving, by name (English, Korean): for the loading bar. */
   loadPart(): [string, string] {
     if (this.peopleLibrary.data.size < Object.keys(MODEL_FILES).length) return ['people', '사람들'];
     if (this.weaponsLoaded < Object.keys(WEAPON_MODELS).length) return ['weapons', '무기'];
-    if (this.vehicleLibrary.data.size < Object.keys(VEHICLE_FILES).length) return ['cars', '자동차'];
+    if ([...FIRST_WAVE].some((k) => !this.vehicleLibrary.data.has(k))) return ['cars', '자동차'];
     return ['props', '거리 소품'];
   }
   readonly districts: Districts;
@@ -182,6 +182,7 @@ export class Game {
   animals!: Animals;
   festival!: Festival;
   accident!: Accident;
+  busker!: Busker;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
   firefighter!: EmergencyJob;
@@ -206,7 +207,6 @@ export class Game {
   /** story, sandbox or classic (see mode.ts). */
   readonly mode: GameMode = currentMode();
   sandbox!: Sandbox;
-  kidsMode!: Kids;
   dialogue!: Dialogue;
   beats!: StoryBeats;
   tips!: Tips;
@@ -362,6 +362,7 @@ export class Game {
     this.animals = new Animals(this);
     this.festival = new Festival(this);
     this.accident = new Accident(this);
+    this.busker = new Busker(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
     this.completion = new Completion(this);
@@ -377,7 +378,6 @@ export class Game {
     this.juice = new Juice(this);
     this.barricades = new Barricades(this);
     this.sandbox = new Sandbox(this);
-    this.kidsMode = new Kids(this);
     this.dialogue = new Dialogue(this);
     this.beats = new StoryBeats(this);
     this.tips = new Tips(this);
@@ -386,8 +386,7 @@ export class Game {
     this.trophies = new Trophies(this);
     this.voices = new StreetVoices(this);
     this.progression = new Progression(this);
-    if (this.mode === 'sandbox' || this.mode === 'kids') { this.noSave = true; this.story.done = true; }
-    if (this.mode === 'kids') { this.humans.gentle = true; this.humans.kids = true; }
+    if (this.mode === 'sandbox') { this.noSave = true; this.story.done = true; }
     this.fires = new Fires(this);
     this.thieves = new Thieves(this);
     this.factions = new Factions(this);
@@ -456,8 +455,6 @@ export class Game {
     const fallback: SaveData = this.mode === 'story'
       ? { cash: 20, unlocked: [], selected: 'sedan', guns: [], bat: false }
       : { cash: 2000, unlocked: ['sports', 'sedan'], selected: 'sports' };
-    // Kids Play: every car, no weapons, nothing saved
-    if (this.mode === 'kids') return { cash: 0, unlocked: [...PLAYER_ROSTER], selected: 'sports', guns: [], bat: false };
     // the sandbox starts rich and fully unlocked, and never reads (or writes) a story slot
     if (this.mode === 'sandbox') {
       const ammo: Partial<Record<GunId, number>> = {};
@@ -926,7 +923,7 @@ export class Game {
       if (!seen.includes(v.kind) && v.kind !== 'boat') {
         seen.push(v.kind); this.saveDirty = true;
         const total = Object.keys(VEHICLE_FILES).length;
-        if (this.mode !== 'kids' && seen.length > 1) this.popups.spawn(v.x, 3.5, v.z, bi(`New vehicle! ${seen.length}/${total}`, `새 탈것! ${seen.length}/${total}`), '#ffd23a');
+        if (seen.length > 1) this.popups.spawn(v.x, 3.5, v.z, bi(`New vehicle! ${seen.length}/${total}`, `새 탈것! ${seen.length}/${total}`), '#ffd23a');
       }
       // story mode: stealing is how you get cars. A kind you have driven joins your garage (free), and money goes into upgrading it
       if (this.mode === 'story' && PLAYER_ROSTER.includes(v.kind) && !this.save.unlocked.includes(v.kind)) {
@@ -1104,7 +1101,6 @@ export class Game {
       },
       onBuyGun: (id) => {
         if (this.guns.has(id)) return;
-        if (this.mode === 'kids') { this.hud.toast(bi('There are no weapons in Kids Play.', '어린이 모드에는 무기가 없어요.'), 2200); return; }
         if (!this.progression.allows(GUN_STAGE[id])) { this.progression.refuse(GUN_STAGE[id]); return; }
         if (!this.pay(GUNS[id].price)) return;
         this.guns.buyGun(id);
@@ -1243,7 +1239,7 @@ export class Game {
     }
     // night and rain empty the streets: fewer people out walking
     // Kids Play has no pedestrians at all: the streets are for driving
-    this.humans.civLimit = this.mode === 'kids' ? 0 : Math.min(46, Math.max(8, Math.round(45 * (this.clock.rush ? 1.25 : 1) * (1 - 0.65 * this.env.night - (this.humans.raining ? 0.2 : 0)))));
+    this.humans.civLimit = Math.min(46, Math.max(8, Math.round(45 * (this.clock.rush ? 1.25 : 1) * (1 - 0.65 * this.env.night - (this.humans.raining ? 0.2 : 0)))));
     this.medics.update(dt);
     this.race.drive(dt);
     this.lights.update(dt);
@@ -1279,8 +1275,8 @@ export class Game {
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.kidsMode.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
-      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
+      this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
     this.dialogue.update(dt);
@@ -1636,11 +1632,10 @@ export class Game {
         this.bus.emit({ type: 'copDown', total: this.humans.copsDefeated });
         if (Math.random() < 0.55) this.pickups.drop(h.x, h.z, (['cash', 'health', 'ammo'] as const)[Math.floor(Math.random() * 3)], POLICE_PAY.dropCash);
         this.addHeat(15);
-        if (this.humans.kids) this.popups.spawn(h.x, h.y + 2.2, h.z, t('pop.ko'), '#8a5cd6'); // knocked out, not killed
-        else this.vfx.emitFire(h.x, 1, h.z, 4, 0.3);
+        this.vfx.emitFire(h.x, 1, h.z, 4, 0.3);
       },
       onCivDown: (h, by) => {
-        this.bus.emit({ type: 'civKilled', x: h.x, z: h.z, human: h, byPlayer: !!by && by.role === Role.Player, kids: this.humans.kids });
+        this.bus.emit({ type: 'civKilled', x: h.x, z: h.z, human: h, byPlayer: !!by && by.role === Role.Player });
       },
       onWitnessStart: (h) => this.popups.spawn(h.x, h.y + 2.6, h.z, bi('📞 Calling the cops!', '📞 경찰에 신고 중!'), '#ffd23a'),
       onWitnessCall: (h) => {
@@ -1812,23 +1807,30 @@ export class Game {
   private boxWarned = new WeakSet<GameVehicle>();
   private spotT = 0;
   /**
-   * Where the street's people stop by, by the time and the weather: at the bus stops in the morning rush and in the rain (they wait under the roof),
-   * at the benches at lunch, in the plaza and the park in the evening. Every few seconds the nearest such place within reach of the player holds the
-   * strollers who pass it for a while (they stand there, and then the crowd walks on).
+   * Where the street's people stop by, by their kind, the time and the weather. A passer-by is a worker, a student, a tourist or just a local
+   * (by the slot): workers wait at the bus stops in the morning rush and sit on the benches at lunch, students gather in the plaza and the park after
+   * school, tourists stop in the plaza, the park and on the beach by day, everybody goes to the plaza and the park in the evening, and in rain or a storm
+   * everybody waits under the bus stop roofs. Every few seconds one place near the player holds the right kind of strollers who pass it for a while.
    */
   private crowdSpots(dt: number): void {
-    if (this.inside || this.mode === 'kids' || this.mode === 'classic' || this.state !== 'play') return;   // (the automated tests run in classic: the ambient crowd stays out of their way)
+    if (this.inside || this.mode === 'classic' || this.state !== 'play') return;   // (the automated tests run in classic: the ambient crowd stays out of their way)
     this.spotT -= dt; if (this.spotT > 0) return;
     this.spotT = 10;
-    const c = this.clock, rain = this.weatherKind === 'rain' || this.weatherKind === 'storm';
-    let spots: { x: number; z: number }[] = [];
-    if (rain || c.rush && c.hour < 12) spots = this.props.busStops();
-    else if (c.lunch) spots = this.props.benches();
-    else if (c.hour >= 17 && c.hour < 22) spots = this.world.lots.filter((l) => l.district === 'plaza' || l.district === 'park').map((l) => ({ x: (l.x0 + l.x1) / 2, z: (l.z0 + l.z1) / 2 }));
+    const c = this.clock, rain = this.weatherKind === 'rain' || this.weatherKind === 'storm', hr = c.hour;
+    const kindOf = (h: { slot: number }): 'worker' | 'student' | 'tourist' | 'local' => ['worker', 'student', 'tourist', 'local', 'worker'][h.slot % 5] as 'worker' | 'student' | 'tourist' | 'local';
+    const lots = (...d: string[]) => this.world.lots.filter((l) => d.includes(l.district as string)).map((l) => ({ x: (l.x0 + l.x1) / 2, z: (l.z0 + l.z1) / 2 }));
+    const any = () => true;
+    let spots: { x: number; z: number }[] = [], pick: (h: { slot: number }) => boolean = any, secs = 18;
+    if (rain) { spots = this.props.busStops(); secs = 26; }
+    else if (c.rush && hr < 12) { spots = this.props.busStops(); pick = (h) => kindOf(h) === 'worker'; }
+    else if (c.lunch) { spots = this.props.benches(); pick = (h) => kindOf(h) !== 'tourist'; }
+    else if (hr >= 14 && hr < 17) { spots = lots('plaza', 'park'); pick = (h) => kindOf(h) === 'student'; }
+    else if (hr >= 9.5 && hr < 17) { spots = lots('plaza', 'park', 'beach'); pick = (h) => kindOf(h) === 'tourist'; }
+    else if (hr >= 17 && hr < 22) { spots = lots('plaza', 'park'); }
     if (!spots.length) return;
     const p = this.humans.player; let best: { x: number; z: number } | null = null, bd = 90 * 90;
     for (const b of spots) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd && d > 12 * 12 && Math.random() < 0.55) { bd = d; best = b; } }
-    if (best) this.humans.gather(best.x, best.z, 3, 50, rain ? 26 : 18);
+    if (best) this.humans.gather(best.x, best.z, 3, 50, secs, pick);
   }
 
   private dressNearbyCars(dt: number): void {
@@ -1891,11 +1893,9 @@ export class Game {
     let nearest = Infinity;
     for (const v of this.policeVehicles()) nearest = Math.min(nearest, Math.hypot(v.x - this.focusX, v.z - this.focusZ));
     this.crimeT += dt;
-    // Kids Play: get a short way off and they lose you within seconds
-    const easy = this.mode === 'kids';
-    this.unseen = nearest > (easy ? 45 : 85 * this.policeSight()) ? this.unseen + dt : 0;
-    if (this.unseen > (easy ? 1.5 : 6) && this.crimeT > (easy ? 2 : 12) && this.heat > (easy ? 0 : this.minHeat)) {
-      this.heat = Math.max(easy ? 0 : this.minHeat, this.heat - (easy ? 45 : 12) * this.hideMul() * dt);
+    this.unseen = nearest > 85 * this.policeSight() ? this.unseen + dt : 0;
+    if (this.unseen > 6 && this.crimeT > 12 && this.heat > this.minHeat) {
+      this.heat = Math.max(this.minHeat, this.heat - 12 * this.hideMul() * dt);
       let s = 0;
       for (let i = 0; i < STAR_HEAT.length; i++) if (this.heat >= STAR_HEAT[i]) s = i + 1;
       if (s < this.stars) {
@@ -2019,7 +2019,7 @@ export class Game {
         this.cash -= fine;
         this.saveDirty = true;
         this.hud.setCash(this.cash);
-        this.hud.setOverlay(this.humans.kids ? 'ui.knocked_out' : 'ui.wasted', this.fineText(fine));
+        this.hud.setOverlay('ui.wasted', this.fineText(fine));
       }
     } else if (this.state === 'busted' || this.state === 'wrecked' || this.state === 'wasted') {
       this.stateTimer -= dt;
@@ -2194,6 +2194,7 @@ export class Game {
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);
     for (const m of this.gangs.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5.5);
     if (side) for (const m of this.festival.markers()) this.pushBlip(m.x, m.z, '#ff5db1', true, 5.5);
+    if (side) for (const m of this.busker.markers()) this.pushBlip(m.x, m.z, '#ffb84d', true, 5);
     if (side || this.story.deliveryStep()) for (const m of this.delivery.markers()) this.pushBlip(m.x, m.z, '#ff8fb8', m.flash, 5);
     if (side) {
       for (const m of this.race.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5);

@@ -1163,6 +1163,22 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a street accident appears on a road, thanks you with a tip and is towed away', JSON.stringify(r));
+    // a street band (a tip for staying), gang gunmen and shield bearers, the reduced people models, the fifth friend chapter
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const p0 = G.humans.player;
+      out.band = G.busker.start(p0.x, p0.z);
+      const sp = G.busker.at; if (sp) { p0.x = sp.x + 3; p0.z = sp.z; G.focusX = p0.x; G.focusZ = p0.z; }
+      const cash = G.cash; for (let i = 0; i < 60; i++) G.busker.update(0.2);
+      out.tip = G.cash > cash;
+      for (let i = 0; i < 600 && G.busker.active; i++) G.busker.update(0.2);
+      out.over = !G.busker.active;
+      const lib = G.peopleLibrary; const all = lib ? [...lib.data.values()] : [];
+      out.lod = all.length > 3 && all.every((d) => d.lod === null || d.lod.index.count < d.geometry.index.count * 0.6) && all.some((d) => d.lod !== null);
+      out.gunmen = G.humans.list.some((h) => h.gang && h.shooter) && G.humans.list.some((h) => h.gang && h.riot);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a street band plays and packs up, the people have reduced models, and gangs have gunmen and shield bearers', JSON.stringify(r));
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
@@ -1295,9 +1311,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the weapons have their own models, drawn only where held, the guns lying level along the aim', JSON.stringify(r));
-    // outside Kids Play the defeated stay down (nobody gets up and runs off), and smoke is see-through
+    // the defeated stay down (nobody gets up and runs off), and smoke is see-through
     r = await p.evaluate(() => { const G = g(); const H = G.humans; const out = {};
-      out.kidsOff = G.mode !== 'kids' && H.kids === false;
       const civ = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);
       const att = H.player; civ.hp = 1; civ.state = 1; civ.x = att.x + 1.2; civ.z = att.z; civ.invuln = 0;
       civ.hp = civ.maxHp; H.gunHit(att, civ, 999, 1, 0, true);   // a shot that kills
@@ -1306,7 +1321,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.stayedDown = out.dead && (civ.state === 8 || !civ.active);
       const m = G.vfx.smoke.mesh.material; out.smoke = m.transparent === true && m.opacity < 0.5 && m.depthWrite === false;
       return out; });
-    ok(r.kidsOff && r.stayedDown && r.smoke, 'outside Kids Play nobody who is down gets up again, and smoke is see-through', JSON.stringify(r));
+    ok(r.stayedDown && r.smoke, 'nobody who is down gets up again, and smoke is see-through', JSON.stringify(r));
         // name tags over the named people, and no marker over the player
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { decodeCmf, type CmfModel } from './cmf';
 import { BONES, PARENT } from './characters';
 
@@ -26,6 +27,8 @@ const tmpColor = new THREE.Color();
 /** One loaded model, shared by every character that uses it. */
 export class AvatarData {
   readonly geometry = new THREE.BufferGeometry();
+  /** The same vertices with a shorter index buffer (about a third of the triangles): the model of a person who is some way off. Null if it could not be made. */
+  readonly lod: THREE.BufferGeometry | null;
   readonly rest: [number, number, number][];
   readonly hipsY: number;
   baseTexture: THREE.Texture | null = null;
@@ -48,6 +51,28 @@ export class AvatarData {
       return [v.x, v.y, v.z];
     });
     this.hipsY = m.joints.hips[1];
+    this.lod = AvatarData.reduce(this.geometry, m);
+  }
+
+  /** meshoptimizer keeps the vertices it does not remove as they are, so the reduced mesh shares the full one's attributes (uvs, bones, weights): only the index differs. */
+  private static reduce(full: THREE.BufferGeometry, m: CmfModel): THREE.BufferGeometry | null {
+    try {
+      if (!MeshoptSimplifier.supported) return null;
+      const nv = m.position.length / 3;
+      const attr = new Float32Array(nv * 6);
+      for (let i = 0; i < nv; i++) {
+        if (m.uv.length) { attr[i * 6] = m.uv[i * 2]; attr[i * 6 + 1] = m.uv[i * 2 + 1]; }
+        for (let k = 0; k < 4; k++) attr[i * 6 + 2 + k] = m.skinWeight[i * 4 + k] * 0.5;
+      }
+      const idx = Uint32Array.from(m.index as ArrayLike<number>);
+      const want = Math.max(300, Math.floor(idx.length / 3 * 0.32) * 3);
+      const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, m.position, 3, attr, 6, [2, 2, 1, 1, 1, 1], null, want, 0.05, []);
+      if (!out.length || out.length >= idx.length) return null;
+      const g = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) { const a = full.getAttribute(name); if (a) g.setAttribute(name, a); }
+      g.setIndex(new THREE.BufferAttribute(nv < 65536 ? Uint16Array.from(out) : out, 1));
+      return g;
+    } catch { return null; }
   }
 
   get triangles(): number { return this.geometry.index!.count / 3; }
@@ -139,6 +164,7 @@ export class AvatarLibrary {
     const first = ['player', 'police_officer', 'ped_female', 'ped_male', 'civic', 'gang0', 'gang1', 'gang2', 'gang3', 'gang4'];
     const entries = Object.entries(MODEL_FILES);
     const early = entries.filter(([k]) => first.includes(k)), late = entries.filter(([k]) => !first.includes(k));
+    await MeshoptSimplifier.ready.catch(() => undefined);
     await this.fetchSome(early, baseUrl, onReady);
     await this.fetchSome(late, baseUrl, onReady);
   }
@@ -238,6 +264,12 @@ export class Avatar {
   }
 
   hide(): void { this.root.visible = false; }
+
+  /** The reduced model for a person some way off (true), or the full one. */
+  detail(far: boolean): void {
+    const g = far && this.data.lod ? this.data.lod : this.data.geometry;
+    if (this.mesh && this.mesh.geometry !== g) this.mesh.geometry = g;
+  }
 
   /** Casting a shadow doubles the triangles drawn: only the people near enough to be seen in it do. */
   shadow(on: boolean): void { if (this.mesh && this.mesh.castShadow !== on) this.mesh.castShadow = on; }

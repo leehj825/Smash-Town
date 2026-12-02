@@ -243,7 +243,7 @@ export class Gear {
   update(dt: number): void {
     const G = this.game;
     const input = G.input;
-    if (G.state !== 'play' || G.inside || G.mode === 'kids') { if (this.wheelOpen) this.closeWheel(); G.guns.c4Hold = false; G.humans.c4Hold = false; if (this.c4Label) this.c4Label.hidden = true; return; }
+    if (G.state !== 'play' || G.inside) { if (this.wheelOpen) this.closeWheel(); G.guns.c4Hold = false; G.humans.c4Hold = false; if (this.c4Label) this.c4Label.hidden = true; return; }
     if (input.wasPressed('KeyG')) { if (this.wheelOpen) this.closeWheel(); else this.openWheel(); }
     if (input.wasPressed('KeyZ')) { if (this.charges.length && this.sel !== 'c4') this.detonate(); else this.useTool(); }   // (Z blows a planted charge whatever tool is chosen)
     // C4 in hand: the HIT button (or the attack key) plants and then blows; it ends when another weapon is chosen or the charges are used up

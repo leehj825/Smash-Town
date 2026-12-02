@@ -20,19 +20,19 @@ export class Director {
   busy(): boolean {
     const G = this.game;
     return !!(G.stars > 0 || G.inside !== null || G.state !== 'play' || G.gigs.active || G.race.active || G.taxi.active || G.delivery.active
-      || G.truckHeist.active || G.jobOnDuty(null) || G.thieves.active || !!G.riots.current || G.fires.list.length > 0 || G.accident.active || G.humans.inCombat() || G.fishing.active);
+      || G.truckHeist.active || G.jobOnDuty(null) || G.thieves.active || !!G.riots.current || G.fires.list.length > 0 || G.accident.active || G.busker.active || G.humans.inCombat() || G.fishing.active);
   }
 
   /** Throw one event now (used by the timer, and by tests with a chosen kind). */
-  throwOne(kind?: 'thief' | 'fire' | 'riot' | 'truck' | 'accident'): boolean {
+  throwOne(kind?: 'thief' | 'fire' | 'riot' | 'truck' | 'accident' | 'band'): boolean {
     const G = this.game;
     const stage = G.progression.stage();
-    const pick = kind ?? ((): 'thief' | 'fire' | 'riot' | 'truck' | 'accident' => {
+    const pick = kind ?? ((): 'thief' | 'fire' | 'riot' | 'truck' | 'accident' | 'band' => {
       // a newcomer only meets small trouble; the cash truck waits for a name
       const r = Math.random();
-      if (stage < 2) return r < 0.45 ? 'thief' : r < 0.75 ? 'fire' : 'accident';
-      if (stage < TRUCK_STAGE) return r < 0.35 ? 'thief' : r < 0.6 ? 'fire' : r < 0.8 ? 'accident' : 'riot';
-      return r < 0.3 ? 'thief' : r < 0.5 ? 'fire' : r < 0.68 ? 'accident' : r < 0.84 ? 'riot' : 'truck';
+      if (stage < 2) return r < 0.35 ? 'thief' : r < 0.6 ? 'fire' : r < 0.8 ? 'accident' : 'band';
+      if (stage < TRUCK_STAGE) return r < 0.3 ? 'thief' : r < 0.5 ? 'fire' : r < 0.7 ? 'accident' : r < 0.85 ? 'band' : 'riot';
+      return r < 0.25 ? 'thief' : r < 0.45 ? 'fire' : r < 0.62 ? 'accident' : r < 0.75 ? 'band' : r < 0.88 ? 'riot' : 'truck';
     })();
     let ok = false;
     const ahead = (d: number) => {
@@ -41,6 +41,7 @@ export class Director {
     };
     if (pick === 'thief') ok = G.thieves.start();
     else if (pick === 'fire') { const p = ahead(80); G.fires.ignite(p.x, p.z); ok = true; }
+    else if (pick === 'band') { const p = ahead(60); ok = G.busker.start(p.x, p.z); }
     else if (pick === 'accident') { const p = ahead(80); ok = G.accident.start(p.x, p.z); }
     else if (pick === 'riot') { const p = ahead(130); ok = G.riots.start(p.x, p.z); }
     else ok = G.truckHeist.start(true);
@@ -50,7 +51,6 @@ export class Director {
 
   update(dt: number): void {
     const G = this.game;
-    if (G.mode === 'kids') return;
     if (!G.clock.auto) return;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.busy()) { this.quiet = 0; return; }

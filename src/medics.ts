@@ -30,7 +30,7 @@ interface Job {
 export class Medics {
   private jobs: Job[] = [];
   constructor(private game: Game) {
-    game.bus.on('civKilled', (e) => { if (!e.kids) this.report(e.human); });
+    game.bus.on('civKilled', (e) => { this.report(e.human); });
     game.bus.on('fire', (e) => { this.reportFire(e.x, e.z); });
   }
 

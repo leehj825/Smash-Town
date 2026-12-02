@@ -64,20 +64,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // fall damage from the edge
     const fall = await S(() => {
       const G = g(); const pl = G.humans.player; const r = G.world.roofs[0];
-      G.humans.kids = false; pl.hp = pl.maxHp = 100;
+      pl.hp = pl.maxHp = 100;
       pl.roof = r; pl.y = r.h; pl.grounded = true; pl.peak = r.h; pl.x = r.maxX + 1.2; pl.z = (r.minZ + r.maxZ) / 2; pl.vx = pl.vz = 0;
       for (let i = 0; i < 60; i++) G.update(0.05);
       return { y: Math.round(pl.y * 10) / 10, roof: !!pl.roof, hp: Math.round(pl.hp) };
     });
-    ok(fall.y < 0.5 && !fall.roof && fall.hp < 100, 'walking off the roof drops you and hurts (Kids Play off)', JSON.stringify(fall));
-    const kidsFall = await S(() => {
-      const G = g(); const pl = G.humans.player; const r = G.world.roofs[0];
-      G.humans.kids = true; pl.hp = pl.maxHp = 100;
-      pl.roof = r; pl.y = r.h; pl.grounded = true; pl.peak = r.h; pl.x = r.maxX + 1.2; pl.z = (r.minZ + r.maxZ) / 2;
-      for (let i = 0; i < 60; i++) G.update(0.05);
-      return { hp: Math.round(pl.hp) };
-    });
-    ok(kidsFall.hp === 100, 'Kids Play: falls do not hurt', JSON.stringify(kidsFall));
+    ok(fall.y < 0.5 && !fall.roof && fall.hp < 100, 'walking off the roof drops you and hurts', JSON.stringify(fall));
 
     // rooftop dash: start on the first roof, then reach three more
     const dash = await S(() => {

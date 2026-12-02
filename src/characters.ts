@@ -302,6 +302,7 @@ export class CharacterRenderer {
       if (d2 > this.radius * this.radius || this.used >= this.budget || !this.inView(x, z)) { av.hide(); return null; }
       this.used++;
       av.shadow(d2 < 38 * 38);
+      av.detail(d2 > 34 * 34);   // (the ones beyond about 34 m wear the model of a third of the triangles)
     }
     return av;
   }

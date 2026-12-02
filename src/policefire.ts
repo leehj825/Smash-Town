@@ -86,8 +86,22 @@ export class PoliceFire {
     const G = this.game;
     for (const t of this.tracers) if (t.life > 0) { t.life -= dt; if (t.life <= 0) t.mesh.visible = false; }
     this.sound -= dt;
-    if (G.state !== 'play' || G.inside || G.stars < 2 || G.humans.player.hp <= 0) return;
+    if (G.state !== 'play' || G.inside || G.humans.player.hp <= 0) return;
     for (const [k, v] of this.cds) { if (v > 0) this.cds.set(k, v - dt); }
+    // the gunmen of a gang that has turned on you (any wanted level), a little slower and weaker than the police
+    if (G.onFoot) {
+      for (const h of G.humans.list) {
+        if (!h.active || !h.gang || !h.shooter || !h.hostile || h.ko || h.leaving) continue;
+        if (h.state === St.Down || h.state === St.Dead || h.state === St.Attack || h.state === St.Hit) continue;
+        const d = Math.hypot(h.x - G.focusX, h.z - G.focusZ);
+        if (d < 3 || d > 24) continue;
+        if (!this.cds.has(h)) this.cds.set(h, 0.8 + Math.random() * 1.2);
+        if ((this.cds.get(h) ?? 0) > 0) continue;
+        if (!this.clear(h.x, h.z, G.focusX, G.focusZ)) { this.cds.set(h, 0.6); continue; }
+        this.shoot(h, h.x, 1.2, h.z, d, 'cop', 2.4);
+      }
+    }
+    if (G.stars < 2) return;
     const px = G.focusX, pz = G.focusZ;
     const ready = (k: unknown) => (this.cds.get(k) ?? 0.4 + Math.random() * 0.8) <= 0;
     // foot cops: the ones marked as shooters, standing off at a distance

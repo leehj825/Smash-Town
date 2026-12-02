@@ -162,14 +162,10 @@ export class Humans {
   readonly list: Human[] = [];
   readonly player: Human;
   unlockedBaton = false;
-  /** Kids Play: nobody is hurt or knocked down. People hit run away instead (cops too, but others take their place), and the player cannot be hurt. */
-  gentle = false;
   /** The baseball bat: a new story starts without it and finds it in the first fight. */
   batOwned = true;
   /** Which guns the player owns (pistol, SMG, shotgun, rocket, paintball). */
   guns: boolean[] = [true, false, false, false, false, false];
-  /** Kids Play (its own mode): nobody dies. Defeated cops and the player are only knocked out. Off in every other mode: the defeated stay down. */
-  kids = false;
   /** Set by the game while it rains: passers-by put up umbrellas. */
   raining = false;
   copsDefeated = 0;
@@ -585,21 +581,8 @@ export class Humans {
     void landed;
   }
 
-  /** Kids Play: a hit does not hurt: whoever it lands on runs away. */
-  private scare(att: Human, t: Human, a: Attack, nx: number, nz: number): void {
-    t.flash = 0.14; t.attack = null; t.buffered = 0;
-    t.vx = nx * a.push * 0.4; t.vz = nz * a.push * 0.4;
-    if (t.role === Role.Cop) { t.leaving = true; t.leaveT = 6 + this.rng() * 3; t.hostile = false; }
-    else t.fleeing = true;
-    this.hooks.onHit(att, t, a, (att.x + t.x) / 2, t.y + 1.2, (att.z + t.z) / 2, false);
-  }
-
   private applyHit(att: Human, t: Human, a: Attack, nx: number, nz: number): boolean {
     if (t.invuln > 0) { if (t.role === Role.Player) this.hooks.onWhiff(att); return false; }
-    if (this.gentle) {
-      if (t.role === Role.Player) return false;
-      if (!t.ally) { this.scare(att, t, a, nx, nz); return true; }
-    }
     // a riot shield soaks most hits that come from the front
     const blocked = t.riot && !this.ignoreShield && Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz > 0.25;
     const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1);
@@ -609,9 +592,6 @@ export class Humans {
     t.flash = 0.14;
     if (t.gang) { t.hostile = true; this.provokeGang(t.x, t.z, 24); }
     let killed = t.hp <= 0;
-    if (t.role === Role.Civ && killed && this.kids) { t.hp = 1; killed = false; this.hooks.onCivDown?.(t, att); } // Kids Play: nobody dies, but it still counts as a crime
-    // Kids Play: a defeated cop is knocked out (hp stays above 0 so they get up and leave); nobody ever enters the Dead state
-    if (this.kids && killed && t.role === Role.Cop) t.hp = 1, t.ko = true;
     const heavy = (a.heavy && !blocked) || killed;
     t.attack = null; t.buffered = 0;
     // a bullet knocks you out the way it hit: facing the shooter, back turned, or from the side
@@ -624,7 +604,7 @@ export class Humans {
       else t.fallClip = 'proDieFront';
     }
     if (heavy) {
-      t.state = killed && !this.kids ? St.Dead : St.Down;
+      t.state = killed ? St.Dead : St.Down;
       t.stateDur = t.stateT = killed ? (t.role === Role.Civ ? 9 : 2.4) : 1.4; // a dead civilian lies there for a while
       t.vx = nx * a.push; t.vz = nz * a.push;
       t.vy = Math.max(a.up, 2.6);
@@ -650,18 +630,15 @@ export class Humans {
       if (!t.active || t.role === Role.Player || t.state === St.Down || t.state === St.Dead) continue;
       if (Math.abs(t.x - cx) > r + 0.7 || Math.abs(t.z - cz) > r + 0.7) continue;
       if (Math.hypot(t.x - cx, t.z - cz) > r + 0.45) continue;
-      if (this.gentle) continue; // Kids Play: cars never touch people
       t.attack = null;
       const fast = Math.hypot(vx, vz) > 9;
       let killed = (t.role === Role.Cop || t.role === Role.Civ) && (t.hp -= fast || t.role === Role.Cop ? 40 : 12) <= 0;
-      if (this.kids && killed) { t.hp = 1; killed = false; if (t.role === Role.Cop) t.ko = true; else this.hooks.onCivDown?.(t, null); }
-      t.state = killed && !this.kids ? St.Dead : St.Down;
+      t.state = killed ? St.Dead : St.Down;
       t.stateDur = t.stateT = killed ? (t.role === Role.Civ ? 9 : 2.4) : 2.0;
-      // Kids Play: cars only bump people over gently
-      const k = this.kids ? 0.5 : 1.05;
+      const k = 1.05;
       t.vx = vx * k + (this.rng() - 0.5) * 3;
       t.vz = vz * k + (this.rng() - 0.5) * 3;
-      t.vy = this.kids ? 3 : 5 + this.rng() * 3;
+      t.vy = 5 + this.rng() * 3;
       t.grounded = false;
       t.flash = 0.14;
       t.fleeing = true;
@@ -674,7 +651,6 @@ export class Humans {
   }
 
   private dropBaton(x: number, z: number): void {
-    if (this.gentle) return;
     if (this.unlockedBaton) return;
     const p = this.pickups.find((q) => !q.active);
     if (!p) return;
@@ -863,6 +839,8 @@ export class Humans {
     const kind = h.slot % 7;
     if (kind === 0 || kind === 4) { h.hp = h.maxHp = 130; h.scale = 1.13; h.atkScale = 0.5; h.cd += 0.5; }
     else if (kind === 2) { h.hp = h.maxHp = 45; h.scale = 0.98; h.atkScale = 0.8; h.cd = Math.max(0.4, h.cd - 0.4); }
+    else if (kind === 5) { h.hp = h.maxHp = 50; h.shooter = true; }                                        // a gunman: stands off and shoots (see policefire.ts)
+    else if (kind === 6) { h.hp = h.maxHp = 100; h.riot = true; h.scale = 1.08; h.atkScale = 0.5; }       // a shield bearer: the shield soaks the blows from the front
     h.slotAngle = this.rng() * TWO_PI;
     h.heading = this.rng() * TWO_PI;
     h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false, model: model ?? `gang${this.gangPick++ % 5}`, tint: !model };
@@ -924,9 +902,9 @@ export class Humans {
       h.leaveT -= dt;
       const a = Math.atan2(-dx, -dz);
       h.heading += wrap(a - h.heading) * Math.min(1, dt * 6);
-      const away = this.gentle ? 5.4 : 3.2; // Kids Play: they run
+      const away = 3.2;
       h.mvx = Math.sin(h.heading) * away; h.mvz = Math.cos(h.heading) * away;
-      h.speed = away; h.state = this.gentle ? St.Run : St.Walk;
+      h.speed = away; h.state = St.Walk;
       if (h.leaveT <= 0 || dist > 70) { h.active = false; this.hide(h); }
       return;
     }
@@ -1025,7 +1003,7 @@ export class Humans {
         h.peak = gy;
         if (h.role === Role.Player && fall > 5) {
           const dmg = (fall - 5) * 6;
-          if (!this.kids) h.hp = Math.max(10, h.hp - dmg);
+          h.hp = Math.max(10, h.hp - dmg);
           this.hooks.onPlayerHurt(dmg);
         }
       }
@@ -1109,10 +1087,11 @@ export class Humans {
   }
 
   /** A shot, a blast or a fight: strollers a little way off stop and look toward it for a few seconds (the ones close by run, see `scare`). */
-  gather(x: number, z: number, near: number, far: number, secs: number): number {
+  gather(x: number, z: number, near: number, far: number, secs: number, pick?: (h: Human) => boolean): number {
     let n = 0;
     for (const h of this.list) {
       if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0) continue;
+      if (pick && !pick(h)) continue;
       const d2 = (h.x - x) ** 2 + (h.z - z) ** 2;
       if (d2 < near * near || d2 > far * far) continue;
       if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 120 * 120) continue;

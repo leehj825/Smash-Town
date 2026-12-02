@@ -842,7 +842,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const stayedHurt = G.humans.player.hp === 20;
       // hurting people costs reputation where it happened; helping earns it back
       G.save.rep = {};
-      G.bus.emit({ type: 'civAssaulted', x: spot.x, z: spot.z }); G.bus.emit({ type: 'civKilled', x: spot.x, z: spot.z, human: donna.human, byPlayer: true, kids: true });
+      G.bus.emit({ type: 'civAssaulted', x: spot.x, z: spot.z }); G.bus.emit({ type: 'civKilled', x: spot.x, z: spot.z, human: donna.human, byPlayer: true });
       const down = R.get(area);
       G.bus.emit({ type: 'helped', x: spot.x, z: spot.z, amount: 10 });
       return { placed, near: !!near, prompt: /Donna|도나/.test(prompt), open, healed, refused, stayedHurt, down, up: R.get(area) };
