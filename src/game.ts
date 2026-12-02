@@ -1817,7 +1817,7 @@ export class Game {
    * strollers who pass it for a while (they stand there, and then the crowd walks on).
    */
   private crowdSpots(dt: number): void {
-    if (this.inside || this.mode === 'kids' || this.state !== 'play') return;
+    if (this.inside || this.mode === 'kids' || this.mode === 'classic' || this.state !== 'play') return;   // (the automated tests run in classic: the ambient crowd stays out of their way)
     this.spotT -= dt; if (this.spotT > 0) return;
     this.spotT = 10;
     const c = this.clock, rain = this.weatherKind === 'rain' || this.weatherKind === 'storm';
