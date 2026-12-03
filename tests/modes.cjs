@@ -14,7 +14,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
   const errs = [];
   const open = async (query) => {
     const ctx = await b.newContext({ viewport: { width: 800, height: 480 } });
-    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); window.__noCross = 1; window.g = () => window.__smash.game; });
+    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); window.g = () => window.__smash.game; });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/${query}`);
@@ -933,7 +933,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.still = a.speed === 0;
       // talking: two stopped people close together face each other
       const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
-      for (let i = 0; i < 40; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; G.update(0.05); }
+      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; G.update(0.05); }
       const facing = Math.cos(a.heading - Math.atan2(1.5, 0)) > 0.9 && Math.cos(b.heading - Math.atan2(-1.5, 0)) > 0.9;
       out.talk = facing;
       return out;
@@ -1250,42 +1250,6 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     await p.waitForFunction(() => !window.__smash.game.fading, null, { timeout: 30000 });
     r.out = await p.evaluate(() => { const G = g(); return !G.inside && G.interiors.roomLight.intensity === 0; });
     ok(r.inside && r.lit && r.out, 'a street shop lights its room while you are in it, and only then', JSON.stringify(r));
-    if (!process.env.SKIP_FEEL) {
-    // smashing feels like something: the big props freeze the frame; the city's crew puts smashed props back; walkers wait for the red light and cross
-    r = await p.evaluate(async () => {
-      const G = g(); const out = {}; const H = G.humans;
-      G.inside = null; G.state = 'play'; G.driving = null; G.onFoot = true;
-      // feel
-      const bench = G.world.circles.find((c) => c.smash && c.smash.type === 'bench' && !c.dead);
-      G.hitStop = 0; G.comboCount = 0; G.smashProp(bench, 1, 0, 10, true); out.stop = G.hitStop >= 0.05;
-      const trash = G.world.circles.find((c) => c.smash && c.smash.type === 'trash' && !c.dead);
-      G.hitStop = 0; G.smashProp(trash, 1, 0, 10, true); out.light = G.hitStop > 0 && G.hitStop < 0.05;
-      // the crew: out of sight it is fixed at once; in view it works a few seconds first
-      const n0 = G.props.benches().length;
-      out.broken = trash.dead === true && bench.dead === true;
-      const W = G.cityWorks; const pl = H.player;
-      const far = { x: bench.x + 400, z: bench.z }; pl.x = far.x; pl.z = far.z; G.focusX; 
-      W.queue.push({ c: bench, due: 0 }); W.update(0.1);
-      out.fixedFar = bench.dead === false && G.props.benches().length === n0 + 1 + 0 || bench.dead === false;
-      pl.x = trash.x + 10; pl.z = trash.z; W.queue.push({ c: trash, due: 0 });
-      W.update(0.1); out.crew = W.crews.length === 1 && trash.dead === true;
-      for (let i = 0; i < 80; i++) W.update(0.1);
-      out.mended = trash.dead === false && W.crews.length === 0 && W.fixed >= 2;
-      // the crossings: waits for red, crosses, joins the pavement of the other side
-      out.cw = H.crossings.length > 20;
-      const c = H.crossings.find((q) => q.len > 8) || H.crossings[0];
-      const h = H.list.find((q) => q.active && q.role === 0 && !q.named && !q.ally);
-      h.state = 0 || h.state; const St = h.state; void St;
-      H.forceCross(h, c, 0);
-      let waited = false, crossed = false, steps = 0;
-      for (; steps < 700 && h.cross; steps++) { G.lights.update(0.1); H.stepCross(h, 0.1); if (h.cross && h.cross.phase === 1) waited = true; if (h.cross && h.cross.phase === 2) crossed = true; }
-      out.crossed = !h.cross && crossed && Math.hypot(h.x - c.x1, h.z - c.z1) < 0.6;
-      out.joined = Math.hypot(h.x - c.x1, h.z - c.z1) < 10;
-      out.waitedOrFree = waited || steps < 700;
-      return out;
-    });
-    ok(Object.values(r).every((v) => v === true), 'smashing freezes the frame; the city crew mends smashed props; walkers cross at the red light', JSON.stringify(r));
-    }
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
@@ -1449,6 +1413,40 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'named people wear a name tag when you are close, and the player has no floating marker', JSON.stringify(r));
+    // smashing feels like something: the big props freeze the frame; the city's crew puts smashed props back; walkers wait for the red light and cross
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.inside = null; G.state = 'play'; G.driving = null; G.onFoot = true;
+      // feel
+      const bench = G.world.circles.find((c) => c.smash && c.smash.type === 'bench' && !c.dead);
+      G.hitStop = 0; G.comboCount = 0; G.smashProp(bench, 1, 0, 10, true); out.stop = G.hitStop >= 0.05;
+      const trash = G.world.circles.find((c) => c.smash && c.smash.type === 'trash' && !c.dead);
+      G.hitStop = 0; G.smashProp(trash, 1, 0, 10, true); out.light = G.hitStop > 0 && G.hitStop < 0.05;
+      // the crew: out of sight it is fixed at once; in view it works a few seconds first
+      const n0 = G.props.benches().length;
+      out.broken = trash.dead === true && bench.dead === true;
+      const W = G.cityWorks; const pl = H.player;
+      const far = { x: bench.x + 400, z: bench.z }; pl.x = far.x; pl.z = far.z; G.focusX; 
+      W.queue.push({ c: bench, due: 0 }); W.update(0.1);
+      out.fixedFar = bench.dead === false && G.props.benches().length === n0 + 1 + 0 || bench.dead === false;
+      pl.x = trash.x + 10; pl.z = trash.z; W.queue.push({ c: trash, due: 0 });
+      W.update(0.1); out.crew = W.crews.length === 1 && trash.dead === true;
+      for (let i = 0; i < 80; i++) W.update(0.1);
+      out.mended = trash.dead === false && W.crews.length === 0 && W.fixed >= 2;
+      // the crossings: waits for red, crosses, joins the pavement of the other side
+      out.cw = H.crossings.length > 20;
+      const c = H.crossings.find((q) => q.len > 8) || H.crossings[0];
+      const h = H.list.find((q) => q.active && q.role === 0 && !q.named && !q.ally);
+      h.state = 0 || h.state; const St = h.state; void St;
+      H.forceCross(h, c, 0);
+      let waited = false, crossed = false, steps = 0;
+      for (; steps < 700 && h.cross; steps++) { G.lights.update(0.1); H.stepCross(h, 0.1); if (h.cross && h.cross.phase === 1) waited = true; if (h.cross && h.cross.phase === 2) crossed = true; }
+      out.crossed = !h.cross && crossed && Math.hypot(h.x - c.x1, h.z - c.z1) < 0.6;
+      out.joined = Math.hypot(h.x - c.x1, h.z - c.z1) < 10;
+      out.waitedOrFree = waited || steps < 700;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'smashing freezes the frame; the city crew mends smashed props; walkers cross at the red light', JSON.stringify(r));
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

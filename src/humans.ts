@@ -1252,7 +1252,7 @@ export class Humans {
       return;
     }
     h.pauseT = 0; h.gawk = null; h.chatWith = null;
-    if ((globalThis as any).__noCross !== 1 && this.stepCross(h, dt)) return;
+    if (this.stepCross(h, dt)) return;
     if (!h.fleeing && !h.thief && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
     const v = h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace;
     const p = this.perim(h.lot);
