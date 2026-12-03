@@ -569,3 +569,12 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - City: street accidents (`accident.ts`), a street band (`busker.ts`), crowds by kind and time (`Game.crowdSpots`: workers at bus stops in the morning, students and tourists in the plaza by day, everyone at bus stops in the rain), five jump ramps, a fifth chapter for each friend.
 - Removed: Kids Play (mode, button, code, tests) and the BOOM button. The sandbox shows no main story.
 - Still open: car lamp positions per model, a lower vehicle model for far cars, the boat (needs a model), camera and HUD polish (needs feedback), gun recoil and wanted-stage tuning (needs play).
+
+## 31. Shopping street, smash feel, city works, crossings
+
+- **Shopping street**: 8 enterable shops on the downtown storefronts (mart, books, pizza, barber, flowers, cinema, gym, karaoke) with opening hours (closed shops show a dimmed sign), name signs and beacons; content: snacks and scratch cards, books that give skill XP, pizza and shifts, hair colours (saved), friendship gifts, timing workout, karaoke, cinema quiz night. Code: `src/streetshops.ts`, `src/interiors.ts` (`placeStreet`, `isOpen`, `street`), save field `street`.
+- **One shared room light** (`Interiors.roomLight`) instead of one PointLight per room (shader cost).
+- **Smash feel**: heavy props (bench, newsstand, lamp) freeze the frame longer (hit stop), throw more debris and shake the camera more; the crash pitch rises with the combo.
+- **City works** (`src/cityworks.ts`): smashed props are mended 2.5-4 min later; out of sight at once, in view a crew sets cones and works for 5 s. Skipped in classic mode. `Props.restore` rebuilds an instance.
+- **Crossings** (`humans.ts` `stepCross`): walkers at a crosswalk end walk to the curb, wait for a red light for the cross street long enough to finish, then cross and rejoin the pavement.
+- Tests: `tests/modes.cjs` (street shops, light, feel/crew/crossing block runs last because it leaves state behind).
