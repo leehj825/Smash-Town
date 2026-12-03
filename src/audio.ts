@@ -51,6 +51,7 @@ export class AudioEngine {
   private waveGain!: GainNode;
   private ambArea = 'downtown';
   private streetLv = 0;
+  private lifeT = 20;
   private streetT = 0;
   private streetStep = 0;
   private ambNight = 0;
@@ -244,6 +245,24 @@ export class AudioEngine {
     o.start(); o.stop(ctx.currentTime + 0.55);
   }
 
+  /** A dog barking somewhere (two short falling growls). */
+  private bark(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    for (let k = 0; k < 2; k++) {
+      const t0 = ctx.currentTime + k * 0.22;
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(420 - k * 40, t0); o.frequency.exponentialRampToValueAtTime(170, t0 + 0.14);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      o.connect(lp); lp.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + 0.2);
+    }
+  }
+  /** A two-note stop chime, like a bus announcement. */
+  private chime(): void { this.pluck(660, 0.045); window.setTimeout(() => this.pluck(520, 0.045), 380); }
+
   private chirp(base: number, dur: number, gain: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -261,6 +280,14 @@ export class AudioEngine {
 
   private ambience(dt: number, now: number): void {
     const a = this.ambArea, out = !this.ambInside;
+    if (out && this.ambNight < 0.4) {                    // everyday sounds of a town in daylight: a dog in the parks and suburbs, a stop chime downtown
+      this.lifeT -= dt;
+      if (this.lifeT <= 0) {
+        this.lifeT = 22 + Math.random() * 30;
+        if (a === 'park' || a === 'suburb') this.bark();
+        else if (a === 'downtown' || a === 'plaza') this.chime();
+      }
+    }
     if (out && this.streetLv > 0.03) {
       this.streetT -= dt;
       if (this.streetT <= 0) {

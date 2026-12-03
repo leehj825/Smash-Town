@@ -121,7 +121,9 @@ export class Human {
   freeT = 0;
   lastStepSign = 1;
   // civilian path
-  lot!: Lot; s = 0; dir = 1; pathSpeed = 1.6;
+  lot!: Lot; s = 0; dir = 1; pathSpeed = 1.6; drunk = false;
+  /** Walking together: the follower keeps a step behind the leader, stops when the leader stops, and does not cross streets on its own. */
+  buddy: Human | null = null; leads = false;
   // cop ai
   cd = 0; slotAngle = 0; leaving = false; leaveT = 0;
   constructor(readonly slot: number) {}
@@ -182,6 +184,47 @@ export class Humans {
   /** Set by the game clock: walking pace of strollers and the chance per second that one stops. */
   pace = 1;
   pauseRate = 0.04;
+  /** Where the day's walkers drift to (set by the clock): to the busy streets in the morning, the plaza and downtown at lunch, back to the quiet districts in the evening and at night. */
+  flow: 'none' | 'work' | 'lunch' | 'home' | 'night' = 'none';
+  private flowT = 0;
+  private anyDrunk = false;
+  /** How many walkers the time of day has moved (for the tests). */
+  migrations = 0;
+  private flowWeight(l: Lot): number {
+    const d = l.district as string;
+    switch (this.flow) {
+      case 'work': return d === 'downtown' ? 3 : d === 'plaza' ? 2.5 : d === 'suburb' ? 0.3 : 1;
+      case 'lunch': return d === 'plaza' ? 4 : d === 'downtown' ? 3 : d === 'park' ? 2 : 0.5;
+      case 'home': return d === 'suburb' ? 3 : d === 'oldtown' ? 2.5 : d === 'downtown' ? 0.6 : 1;
+      case 'night': return d === 'suburb' ? 2.5 : d === 'oldtown' ? 2 : d === 'beach' ? 1.5 : d === 'downtown' ? 0.4 : 0.8;
+      default: return 1;
+    }
+  }
+  /** Now and then a walker nobody is looking at moves to a lot the time of day favours (so the crowds shift with the clock without anyone popping into view). */
+  private migrate(dt: number): void {
+    if (this.flow !== 'night' && this.anyDrunk) { this.anyDrunk = false; for (const q of this.list) q.drunk = false; }   // morning: everybody walks straight again
+    this.flowT -= dt;
+    if (this.flowT > 0 || this.flow === 'none') return;
+    this.flowT = 0.35;
+    const p = this.player, c = this.ctx;
+    for (let tries = 0; tries < 6; tries++) {
+      const h = this.list[CIV_FIRST + Math.floor(this.rng() * (this.list.length - CIV_FIRST))];
+      if (!h || !h.active || h.role !== Role.Civ || h.named || h.ally || h.gang || h.thief || h.fleeing || h.cross || h.buddy || h.state !== St.Walk || h.pauseT > 0) continue;
+      if (Math.hypot(h.x - p.x, h.z - p.z) < 95 || Math.hypot(h.x - c.playerCarX, h.z - c.playerCarZ) < 95) continue;
+      let best = h.lot, bw = -1;
+      for (let k = 0; k < 6; k++) {
+        const l = this.walkLots[Math.floor(this.rng() * this.walkLots.length)];
+        const w = this.flowWeight(l) * (0.4 + this.rng());
+        if (w > bw) { bw = w; best = l; }
+      }
+      if (Math.hypot((best.x0 + best.x1) / 2 - p.x, (best.z0 + best.z1) / 2 - p.z) < 95) continue;   // not right in front of the player
+      h.drunk = this.flow === 'night' && this.rng() < 0.12; if (h.drunk) this.anyDrunk = true;
+      h.lot = best; h.s = this.rng() * this.perim(best).P;
+      const [x, z] = this.pointOn(this.perim(best), h.s);
+      h.x = x; h.z = z; this.migrations++;
+      return;
+    }
+  }
   /** How fast a thief runs (the story's chase makes it a little slower than your sprint). */
   thiefSpeed = 6.6;
   combatTimer = 0;
@@ -211,6 +254,7 @@ export class Humans {
     this.player.atkScale = 0.75; // punches, kicks and swings play ~30 % slower than the raw GDD frame data
     this.renderer.setLook(0, this.player.look); // bright red hoodie, jeans, white sneakers
     for (let i = CIV_FIRST; i < N; i++) this.initCivilian(this.list[i]);
+    this.makePairs();
     const baton = new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6).rotateZ(Math.PI / 2);
     for (let i = 0; i < 4; i++) {
       const mesh = new THREE.Mesh(baton, new THREE.MeshLambertMaterial({ color: 0x16161c, emissive: 0x3344ff, emissiveIntensity: 0.6, flatShading: true }));
@@ -316,6 +360,28 @@ export class Humans {
     return [p.x0, p.z0 + p.d - s];
   }
 
+  /** A few couples and parents with a child walk the streets together. */
+  private makePairs(): void {
+    const free = this.list.slice(CIV_FIRST).filter((q) => q.role === Role.Civ);
+    for (let k = 0; k < 12 && free.length >= 2; k++) {
+      const a = free.splice(Math.floor(this.rng() * free.length), 1)[0], b = free.splice(Math.floor(this.rng() * free.length), 1)[0];
+      a.leads = true; b.buddy = a;
+      b.lot = a.lot; b.dir = a.dir; b.s = a.s - a.dir * 1.1; b.pathSpeed = a.pathSpeed;
+      if (k >= 8) b.scale = 0.66;                              // a parent and a child
+    }
+  }
+
+  /** The follower of a pair keeps to the leader's path; the link breaks when either has something else to do. */
+  private followBuddy(h: Human): void {
+    const a = h.buddy;
+    if (!a) return;
+    if (!a.active || a.role !== Role.Civ || a.named || a.ally || a.gang || a.thief || a.fleeing || a.cross || a.state !== St.Walk || h.named) { h.buddy = null; return; }
+    h.lot = a.lot; h.dir = a.dir; h.pathSpeed = a.pathSpeed;
+    h.s = a.s - a.dir * 1.1;
+    if (a.pauseT > 0 && h.pauseT <= 0) h.pauseT = a.pauseT;
+    else if (a.pauseT <= 0 && h.pauseT > 0 && !h.gawk) h.pauseT = 0;
+  }
+
   /** A model for an ordinary pedestrian: the woman, the man in the hoodie, or the man in the grey tee. */
   private civModel(): string {
     const r = this.rng();
@@ -342,7 +408,7 @@ export class Humans {
     }
     const [x, z] = this.pointOn(this.perim(h.lot), h.s);
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true; h.cross = null;
-    h.pathSpeed = 1.3 + this.rng() * 0.8;
+    h.pathSpeed = 1.3 + this.rng() * 0.8; h.drunk = false; h.buddy = null;
     h.phase = this.rng() * 6.28;
     h.state = St.Walk; h.hp = h.maxHp = 30; h.active = true; h.fleeing = false;
   }
@@ -1252,14 +1318,20 @@ export class Humans {
       return;
     }
     h.pauseT = 0; h.gawk = null; h.chatWith = null;
-    if (this.stepCross(h, dt)) return;
-    if (!h.fleeing && !h.thief && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
-    const v = h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace;
+    if (h.buddy) this.followBuddy(h);
+    if (!h.buddy && !h.leads && this.stepCross(h, dt)) return;
+    if (!h.fleeing && !h.thief && !h.buddy && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
+    const v = (h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace) * (h.drunk && !h.fleeing ? 0.55 : 1);
     const p = this.perim(h.lot);
     h.s += h.dir * v * dt;
     const [nx, nz] = this.pointOn(p, h.s);
     h.heading = Math.atan2(nx - h.x, nz - h.z);
     h.x = nx; h.z = nz;
+    if (h.drunk && !h.fleeing) {                                // a late walker weaves along the pavement and now and then says so
+      const w = Math.sin(this.time * 1.6 + h.phase) * 0.7;
+      h.x += Math.cos(h.heading) * w; h.z -= Math.sin(h.heading) * w;
+      h.heading += Math.sin(this.time * 2.3 + h.phase) * 0.6;
+    }
     h.speed = v;
     h.mvx = h.mvz = 0;
   }
@@ -1269,6 +1341,7 @@ export class Humans {
     this.time += dt;
     const p = this.player;
     this.manageCops(dt);
+    this.migrate(dt);
     for (const h of this.list) {
       if (!h.active && h.role === Role.Civ && h.respawnT > 0) { h.respawnT -= dt; if (h.respawnT <= 0) { if (h.named) { h.active = true; h.state = St.Idle; h.hp = h.maxHp; h.x = h.homeX; h.z = h.homeZ; h.grounded = true; h.y = GROUND; } else this.assign(h, p.x, p.z); } continue; }
       if (!h.active) continue;

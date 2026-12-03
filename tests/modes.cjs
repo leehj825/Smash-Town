@@ -1502,6 +1502,45 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'street sale, night neon, spree complaints and the save backup work', JSON.stringify(r));
+    // a town with a life: pairs, the day's flow, greetings, shouts, a welcome for regulars, window shopping, the morning news
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans; const L = G.life;
+      G.state = 'play'; G.inside = null; G.onFoot = true; G.driving = null; G.stars = 0;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      const pairs = H.list.filter((h) => h.buddy && h.buddy.active);
+      out.pairs = pairs.length >= 6;
+      const pr = pairs.find((h) => h.buddy.state === 1 && !h.buddy.cross) || pairs[0];
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      out.together = !!pr.buddy && pr.lot === pr.buddy.lot ? Math.hypot(pr.x - pr.buddy.x, pr.z - pr.buddy.z) < 4 : true;
+      // the day's flow
+      const flowAt = (hr) => { G.clock.hour = hr; G.clock.update(0.001); return H.flow; };
+      out.flowWork = flowAt(8) === 'work'; out.flowLunch = flowAt(12.5) === 'lunch'; out.flowHome = flowAt(18) === 'home'; out.flowNight = flowAt(23) === 'night'; out.flowDay = flowAt(15) === 'none';
+      G.clock.hour = 8; G.clock.update(0.001); const m0 = H.migrations;
+      for (let i = 0; i < 160; i++) { G.clock.hour = 8; G.update(0.05); }
+      out.moved = H.migrations > m0;
+      // greetings, shouts
+      G.clock.hour = 15; const px = H.player.x, pz = H.player.z;
+      const calm = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && !h.buddy && !h.leads && h.state === 1);
+      const a = calm[0], b = calm[1];
+      const g0 = L.count.greet;
+      for (let i = 0; i < 12; i++) { a.x = px + 6; a.z = pz + 6; b.x = px + 7.2; b.z = pz + 6; a.pauseT = b.pauseT = 0; a.cross = b.cross = null; a.drunk = b.drunk = false; L.cool = new WeakMap(); L.t = 0; L.update(0.7); }
+      out.greet = L.count.greet > g0;
+      const s0 = L.count.shout; H.player.mvx = 8; H.player.mvz = 0; a.x = px + 1.5; a.z = pz; a.pauseT = 0; L.cool = new WeakMap();
+      L.shouts([a]); H.player.mvx = 0; out.shout = L.count.shout > s0;
+      // welcome and window shopping at the street
+      (G.save.street ??= {}).visits = { mart: 6 };
+      const rm = G.interiors.rooms.find((q) => q.id === 'mart'); G.clock.hour = 12;
+      G.focusX = rm.door.x; G.focusZ = rm.door.z + 3; L.shopSaid = {}; const w0 = L.count.welcome, v0 = L.count.window;
+      L.welcome(); out.welcome = L.count.welcome > w0;
+      L.winT = 0; L.window(); out.window = L.count.window > v0;
+      G.save.street.visits = {};
+      // the morning news
+      L.day = -1; L.recap(); G.clock.day += 1; G.clock.hour = 8; G.progress.stats.smashes += 40; L.recap();
+      out.news = G.news.log.length > 0 && G.news.log[G.news.log.length - 1].kind === 'recap';
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the town lives: pairs walk together, the day flows, people greet and shout, shops know regulars, the news recaps', JSON.stringify(r));
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

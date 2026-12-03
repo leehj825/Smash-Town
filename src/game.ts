@@ -1,3 +1,4 @@
+import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
 import { Beacon } from './beacon';
@@ -186,6 +187,7 @@ export class Game {
   accident!: Accident;
   busker!: Busker;
   streetShops!: StreetShops;
+  life!: LifeEvents;
   cityWorks!: CityWorks;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
@@ -368,6 +370,7 @@ export class Game {
     this.accident = new Accident(this);
     this.busker = new Busker(this);
     this.streetShops = new StreetShops(this);
+    this.life = new LifeEvents(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
@@ -1311,6 +1314,7 @@ export class Game {
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);
+    this.life.update(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); }
     this.updateWanted(dt);
     this.updateHeli(dt);
@@ -2144,7 +2148,10 @@ export class Game {
 
   updateLights(): void {
     const n = this.env.night * (this.blackout ? 0.06 : 1);
-    this.world.windowMaterial.emissiveIntensity = n * 1.1;
+    // the windows follow people's evening: bright from dusk until about midnight, dimming through the small hours as the city goes to sleep, and a few come back on before dawn
+    const hr = this.clock.hour;
+    const sleepy = hr >= 0 && hr < 5.5 ? 1 - Math.min(1, hr / 2) * 0.62 + (hr > 4 ? (hr - 4) * 0.2 : 0) : 1;
+    this.world.windowMaterial.emissiveIntensity = n * 1.1 * Math.min(1, sleepy);
     this.world.signMaterial.emissiveIntensity = 0.15 + n * 1.0;
     this.props.lampHeadMaterial.emissiveIntensity = 0.15 + n * 3.2;
     this.props.setNight(n);

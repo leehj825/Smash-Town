@@ -85,6 +85,7 @@ export class Clock {
       this.lastBand = band;
       G.env.setTime(band);
     }
+    G.humans.flow = this.rush ? (this.hour < 12 ? 'work' : 'home') : this.lunch ? 'lunch' : this.phase === 'night' ? 'night' : 'none';
     G.humans.pace = this.pace();
     G.humans.pauseRate = this.pauseRate();
   }

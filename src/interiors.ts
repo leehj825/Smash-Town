@@ -207,6 +207,7 @@ export class Interiors {
       wall(ox + W / 2, ox + W / 2 + T, oz - D / 2, oz + D / 2);
       wall(ox - 3, ox + 3, oz - 3.95, oz - 2.85); // counter
       if (ownable) wall(ox + 3.6, ox + 5.6, oz - 4.25, oz - 3.35); // desk
+      if (STREET_KINDS.includes(d.id as StreetKind)) wall(ox + 3.0, ox + 3.65, oz - 3.7, oz - 3.1); // the clerk
       const beacon = new Beacon(d.color, 3.2);
       this.group.add(beacon.group);
       this.rooms.push({
@@ -225,6 +226,15 @@ export class Interiors {
   /** What makes each street shop look like itself (nothing here blocks the way). */
   private streetDecor(b: MeshBuilder, id: ShopKind, color: number, ox: number, oz: number, W: number, D: number): void {
     const pal = [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9];
+    // the shop's clerk stands at the end of the counter in an apron of the shop's colour
+    const hasClerk = (STREET_KINDS as string[]).includes(id) || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(id);
+    const skin = [0xf1c7a0, 0xd9a273, 0xa8744a, 0x7a4d2e][(ox / 80 | 0) % 4];
+    if (hasClerk) {
+    b.box(0.26, 0.8, 0.18, ox + 3.15, 0.4, oz - 3.4, 0x2a2f45); b.box(0.26, 0.8, 0.18, ox + 3.5, 0.4, oz - 3.4, 0x2a2f45);                // legs
+    b.box(0.7, 0.75, 0.3, ox + 3.33, 1.18, oz - 3.4, color); b.box(0.74, 0.12, 0.34, ox + 3.33, 1.5, oz - 3.4, 0xffffff);                  // apron and collar
+    b.box(0.2, 0.7, 0.2, ox + 2.9, 1.15, oz - 3.4, color); b.box(0.2, 0.7, 0.2, ox + 3.76, 1.15, oz - 3.4, color);                         // arms
+    b.box(0.34, 0.36, 0.32, ox + 3.33, 1.74, oz - 3.4, skin); b.box(0.38, 0.14, 0.36, ox + 3.33, 1.94, oz - 3.4, 0x2a1a10);               // head and hair
+    }
     switch (id) {
       case 'mart':
         for (let i = 0; i < 3; i++) { b.box(1.8, 1.2, 0.9, ox - 3 + i * 3, 0.6, oz + 0.6, 0xdfe9f2); b.box(1.7, 0.08, 0.8, ox - 3 + i * 3, 1.24, oz + 0.6, 0x6bb6e8); }   // freezers
