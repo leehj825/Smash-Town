@@ -923,8 +923,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const H = G.humans; const out = {};
       G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       for (let i = 0; i < 20; i++) G.update(0.05);
-      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && !h.cross && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
+      const pick = () => H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && !h.cross && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
+      let civs = pick();
+      for (let k = 0; k < 200 && civs.length < 2; k++) { G.update(0.05); civs = pick(); }
       out.civs = civs.length >= 2;
+      if (civs.length < 2) return out;
       const a = civs[0], b = civs[1];
       a.fleeing = b.fleeing = false; a.freeT = b.freeT = 0; a.thief = b.thief = false; a.calling = b.calling = 0;
       const n = H.gather(H.player.x + 30, H.player.z, 0, 1e5, 5);
