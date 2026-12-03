@@ -613,3 +613,9 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - `CityEvents`: market day (day%3==1, 9-15h, crowds at the plaza, 10% off mart/flowers), marathon (day%5==2, 7-8h, sprint 300 m for a prize), fire drill (day%7==3, 14h); bank interest 2%/day (max $500).
 - Shop staff: five shifts at a shop = employee, 40% more pay (`StreetShops.worked/employee/wage`).
 - Not done: shop open/close churn, home decorating (needs models), parade (dropped by request). Korean lines were not re-reviewed.
+
+## 36. Built-in vehicle models with people (done)
+- The bus and the taxi no longer use the custom `.cmf` models (removed from `VEHICLE_FILES`/`FIRST_WAVE`): their built-in models are hollow with tinted glass, seats, a driver and passengers (`src/vehicleinteriors.ts`). `GameVehicle.syncCrew/setPassengers`: the driver shows while in use or in traffic; the bus is full in traffic; taxi/tuk-tuk fares show their passengers.
+- New kinds: delivery van (cargo box; 20% better delivery pay, heavy while loaded), food truck (serving window, awning, cook; sells to passers-by while parked and owned), tuk-tuk (3 wheels, takes taxi fares). All three are in the roster/garage.
+- Load: `CarController.cargo` 0..1 = up to 15% slower, 40% slower pickup, looser grip. Bicycle gets a basket and rear rack; scooter a top case.
+- Not done: separate far-LOD models (traffic cars already use the cheap non-full model), visible boxes inside the van, bus passengers who board visibly.

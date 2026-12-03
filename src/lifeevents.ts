@@ -30,7 +30,7 @@ export class LifeEvents {
   private base = { smashes: 0, buys: 0, mended: 0 };
   private recapDone = true;
   /** For the tests and the stats: how many of each kind happened. */
-  readonly count = { greet: 0, shout: 0, ask: 0, tip: 0, welcome: 0, hic: 0, window: 0, board: 0, meter: 0 };
+  readonly count = { greet: 0, shout: 0, ask: 0, tip: 0, welcome: 0, hic: 0, window: 0, board: 0, meter: 0, truck: 0 };
 
   constructor(private game: Game) {}
 
@@ -48,6 +48,7 @@ export class LifeEvents {
     this.tickAsker(dt);
     this.recap();
     this.parking();
+    this.truck();
     this.t -= dt;
     if (this.t > 0) return;
     this.t = 0.6;
@@ -102,6 +103,25 @@ export class LifeEvents {
       if (G.cash >= 3) { G.pay(3); G.popups.spawn(w.x, 2.6, w.z, bi('Parking meter -$3', '주차 미터기 -$3'), '#ffd23a'); this.count.meter++; }
       return;
     }
+  }
+
+  /** A food truck of yours parked where people walk sells to them: a customer every few seconds while it is daytime or evening. */
+  private nextSale = 0;
+  private truck(): void {
+    const G = this.game;
+    const h = G.clock.hour;
+    const t = G.vehicles.find((v) => v.kind === 'foodtruck' && v.owned && v.ai === 'parked' && v !== G.driving);
+    if (!t) return;
+    const near = G.humans.list.filter((q) => q.active && q.role === 0 && Math.hypot(q.x - t.x, q.z - t.z) < 18).length;
+    const serving = h >= 10 && h < 23 && near > 0 && Math.hypot(t.x - G.focusX, t.z - G.focusZ) < 120 && G.stars === 0 && G.mode !== 'sandbox';
+    if (!!t.passengers !== serving) t.setPassengers(serving ? 1 : 0);
+    if (!serving || this.clock < this.nextSale) return;
+    this.nextSale = this.clock + 6 + Math.random() * 5;
+    G.humans.gather(t.x, t.z, 26, 5, 4);
+    const pay = Math.max(6, Math.round(G.scaled(11, 0.3) * (G.clock.lunch || G.clock.rush ? 1.5 : 1)));
+    G.addCash(pay, 'gigs');
+    G.popups.spawn(t.x, 3.6, t.z, `+$${pay}`, '#ffb36a');
+    this.count.truck++;
   }
 
   private greetings(near: Human[]): void {

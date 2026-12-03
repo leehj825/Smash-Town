@@ -834,8 +834,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
       const lib = G.vehicleLibrary;
-      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 18) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
-      out.library = !!lib && lib.data.size === 18;
+      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 16) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
+      out.library = !!lib && lib.data.size === 16;
       G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
       const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
@@ -844,8 +844,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.glb = m.glb === true && m.wheelMeshes.length === 4 && m.frontPivots.length === 2 && m.wheelRadius > 0.2 && m.wheelRadius < 0.6;
       out.limo = make('limo').ctrl.model.wheelMeshes.length === 6;
       out.scooter = make('scooter').ctrl.model.wheelMeshes.length === 2;
-      // the others stay low-poly (a police car, a bus), and a car that is not the player's has the cheap model
-      out.others = make('police').ctrl.model.glb === true && make('bus').ctrl.model.glb === true && make('boat').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
+      // the others stay low-poly (a police car; the bus and the taxi are built-in models with people inside), and a car that is not the player's has the cheap model
+      out.others = make('police').ctrl.model.glb === true && make('bus').ctrl.model.glb !== true && make('taxi').ctrl.model.glb !== true && make('boat').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
       // spin and steer
       G.boardVehicle(car);
       car.control.throttle = 1; car.control.steer = 1;
@@ -1600,7 +1600,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // the parking meter: leave a car beside an open street shop
       const L = G.life, shop = G.interiors.rooms.find((q) => q.street); G.clock.hour = 12; G.cash = 100; G.mode = 'classic';
       const car = G.vehicles.find((v) => !v.isBike);
-      G.driving = car; G.onFoot = false; car.x = shop.door.x + 3; car.z = shop.door.z; L.parking();
+      G.driving = car; G.onFoot = false; car.ctrl.position.x = shop.door.x + 3; car.ctrl.position.z = shop.door.z; L.parking();
       G.driving = null; G.onFoot = true; const c0 = G.cash; L.parking();
       out.meter = G.cash === c0 - 3 && L.count.meter >= 1;
       // staff: five shifts at the bookshop raise the wage
@@ -1619,6 +1619,41 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'transit and calendar: rentals, parking meter, shop staff, market day, interest', JSON.stringify(r));
+    // the built-in vehicle models: open cabins with people, a van, a food truck, a tuk-tuk, loads
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.driving = null; G.dialogue.active = false; G.mode = 'classic';
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const sp = G.world.spawn, mk = (k, ai, full) => G.spawnVehicle(k, G.paintOf(k), sp.x + 30, sp.z + 30, 0, ai, full);
+      // the bus and the taxi are built-in models with a driver, and the bus is full in traffic
+      const bus = mk('bus', 'traffic', false), taxi = mk('taxi', 'player', true);
+      out.busCrew = !!bus.ctrl.model.driver && bus.ctrl.model.driver.visible && bus.ctrl.model.riders.length === 1 && bus.ctrl.model.riders[0].visible;
+      bus.ai = 'parked'; out.busParked = !bus.ctrl.model.driver.visible && !bus.ctrl.model.riders[0].visible;
+      out.taxiOwn = !taxi.ctrl.model.glb && !!taxi.ctrl.model.driver && taxi.ctrl.model.riders.length === 2 && taxi.ctrl.model.riders.every((m) => !m.visible);
+      taxi.setPassengers(2); out.taxiRiders = taxi.ctrl.model.riders.every((m) => m.visible); taxi.setPassengers(0); out.taxiEmpty = taxi.ctrl.model.riders.every((m) => !m.visible);
+      // the new kinds exist, have three wheels (tuk-tuk) or four, and a driver
+      const van = mk('van', 'player', true), food = mk('foodtruck', 'player', true), tuk = mk('tuktuk', 'player', true);
+      out.kinds = van.ctrl.model.wheelMeshes.length === 4 && food.ctrl.model.wheelMeshes.length === 4 && tuk.ctrl.model.wheelMeshes.length === 3 && !!van.ctrl.model.driver && !!tuk.ctrl.model.driver && tuk.ctrl.model.riders.length === 2 && food.ctrl.model.riders.length === 1;
+      // a tuk-tuk can take a taxi fare
+      G.driving = tuk; G.onFoot = false; G.taxi.cooldown = 0; G.taxi.update(0.1); out.tukFare = G.taxi.active;
+      G.taxi.update(0.1); G.taxi.cancel(); out.tukDone = !tuk.passengers;
+      // a load slows a van down
+      const run = (v, cargo) => { v.setCargo(cargo); v.ctrl.reset(sp.x + 30, sp.z + 30, 0); let t = 0; while (t < 4) { v.ctrl.update(0.05, { throttle: 1, steer: 0, handbrake: false, nitro: false }, null); t += 0.05; } return v.ctrl.speed; };
+      const a = run(van, 0), l = run(van, 1);
+      out.load = l < a * 0.85;
+      // the delivery van carries its load until the last drop
+      van.setCargo(0); G.driving = van; G.delivery.cooldown = 0; out.cargoOff = van.cargo === 0;
+      // a parked food truck of yours sells to the people who walk by
+      food.owned = true; food.ai = 'parked'; G.driving = null; G.onFoot = true; G.clock.hour = 12; G.cash = 0; G.mode = 'story';
+      const c0 = G.life.count.truck;
+      for (const q of H.list.filter((h) => h.active && h.role === 0).slice(0, 3)) { q.x = food.x + 4; q.z = food.z + 2; }
+      H.player.x = food.x + 8; H.player.z = food.z; G.life.nextSale = 0; G.life.update(5); G.life.update(5); G.life.update(5);
+      out.truck = G.life.count.truck > c0 && food.passengers === 1 && G.cash > 0;
+      G.mode = 'classic';
+      for (const v of [bus, taxi, van, food, tuk]) G.removeVehicle(v);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'built-in vehicle models: crews, van, food truck, tuk-tuk, loads', JSON.stringify(r));
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

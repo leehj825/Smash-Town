@@ -19,6 +19,8 @@ export class DeliveryJob {
   private cooldown = 5;
   private spot: P2 | null = null;
   private earned = 0;
+  /** The delivery van you started in (the load makes it heavy until the last drop; a van pays 20% more). */
+  private van: import('./vehicles').GameVehicle | null = null;
   private count = 0;
   /** The story's first job has two orders and pays less: it sets these while it is the goal. */
   stopsLimit = 3;
@@ -58,6 +60,7 @@ export class DeliveryJob {
 
   private stop(msg?: string): void {
     this.phase = 'idle';
+    for (const v of this.game.vehicles) if (v.cargo > 0 && v.kind === 'van') v.setCargo(0);
     this.drop.visible = false;
     this.game.hud.showGig(false);
     this.cooldown = 25;
@@ -96,6 +99,8 @@ export class DeliveryJob {
         this.time = 35 + total / 6.5;
         this.legStart = { ...this.spot };
         this.phase = 'run';
+        this.van = G.driving && !G.onFoot && G.driving.kind === 'van' ? G.driving : null;
+        this.van?.setCargo(1);
         this.pickup.visible = false;
         this.drop.setPosition(this.stops[0].x, this.stops[0].z); this.drop.visible = true;
         G.audio.cash();
@@ -109,13 +114,14 @@ export class DeliveryJob {
     G.hud.showGig(true, bi('DELIVERY', '배달'), `${bi('Order', '주문')} ${this.i + 1}/${this.stops.length} · ${Math.round(left)} m`, this.untimed ? '' : `${Math.max(0, Math.ceil(this.time))}s`);
     if (left < 7.5 && !G.story.blocksDelivery()) {
       const dist = Math.hypot(s.x - this.legStart.x, s.z - this.legStart.z);
-      const pay = Math.round((120 + dist * 0.35) * this.payScale * this.weatherMul() * G.clock.workPay());
+      const pay = Math.round((120 + dist * 0.35) * (this.van ? 1.2 : 1) * this.payScale * this.weatherMul() * G.clock.workPay());
       this.earned += pay;
       G.addCash(pay, 'gigs');
       G.popups.spawn(px, 3, pz, `+$${pay}`, '#ff8fb8');
       G.audio.cash();
       this.legStart = { ...s };
       this.i++;
+      this.van?.setCargo(Math.max(0, 1 - this.i / this.stops.length));
       if (this.i >= this.stops.length) {
         const bonus = Math.round((150 + Math.max(0, this.time) * 4) * this.payScale * this.weatherMul());
         G.addCash(bonus, 'gigs');

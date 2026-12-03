@@ -20,7 +20,24 @@ let nextId = 1;
 export class GameVehicle {
   readonly id = nextId++;
   readonly ctrl: CarController;
-  ai: AIMode;
+  private aiMode: AIMode;
+  get ai(): AIMode { return this.aiMode; }
+  set ai(m: AIMode) { this.aiMode = m; this.syncCrew(); }
+  /** Passengers on board (the taxi and tuk-tuk show them in the back seat; a bus is full of people while it drives in traffic). */
+  passengers = 0;
+  setPassengers(n: number): void { this.passengers = n; this.syncCrew(); }
+  /** The load (0 to 1) changes how a van or truck drives. */
+  get cargo(): number { return this.ctrl.cargo; }
+  setCargo(c: number): void { this.ctrl.cargo = Math.max(0, Math.min(1, c)); }
+  /** The driver shows while the vehicle is in use or in traffic; passengers by count (the bus is always busy in traffic). */
+  syncCrew(): void {
+    const m = this.ctrl?.model;
+    if (!m) return;
+    const live = this.aiMode === 'player' || this.aiMode === 'traffic';
+    if (m.driver) m.driver.visible = live;
+    const busy = this.kind === 'bus' && this.aiMode === 'traffic';
+    (m.riders ?? []).forEach((r, i) => { r.visible = busy || i < this.passengers; });
+  }
   control: ControlState = { throttle: 0, steer: 0, handbrake: false, nitro: false };
   traffic: TrafficBrain | null = null;
   police: PoliceBrain | null = null;
@@ -61,7 +78,7 @@ export class GameVehicle {
     ai: AIMode,
     full = false,
   ) {
-    this.ai = ai;
+    this.aiMode = ai;
     const model = VehicleFactory.create(kind, color, full);
     scene.add(model.root);
     this.ctrl = new CarController(model, kind, world, {
@@ -73,6 +90,7 @@ export class GameVehicle {
     this.ctrl.useRamps = full;
     this.ctrl.boat = kind === 'boat';
     this.ctrl.camBase = Math.max(0.85, Math.min(2.0, Math.pow(dimsOf(kind).len / 4.6, 0.8)));
+    this.syncCrew();
   }
 
   get isPolice(): boolean {
@@ -88,6 +106,7 @@ export class GameVehicle {
     const model = VehicleFactory.create(this.kind, this.color, true);
     this.scene.add(model.root);
     this.ctrl.setModel(model);
+    this.syncCrew();
     if (this.wreckedLook) model.chassis.material = VehicleFactory.charred;
     VehicleFactory.dispose(old);
     this.ctrl.useRamps = true;
