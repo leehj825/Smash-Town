@@ -1,3 +1,5 @@
+import { Errands } from './errands';
+import { StreetRacket } from './racket';
 import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
@@ -106,7 +108,7 @@ export function currentSlot(): number {
 }
 export const slotSaveKey = (slot: number): string => (slot === 1 ? 'smashtown.save.v1' : `smashtown.save.v1.s${slot}`);
 export const SAVE_KEY = slotSaveKey(currentSlot());
-interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; outfit?: number; street?: { books?: number; hair?: number }; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
+interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
 export type EarnSrc = 'props' | 'stars' | 'gigs' | 'story' | 'police' | 'other';
 
 // Heat needed for 1..5 stars. Raised so a few smashed props don't instantly bring the whole police force.
@@ -188,6 +190,8 @@ export class Game {
   busker!: Busker;
   streetShops!: StreetShops;
   life!: LifeEvents;
+  racket!: StreetRacket;
+  errands!: Errands;
   cityWorks!: CityWorks;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
@@ -371,6 +375,8 @@ export class Game {
     this.busker = new Busker(this);
     this.streetShops = new StreetShops(this);
     this.life = new LifeEvents(this);
+    this.racket = new StreetRacket(this);
+    this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
@@ -534,7 +540,12 @@ export class Game {
       const clues = Array.isArray(s.clues) ? s.clues.filter((x: unknown): x is string => typeof x === 'string') : undefined;
       const stamps = Number(s.stamps) > 0 ? Math.floor(Number(s.stamps)) % 4 : undefined;
       const buddyGear = Number(s.buddyGear) > 0 ? Math.min(2, Math.floor(Number(s.buddyGear))) : undefined;
-      return { bat, storyV, beats, tips, fstory, clues, stamps, buddyGear, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
+      // the shopping street (books read, hair, visits per shop, shops the thugs were driven away from) and the story's choice flags
+      const numMap = (o: unknown): Record<string, number> => { const r: Record<string, number> = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && Number.isFinite(v) && v > 0) r[k] = Math.floor(v); return r; };
+      const sr = s.street as { books?: number; hair?: number; visits?: unknown; safe?: unknown } | undefined;
+      const street = sr && typeof sr === 'object' ? { books: Number(sr.books) > 0 ? Math.floor(Number(sr.books)) : undefined, hair: Number(sr.hair) > 0 ? Math.floor(Number(sr.hair)) : undefined, visits: numMap(sr.visits), safe: numMap(sr.safe) } : undefined;
+      const flags = s.flags ? numMap(s.flags) : undefined;
+      return { bat, storyV, beats, tips, fstory, clues, stamps, buddyGear, street, flags, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
     } catch {
       this.freshStory = this.mode === 'story';
       return fallback;
@@ -1315,6 +1326,8 @@ export class Game {
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);
     this.life.update(dt);
+    this.racket.update(dt);
+    this.errands.update(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); }
     this.updateWanted(dt);
     this.updateHeli(dt);
@@ -2256,6 +2269,7 @@ export class Game {
       for (const m of this.range.markers()) this.pushBlip(m.x, m.z, '#ff9a3d', m.active, m.active ? 5 : 4);
       for (const m of this.roofDash.markers()) this.pushBlip(m.x, m.z, '#4dd2ff', false, m.active ? 5.5 : 4);
       for (const m of this.sideQuests.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+      for (const m of this.errands.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     }
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);

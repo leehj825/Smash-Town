@@ -1541,6 +1541,54 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the town lives: pairs walk together, the day flows, people greet and shout, shops know regulars, the news recaps', JSON.stringify(r));
+    // the story grows: nine more friends, the racket at a shop, the bookshop mystery, the letter, the epilogue
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.driving = null;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      // friend stories for the nine more (story mode and a friendship of 3 open the first scene)
+      const realMode = G.mode; G.mode = 'story';
+      (G.save.friends ??= {});
+      const ids = ['rosa', 'pete', 'jay', 'lou', 'may', 'kai', 'leo', 'ted', 'hale'];
+      let all = true;
+      for (const id of ids) { G.save.friends[id] = 30; delete (G.save.fstory ?? {})[id]; const n = G.friendStories.next(id); if (!n || !n.script.a || !n.script.b) { all = false; break; } }
+      out.nineFriends = all;
+      G.mode = realMode;
+      // the racket: two thugs at an open shop; standing up makes the shop safe (5% off); walking away is counted
+      const mart = G.interiors.rooms.find((q) => q.id === 'mart'); G.clock.hour = 12;
+      const g0 = G.humans.list.filter((h) => h.gang && h.active).length;
+      out.racketStart = G.racket.start('mart') && G.racket.active === 'mart' && G.humans.list.filter((h) => h.gang && h.active).length === g0 + 2;
+      const price0 = G.streetShops.price('mart', 100);
+      G.racket.won('mart');
+      out.racketSafe = G.racket.saved() === 1 && G.racket.active === null && G.streetShops.price('mart', 100) < price0;
+      out.thugsGone = G.humans.list.filter((h) => h.gang && h.active).length === g0;
+      G.racket.start('books'); const ig = G.racket.ignored(); G.racket.lost('books'); out.racketLost = G.racket.ignored() === ig + 1 && G.racket.active !== null ? false : G.racket.ignored() === ig + 1;
+      // the save keeps the street and the flags (the round trip through the save text)
+      G.save.street.visits = { mart: 7 }; G.save.flags = { mystery: 2, 'racket-stand': 1 };
+      G.flushSave();
+      const saved = JSON.parse(localStorage.getItem('smashtown.save.v1'));
+      out.saveHasStreet = !!saved.street && saved.street.safe?.mart === 1 && saved.street.visits?.mart === 7 && saved.flags?.mystery === 2;
+      // the mystery: the third book starts it, the bench, the harbour and the shop finish it
+      G.save.flags = {}; const E = G.errands;
+      E.onBook(2); out.notYet = E.mystery === 0;
+      E.onBook(3); out.m1 = E.mystery === 1;
+      const stepTo = (spot) => { H.player.x = spot.x; H.player.z = spot.z; E.update(0.1); };
+      G.dialogue.active = false; stepTo(E.spotA); out.m2 = E.mystery === 2;
+      G.dialogue.active = false; stepTo(E.spotB); out.m3 = E.mystery === 3;
+      const bk = G.interiors.rooms.find((q) => q.id === 'books'); const c0 = G.cash;
+      G.dialogue.active = false; stepTo({ x: bk.door.x, z: bk.door.z }); out.m4 = E.mystery === 4 && G.cash > c0 && (G.save.clues || []).includes('book-mystery');
+      // the letter
+      G.dialogue.active = false; E.letter = null; G.clock.hour = 12;
+      out.letterGiven = E.giveLetter() && !!E.letterActive;
+      const shop = G.interiors.rooms.find((q) => q.id === E.letterActive); const d0 = E.delivered;
+      stepTo({ x: shop.door.x, z: shop.door.z }); out.letterDone = E.delivered === d0 + 1 && E.letterActive === null;
+      // the epilogue reads without trouble
+      let ok = true; try { G.save.ending = 'law'; G.story.streetEpilogue(); } catch (e) { ok = false; }
+      out.epilogue = ok;
+      G.save.flags = {}; G.save.street.safe = {}; G.save.street.visits = {};
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the story grows: nine more friends, the shop racket, the bookshop mystery, the letter and the epilogue', JSON.stringify(r));
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

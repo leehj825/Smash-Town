@@ -167,6 +167,12 @@ export class LifeEvents {
       if (h === p || h.pauseT > 0 || h.buddy || h.leads || h.drunk) continue;
       const d = Math.hypot(h.x - p.x, h.z - p.z);
       if (d > 5 || d < 1.4) continue;
+      if (Math.random() < 0.3 && G.errands.giveLetter()) {
+        h.pauseT = 3; h.gawk = { x: p.x, z: p.z };
+        G.popups.spawn(h.x, 2.8, h.z, bi('Could you take this letter to the shops? I am late! Thank you!', '이 편지 좀 가게에 전해 줄래요? 제가 늦었어요! 고마워요!'), '#ffffff');
+        this.askCd = 70 + Math.random() * 60;
+        return;
+      }
       const room = open[Math.floor(Math.random() * open.length)];
       const nm = STREET_NAMES[room.id] ?? [room.en, room.ko];
       h.pauseT = 7; h.gawk = { x: p.x, z: p.z };

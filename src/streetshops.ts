@@ -28,6 +28,17 @@ const QUIZ: [Pair, Pair, Pair][] = [
   [['What does a street band leave you for staying to listen?', '길거리 밴드의 연주를 끝까지 들으면?'], ['A tip from the hat', '모자에서 팁이 나와요'], ['A wanted star', '수배 별 하나']],
 ];
 
+/** Each street shop keeper has a short tale for each rank you reach (the second one is a clue about G or the town). */
+const TALES: Record<string, { who: Pair; a: Pair; b: Pair }> = {
+  mart: { who: ["Mr. Oh", "오 사장"], a: ["I opened at six every day for twenty years. You are one of the few who say good morning back. Here, a regular's tip: the scratch cards pay best on rainy days.", "이십 년 동안 매일 여섯 시에 문을 열었어요. 아침 인사를 받아 주는 건 몇 안 돼요. 단골 팁 하나: 복권은 비 오는 날이 제일 잘 맞아요."], b: ["Bigsby's men came for 'protection money' last spring. I paid. I am ashamed of it. Seeing you walk in every day makes me feel like I could say no next time.", "작년 봄에 빅스비 부하들이 '보호비'를 받으러 왔어요. 냈죠. 부끄러워요. 매일 당신이 들어오는 걸 보면 다음엔 거절할 수 있을 것 같아요."] },
+  books: { who: ["Clerk Ivy", "점원 아이비"], a: ["Nobody asks for the dusty shelf. I keep it anyway: books nobody wants are the ones that taught me the most.", "먼지 쌓인 선반을 찾는 사람은 없어요. 그래도 둬요. 아무도 안 찾는 책이 제게 제일 많이 가르쳐 줬거든요."], b: ["Old Mrs. May used to bring her pupils here. One of them was Bigsby, if you can believe it. He bought a book on how towns are run and never returned the receipt.", "그랜마 메이가 제자들을 여기 데려오곤 했어요. 그중 한 명이 빅스비였다니까요. 도시가 어떻게 운영되는지 쓴 책을 사 가고는 영수증도 안 돌려줬죠."] },
+  pizza: { who: ["Tony", "토니"], a: ["My grandfather built this oven brick by brick. The secret is not the dough. It is that you never leave the fire alone.", "할아버지가 이 화덕을 벽돌 하나씩 쌓았어요. 비법은 반죽이 아니에요. 불을 혼자 두지 않는 거죠."], b: ["One night a man in a grey coat ordered twelve pizzas to the harbour and paid triple. Twelve. For a boat with no crew in sight. I keep the receipt.", "어느 밤 회색 코트의 남자가 항구로 피자 열두 판을 시키고 세 배를 냈어요. 열두 판. 선원도 안 보이는 배에요. 영수증은 보관 중이에요."] },
+  barber: { who: ["Marco", "마르코"], a: ["People tell their barber everything. Half the town's secrets pass through this chair. I cut them and forget them. Mostly.", "사람들은 이발사에게 다 말해요. 동네 비밀의 절반이 이 의자를 지나가죠. 머리와 같이 자르고 잊어요. 대부분은요."], b: ["A man who works at City Hall sat here and muttered about 'the letter G' while I trimmed him. I said nothing. You are the first person I am telling.", "시청 직원이 여기 앉아 '글자 G'에 대해 중얼거렸어요. 머리를 다듬는 동안 아무 말 안 했죠. 이걸 말하는 건 당신이 처음이에요."] },
+  flowers: { who: ["Lily", "릴리"], a: ["Flowers are the only honest gift. They die, and everyone knows it, and people still give them.", "꽃은 유일하게 정직한 선물이에요. 시들 걸 다 알면서도 사람들은 주죠."], b: ["The mayor's office orders two hundred roses before every election and none after. I stopped asking who they are for. I wonder what they are covering.", "시장실은 선거 전에 장미 이백 송이를 주문하고 선거 뒤엔 안 해요. 누구한테 가는지 묻지 않게 됐죠. 무엇을 덮으려는 걸까요."] },
+  cinema: { who: ["Projectionist Vic", "영사기사 빅"], a: ["Thirty years in a dark room, watching people watch. They are most honest when the lights go out.", "삼십 년째 어두운 방에서 사람들이 영화 보는 걸 봐요. 불이 꺼질 때 제일 솔직해지죠."], b: ["I screen a film for the mayor every year, alone, midnight. A comedy. He never laughs. Not once. Whatever he is hiding, it is heavy.", "해마다 시장을 위해 혼자, 자정에 영화를 틀어요. 코미디로요. 한 번도 안 웃어요. 뭘 숨기든 무거운 거예요."] },
+  gym: { who: ["Coach Dee", "디 코치"], a: ["I tell every kid the same thing: nobody is born tough. You train until you stop being afraid of the person you were.", "아이들에게 늘 같은 말을 해요. 강하게 태어나는 사람은 없다고. 겁내던 자신이 무섭지 않아질 때까지 훈련하는 거라고."], b: ["Two of Bigsby's men trained here until they got their tattoo. Then they stopped coming. I do not think the gym was the problem. I think the letter was.", "빅스비 부하 둘이 문신을 받기 전까지 여기서 운동했어요. 그 뒤로 안 왔죠. 문제는 체육관이 아니라 그 글자였다고 생각해요."] },
+  karaoke: { who: ["Mama Sun", "선 마마"], a: ["Nobody sings well here. That is the whole point. Come back and be bad with us.", "여기선 아무도 노래를 못해요. 그게 핵심이죠. 또 와서 우리랑 같이 못 불러요."], b: ["On festival night I lock up early and listen from the roof. Leo plays the finale. If you are there, wave, so I know the town still has people like you.", "축제의 밤엔 일찍 문을 닫고 옥상에서 들어요. 레오가 마지막 연주를 하죠. 당신이 거기 있으면 손을 흔들어요. 이 마을에 당신 같은 사람이 아직 있다는 걸 알게요."] },
+};
 interface Timing { kind: 'gym' | 'karaoke'; total: number; round: number; t: number; speed: number; score: number; pause: number; last: string }
 
 /**
@@ -39,14 +50,14 @@ export class StreetShops {
   constructor(private G: Game) {}
 
   private tm: Timing | null = null;
-  private get st(): { books?: number; hair?: number; visits?: Record<string, number> } { return (this.G.save.street ??= {}); }
+  private get st(): { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> } { return (this.G.save.street ??= {}); }
 
   /** How many times you have paid at this shop. */
   visits(id: string): number { return this.st.visits?.[id] ?? 0; }
   /** 0 newcomer, 1 regular (from 5 purchases), 2 VIP (from 15): regulars get a discount and bigger prizes. */
   tier(id: string): number { const v = this.visits(id); return v >= 15 ? 2 : v >= 5 ? 1 : 0; }
   static readonly TIER_NAME: Pair[] = [['', ''], ['Regular', '단골'], ['VIP', 'VIP']];
-  private price(id: string, base: number): number { return Math.max(1, Math.round(base * (1 - this.tier(id) * 0.1) * (this.sale?.id === id ? 0.7 : 1))); }
+  price(id: string, base: number): number { return Math.max(1, Math.round(base * (1 - this.tier(id) * 0.1) * (this.sale?.id === id ? 0.7 : 1) * (this.st.safe?.[id] ? 0.95 : 1))); }
 
   /** The shop that holds a sale right now (30% off for a minute and a half), and the timer for the next one. */
   sale: { id: string; left: number } | null = null;
@@ -80,6 +91,14 @@ export class StreetShops {
       const n = StreetShops.TIER_NAME[now];
       G.hud.toast(bi(`They know you here now: you are a ${n[0]} (${now * 10}% off, bigger prizes).`, `이제 이 가게의 ${n[1]}이에요 (${now * 10}% 할인, 상금 보너스).`), 3800);
       G.popups.spawn(G.humans.player.x, 3.4, G.humans.player.z, bi(n[0] + '!', n[1] + '!'), '#ffd23a');
+      const tale = TALES[room.id];
+      if (tale && G.mode === 'story') {
+        const lines = now === 1 ? tale.a : tale.b;
+        window.setTimeout(() => {
+          if (G.dialogue.active || G.state !== 'play') return;
+          G.dialogue.start({ t: { id: 't', who: tale.who, text: lines, fx: now === 2 ? { clue: 'shop-' + room.id, cash: 100 } : { cash: 40 } } }, 't', null);
+        }, 1200);
+      }
     }
     return true;
   }
@@ -129,6 +148,7 @@ export class StreetShops {
         G.skills.add(bk.skill, 45);
         G.popups.spawn(pl.x, 3, pl.z, `${bi(bk.title[0], bk.title[1])}: ${bi(SKILL_NAMES[bk.skill][0], SKILL_NAMES[bk.skill][1])} +`, '#d9a066');
         G.hud.toast(bi(`You read "${bk.title[0]}" (${this.booksRead()}/${BOOKS.length}). Your ${SKILL_NAMES[bk.skill][0]} improves.`, `"${bk.title[1]}"을(를) 읽었어요 (${this.booksRead()}/${BOOKS.length}). ${SKILL_NAMES[bk.skill][1]} 실력이 늘었어요.`), 3400);
+        G.errands.onBook(this.booksRead());
         if (this.booksRead() >= BOOKS.length) { G.addCash(250, 'other'); G.popups.spawn(pl.x, 3.6, pl.z, bi('Bookworm! +$250', '책벌레! +$250'), '#ffd23a'); }
         G.flushSave();
         break;

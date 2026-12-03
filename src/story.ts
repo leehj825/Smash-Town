@@ -276,6 +276,25 @@ export class StoryManager {
     g.hud.toast(`${bi('Friends who stood by you', '당신 곁을 지킨 친구들')}: ${f.map((x) => x.name).join(', ')} (+$${pay})`, 5200);
     return f.map((x) => x.name);
   }
+  /** A few months later: what the ending, the shopping street and your choices on the way made of the town (told once the thank-yous are done). */
+  streetEpilogue(): void {
+    const g = this.game;
+    const end = g.save.ending;
+    const saved = g.racket.saved(), ignored = g.racket.ignored();
+    const best = g.npcs.friendList().filter((x) => x.level === 2).length;
+    const lines: [string, string][] = [];
+    lines.push(end === 'law' ? ["Months later. The mayor's chair stays empty, and Deputy Hale cuts the ribbon on a new sign: MAIN STREET.", '몇 달 뒤. 시장의 의자는 비어 있고, 헤일 부시장이 새 간판 "메인 스트리트"의 리본을 잘라요.']
+      : end === 'fist' ? ['Months later. People cross the street when they see you coming. Some of them smile while they do it.', '몇 달 뒤. 사람들은 당신이 오면 길을 건너가요. 그러면서 웃는 사람도 있어요.']
+      : end === 'deal' ? ['Months later. Old Town has a new roof, the donut shop a second oven, and the mayor a very long list of promises to keep.', '몇 달 뒤. 올드타운은 새 지붕을, 도넛 가게는 두 번째 화덕을 얻었고, 시장은 지켜야 할 약속이 아주 길게 생겼어요.']
+      : ['Months later. The town goes on, a little louder than before.', '몇 달 뒤. 마을은 예전보다 조금 더 시끄럽게 이어져요.']);
+    if (saved >= 3) lines.push(['Every shop on Main Street keeps a light on for you after closing time.', '메인 스트리트의 모든 가게가 문 닫은 뒤에도 당신을 위해 불을 켜 둬요.']);
+    else if (saved >= 1) lines.push([`${saved} shop${saved > 1 ? 's' : ''} on Main Street ${saved > 1 ? 'are' : 'is'} safe because you stood at the door. The others still remember the day you did not.`, `메인 스트리트의 ${saved}곳은 당신이 문 앞에 서 준 덕분에 안전해요. 나머지 가게들은 당신이 안 서 준 날도 기억해요.`]);
+    else if (ignored > 0) lines.push(['Some shopkeepers still look away when you walk by. They remember who stayed out of it.', '몇몇 가게 주인은 당신이 지나가면 아직도 고개를 돌려요. 누가 모른 척했는지 기억하니까요.']);
+    if (best >= 3) lines.push(['At the long table in the donut shop there are always enough chairs for your friends.', '도넛 가게의 긴 식탁에는 당신의 친구들이 앉을 의자가 늘 충분해요.']);
+    const script: DScript = {};
+    lines.forEach((l, i) => { script['p' + i] = { id: 'p' + i, who: ['Epilogue', '에필로그'], text: l, next: i < lines.length - 1 ? 'p' + (i + 1) : undefined }; });
+    window.setTimeout(() => { if (!g.dialogue.active && g.state === 'play') g.dialogue.start(script, 'p0', null); }, 6500);
+  }
   private removeBoss(): void {
     if (this.boss) { this.game.humans.removeGang(this.boss); this.boss = null; }
   }
@@ -434,8 +453,8 @@ export class StoryManager {
             ? ['You pieced it together: the grey coat, the leaked patrol times, the Harbor Stash, the letter G. Bigsby was only the mask. When he kneels, he whispers the name you already knew.', '당신은 퍼즐을 맞췄어요. 회색 코트, 새어 나간 순찰 시간, 항구 창고, 그리고 글자 G. 빅스비는 가면일 뿐이었죠. 그가 무릎을 꿇자 당신이 이미 아는 이름을 속삭여요.']
             : ['You have a few pieces of the puzzle: the letter G keeps turning up. Bigsby kneels, and for a moment he looks at the crowd as if waiting for somebody else.', '퍼즐 조각이 몇 개 모였어요. 글자 G가 계속 나타나요. 빅스비는 무릎을 꿇고 누군가를 기다리는 듯 군중을 둘러봐요.'], next: 'e1' },
         };
-        g.dialogue.start(e0, 'e0', null, () => { this.removeBoss(); this.friendsEpilogue(); });
-      } else g.dialogue.start(ENDING, 'e1', null, () => { this.removeBoss(); this.friendsEpilogue(); });
+        g.dialogue.start(e0, 'e0', null, () => { this.removeBoss(); this.friendsEpilogue(); this.streetEpilogue(); });
+      } else g.dialogue.start(ENDING, 'e1', null, () => { this.removeBoss(); this.friendsEpilogue(); this.streetEpilogue(); });
     }
     // a call from the stranger after some chapters, once nothing else is going on
     if (this.pendingTeaser && g.state === 'play' && !g.dialogue.active && !this.dialog && g.stars === 0 && !g.jobOnDuty(null) && !g.truckHeist.active) {
