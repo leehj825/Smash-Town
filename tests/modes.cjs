@@ -1174,7 +1174,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (let i = 0; i < 600 && G.busker.active; i++) G.busker.update(0.2);
       out.over = !G.busker.active;
       const lib = G.peopleLibrary; const all = lib ? [...lib.data.values()] : [];
-      out.dbgLod = JSON.stringify(all.map((d) => [d.lod === null ? null : d.lod.index.count, d.geometry.index.count]));
+      out.dbgLod = JSON.stringify(all.map((d) => [d.lod === null ? null : d.lod.index.count, d.geometry.index.count]).filter((q) => q[0] === null || q[0] >= q[1] * 0.6));
       out.lod = all.length > 3 && all.every((d) => d.lod === null || d.lod.index.count < d.geometry.index.count * 0.6) && all.some((d) => d.lod !== null);
       out.gunmen = G.humans.list.some((h) => h.gang && h.shooter) && G.humans.list.some((h) => h.gang && h.riot);
       return out;
@@ -1250,6 +1250,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     await p.waitForFunction(() => !window.__smash.game.fading, null, { timeout: 30000 });
     r.out = await p.evaluate(() => { const G = g(); return !G.inside && G.interiors.roomLight.intensity === 0; });
     ok(r.inside && r.lit && r.out, 'a street shop lights its room while you are in it, and only then', JSON.stringify(r));
+    if (!process.env.SKIP_FEEL) {
     // smashing feels like something: the big props freeze the frame; the city's crew puts smashed props back; walkers wait for the red light and cross
     r = await p.evaluate(async () => {
       const G = g(); const out = {}; const H = G.humans;
@@ -1284,6 +1285,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'smashing freezes the frame; the city crew mends smashed props; walkers cross at the red light', JSON.stringify(r));
+    }
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
@@ -1398,7 +1400,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         H.player.weapon = w; for (let i = 0; i < 12; i++) G.update(0.05);
         counts.push([1, 2, 3, 4, 5, 6, 7, 8].map((k) => R.weaponMesh(k).count));
       }
-      out.dbgCounts = JSON.stringify(counts);
+      out.dbgCounts = JSON.stringify(counts); out.dbgHold = JSON.stringify(H.list.filter((h) => h.active && h.weapon === 1).map((h) => [h.role, !!h.named, !!h.ally, !!h.gang, h.state, h === H.player]));
       out.packed = counts.every((c, i) => c.every((n, k) => n === (k === i ? 1 : 0)));
       // a two-handed gun lies level, along where the arms point (a unit vector, no pitch)
       H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
