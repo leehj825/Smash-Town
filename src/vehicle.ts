@@ -65,6 +65,12 @@ interface Spec {
 }
 
 const DARK = 0x1a1a24;
+/** A darker (or lighter) shade of a colour, for the character line and the trim. */
+function shade(c: number, f: number): number {
+  const r = Math.min(255, Math.round(((c >> 16) & 255) * f)), g = Math.min(255, Math.round(((c >> 8) & 255) * f)), bl = Math.min(255, Math.round((c & 255) * f));
+  return (r << 16) | (g << 8) | bl;
+}
+const GLASS = 0x233a52;
 const SPECS: Record<VehicleKind, Spec> = {
   sports:  { w: 1.9, len: 4.3, bodyH: 0.5, clr: 0.3, hoodLen: 1.6, wedge: true, trunkLen: 1.2, cabinLen: 1.9, cabinH: 0.55, cabinZ: -0.15, taper: 0.72, cabinColor: DARK, wheelR: 0.38, wheelX: 0.95, wheelZ: 1.35, spoiler: true, louvers: true },
   supercar:{ w: 2.0, len: 4.5, bodyH: 0.42, clr: 0.26, hoodLen: 1.9, wedge: true, trunkLen: 1.3, cabinLen: 1.8, cabinH: 0.5, cabinZ: -0.1, taper: 0.62, cabinColor: DARK, wheelR: 0.38, wheelX: 1.0, wheelZ: 1.4, spoiler: true, louvers: true, stripe: 0xffffff },
@@ -302,7 +308,7 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   // hood
   if (kind !== 'bus') b.box(s.w - 0.06, 0.3, s.hoodLen, 0, top + 0.15, s.len / 2 - s.hoodLen / 2, body, s.wedge
     ? (p) => { for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setY(i, p.getY(i) - 0.26); }
-    : undefined);
+    : (p) => { for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setY(i, p.getY(i) - 0.12); });
   // trunk / bed
   const tz = -s.len / 2 + s.trunkLen / 2;
   if (s.bed) {
@@ -323,8 +329,16 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   } else if (s.open) {
     crew = carCabin(b, { w: s.w, top, cabinH: s.cabinH, cabinZ: s.cabinZ, cabinLen: s.cabinLen, body });
   } else {
-    b.box(s.w * 0.86, s.cabinH, s.cabinLen, 0, top + s.cabinH / 2, s.cabinZ, cabinCol, taperTweak(s.taper));
-    b.box(s.w * 0.86 * s.taper * 0.9, 0.05, s.cabinLen * s.taper * 0.9, 0, cabinTop + 0.02, s.cabinZ, body);
+    const pillar = kind === 'sports' || kind === 'supercar' ? DARK : body;   // (a sports car has a black roof and pillars)
+    b.box(s.w * 0.86, s.cabinH, s.cabinLen, 0, top + s.cabinH / 2, s.cabinZ, pillar, taperTweak(s.taper));
+    b.box(s.w * 0.86 * s.taper * 0.9, 0.05, s.cabinLen * s.taper * 0.9, 0, cabinTop + 0.02, s.cabinZ, cabinCol === DARK ? DARK : body);
+    // window panes that follow the slope of the cabin: side windows (more of them on a long car), the windscreen and the rear window
+    const hw2 = s.w * 0.43, mid = hw2 * (1 + s.taper) / 2, lean = Math.atan2(hw2 * (1 - s.taper), s.cabinH), hl = s.cabinLen / 2;
+    const nWin = Math.max(2, Math.round(s.cabinLen / 1.05)), span = s.cabinLen * 0.78, wl = span / nWin - 0.1;
+    for (const sx of [-1, 1]) for (let i = 0; i < nWin; i++) b.rotatedBox(0.02, s.cabinH * 0.7, wl, sx * (mid + 0.012), top + s.cabinH * 0.5, s.cabinZ - span / 2 + (i + 0.5) * span / nWin + 0.05, 0, 0, sx * lean, GLASS);
+    const slope = Math.atan2(hl * (1 - s.taper), s.cabinH), fz = s.cabinZ + hl * (1 + s.taper) / 2;
+    b.rotatedBox(s.w * 0.86 * (1 + s.taper) / 2 * 0.8, s.cabinH * 0.74, 0.02, 0, top + s.cabinH * 0.5, fz + 0.01, -slope, 0, 0, GLASS);
+    b.rotatedBox(s.w * 0.86 * (1 + s.taper) / 2 * 0.76, s.cabinH * 0.7, 0.02, 0, top + s.cabinH * 0.5, 2 * s.cabinZ - fz - 0.01, slope, 0, 0, GLASS);
   }
   // small details that make a car read as a car close up: wing mirrors, door seams, a grille and number plates
   for (const sx of [-1, 1]) {
@@ -379,7 +393,11 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   }
   // wheel arches, door seams and handles, side mirrors, a grille and number plates
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) b.box(0.04, s.wheelR * 1.3, s.wheelR * 2.4, sx * (s.w / 2 + 0.012), s.clr + s.wheelR * 1.0, sz * s.wheelZ, 0x15151a);
+    for (const sz of [-1, 1]) {
+      b.cylinder(s.wheelR * 1.1, s.wheelR * 1.1, 0.05, 14, sx * (s.w / 2 + 0.012), s.clr + s.wheelR, sz * s.wheelZ, 0x15151a, 0, 0, Math.PI / 2);   // round wheel wells
+      b.cylinder(s.wheelR * 1.17, s.wheelR * 1.17, 0.03, 14, sx * (s.w / 2 + 0.004), s.clr + s.wheelR, sz * s.wheelZ, shade(body, 0.7), 0, 0, Math.PI / 2);   // a lip round them
+    }
+    b.box(0.02, 0.03, s.len * 0.74, sx * (s.w / 2 + 0.012), s.clr + s.bodyH * 0.66, 0, shade(body, 0.78));   // the character line
     const dx = sx * (s.w / 2 + 0.014);
     for (const k of [0.5, -0.02]) b.box(0.02, s.bodyH * 0.75, 0.03, dx, s.clr + s.bodyH * 0.5, s.cabinZ + s.cabinLen * k, 0x1c1c22);
     b.box(0.03, 0.04, 0.2, dx + sx * 0.01, s.clr + s.bodyH * 0.72, s.cabinZ + s.cabinLen * 0.42, 0xaeb4c0);
@@ -389,6 +407,11 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   b.box(s.w * 0.5, 0.14, 0.04, 0, s.clr + s.bodyH * 0.5, s.len / 2 + 0.01, 0x1a1a1f);
   for (let g = 0; g < 4; g++) b.box(s.w * 0.5, 0.012, 0.045, 0, s.clr + s.bodyH * 0.5 - 0.045 + g * 0.03, s.len / 2 + 0.012, 0x6b7280);
   for (const zz of [s.len / 2 + 0.14, -s.len / 2 - 0.14]) { b.box(0.52, 0.13, 0.03, 0, s.clr + 0.13, zz, 0xf2f2f2); b.box(0.38, 0.045, 0.035, 0, s.clr + 0.13, zz + Math.sign(zz) * 0.002, 0x2a2f45); }
+  // lamp housings with a chrome rim, a dark sill under the doors, an antenna
+  for (const sx of [-1, 1]) { b.box(0.7, 0.2, 0.05, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65, s.len / 2 + 0.105, 0x1a1a1f); b.box(0.72, 0.022, 0.052, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65 + 0.1, s.len / 2 + 0.105, 0xc9ced8); }
+  b.box(s.w * 0.88, 0.16, 0.05, 0, s.clr + s.bodyH * 0.78, -s.len / 2 - 0.105, 0x2a1015);
+  b.box(s.w + 0.02, 0.07, s.len * 0.8, 0, s.clr + 0.03, 0, DARK);
+  if (!s.wedge && kind !== 'monster' && kind !== 'ambulance' && kind !== 'firetruck') b.cylinder(0.012, 0.012, 0.42, 5, -s.w * 0.3, cabinTop + 0.2, s.cabinZ - s.cabinLen * 0.45, 0x222228, 0, 0, 0);
   // bumpers / exhausts
   b.box(s.w + 0.05, 0.22, 0.25, 0, s.clr + 0.1, s.len / 2, DARK);
   b.box(s.w + 0.05, 0.22, 0.25, 0, s.clr + 0.1, -s.len / 2, DARK);
@@ -396,8 +419,8 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   b.cylinder(0.09, 0.09, 0.3, 8, -s.w * 0.26, s.clr + 0.1, -s.len / 2 - 0.1, 0x9aa0ad, Math.PI / 2, 0, 0);
   if (bakeWheels) {
     for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-      b.cylinder(s.wheelR, s.wheelR, 0.32, 8, x * s.wheelX, s.wheelR, z * s.wheelZ, 0x1a1a1f, 0, 0, Math.PI / 2);
-      b.cylinder(s.wheelR * 0.55, s.wheelR * 0.55, 0.34, 6, x * s.wheelX, s.wheelR, z * s.wheelZ, 0xc9ccd6, 0, 0, Math.PI / 2);
+      b.cylinder(s.wheelR, s.wheelR, 0.32, 12, x * s.wheelX, s.wheelR, z * s.wheelZ, 0x1a1a1f, 0, 0, Math.PI / 2);
+      b.cylinder(s.wheelR * 0.55, s.wheelR * 0.55, 0.34, 10, x * s.wheelX, s.wheelR, z * s.wheelZ, 0xc9ccd6, 0, 0, Math.PI / 2);
       for (let k = 0; k < 5; k++) b.rotatedBox(0.36, s.wheelR * 0.12, s.wheelR * 1.0, x * s.wheelX + x * 0.01, s.wheelR, z * s.wheelZ, k * Math.PI / 5, 0, 0, 0x6b7280);
       b.cylinder(s.wheelR * 0.16, s.wheelR * 0.16, 0.37, 6, x * s.wheelX, s.wheelR, z * s.wheelZ, 0x2a2d35, 0, 0, Math.PI / 2);
     }
@@ -449,8 +472,8 @@ export class VehicleFactory {
   private static wheelGeometry(): THREE.BufferGeometry {
     if (!this.wheelGeo) {
       const b = new MeshBuilder();
-      b.cylinder(1, 1, 0.32, 10, 0, 0, 0, 0x1a1a1f, 0, 0, Math.PI / 2);
-      b.cylinder(0.58, 0.58, 0.34, 8, 0, 0, 0, 0xc9ccd6, 0, 0, Math.PI / 2);
+      b.cylinder(1, 1, 0.32, 14, 0, 0, 0, 0x1a1a1f, 0, 0, Math.PI / 2);
+      b.cylinder(0.58, 0.58, 0.34, 12, 0, 0, 0, 0xc9ccd6, 0, 0, Math.PI / 2);
       for (let k = 0; k < 5; k++) b.rotatedBox(0.36, 0.12, 1.0, 0, 0, 0, k * Math.PI / 5, 0, 0, 0x6b7280);
       b.cylinder(0.16, 0.16, 0.37, 6, 0, 0, 0, 0x2a2d35, 0, 0, Math.PI / 2);
       this.wheelGeo = b.build();
