@@ -69,6 +69,8 @@ export interface World {
   /** Show only the chunks within `r` metres of (x, z) (a chunk counts by its bounding sphere). */
   cullChunks(x: number, z: number, r: number): void;
   lots: Lot[];
+  /** The ground floors with a shop front that face a road in the downtown towers: where the street shops put their doors. dirX/dirZ point out of the front. */
+  storefronts: { x: number; z: number; w: number; d: number; dirX: number; dirZ: number }[];
   boxes: BoxCollider[];
   circles: CircleCollider[];
   ramps: Ramp[];
@@ -858,6 +860,7 @@ export function buildWorld(): World {
     addBoxCollider(x, z, w, d).h = h + rh + 1;
   };
 
+  const storefronts: World['storefronts'] = [];
   const roofCands: { box: BoxCollider; h: number; x: number; z: number; w: number; d: number; nx: number; nz: number; off: number }[] = [];
   const downtownCx = W * 0.5, downtownCz = D * 0.4;
   for (const lot of lots) {
@@ -882,7 +885,9 @@ export function buildWorld(): World {
           const h1 = rand(14, 26) * heightScale;
           building(t.w, h1, t.d, t.x, y, t.z, color);
           trim(t.w, h1, t.d, t.x, y, t.z, color, true);
-          shopFront(t.x, t.z, t.w, t.d, 0, rng() < 0.5 ? -1 : 1, color);
+          const sdz = rng() < 0.5 ? -1 : 1;
+          shopFront(t.x, t.z, t.w, t.d, 0, sdz, color);
+          storefronts.push({ x: t.x, z: t.z, w: t.w, d: t.d, dirX: 0, dirZ: sdz });
           const towerBox = addBoxCollider(t.x, t.z, t.w, t.d);
           y += h1;
           const h2 = rand(12, 34) * heightScale;
@@ -1220,7 +1225,7 @@ export function buildWorld(): World {
         const s = g.boundingSphere!;
         m.visible = Math.hypot(s.center.x - x, s.center.z - z) < r + s.radius;
       }
-    }, homes, waterRects, lots, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
+    }, homes, waterRects, lots, storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
     windowMaterial, signMaterial, spawn, minimap: { canvas: mm, scale: MM, pad: PAD },
   };
 }

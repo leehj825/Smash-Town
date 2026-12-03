@@ -1,0 +1,212 @@
+import type { Game } from './game';
+import type { Room, StreetKind } from './interiors';
+import type { DScript } from './dialogue';
+import { SKILL_NAMES, type Skill } from './skills';
+import { bi } from './i18n';
+
+type Pair = [string, string];
+
+/** The five books of the bookshop: each one read (once) teaches one skill a little. */
+export const BOOKS: { title: Pair; skill: Skill }[] = [
+  { title: ['Corners and Clutches', '코너와 클러치'], skill: 'driving' },
+  { title: ['Steady Hands', '흔들리지 않는 손'], skill: 'shooting' },
+  { title: ['The Iron Fist', '강철 주먹'], skill: 'fighting' },
+  { title: ['Winning Friends in Town', '동네에서 친구 사귀는 법'], skill: 'charm' },
+  { title: ['Quiet Footsteps', '조용한 발걸음'], skill: 'stealth' },
+];
+
+/** Questions for the cinema's quiz night: [question, right answer, wrong answer] (each in English and Korean). */
+const QUIZ: [Pair, Pair, Pair][] = [
+  [['What sets off a planted C4 charge?', 'C4 폭탄은 무엇으로 터뜨리나요?'], ['A second press of HIT', 'HIT를 한 번 더 누르기'], ['A timer', '타이머']],
+  [['Who runs the donut shop?', '도넛 가게 주인은 누구죠?'], ['Donna', '도나'], ['Bonnie', '보니']],
+  [['What hides you from the police for a while?', '잠시 경찰에게서 숨겨 주는 것은?'], ['A smoke grenade', '연막탄'], ['A spike strip', '스파이크 스트립']],
+  [['Where can you rest and save for free?', '무료로 쉬고 저장할 수 있는 곳은?'], ['Your own house', '우리 집'], ['The bank', '은행']],
+  [['What do spike strips do?', '스파이크 스트립은 무엇을 하나요?'], ['Pop the tyres behind you', '뒤따르는 차의 바퀴를 터뜨려요'], ['Heal you', '체력을 채워 줘요']],
+  [['Where do people wait out the rain?', '비가 오면 사람들은 어디서 기다리죠?'], ['Under the bus stop roofs', '버스 정류장 지붕 아래'], ['In the bank', '은행 안']],
+  [['What can you smash for cash?', '부수면 돈이 되는 것은?'], ['Hydrants, benches and cans', '소화전, 벤치, 쓰레기통'], ['Only cars', '자동차만']],
+  [['When does the Starlight Cinema close?', '스타라이트 영화관은 언제 문을 닫나요?'], ['Around two in the morning', '새벽 2시쯤'], ['At sunset', '해질 무렵']],
+  [['What does a street band leave you for staying to listen?', '길거리 밴드의 연주를 끝까지 들으면?'], ['A tip from the hat', '모자에서 팁이 나와요'], ['A wanted star', '수배 별 하나']],
+];
+
+interface Timing { kind: 'gym' | 'karaoke'; total: number; round: number; t: number; speed: number; score: number; pause: number; last: string }
+
+/**
+ * What the shops of the downtown shopping street do (the doors and rooms are made in interiors.ts): a snack and a scratch card, books that teach
+ * skills, pizza, haircuts, flowers for a friend, quiz night at the cinema, a workout and karaoke. The two games with a moving marker are played
+ * with H (or the HIT button on a touch screen), like the bowling in the arcade.
+ */
+export class StreetShops {
+  constructor(private G: Game) {}
+
+  private tm: Timing | null = null;
+  private get st(): { books?: number; hair?: number } { return (this.G.save.street ??= {}); }
+
+  isStreet(room: Room): boolean { return !!room.street; }
+  booksRead(): number { const b = this.st.books ?? 0; return BOOKS.filter((_, i) => b & (1 << i)).length; }
+
+  prompt(room: Room): string | null {
+    const G = this.G;
+    switch (room.id as StreetKind) {
+      case 'mart': return bi('[F] Snack - $6 (+25% HP)   [H / HIT] Scratch card - $10', '[F] 간식 - $6 (체력 +25%)   [H / HIT] 복권 - $10');
+      case 'books': {
+        const n = this.booksRead();
+        return n >= BOOKS.length ? bi('[F] Help in the shop - a short shift', '[F] 서점 일 돕기 - 짧은 근무') : bi(`[F] Buy and read the next book - $30 (${n}/${BOOKS.length} read)`, `[F] 다음 책 사서 읽기 - $30 (${n}/${BOOKS.length}권 읽음)`);
+      }
+      case 'pizza': return G.humans.player.hp >= G.humans.player.maxHp ? bi('[F] Work a shift at the oven', '[F] 화덕 일 돕기 (짧은 근무)') : bi('[F] A pizza - $15 (+50% HP)', '[F] 피자 - $15 (체력 +50%)');
+      case 'barber': return bi('[F] A haircut - $40 (a new hair colour)', '[F] 이발 - $40 (머리색이 바뀌어요)');
+      case 'flowers': return bi('[F] A bouquet for a friend - $25 (they like you more)', '[F] 친구에게 꽃다발 - $25 (더 친해져요)');
+      case 'cinema': return bi('[F] Quiz night - ticket $20 (up to $120 in prizes)', '[F] 퀴즈의 밤 - 입장권 $20 (상금 최대 $120)');
+      case 'gym': return this.tm ? bi('Press [H / HIT] in the green!', '초록 구간에서 [H / HIT]!') : bi('[F] Workout - $25 (a better fighter)', '[F] 운동 - $25 (격투 실력 향상)');
+      case 'karaoke': return this.tm ? bi('Press [H / HIT] on the beat!', '박자에 맞춰 [H / HIT]!') : bi('[F] Sing - $30 (prizes for a good score)', '[F] 노래하기 - $30 (점수가 좋으면 상금)');
+    }
+    return null;
+  }
+
+  action(room: Room): void {
+    const G = this.G, pl = G.humans.player;
+    if (this.tm) return;
+    switch (room.id as StreetKind) {
+      case 'mart':
+        if (pl.hp >= pl.maxHp) { G.hud.toast(bi('You are not hungry!', '배고프지 않아요!')); return; }
+        if (!G.pay(6)) return;
+        pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.25);
+        G.popups.spawn(pl.x, 3, pl.z, bi('Snack! +25% HP', '간식! 체력 +25%'), '#4dd36e');
+        break;
+      case 'books': {
+        const next = BOOKS.findIndex((_, i) => !((this.st.books ?? 0) & (1 << i)));
+        if (next < 0) { G.shops.shift('books', 35, ['Clerk Ivy', '점원 아이비'], ['"Everything read? Help me shelve the new stock: $#."', '"다 읽으셨네요? 새 책 정리를 도와주면 #달러."'], ['Shelved the new books', '새 책을 정리했어요']); return; }
+        if (!G.pay(30)) return;
+        this.st.books = (this.st.books ?? 0) | (1 << next);
+        const bk = BOOKS[next];
+        G.skills.add(bk.skill, 45);
+        G.popups.spawn(pl.x, 3, pl.z, `${bi(bk.title[0], bk.title[1])}: ${bi(SKILL_NAMES[bk.skill][0], SKILL_NAMES[bk.skill][1])} +`, '#d9a066');
+        G.hud.toast(bi(`You read "${bk.title[0]}" (${this.booksRead()}/${BOOKS.length}). Your ${SKILL_NAMES[bk.skill][0]} improves.`, `"${bk.title[1]}"을(를) 읽었어요 (${this.booksRead()}/${BOOKS.length}). ${SKILL_NAMES[bk.skill][1]} 실력이 늘었어요.`), 3400);
+        if (this.booksRead() >= BOOKS.length) { G.addCash(250, 'other'); G.popups.spawn(pl.x, 3.6, pl.z, bi('Bookworm! +$250', '책벌레! +$250'), '#ffd23a'); }
+        G.flushSave();
+        break;
+      }
+      case 'pizza':
+        if (pl.hp >= pl.maxHp) { G.shops.shift('pizza', 40, ['Tony', '토니'], ['"Oven is hungry! Help with the dough: $#."', '"화덕이 배고파요! 반죽 좀 도와주면 #달러."'], ['Fed the oven', '화덕 일을 마쳤어요']); return; }
+        if (!G.pay(15)) return;
+        pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.5);
+        G.popups.spawn(pl.x, 3, pl.z, bi('Hot pizza! +50% HP', '따끈한 피자! 체력 +50%'), '#ff6b4a');
+        break;
+      case 'barber': {
+        if (!G.pay(40)) return;
+        this.st.hair = ((this.st.hair ?? 0) + 1) % G.hairCount;
+        G.applyHair(this.st.hair);
+        G.popups.spawn(pl.x, 3, pl.z, bi('Fresh cut!', '새 머리!'), '#5aa9ff');
+        G.flushSave();
+        break;
+      }
+      case 'flowers': {
+        const npcs = G.npcs;
+        const pool = npcs.list.map((n) => n.def).filter((d) => npcs.level(d.id) < 2);
+        const liked = pool.filter((d) => npcs.friendship(d.id) > 0);
+        const pickFrom = liked.length ? liked : pool;
+        if (!pickFrom.length) { G.hud.toast(bi('Everyone in town already adores you!', '동네 사람들이 이미 당신을 좋아해요!')); return; }
+        if (!G.pay(25)) return;
+        const d = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+        npcs.befriend(d.id, 2);
+        G.popups.spawn(pl.x, 3, pl.z, bi(`Flowers for ${d.name[0]}!`, `${d.name[1]}에게 꽃다발!`), '#ff7fb0');
+        G.flushSave();
+        break;
+      }
+      case 'cinema':
+        if (!G.pay(20)) return;
+        this.quiz();
+        break;
+      case 'gym':
+        if (!G.pay(25)) return;
+        this.startTiming('gym', 5);
+        break;
+      case 'karaoke':
+        if (!G.pay(30)) return;
+        this.startTiming('karaoke', 8);
+        break;
+    }
+  }
+
+  /** H (or HIT) inside a street shop: a press in the game that is running, or the scratch card in the mart. */
+  press(room: Room): void {
+    if (this.tm) { this.hit(); return; }
+    if (room.id !== 'mart') return;
+    const G = this.G, pl = G.humans.player;
+    if (!G.pay(10)) return;
+    const r = Math.random();
+    if (r < 0.45) G.popups.spawn(pl.x, 3, pl.z, bi('Not a winner', '꽝'), '#9aa0ad');
+    else if (r < 0.72) this.prize(15);
+    else if (r < 0.87) this.prize(40);
+    else if (r < 0.95) { G.gear.give('donut', 1); G.popups.spawn(pl.x, 3, pl.z, bi('A free donut!', '도넛 한 개 당첨!'), '#ff8fb8'); }
+    else if (r < 0.99) this.prize(150);
+    else this.prize(1000);
+  }
+  private prize(n: number): void {
+    const G = this.G, pl = G.humans.player;
+    G.addCash(n, 'other');
+    G.popups.spawn(pl.x, 3, pl.z, `+$${n}`, '#ffd23a');
+  }
+
+  // ---- quiz night: three questions drawn from the pool, each right answer pays $40, told as a conversation with choices
+  private quiz(): void {
+    const G = this.G;
+    const picks = [...QUIZ].sort(() => Math.random() - 0.5).slice(0, 3);
+    const who: Pair = ['Quiz host', '퀴즈 진행자'];
+    const script: DScript = {};
+    picks.forEach(([q, right, wrong], i) => {
+      const next = i < 2 ? `q${i + 2}` : 'end';
+      const a = { label: right, next, fx: { cash: 40 } }, b = { label: wrong, next };
+      script[`q${i + 1}`] = { id: `q${i + 1}`, who, text: [`${i + 1}/3  ${q[0]}`, `${i + 1}/3  ${q[1]}`], choices: Math.random() < 0.5 ? [a, b] : [b, a] };
+    });
+    script.end = { id: 'end', who, text: ['That is the end of quiz night. Thanks for playing!', '퀴즈의 밤은 여기까지예요. 참여해 줘서 고마워요!'] };
+    G.dialogue.start(script, 'q1', null, () => { G.progress.add('shops'); });
+  }
+
+  // ---- the workout and the karaoke: a marker sweeps over a bar; the nearer the middle when you press, the better the round
+  private startTiming(kind: 'gym' | 'karaoke', total: number): void {
+    this.tm = { kind, total, round: 0, t: 0, speed: kind === 'gym' ? 1.5 : 1.9, score: 0, pause: 0.6, last: '' };
+    this.G.hud.toast(kind === 'gym' ? bi('Workout! Press H (or HIT) when the marker is in the middle.', '운동 시작! 마커가 가운데 올 때 H (또는 HIT)를 누르세요.') : bi('Sing! Press H (or HIT) on every beat.', '노래 시작! 박자마다 H (또는 HIT)를 누르세요.'), 2800);
+  }
+  private pos(): number { const t = this.tm!; const ph = (t.t * t.speed) % 2; return ph < 1 ? ph : 2 - ph; }
+  private hit(): void {
+    const t = this.tm;
+    if (!t || t.pause > 0) return;
+    const miss = Math.abs(this.pos() - 0.5) * 2;                     // 0 dead centre, 1 the edge
+    const pts = miss < 0.18 ? 2 : miss < 0.45 ? 1 : 0;
+    t.score += pts; t.last = pts === 2 ? bi('Perfect!', '완벽!') : pts === 1 ? bi('Good', '좋아요') : bi('Miss', '아쉬워요');
+    t.round++; t.t = 0; t.pause = 0.7; t.speed *= 1.06;
+    if (t.round >= t.total) this.finish();
+  }
+  private finish(): void {
+    const G = this.G, t = this.tm!, pl = G.humans.player;
+    this.tm = null;
+    G.hud.showGig(false);
+    const best = t.total * 2;
+    if (t.kind === 'gym') {
+      G.skills.add('fighting', 8 + t.score * 4);
+      if (t.score >= best - 1) { pl.hp = pl.maxHp; }
+      G.popups.spawn(pl.x, 3, pl.z, `${bi('Workout done', '운동 끝')} ${t.score}/${best}`, '#ff9a3d');
+      G.hud.toast(bi(`Workout score ${t.score}/${best}. Your fighting improves${t.score >= best - 1 ? ' and you feel great (full HP)' : ''}.`, `운동 점수 ${t.score}/${best}. 격투 실력이 늘었어요${t.score >= best - 1 ? ' - 컨디션 최고 (체력 가득)' : ''}.`), 3600);
+    } else {
+      const n = t.score * 10;
+      if (n > 0) this.prize(n);
+      G.popups.spawn(pl.x, 3.6, pl.z, `${bi('Score', '점수')} ${t.score}/${best}`, '#35e0ff');
+      G.hud.toast(t.score >= best - 2 ? bi('The room goes wild! Encore!', '모두 열광해요! 앙코르!') : n > 0 ? bi('Nice voice! A tip from the room.', '노래 잘하시네요! 팁이 들어왔어요.') : bi('Maybe next time.', '다음엔 더 잘할 수 있을 거예요.'), 3000);
+    }
+    G.progress.add('shops');
+  }
+
+  /** Runs while you are inside a street shop. */
+  update(dt: number, room: Room): void {
+    const t = this.tm;
+    if (!t) return;
+    if (room.id !== t.kind) { this.tm = null; this.G.hud.showGig(false); return; }
+    if (t.pause > 0) t.pause -= dt; else t.t += dt;
+    const cells = 15, at = Math.round(this.pos() * (cells - 1));
+    let bar = '';
+    for (let i = 0; i < cells; i++) bar += i === at ? '◆' : i === Math.floor(cells / 2) ? '|' : '·';
+    this.G.hud.showGig(true, t.kind === 'gym' ? bi('WORKOUT', '운동') : bi('KARAOKE', '노래방'), bar, `${t.round}/${t.total} ${t.last}`);
+  }
+
+  cancel(): void { if (this.tm) { this.tm = null; this.G.hud.showGig(false); } }
+}

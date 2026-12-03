@@ -16,7 +16,7 @@ export class Shops {
   private shiftAt: Record<string, number> = {};
   private working = false;
   /** A short shift in a room where there is nothing to buy: the person behind the counter offers it, it pays by the clock (more at night and in the rush), and the room needs a rest (90 s) before the next. */
-  private shift(id: string, base: number, who: [string, string], ask: [string, string], done: [string, string]): void {
+  shift(id: string, base: number, who: [string, string], ask: [string, string], done: [string, string]): void {
     const G = this.G;
     const wait = (this.shiftAt[id] ?? 0) - this.now();
     if (wait > 0) { G.hud.toast(bi(`${who[0]}: "Come back in ${Math.ceil(wait)} s, we are caught up."`, `${who[1]}: "${Math.ceil(wait)}초 뒤에 오세요, 지금은 일이 없어요."`), 2200); return; }
@@ -139,6 +139,7 @@ export class Shops {
   }
 
   action(room: Room): void {
+    if (room.street) { this.G.streetShops.action(room); return; }
     const pl = this.G.humans.player;
     switch (room.id) {
       case 'donut':
@@ -277,6 +278,7 @@ export class Shops {
       return `${bi('[F] Collect shop income', '[F] 가게 수입 받기')} - $${Math.floor(this.G.progress.pending[id]).toLocaleString('en-US')}`;
     }
     if (Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4) {
+      if (room.street) return this.G.streetShops.prompt(room);
       switch (room.id) {
         case 'donut': return this.G.mood.saved ? bi('[F] Buy a donut - $5 (hero discount!)', '[F] 도넛 구매 - $5 (영웅 할인!)') : bi('[F] Buy a donut - $10 (full HP)', '[F] 도넛 구매 - $10 (체력 회복)');
         case 'motel': return bi('[F] Rest and save - $40', '[F] 휴식 및 저장 - $40');

@@ -259,6 +259,8 @@ export interface Props {
   lampHeadMaterial: THREE.MeshStandardMaterial;
   /** Smash a prop: hides its instance, launches a tumbling copy, bursts debris, starts hydrant geysers. Returns damage value. */
   smash(ref: SmashRef, x: number, z: number, vx: number, vz: number): number;
+  /** Put a smashed prop back where it stood (the city's repair crew; palms are not replanted). */
+  restore(ref: SmashRef): void;
   update(dt: number): void;
   setVegetation(f: number): void;
   /** Autumn and winter tints for the leafy trees. */
@@ -607,6 +609,15 @@ export function buildProps(world: World, vfx: Vfx): Props {
 
 
   const brokenBench = new Set<number>();
+  function restore(ref: SmashRef): void {
+    if (ref.type === 'palm') return;
+    const p = lists[ref.type][ref.index];
+    dummy.position.set(p.x, SLAB, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.scale); dummy.updateMatrix();
+    meshes[ref.type].setMatrixAt(ref.index, dummy.matrix); meshes[ref.type].instanceMatrix.needsUpdate = true;
+    if (ref.type === 'lamp') { lampHeads.setMatrixAt(ref.index, dummy.matrix); lampHeads.instanceMatrix.needsUpdate = true; }
+    if (ref.type === 'bench') brokenBench.delete(ref.index);
+    lastFx = 1e9;   // (the lists of what is drawn are rebuilt at once)
+  }
   function smash(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
     const p = lists[ref.type][ref.index];
     if (ref.type === 'bench') brokenBench.add(ref.index);
@@ -629,7 +640,9 @@ export function buildProps(world: World, vfx: Vfx): Props {
       f.az = (Math.random() - 0.5) * 6 - (vx > 0 ? 3 : -3);
       f.ttl = 3;
     }
-    vfx.emitDebris(x, 0.6, z, vx, vz, DEBRIS_COLOR[ref.type], ref.type === 'palm' ? 6 : 10);
+    // (the big props throw more pieces: planks of a bench, the panes of a news stand, the pole of a lamp)
+    vfx.emitDebris(x, 0.6, z, vx, vz, DEBRIS_COLOR[ref.type], ref.type === 'palm' ? 6 : ref.type === 'bench' ? 20 : ref.type === 'newsstand' ? 22 : ref.type === 'lamp' ? 14 : 10);
+    if (ref.type === 'bench' || ref.type === 'newsstand') vfx.emitDebris(x, 1.0, z, vx * 1.3, vz * 1.3, 0xd9c9a0, 8);
     if (ref.type === 'lamp') vfx.emitSparks(x, 3, z, 10);
     if (ref.type === 'hydrant') geysers.push({ x, z, t: 5, acc: 0 });
     if (ref.type === 'newsstand') vfx.emitDebris(x, 1, z, vx, vz, 0xffffff, 10); // scattered paper sheets
@@ -692,5 +705,5 @@ export function buildProps(world: World, vfx: Vfx): Props {
     }
   }
 
-  return { group, lampHeadMaterial, smash, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, setFocus: (x: number, z: number, dirX = 0, dirZ = 1) => { fx = x; fz = z; const l = Math.hypot(dirX, dirZ) || 1; dx0 = dirX / l; dz0 = dirZ / l; }, setDrawRadius: (r: number) => { drawRadius = r; lastFx = 1e9; }, benches: () => lists.bench.filter((_, i) => !brokenBench.has(i)).map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
+  return { group, lampHeadMaterial, smash, restore, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, setFocus: (x: number, z: number, dirX = 0, dirZ = 1) => { fx = x; fz = z; const l = Math.hypot(dirX, dirZ) || 1; dx0 = dirX / l; dz0 = dirZ / l; }, setDrawRadius: (r: number) => { drawRadius = r; lastFx = 1e9; }, benches: () => lists.bench.filter((_, i) => !brokenBench.has(i)).map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
 }

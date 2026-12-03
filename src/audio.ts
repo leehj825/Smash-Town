@@ -201,9 +201,11 @@ export class AudioEngine {
     this.burst(0.25 + k * 0.3, 2400, 0.25 + k * 0.4);
     this.thud(150, 0.3, 0.4 + k * 0.4);
   }
-  smash(): void {
-    this.burst(0.22, 3200, 0.3);
-    this.thud(210, 0.18, 0.35);
+  /** A prop breaking: `pitch` climbs with the combo, and the big props (benches, news stands, lamps) get a deeper thump under it. */
+  smash(pitch = 1, heavy = false): void {
+    this.burst(0.22, 3200 * pitch, 0.3);
+    this.thud(210 * pitch, 0.18, 0.35);
+    if (heavy) this.thud(110 * pitch, 0.26, 0.5);
   }
   thump(): void {
     this.thud(120, 0.25, 0.5);

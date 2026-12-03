@@ -78,6 +78,8 @@ import { Animals } from './animals';
 import { Festival } from './festival';
 import { Accident } from './accident';
 import { Busker } from './busker';
+import { StreetShops } from './streetshops';
+import { CityWorks } from './cityworks';
 import { Transit } from './transit';
 import { Fishing } from './fishing';
 import { settings } from './settings';
@@ -103,7 +105,7 @@ export function currentSlot(): number {
 }
 export const slotSaveKey = (slot: number): string => (slot === 1 ? 'smashtown.save.v1' : `smashtown.save.v1.s${slot}`);
 export const SAVE_KEY = slotSaveKey(currentSlot());
-interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; outfit?: number; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
+interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; outfit?: number; street?: { books?: number; hair?: number }; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
 export type EarnSrc = 'props' | 'stars' | 'gigs' | 'story' | 'police' | 'other';
 
 // Heat needed for 1..5 stars. Raised so a few smashed props don't instantly bring the whole police force.
@@ -183,6 +185,8 @@ export class Game {
   festival!: Festival;
   accident!: Accident;
   busker!: Busker;
+  streetShops!: StreetShops;
+  cityWorks!: CityWorks;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
   firefighter!: EmergencyJob;
@@ -363,6 +367,8 @@ export class Game {
     this.festival = new Festival(this);
     this.accident = new Accident(this);
     this.busker = new Busker(this);
+    this.streetShops = new StreetShops(this);
+    this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
     this.completion = new Completion(this);
@@ -423,6 +429,7 @@ export class Game {
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.mood = new Mood(this);
     this.applyOutfit(this.save.outfit ?? 0);
+    this.applyHair(this.save.street?.hair ?? 0);
     this.humans.guns = this.guns.flags();
 
     for (const g of this.world.garages) {
@@ -658,6 +665,7 @@ export class Game {
     if (!c.smash || c.dead) return;
     c.dead = true;
     const value = this.props.smash(c.smash, c.x, c.z, vx, vz);
+    this.cityWorks.report(c);
     if (!byPlayer) return;
     this.smashTotal++;
     this.progress.add('smashes');
@@ -670,8 +678,11 @@ export class Game {
     const mult = Math.min(10, 1 + Math.floor(this.comboCount / 2));
     this.popups.spawn(c.x, 1.8, c.z, mult > 1 ? `x${mult}` : t('pop.smash'), '#ffb347');
     if (!quest) this.addHeat(3);
-    this.audio.smash();
-    this.cameraRig.shake(Math.min(0.5, speed / 70));
+    // the feel of it: a short freeze for the big props, a sound that climbs with the combo
+    const heavy = c.smash.type === 'bench' || c.smash.type === 'newsstand' || c.smash.type === 'lamp';
+    this.hitStop = Math.max(this.hitStop, heavy ? 0.055 : 0.03);
+    this.audio.smash(Math.min(1.75, 1 + this.comboCount * 0.05), heavy);
+    this.cameraRig.shake(Math.min(0.5, speed / 70) + (heavy ? 0.12 : 0));
   }
 
   // ------------------------------------------------------------------ wanted
@@ -719,6 +730,15 @@ export class Game {
 
   // ------------------------------------------------------------------ shops (hidden-pocket interiors)
   static OUTFITS: [number, number][] = [[0xd93636, 0x2a4a8a], [0x2fb87a, 0x23262f], [0xf2a73b, 0x3b3b52], [0x8a5cd6, 0x1a1a24], [0x3b82f6, 0xe8e8ee], [0xf4a7b9, 0x445566], [0x111111, 0x111111], [0xffffff, 0x33415c]];
+  /** The barber's hair colours (the first is the one the hero starts with: the hair he has is kept until the first haircut). */
+  static HAIRS = [0x1a1209, 0x6b4a2b, 0xd9b36a, 0xc0392b, 0x2c3e50, 0xe8e8ee, 0x8a5cd6, 0x2fb87a];
+  get hairCount(): number { return Game.HAIRS.length; }
+  applyHair(i: number): void {
+    if (!i) return;
+    const pl = this.humans.player;
+    pl.look = { ...pl.look, hair: Game.HAIRS[((i % Game.HAIRS.length) + Game.HAIRS.length) % Game.HAIRS.length] };
+    this.humans.renderer.setLook(pl.slot, pl.look);
+  }
   applyOutfit(i: number): void {
     const o = Game.OUTFITS[((i % Game.OUTFITS.length) + Game.OUTFITS.length) % Game.OUTFITS.length];
     const pl = this.humans.player;
@@ -1266,6 +1286,8 @@ export class Game {
     this.maintainTraffic();
     this.dressNearbyCars(dt);
     this.crowdSpots(dt);
+    this.cityWorks.update(dt);
+    this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; this.interiors.street(this.focusX, this.focusZ, this.clock.hour); }
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);
@@ -1806,6 +1828,7 @@ export class Game {
   carModelBudget = 24;
   private boxWarned = new WeakSet<GameVehicle>();
   private spotT = 0;
+  private streetT = 0;
   /**
    * Where the street's people stop by, by their kind, the time and the weather. A passer-by is a worker, a student, a tourist or just a local
    * (by the slot): workers wait at the bus stops in the morning rush and sit on the benches at lunch, students gather in the plaza and the park after

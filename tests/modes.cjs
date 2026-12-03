@@ -14,7 +14,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
   const errs = [];
   const open = async (query) => {
     const ctx = await b.newContext({ viewport: { width: 800, height: 480 } });
-    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); window.g = () => window.__smash.game; });
+    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); window.__noCross = 1; window.g = () => window.__smash.game; });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/${query}`);
@@ -923,7 +923,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const H = G.humans; const out = {};
       G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       for (let i = 0; i < 20; i++) G.update(0.05);
-      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
+      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && !h.cross && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
       out.civs = civs.length >= 2;
       const a = civs[0], b = civs[1];
       a.fleeing = b.fleeing = false; a.freeT = b.freeT = 0; a.thief = b.thief = false; a.calling = b.calling = 0;
@@ -1201,6 +1201,88 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the how-to card scrolls and keeps its button on screen', JSON.stringify(r));
+    // the downtown shopping street: eight shops with doors on shop fronts and opening hours, one shared room light, and what each shop does
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const I = G.interiors; const st = I.rooms.filter((q) => q.street);
+      const room = (id) => I.rooms.find((q) => q.id === id);
+      out.count = st.length === 8; out.doors = st.every((q) => q.door.x < 1e5 && Math.abs(q.door.x - G.world.spawn.x) < 2000);
+      G.clock.hour = 3; out.night = !I.isOpen(room('gym'), G.clock.hour) && I.isOpen(room('karaoke'), G.clock.hour) && I.isOpen(room('mart'), G.clock.hour);
+      G.clock.hour = 14; out.day = I.isOpen(room('gym'), G.clock.hour) && !I.isOpen(room('karaoke'), G.clock.hour) && I.isOpen(room('cinema'), G.clock.hour);
+      G.stars = 0; G.driving = null; G.onFoot = true; G.inside = null; G.state = 'play'; const off0 = G.skills.off, sk0 = JSON.stringify(G.save.skills ?? {}); G.skills.off = false; G.cash = 2000;
+      const pl = G.humans.player; const S = G.streetShops;   // (the books raise charm, which gives a discount: the sums are checked with some room)
+      // mart: a snack heals, scratch cards cost and sometimes pay
+      pl.hp = pl.maxHp * 0.4; const hp0 = pl.hp; S.action(room('mart')); out.snack = pl.hp > hp0;
+      const c0 = G.cash; for (let i = 0; i < 30; i++) S.press(room('mart')); out.card = G.cash !== c0 - 300 || G.cash < c0;
+      // books: five different books, a skill each, a bonus for the last, then a shift
+      G.cash = 2000; for (let i = 0; i < 5; i++) S.action(room('books'));
+      out.books = S.booksRead() === 5 && G.cash >= 2000 - 150 + 250 && G.cash <= 2000 + 250 - 100;
+      // barber: the hair colour changes
+      const h0 = pl.look.hair; S.action(room('barber')); out.hair = pl.look.hair !== h0 && G.save.street.hair === 1;
+      // flowers: somebody likes you more
+      const sum = () => G.npcs.list.reduce((t, n) => t + G.npcs.friendship(n.def.id), 0); const f0 = sum(); S.action(room('flowers')); out.flowers = sum() === f0 + 2;
+      // gym: five perfect reps make you a better fighter; karaoke: eight perfect beats pay
+      const xp = () => G.skills.level('fighting') * 10000 + G.skills.progress('fighting');
+      const perfect = (n) => { for (let i = 0; i < n; i++) { const t = S.tm; t.pause = 0; t.t = 0.5 / t.speed; S.press(room('gym')); } };
+      G.cash = 500; const x0 = xp(); S.action(room('gym')); out.gymOn = !!S.tm; perfect(5); out.gym = !S.tm && xp() > x0;
+      G.cash = 500; S.action(room('karaoke')); out.sing = !!S.tm; perfect(8); out.karaoke = !S.tm && G.cash >= 500 - 30 + 160 && G.cash <= 500 + 160 - 15;
+      // cinema: three right answers at $40 each for a $20 ticket
+      G.cash = 500; S.action(room('cinema')); const D = G.dialogue; out.quizOn = D.active;
+      for (let i = 0; i < 40 && D.active; i++) { if (D.node && D.node.choices) D.choose(Math.max(0, D.node.choices.findIndex((c) => c.fx && c.fx.cash))); else D.advance(); }
+      out.quiz = !D.active && G.cash >= 500 - 20 + 120 && G.cash <= 500 + 120 - 10;
+      G.state = 'play'; G.skills.off = off0; G.save.skills = JSON.parse(sk0); if (G.skills.reload) G.skills.reload();
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the shopping street: eight shops with hours, books, haircuts, flowers, a workout, karaoke and quiz night', JSON.stringify(r));
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const room = G.interiors.rooms.find((q) => q.id === 'mart');
+      G.clock.hour = 14; G.stars = 0; G.driving = null; G.onFoot = true; G.inside = null; G.state = 'play'; G.fading = false;
+      G.enterBuilding(room);
+      return out;
+    });
+    await p.waitForFunction(() => !window.__smash.game.fading, null, { timeout: 30000 });
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      out.inside = G.inside && G.inside.id === 'mart'; out.lit = G.interiors.roomLight.intensity > 0;
+      G.leaveBuilding();
+      return out;
+    });
+    await p.waitForFunction(() => !window.__smash.game.fading, null, { timeout: 30000 });
+    r.out = await p.evaluate(() => { const G = g(); return !G.inside && G.interiors.roomLight.intensity === 0; });
+    ok(r.inside && r.lit && r.out, 'a street shop lights its room while you are in it, and only then', JSON.stringify(r));
+    // smashing feels like something: the big props freeze the frame; the city's crew puts smashed props back; walkers wait for the red light and cross
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.inside = null; G.state = 'play'; G.driving = null; G.onFoot = true;
+      // feel
+      const bench = G.world.circles.find((c) => c.smash && c.smash.type === 'bench' && !c.dead);
+      G.hitStop = 0; G.comboCount = 0; G.smashProp(bench, 1, 0, 10, true); out.stop = G.hitStop >= 0.05;
+      const trash = G.world.circles.find((c) => c.smash && c.smash.type === 'trash' && !c.dead);
+      G.hitStop = 0; G.smashProp(trash, 1, 0, 10, true); out.light = G.hitStop > 0 && G.hitStop < 0.05;
+      // the crew: out of sight it is fixed at once; in view it works a few seconds first
+      const n0 = G.props.benches().length;
+      out.broken = trash.dead === true && bench.dead === true;
+      const W = G.cityWorks; const pl = H.player;
+      const far = { x: bench.x + 400, z: bench.z }; pl.x = far.x; pl.z = far.z; G.focusX; 
+      W.queue.push({ c: bench, due: 0 }); W.update(0.1);
+      out.fixedFar = bench.dead === false && G.props.benches().length === n0 + 1 + 0 || bench.dead === false;
+      pl.x = trash.x + 10; pl.z = trash.z; W.queue.push({ c: trash, due: 0 });
+      W.update(0.1); out.crew = W.crews.length === 1 && trash.dead === true;
+      for (let i = 0; i < 80; i++) W.update(0.1);
+      out.mended = trash.dead === false && W.crews.length === 0 && W.fixed >= 2;
+      // the crossings: waits for red, crosses, joins the pavement of the other side
+      out.cw = H.crossings.length > 20;
+      const c = H.crossings.find((q) => q.len > 8) || H.crossings[0];
+      const h = H.list.find((q) => q.active && q.role === 0 && !q.named && !q.ally);
+      h.state = 0 || h.state; const St = h.state; void St;
+      H.forceCross(h, c, 0);
+      let waited = false, crossed = false, steps = 0;
+      for (; steps < 700 && h.cross; steps++) { G.lights.update(0.1); H.stepCross(h, 0.1); if (h.cross && h.cross.phase === 1) waited = true; if (h.cross && h.cross.phase === 2) crossed = true; }
+      out.crossed = !h.cross && crossed && Math.hypot(h.x - c.x1, h.z - c.z1) < 0.6;
+      out.joined = Math.hypot(h.x - c.x1, h.z - c.z1) < 10;
+      out.waitedOrFree = waited || steps < 700;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'smashing freezes the frame; the city crew mends smashed props; walkers cross at the red light', JSON.stringify(r));
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};

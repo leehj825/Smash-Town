@@ -9,6 +9,11 @@ import { makeRng } from './geo';
 import type { Input } from './input';
 import type { GameVehicle } from './vehicles';
 import type { CircleCollider, Lot, World } from './world';
+import { net } from './world';
+import { isJunction, redLeft } from './lights';
+
+/** A crosswalk on an arm of a junction: its two ends on the pavements, the junction it belongs to and the way the cars run on the road it crosses. */
+export interface Crossing { x0: number; z0: number; x1: number; z1: number; b: number; a: number; axisZ: boolean; len: number }
 
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
@@ -72,6 +77,9 @@ export class Human {
   vaults = 0;
   /** Seconds left of a pause in a stroll (looking at the phone, window shopping). */
   pauseT = 0;
+  /** A walk across a street at a crosswalk: which one, from which end, and how far it has got (0 on the way to the curb, 1 waiting for the light, 2 crossing). */
+  cross: { c: Crossing; from: 0 | 1; phase: 0 | 1 | 2; t: number } | null = null;
+  crossCd = 0; crossT = 0;
   /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
   /** Sitting on a bench (the sit-down clip, then the sitting loop) and for how long. */
   seated = false; sitT = 0;
@@ -180,6 +188,8 @@ export class Humans {
 
   private rng = makeRng(4242);
   private walkLots: Lot[];
+  /** Every crosswalk of the city (walkers cross at these, and only when the cars across their way have a red light). */
+  readonly crossings: Crossing[];
   private copSpawnT = 0;
   readonly pickups: Pickup[] = [];
   private ctx!: HumanCtx;
@@ -187,6 +197,7 @@ export class Humans {
 
   constructor(private world: World, private hooks: HumanHooks) {
     this.walkLots = world.lots.filter((l) => l.district !== 'harbor' && l.district !== 'water');
+    this.crossings = this.buildCrossings();
     this.group.add(this.renderer.group);
     for (let i = 0; i < N; i++) {
       const h = new Human(i);
@@ -211,6 +222,82 @@ export class Humans {
 
   // ------------------------------------------------------------------ setup helpers
   private pick<T>(a: readonly T[]): T { return a[Math.floor(this.rng() * a.length)]; }
+
+  // ------------------------------------------------------------------ crossings: walkers wait at the curb for the red light and cross
+  private buildCrossings(): Crossing[] {
+    const out: Crossing[] = [];
+    const lotNear = (x: number, z: number): boolean => this.walkLots.some((l) => Math.max(l.x0 - x, 0, x - l.x1) ** 2 + Math.max(l.z0 - z, 0, z - l.z1) ** 2 < 49);
+    const add = (x0: number, z0: number, x1: number, z1: number, b: number, a: number, axisZ: boolean): void => {
+      if (lotNear(x0, z0) && lotNear(x1, z1)) out.push({ x0, z0, x1, z1, b, a, axisZ, len: Math.hypot(x1 - x0, z1 - z0) });
+    };
+    for (let i = 0; i <= net.nx; i++) for (let j = 0; j <= net.nz; j++) {
+      if (!isJunction(i, j)) continue;
+      const cx = net.xs[i], cz = net.zs[j];
+      const east = i < net.nx && net.segH[j][i], west = i > 0 && net.segH[j][i - 1], south = j < net.nz && net.segV[i][j], north = j > 0 && net.segV[i][j - 1];
+      if (net.hwZ[j] >= 5.5) for (const [on, sg] of [[east, 1], [west, -1]] as const) if (on) { const px = cx + sg * (net.hwX[i] + 1.6), h = net.hwZ[j] + 1.3; add(px, cz - h, px, cz + h, i, j, false); }
+      if (net.hwX[i] >= 5.5) for (const [on, sg] of [[south, 1], [north, -1]] as const) if (on) { const pz = cz + sg * (net.hwZ[j] + 1.6), h = net.hwX[i] + 1.3; add(cx - h, pz, cx + h, pz, i, j, true); }
+    }
+    return out;
+  }
+
+  /** The walkers' side of a crossing: returns true while the person is busy with it this frame (walking to the curb, waiting, crossing). */
+  private stepCross(h: Human, dt: number): boolean {
+    h.crossCd -= dt;
+    let cr = h.cross;
+    if (!cr) {
+      h.crossT -= dt;
+      if (h.crossT > 0 || h.crossCd > 0 || h.fleeing || h.thief || h.calling > 0) return false;
+      h.crossT = 0.5 + this.rng() * 0.4;
+      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 110 * 110 || this.rng() > 0.4) return false;
+      for (const c of this.crossings) {
+        const d0 = (h.x - c.x0) ** 2 + (h.z - c.z0) ** 2, d1 = (h.x - c.x1) ** 2 + (h.z - c.z1) ** 2;
+        if (Math.min(d0, d1) < 9) { cr = h.cross = { c, from: d0 <= d1 ? 0 : 1, phase: 0, t: 0 }; break; }
+      }
+      if (!cr) return false;
+    }
+    const c = cr.c, sx = cr.from === 0 ? c.x0 : c.x1, sz = cr.from === 0 ? c.z0 : c.z1, ex = cr.from === 0 ? c.x1 : c.x0, ez = cr.from === 0 ? c.z1 : c.z0;
+    if (cr.phase < 2 && (h.fleeing || h.thief || h.calling > 0)) { h.cross = null; h.crossCd = 10; return false; }
+    const go = (tx: number, tz: number, v: number): number => {
+      const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz);
+      h.heading += wrap(Math.atan2(dx, dz) - h.heading) * Math.min(1, dt * 8);
+      const step = Math.min(d, v * dt);
+      if (d > 1e-4) { h.x += (dx / d) * step; h.z += (dz / d) * step; }
+      h.speed = v; h.mvx = h.mvz = 0;
+      return d - step;
+    };
+    cr.t += dt;
+    if (cr.phase === 0) {                        // to the curb
+      if (go(sx, sz, 1.5) < 0.15 || cr.t > 8) { cr.phase = 1; cr.t = 0; }
+    } else if (cr.phase === 1) {                 // wait for the red light for the cars on the road ahead
+      h.speed = 0; h.mvx = h.mvz = 0;
+      h.heading += wrap(Math.atan2(ex - sx, ez - sz) - h.heading) * Math.min(1, dt * 6);
+      if (redLeft(c.b, c.a, c.axisZ) >= (c.len / 2.1) * 0.85) { cr.phase = 2; cr.t = 0; }
+      else if (cr.t > 45) { h.cross = null; h.crossCd = 20; return false; }
+    } else {                                     // across
+      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = 30; }
+    }
+    return true;
+  }
+
+  /** Put a walker on the pavement loop of the lot nearest to a point (where a crossing has brought them). */
+  private attachNear(h: Human, x: number, z: number): void {
+    let best: Lot | null = null, bd = Infinity;
+    for (const l of this.walkLots) {
+      const d = Math.max(l.x0 - x, 0, x - l.x1) ** 2 + Math.max(l.z0 - z, 0, z - l.z1) ** 2;
+      if (d < bd) { bd = d; best = l; }
+    }
+    if (!best) return;
+    const p = this.perim(best);
+    let bs = 0, bds = Infinity;
+    for (let s = 0; s < p.P; s += 0.75) { const [px, pz] = this.pointOn(p, s); const d = (px - x) ** 2 + (pz - z) ** 2; if (d < bds) { bds = d; bs = s; } }
+    h.lot = best; h.s = bs;
+  }
+
+  /** For the tests: send this person across a crossing from the given end. */
+  forceCross(h: Human, c: Crossing, from: 0 | 1): void {
+    h.x = from === 0 ? c.x0 : c.x1; h.z = from === 0 ? c.z0 : c.z1;
+    h.cross = { c, from, phase: 0, t: 0 }; h.crossCd = 0; h.fleeing = false; h.pauseT = 0;
+  }
 
   private perim(lot: Lot) {
     const inset = 2.3;
@@ -254,7 +341,7 @@ export class Humans {
       break;
     }
     const [x, z] = this.pointOn(this.perim(h.lot), h.s);
-    h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true;
+    h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true; h.cross = null;
     h.pathSpeed = 1.3 + this.rng() * 0.8;
     h.phase = this.rng() * 6.28;
     h.state = St.Walk; h.hp = h.maxHp = 30; h.active = true; h.fleeing = false;
@@ -1090,7 +1177,7 @@ export class Humans {
   gather(x: number, z: number, near: number, far: number, secs: number, pick?: (h: Human) => boolean): number {
     let n = 0;
     for (const h of this.list) {
-      if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0) continue;
+      if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0 || h.cross) continue;
       if (pick && !pick(h)) continue;
       const d2 = (h.x - x) ** 2 + (h.z - z) ** 2;
       if (d2 < near * near || d2 > far * far) continue;
@@ -1127,7 +1214,7 @@ export class Humans {
 
   private updateCivilian(h: Human, dt: number): void {
     h.flash = Math.max(0, h.flash - dt);
-    if (h.state !== St.Walk) { h.calling = 0; return; }
+    if (h.state !== St.Walk) { h.calling = 0; h.cross = null; return; }
     if (this.updateWitness(h, dt)) return;
     const ctx = this.ctx;
     if (h.freeT > 0) {
@@ -1165,6 +1252,7 @@ export class Humans {
       return;
     }
     h.pauseT = 0; h.gawk = null; h.chatWith = null;
+    if ((globalThis as any).__noCross !== 1 && this.stepCross(h, dt)) return;
     if (!h.fleeing && !h.thief && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
     const v = h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace;
     const p = this.perim(h.lot);
