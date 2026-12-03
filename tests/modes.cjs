@@ -933,7 +933,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.still = a.speed === 0;
       // talking: two stopped people close together face each other
       const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.cross = b.cross = null; a.chatWith = b.chatWith = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
-      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; G.update(0.05); }
+      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; for (const o of H.list) if (o !== a && o !== b && o.active && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; G.update(0.05); }
       const facing = Math.cos(a.heading - Math.atan2(1.5, 0)) > 0.9 && Math.cos(b.heading - Math.atan2(-1.5, 0)) > 0.9;
       out.talk = facing; if (!facing) out.talkDbg = [a.heading, b.heading, !!a.chatWith, !!b.chatWith, a.active, b.active, a.fleeing, a.state, b.state].join(',');
       return out;
@@ -1476,12 +1476,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.glow = !!sg && sg.glow.visible === true && near < 10;
       G.interiors.street(rm.door.x, rm.door.z + 5, 12); out.noGlowDay = sg.glow.visible === false;
       // complaints
-      const rep0 = G.reputation.get(G.reputation.area(rm.door.x, rm.door.z));
-      const W = G.cityWorks; const prev = G.mode; G.mode = 'sandbox';
       const c = G.world.circles.find((q) => q.smash && q.smash.type === 'trash');
+      const rep0 = G.reputation.get(G.reputation.area(c.x, c.z));
+      const W = G.cityWorks; const prev = G.mode; G.mode = 'sandbox';
       for (let i = 0; i < 26; i++) W.report(c);
       G.mode = prev;
-      out.complaint = G.reputation.get(G.reputation.area(c.x, c.z)) < rep0 || G.reputation.get(G.reputation.area(c.x, c.z)) <= 0;
+      out.complaint = G.reputation.get(G.reputation.area(c.x, c.z)) === Math.max(-100, rep0 - 2);
       // the backup of the save
       const KEY = 'smashtown.save.v1';
       G.lastBak = 0; localStorage.setItem(KEY, JSON.stringify({ cash: 4242 }));
