@@ -936,7 +936,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.still = a.speed === 0;
       // talking: two stopped people close together face each other
       const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.cross = b.cross = null; a.chatWith = b.chatWith = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
-      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; for (const o of H.list) if (o !== a && o !== b && o.active && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; G.update(0.05); }
+      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; for (const o of H.list) if (o !== a && o !== b && o.active && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; G.update(0.05); for (const o of H.list) if (o !== a && o !== b && o.active && o.role === 0 && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; }
       const facing = Math.cos(a.heading - Math.atan2(1.5, 0)) > 0.9 && Math.cos(b.heading - Math.atan2(-1.5, 0)) > 0.9;
       out.talk = facing; if (!facing) out.talkDbg = [a.heading, b.heading, !!a.chatWith, !!b.chatWith, a.active, b.active, a.fleeing, a.state, b.state].join(',');
       return out;
