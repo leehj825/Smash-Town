@@ -1445,6 +1445,23 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'smashing freezes the frame; the city crew mends smashed props; walkers cross at the red light', JSON.stringify(r));
+    // regulars: five purchases make you a regular (10% off), the rank shows in the prompt, buys are counted for the daily goals
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const S = G.streetShops;
+      const room = G.interiors.rooms.find((q) => q.id === 'mart'); const pl = G.humans.player;
+      (G.save.street ??= {}).visits = {};
+      G.cash = 5000; const b0 = G.progress.stats.buys;
+      out.p0 = S.tier('mart') === 0;
+      for (let i = 0; i < 5; i++) { pl.hp = 1; S.action(room); }
+      out.regular = S.tier('mart') === 1 && S.visits('mart') === 5;
+      out.counted = G.progress.stats.buys - b0 === 5;
+      out.tag = /Regular|단골/.test(S.prompt(room) || '') && /\$5\b|\$5 /.test(S.prompt(room) || '');
+      const c0 = G.cash; pl.hp = 1; S.action(room); out.disc = c0 - G.cash === 5;
+      G.save.street.visits = { mart: 15 }; out.vip = S.tier('mart') === 2;
+      G.save.street.visits = {};
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'regulars get a discount and a rank, and street purchases are counted', JSON.stringify(r));
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

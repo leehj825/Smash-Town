@@ -37,6 +37,7 @@ export class CityWorks {
     this.game.props.restore(c.smash);
     c.dead = false;
     this.fixed++;
+    this.game.progress.add('mended');
   }
 
   update(dt: number): void {

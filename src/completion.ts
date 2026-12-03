@@ -2,6 +2,7 @@ import type { Game } from './game';
 import { bi } from './i18n';
 import { CHAPTERS } from './story';
 import { ACHIEVEMENTS } from './progress';
+import { STREET_KINDS } from './interiors';
 
 export interface Goal { id: string; en: string; ko: string; got: number; max: number; weight: number }
 
@@ -27,8 +28,9 @@ export class Completion {
     const ach = G.progress.ach.length;
     return [
       { id: 'turf', en: 'Take over every gang and Mafia block', ko: '모든 갱단과 마피아 구역 점령', got: G.gangs.ownedCount, max: G.gangs.zones.length, weight: 20 },
-      { id: 'story', en: 'Finish the story chapters', ko: '스토리 챕터 완료', got: G.story.done ? CHAPTERS.length : G.story.ch, max: CHAPTERS.length, weight: 20 },
+      { id: 'story', en: 'Finish the story chapters', ko: '스토리 챕터 완료', got: G.story.done ? CHAPTERS.length : G.story.ch, max: CHAPTERS.length, weight: 15 },
       { id: 'jobs', en: 'Work a shift as medic, firefighter and officer', ko: '구급대원, 소방대원, 경찰 근무 경험', got: (st.rescues >= 5 ? 1 : 0) + (st.fires >= 5 ? 1 : 0) + (st.patrols >= 5 ? 1 : 0), max: 3, weight: 15 },
+      { id: 'regular', en: 'Become a regular at 4 shopping street shops', ko: '번화가 상점 4곳의 단골 되기', got: Math.min(4, STREET_KINDS.filter((k) => G.streetShops.tier(k) >= 1).length), max: 4, weight: 5 },
       { id: 'friends', en: 'Make friends with 5 named people', ko: '이름 있는 사람 5명과 친구 되기', got: Math.min(5, friends), max: 5, weight: 10 },
       { id: 'collect', en: 'Collect every hidden gem', ko: '숨은 보석 모두 모으기', got: G.collectibles.count, max: Math.max(1, G.collectibles.total), weight: 10 },
       { id: 'races', en: 'Set a time on every race level', ko: '모든 레이스 단계에 기록 세우기', got: Math.min(3, races), max: 3, weight: 5 },

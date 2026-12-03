@@ -39,25 +39,51 @@ export class StreetShops {
   constructor(private G: Game) {}
 
   private tm: Timing | null = null;
-  private get st(): { books?: number; hair?: number } { return (this.G.save.street ??= {}); }
+  private get st(): { books?: number; hair?: number; visits?: Record<string, number> } { return (this.G.save.street ??= {}); }
+
+  /** How many times you have paid at this shop. */
+  visits(id: string): number { return this.st.visits?.[id] ?? 0; }
+  /** 0 newcomer, 1 regular (from 5 purchases), 2 VIP (from 15): regulars get a discount and bigger prizes. */
+  tier(id: string): number { const v = this.visits(id); return v >= 15 ? 2 : v >= 5 ? 1 : 0; }
+  static readonly TIER_NAME: Pair[] = [['', ''], ['Regular', '단골'], ['VIP', 'VIP']];
+  private price(id: string, base: number): number { return Math.max(1, Math.round(base * (1 - this.tier(id) * 0.1))); }
+  /** Pays for something at a street shop (with the regular's discount) and counts the visit; says so when you reach a new rank. */
+  private buy(room: Room, base: number): boolean {
+    const G = this.G, before = this.tier(room.id);
+    if (!G.pay(this.price(room.id, base))) return false;
+    G.progress.add('buys');
+    const v = (this.st.visits ??= {});
+    v[room.id] = (v[room.id] ?? 0) + 1;
+    const now = this.tier(room.id);
+    if (now > before) {
+      const n = StreetShops.TIER_NAME[now];
+      G.hud.toast(bi(`They know you here now: you are a ${n[0]} (${now * 10}% off, bigger prizes).`, `이제 이 가게의 ${n[1]}이에요 (${now * 10}% 할인, 상금 보너스).`), 3800);
+      G.popups.spawn(G.humans.player.x, 3.4, G.humans.player.z, bi(n[0] + '!', n[1] + '!'), '#ffd23a');
+    }
+    return true;
+  }
 
   isStreet(room: Room): boolean { return !!room.street; }
   booksRead(): number { const b = this.st.books ?? 0; return BOOKS.filter((_, i) => b & (1 << i)).length; }
 
   prompt(room: Room): string | null {
+    const r = this.rawPrompt(room), t = this.tier(room.id);
+    return r && t ? `${r}   (${bi(StreetShops.TIER_NAME[t][0], StreetShops.TIER_NAME[t][1])})` : r;
+  }
+  private rawPrompt(room: Room): string | null {
     const G = this.G;
     switch (room.id as StreetKind) {
-      case 'mart': return bi('[F] Snack - $6 (+25% HP)   [H / HIT] Scratch card - $10', '[F] 간식 - $6 (체력 +25%)   [H / HIT] 복권 - $10');
+      case 'mart': return bi(`[F] Snack - $${this.price('mart', 6)} (+25% HP)   [H / HIT] Scratch card - $${this.price('mart', 10)}`, `[F] 간식 - $${this.price('mart', 6)} (체력 +25%)   [H / HIT] 복권 - $${this.price('mart', 10)}`);
       case 'books': {
         const n = this.booksRead();
-        return n >= BOOKS.length ? bi('[F] Help in the shop - a short shift', '[F] 서점 일 돕기 - 짧은 근무') : bi(`[F] Buy and read the next book - $30 (${n}/${BOOKS.length} read)`, `[F] 다음 책 사서 읽기 - $30 (${n}/${BOOKS.length}권 읽음)`);
+        return n >= BOOKS.length ? bi('[F] Help in the shop - a short shift', '[F] 서점 일 돕기 - 짧은 근무') : bi(`[F] Buy and read the next book - $${this.price('books', 30)} (${n}/${BOOKS.length} read)`, `[F] 다음 책 사서 읽기 - $${this.price('books', 30)} (${n}/${BOOKS.length}권 읽음)`);
       }
-      case 'pizza': return G.humans.player.hp >= G.humans.player.maxHp ? bi('[F] Work a shift at the oven', '[F] 화덕 일 돕기 (짧은 근무)') : bi('[F] A pizza - $15 (+50% HP)', '[F] 피자 - $15 (체력 +50%)');
-      case 'barber': return bi('[F] A haircut - $40 (a new hair colour)', '[F] 이발 - $40 (머리색이 바뀌어요)');
-      case 'flowers': return bi('[F] A bouquet for a friend - $25 (they like you more)', '[F] 친구에게 꽃다발 - $25 (더 친해져요)');
-      case 'cinema': return bi('[F] Quiz night - ticket $20 (up to $120 in prizes)', '[F] 퀴즈의 밤 - 입장권 $20 (상금 최대 $120)');
-      case 'gym': return this.tm ? bi('Press [H / HIT] in the green!', '초록 구간에서 [H / HIT]!') : bi('[F] Workout - $25 (a better fighter)', '[F] 운동 - $25 (격투 실력 향상)');
-      case 'karaoke': return this.tm ? bi('Press [H / HIT] on the beat!', '박자에 맞춰 [H / HIT]!') : bi('[F] Sing - $30 (prizes for a good score)', '[F] 노래하기 - $30 (점수가 좋으면 상금)');
+      case 'pizza': return G.humans.player.hp >= G.humans.player.maxHp ? bi('[F] Work a shift at the oven', '[F] 화덕 일 돕기 (짧은 근무)') : bi(`[F] A pizza - $${this.price('pizza', 15)} (+50% HP)`, `[F] 피자 - $${this.price('pizza', 15)} (체력 +50%)`);
+      case 'barber': return bi(`[F] A haircut - $${this.price('barber', 40)} (a new hair colour)`, `[F] 이발 - $${this.price('barber', 40)} (머리색이 바뀌어요)`);
+      case 'flowers': return bi(`[F] A bouquet for a friend - $${this.price('flowers', 25)} (they like you more)`, `[F] 친구에게 꽃다발 - $${this.price('flowers', 25)} (더 친해져요)`);
+      case 'cinema': return bi(`[F] Quiz night - ticket $${this.price('cinema', 20)} (up to $120 in prizes)`, `[F] 퀴즈의 밤 - 입장권 $${this.price('cinema', 20)} (상금 최대 $120)`);
+      case 'gym': return this.tm ? bi('Press [H / HIT] in the green!', '초록 구간에서 [H / HIT]!') : bi(`[F] Workout - $${this.price('gym', 25)} (a better fighter)`, `[F] 운동 - $${this.price('gym', 25)} (격투 실력 향상)`);
+      case 'karaoke': return this.tm ? bi('Press [H / HIT] on the beat!', '박자에 맞춰 [H / HIT]!') : bi(`[F] Sing - $${this.price('karaoke', 30)} (prizes for a good score)`, `[F] 노래하기 - $${this.price('karaoke', 30)} (점수가 좋으면 상금)`);
     }
     return null;
   }
@@ -68,14 +94,14 @@ export class StreetShops {
     switch (room.id as StreetKind) {
       case 'mart':
         if (pl.hp >= pl.maxHp) { G.hud.toast(bi('You are not hungry!', '배고프지 않아요!')); return; }
-        if (!G.pay(6)) return;
+        if (!this.buy(room, 6)) return;
         pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.25);
         G.popups.spawn(pl.x, 3, pl.z, bi('Snack! +25% HP', '간식! 체력 +25%'), '#4dd36e');
         break;
       case 'books': {
         const next = BOOKS.findIndex((_, i) => !((this.st.books ?? 0) & (1 << i)));
         if (next < 0) { G.shops.shift('books', 35, ['Clerk Ivy', '점원 아이비'], ['"Everything read? Help me shelve the new stock: $#."', '"다 읽으셨네요? 새 책 정리를 도와주면 #달러."'], ['Shelved the new books', '새 책을 정리했어요']); return; }
-        if (!G.pay(30)) return;
+        if (!this.buy(room, 30)) return;
         this.st.books = (this.st.books ?? 0) | (1 << next);
         const bk = BOOKS[next];
         G.skills.add(bk.skill, 45);
@@ -87,12 +113,12 @@ export class StreetShops {
       }
       case 'pizza':
         if (pl.hp >= pl.maxHp) { G.shops.shift('pizza', 40, ['Tony', '토니'], ['"Oven is hungry! Help with the dough: $#."', '"화덕이 배고파요! 반죽 좀 도와주면 #달러."'], ['Fed the oven', '화덕 일을 마쳤어요']); return; }
-        if (!G.pay(15)) return;
+        if (!this.buy(room, 15)) return;
         pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.5);
         G.popups.spawn(pl.x, 3, pl.z, bi('Hot pizza! +50% HP', '따끈한 피자! 체력 +50%'), '#ff6b4a');
         break;
       case 'barber': {
-        if (!G.pay(40)) return;
+        if (!this.buy(room, 40)) return;
         this.st.hair = ((this.st.hair ?? 0) + 1) % G.hairCount;
         G.applyHair(this.st.hair);
         G.popups.spawn(pl.x, 3, pl.z, bi('Fresh cut!', '새 머리!'), '#5aa9ff');
@@ -105,7 +131,7 @@ export class StreetShops {
         const liked = pool.filter((d) => npcs.friendship(d.id) > 0);
         const pickFrom = liked.length ? liked : pool;
         if (!pickFrom.length) { G.hud.toast(bi('Everyone in town already adores you!', '동네 사람들이 이미 당신을 좋아해요!')); return; }
-        if (!G.pay(25)) return;
+        if (!this.buy(room, 25)) return;
         const d = pickFrom[Math.floor(Math.random() * pickFrom.length)];
         npcs.befriend(d.id, 2);
         G.popups.spawn(pl.x, 3, pl.z, bi(`Flowers for ${d.name[0]}!`, `${d.name[1]}에게 꽃다발!`), '#ff7fb0');
@@ -113,15 +139,15 @@ export class StreetShops {
         break;
       }
       case 'cinema':
-        if (!G.pay(20)) return;
+        if (!this.buy(room, 20)) return;
         this.quiz();
         break;
       case 'gym':
-        if (!G.pay(25)) return;
+        if (!this.buy(room, 25)) return;
         this.startTiming('gym', 5);
         break;
       case 'karaoke':
-        if (!G.pay(30)) return;
+        if (!this.buy(room, 30)) return;
         this.startTiming('karaoke', 8);
         break;
     }
@@ -132,17 +158,17 @@ export class StreetShops {
     if (this.tm) { this.hit(); return; }
     if (room.id !== 'mart') return;
     const G = this.G, pl = G.humans.player;
-    if (!G.pay(10)) return;
+    if (!this.buy(room, 10)) return;
     const r = Math.random();
     if (r < 0.45) G.popups.spawn(pl.x, 3, pl.z, bi('Not a winner', '꽝'), '#9aa0ad');
-    else if (r < 0.72) this.prize(15);
-    else if (r < 0.87) this.prize(40);
+    else if (r < 0.72) this.prize(15, room.id);
+    else if (r < 0.87) this.prize(40, room.id);
     else if (r < 0.95) { G.gear.give('donut', 1); G.popups.spawn(pl.x, 3, pl.z, bi('A free donut!', '도넛 한 개 당첨!'), '#ff8fb8'); }
-    else if (r < 0.99) this.prize(150);
-    else this.prize(1000);
+    else if (r < 0.99) this.prize(150, room.id);
+    else this.prize(1000, room.id);
   }
-  private prize(n: number): void {
-    const G = this.G, pl = G.humans.player;
+  private prize(base: number, id: string): void {
+    const G = this.G, pl = G.humans.player, n = Math.round(base * (1 + this.tier(id) * 0.15));
     G.addCash(n, 'other');
     G.popups.spawn(pl.x, 3, pl.z, `+$${n}`, '#ffd23a');
   }
@@ -189,7 +215,7 @@ export class StreetShops {
       G.hud.toast(bi(`Workout score ${t.score}/${best}. Your fighting improves${t.score >= best - 1 ? ' and you feel great (full HP)' : ''}.`, `운동 점수 ${t.score}/${best}. 격투 실력이 늘었어요${t.score >= best - 1 ? ' - 컨디션 최고 (체력 가득)' : ''}.`), 3600);
     } else {
       const n = t.score * 10;
-      if (n > 0) this.prize(n);
+      if (n > 0) this.prize(n, t.kind);
       G.popups.spawn(pl.x, 3.6, pl.z, `${bi('Score', '점수')} ${t.score}/${best}`, '#35e0ff');
       G.hud.toast(t.score >= best - 2 ? bi('The room goes wild! Encore!', '모두 열광해요! 앙코르!') : n > 0 ? bi('Nice voice! A tip from the room.', '노래 잘하시네요! 팁이 들어왔어요.') : bi('Maybe next time.', '다음엔 더 잘할 수 있을 거예요.'), 3000);
     }
