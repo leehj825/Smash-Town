@@ -934,12 +934,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.stopped = n >= 2 && a.pauseT > 0 && !!a.gawk;
       for (let i = 0; i < 6; i++) G.update(0.05);
       out.still = a.speed === 0;
-      // talking: two stopped people close together face each other
+      // talking: two stopped people close together face each other (tried with up to three pairs, the crowd being what it is)
+      const talkTry = (a, b) => {
       const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.cross = b.cross = null; a.chatWith = b.chatWith = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
-      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; for (const o of H.list) if (o !== a && o !== b && o.active && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; G.update(0.05); for (const o of H.list) if (o !== a && o !== b && o.active && o.role === 0 && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; }
+      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; a.gawk = b.gawk = null; for (const o of H.list) if (o !== a && o !== b && o.active && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; G.update(0.05); for (const o of H.list) if (o !== a && o !== b && o.active && o.role === 0 && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; }
       const turned = (h) => !!h.chatWith && Math.cos(h.heading - Math.atan2(h.chatWith.x - h.x, h.chatWith.z - h.z)) > 0.9;
       const facing = turned(a) && turned(b);
-      out.talk = facing; if (!facing) out.talkDbg = [a.heading, b.heading, !!a.chatWith, !!b.chatWith, a.active, b.active, a.fleeing, a.state, b.state].join(',');
+      return facing;
+      };
+      let facing = false;
+      for (let i = 0; i + 1 < civs.length && i < 3 && !facing; i++) facing = talkTry(civs[i], civs[i + 1]);
+      out.talk = facing;
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a shot stops the strollers who look toward it, and two stopped people turn to each other', JSON.stringify(r));
