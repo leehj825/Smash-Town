@@ -1589,6 +1589,36 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the story grows: nine more friends, the shop racket, the bookshop mystery, the letter and the epilogue', JSON.stringify(r));
+    // transit and the city calendar: rentals, the parking meter, shop staff, market day, interest
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.driving = null; G.dialogue.active = false;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const n0 = G.vehicles.length;
+      out.rent = G.phone.rent('bicycle') === true && G.vehicles.length === n0 + 1 && G.vehicles[G.vehicles.length - 1].kind === 'bicycle';
+      out.rent2 = G.phone.rent('scooter') === true && G.vehicles.length === n0 + 1;
+      // the parking meter: leave a car beside an open street shop
+      const L = G.life, shop = G.interiors.rooms.find((q) => q.street); G.clock.hour = 12; G.cash = 100; G.mode = 'classic';
+      const car = G.vehicles.find((v) => !v.isBike);
+      G.driving = car; G.onFoot = false; car.x = shop.door.x + 3; car.z = shop.door.z; L.parking();
+      G.driving = null; G.onFoot = true; const c0 = G.cash; L.parking();
+      out.meter = G.cash === c0 - 3 && L.count.meter >= 1;
+      // staff: five shifts at the bookshop raise the wage
+      const S = G.streetShops; const bk = G.interiors.rooms.find((q) => q.id === 'books');
+      G.save.flags = {}; for (let i = 0; i < 5; i++) S.worked('books');
+      out.staff = S.employee('books') && S.wage('books', 100) === 140 && !S.employee('pizza');
+      // market day: day%3==1 at 10h
+      G.clock.day = 4; G.clock.hour = 10; G.cityEvents.update(0.1);
+      out.market = G.cityEvents.marketDay && G.cityEvents.count.market === 1;
+      const pm = G.streetShops.price('mart', 100); G.clock.hour = 16; G.cityEvents.update(0.1);
+      out.marketPrice = !G.cityEvents.marketDay && G.streetShops.price('mart', 100) > pm;
+      // interest
+      G.save.bank = 1000; out.interest = G.cityEvents.interest() === 20 && G.save.bank === 1020;
+      G.save.bank = 0; out.noInterest = G.cityEvents.interest() === 0;
+      G.save.flags = {};
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'transit and calendar: rentals, parking meter, shop staff, market day, interest', JSON.stringify(r));
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

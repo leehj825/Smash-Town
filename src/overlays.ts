@@ -92,6 +92,8 @@ export class HowToPlay implements Modal {
         <li><b>${bi('Rooms', '건물 안')}</b> ${bi('Go in at the doors on the map: shops, the clinic, the police and fire stations and the cafe. With nothing to buy, the person at the counter offers a short shift for pay.', '지도의 문으로 들어가요: 상점, 병원, 경찰서, 소방서, 카페. 살 게 없으면 카운터의 사람이 짧은 근무를 제안해요.')}</li>
         <li><b>${bi('Smash', '부수기')}</b> ${bi('Hit hydrants, benches and cans for cash. Big smashes attract police.', '소화전, 벤치, 쓰레기통을 부숴 돈을 벌어요. 크게 부수면 경찰이 와요.')}</li>
         <li><b>${bi('Story', '스토리')}</b> ${bi('Follow the gold arrow at the top. ', '위쪽의 금색 화살표를 따라가세요. ')}${map}</li>
+        <li><b>${bi('Main Street', '번화가')}</b> ${bi('Eight more shops in downtown keep opening hours (the sign dims when shut). Shop often to become a Regular: discounts, bigger prizes and the keeper\'s own story. A sale lights up a shop now and then.', '다운타운의 가게 8곳은 영업시간이 있어요 (닫으면 간판이 흐려져요). 자주 사면 단골이 되어 할인, 상금 보너스, 주인 이야기가 열려요. 가끔 세일도 해요.')}</li>
+        <li><b>${bi('Neighbours', '이웃')}</b> ${bi('Talk to people with names; strangers sometimes ask the way or hand you a letter to deliver (pink marker). Books in the bookshop hide a mystery. Read the morning news.', '이름 있는 사람과 말을 걸어 보세요. 낯선 사람이 길을 묻거나 배달할 편지를 줄 때도 있어요 (분홍 표시). 서점의 책에는 수수께끼가 숨어 있어요. 아침 뉴스도 들어 보세요.')}</li>
         <li><b>${bi('Explore', '탐험')}</b> ${bi('Golden stars, side jobs and garages are all on the map.', '황금 별, 부업, 차고가 모두 지도에 있어요.')}</li>
       </ul>
       <button class="big small" id="howto-ok">${bi('GOT IT', '알겠어요')}</button></div>`;

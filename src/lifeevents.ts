@@ -30,7 +30,7 @@ export class LifeEvents {
   private base = { smashes: 0, buys: 0, mended: 0 };
   private recapDone = true;
   /** For the tests and the stats: how many of each kind happened. */
-  readonly count = { greet: 0, shout: 0, ask: 0, tip: 0, welcome: 0, hic: 0, window: 0 };
+  readonly count = { greet: 0, shout: 0, ask: 0, tip: 0, welcome: 0, hic: 0, window: 0, board: 0, meter: 0 };
 
   constructor(private game: Game) {}
 
@@ -47,6 +47,7 @@ export class LifeEvents {
     this.askCd -= dt;
     this.tickAsker(dt);
     this.recap();
+    this.parking();
     this.t -= dt;
     if (this.t > 0) return;
     this.t = 0.6;
@@ -61,6 +62,7 @@ export class LifeEvents {
     this.shouts(near);
     this.welcome();
     this.window();
+    this.busStops();
     if (!this.asker && this.askCd <= 0) this.maybeAsk(near);
   }
 
@@ -81,6 +83,26 @@ export class LifeEvents {
     else if (r.smashes + r.buys > 0) G.news.report('recap', true, undefined, ['A quiet day in town yesterday. Good morning, everyone!', '어제는 조용한 하루였습니다. 모두 좋은 아침!']);
   }
   private last = { smashes: 0, buys: 0, mended: 0 };
+
+  /** Leaving a car beside an open shop on the shopping street puts a coin in the meter ($3, once every five minutes per shop). */
+  private wasDriving: { x: number; z: number; bike: boolean } | null = null;
+  private meter: Record<string, number> = {};
+  private parking(): void {
+    const G = this.game;
+    const d = G.driving && !G.onFoot ? G.driving : null;
+    if (d) { this.wasDriving = { x: d.x, z: d.z, bike: d.isBike }; return; }
+    const w = this.wasDriving;
+    if (!w) return;
+    this.wasDriving = null;
+    if (w.bike || G.stars > 0 || G.mode === 'sandbox') return;
+    for (const r of G.interiors.rooms) {
+      if (!r.street || !G.interiors.isOpen(r, G.clock.hour) || (this.meter[r.id] ?? 0) > this.clock) continue;
+      if (Math.hypot(r.door.x - w.x, r.door.z - w.z) > 14) continue;
+      this.meter[r.id] = this.clock + 300;
+      if (G.cash >= 3) { G.pay(3); G.popups.spawn(w.x, 2.6, w.z, bi('Parking meter -$3', '주차 미터기 -$3'), '#ffd23a'); this.count.meter++; }
+      return;
+    }
+  }
 
   private greetings(near: Human[]): void {
     const G = this.game, hr = G.clock.hour;
@@ -121,6 +143,31 @@ export class LifeEvents {
       this.count.shout++;
       return;
     }
+  }
+
+  /** People wait at the bus shelters in the busy hours, and board a bus that stops there. */
+  private busT = 0;
+  private busStops(): void {
+    const G = this.game;
+    this.busT -= 0.6;
+    if (this.busT > 0) return;
+    this.busT = 4;
+    const stops = G.transit.stops;
+    let best = null as null | { x: number; z: number; sx: number; sz: number }, bd = 70;
+    for (const s of stops) { const d = Math.hypot(s.x - G.focusX, s.z - G.focusZ); if (d < bd) { bd = d; best = s; } }
+    if (!best) return;
+    const busy = G.clock.rush || G.clock.lunch;
+    // a bus that has slowed beside the stop takes the waiting people on board
+    const bus = G.vehicles.find((v) => v.kind === 'bus' && !v.owned && Math.hypot(v.x - best!.x, v.z - best!.z) < 11 && Math.abs(v.ctrl.speed) < 4);
+    if (bus) {
+      let n = 0;
+      for (const h of G.humans.list) {
+        if (n >= 4 || !this.calm(h) || h.buddy || h.leads) continue;
+        if (Math.hypot(h.x - best.sx, h.z - best.sz) < 9 && h.pauseT > 0) { G.humans.board(h); n++; this.count.board++; }
+      }
+      if (n) return;
+    }
+    if (busy) G.humans.gather(best.sx, best.sz, 0, 14, 20, (h) => !h.buddy && !h.leads && Math.random() < 0.7);
   }
 
   /** At lunch and in the evening people slow down in front of the open shops of the street: window shopping, so the doors have a small crowd. */

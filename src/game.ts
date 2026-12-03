@@ -1,5 +1,6 @@
 import { Errands } from './errands';
 import { StreetRacket } from './racket';
+import { CityEvents } from './cityevents';
 import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
@@ -191,6 +192,7 @@ export class Game {
   streetShops!: StreetShops;
   life!: LifeEvents;
   racket!: StreetRacket;
+  cityEvents!: CityEvents;
   errands!: Errands;
   cityWorks!: CityWorks;
   gangs!: Gangs;
@@ -376,6 +378,7 @@ export class Game {
     this.streetShops = new StreetShops(this);
     this.life = new LifeEvents(this);
     this.racket = new StreetRacket(this);
+    this.cityEvents = new CityEvents(this);
     this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
@@ -1327,6 +1330,7 @@ export class Game {
     this.streetShops.tick(dt);
     this.life.update(dt);
     this.racket.update(dt);
+    this.cityEvents.update(dt);
     this.errands.update(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); }
     this.updateWanted(dt);

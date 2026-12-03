@@ -57,7 +57,7 @@ export class StreetShops {
   /** 0 newcomer, 1 regular (from 5 purchases), 2 VIP (from 15): regulars get a discount and bigger prizes. */
   tier(id: string): number { const v = this.visits(id); return v >= 15 ? 2 : v >= 5 ? 1 : 0; }
   static readonly TIER_NAME: Pair[] = [['', ''], ['Regular', '단골'], ['VIP', 'VIP']];
-  price(id: string, base: number): number { return Math.max(1, Math.round(base * (1 - this.tier(id) * 0.1) * (this.sale?.id === id ? 0.7 : 1) * (this.st.safe?.[id] ? 0.95 : 1))); }
+  price(id: string, base: number): number { return Math.max(1, Math.round(base * (1 - this.tier(id) * 0.1) * (this.sale?.id === id ? 0.7 : 1) * (this.st.safe?.[id] ? 0.95 : 1) * (this.G.cityEvents?.marketDay && (id === 'mart' || id === 'flowers') ? 0.9 : 1))); }
 
   /** The shop that holds a sale right now (30% off for a minute and a half), and the timer for the next one. */
   sale: { id: string; left: number } | null = null;
@@ -103,6 +103,17 @@ export class StreetShops {
     return true;
   }
 
+  /** Shifts worked at a shop (save.flags). From the fifth you are on the staff: 40% more pay. */
+  shifts(id: string): number { return this.G.save.flags?.['shift-' + id] ?? 0; }
+  employee(id: string): boolean { return this.shifts(id) >= 5; }
+  worked(id: string): void {
+    const G = this.G, f = (G.save.flags ??= {});
+    f['shift-' + id] = (f['shift-' + id] ?? 0) + 1;
+    G.saveDirty = true;
+    if (f['shift-' + id] === 5) G.hud.toast(bi('You are on the staff now: 40% more pay for shifts here.', '이제 직원이에요: 이 가게 근무 수당 40% 인상.'), 3800);
+  }
+  wage(id: string, base: number): number { return Math.round(base * (this.employee(id) ? 1.4 : 1)); }
+
   isStreet(room: Room): boolean { return !!room.street; }
   booksRead(): number { const b = this.st.books ?? 0; return BOOKS.filter((_, i) => b & (1 << i)).length; }
 
@@ -141,7 +152,7 @@ export class StreetShops {
         break;
       case 'books': {
         const next = BOOKS.findIndex((_, i) => !((this.st.books ?? 0) & (1 << i)));
-        if (next < 0) { G.shops.shift('books', 35, ['Clerk Ivy', '점원 아이비'], ['"Everything read? Help me shelve the new stock: $#."', '"다 읽으셨네요? 새 책 정리를 도와주면 #달러."'], ['Shelved the new books', '새 책을 정리했어요']); return; }
+        if (next < 0) { this.worked('books'); G.shops.shift('books', this.wage(room.id, 35), ['Clerk Ivy', '점원 아이비'], ['"Everything read? Help me shelve the new stock: $#."', '"다 읽으셨네요? 새 책 정리를 도와주면 #달러."'], ['Shelved the new books', '새 책을 정리했어요']); return; }
         if (!this.buy(room, 30)) return;
         this.st.books = (this.st.books ?? 0) | (1 << next);
         const bk = BOOKS[next];
@@ -154,7 +165,7 @@ export class StreetShops {
         break;
       }
       case 'pizza':
-        if (pl.hp >= pl.maxHp) { G.shops.shift('pizza', 40, ['Tony', '토니'], ['"Oven is hungry! Help with the dough: $#."', '"화덕이 배고파요! 반죽 좀 도와주면 #달러."'], ['Fed the oven', '화덕 일을 마쳤어요']); return; }
+        if (pl.hp >= pl.maxHp) { this.worked('pizza'); G.shops.shift('pizza', this.wage(room.id, 40), ['Tony', '토니'], ['"Oven is hungry! Help with the dough: $#."', '"화덕이 배고파요! 반죽 좀 도와주면 #달러."'], ['Fed the oven', '화덕 일을 마쳤어요']); return; }
         if (!this.buy(room, 15)) return;
         pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.5);
         G.popups.spawn(pl.x, 3, pl.z, bi('Hot pizza! +50% HP', '따끈한 피자! 체력 +50%'), '#ff6b4a');

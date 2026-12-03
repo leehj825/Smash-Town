@@ -413,6 +413,9 @@ export class Humans {
     h.state = St.Walk; h.hp = h.maxHp = 30; h.active = true; h.fleeing = false;
   }
 
+  /** A walker gets on a bus: gone from the street, back at a random lot a little later. */
+  board(h: Human, secs = 25): void { h.active = false; this.hide(h); h.buddy = null; if (h.role === Role.Civ) h.respawnT = secs + this.rng() * 15; }
+
   private hide(h: Human): void {
     this.renderer.hide(h.slot);
     h.rendered = false;

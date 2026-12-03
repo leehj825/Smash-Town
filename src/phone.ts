@@ -30,6 +30,8 @@ export class Phone {
     ];
     return [
       ...sandbox,
+      { id: 'rent-bike', en: 'Rental: a bicycle to the nearest road', ko: '대여: 가까운 길에 자전거', cost: 4, run: () => this.rent('bicycle') },
+      { id: 'rent-scooter', en: 'Rental: a scooter to the nearest road', ko: '대여: 가까운 길에 스쿠터', cost: 12, run: () => this.rent('scooter') },
       { id: 'dave', en: 'Mechanic Dave: bring my car', ko: '정비사 데이브: 내 차 가져다줘요', cost: 80, need: 'dave', run: () => this.bringCar() },
       { id: 'kane', en: 'Informant Kane: gang intel', ko: '정보원 케인: 갱단 정보', cost: 100, need: 'kane', run: () => {
         const z = G.gangs.weakest();
@@ -65,6 +67,25 @@ export class Phone {
   }
 
   /** Put the player's last car (or a fresh one of the selected kind) on the nearest road a short way off, facing along it. */
+  /** A rented bicycle or scooter waits on the nearest road (only one rental at a time; it is not yours to keep). */
+  private rentalCar: import('./vehicles').GameVehicle | null = null;
+  private rent(kind: 'bicycle' | 'scooter'): boolean {
+    const G = this.game;
+    const p = G.humans.player;
+    let best: { x: number; z: number; dx: number; dz: number } | null = null, bd = 1e9;
+    for (const s of G.world.segments) {
+      if (s.len < 20) continue;
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (d > 10 && d < bd) { bd = d; best = s; }
+    }
+    if (!best) return false;
+    if (this.rentalCar && G.vehicles.includes(this.rentalCar) && this.rentalCar !== G.driving) G.removeVehicle(this.rentalCar);
+    const v = G.spawnVehicle(kind, G.paintOf(kind), best.x, best.z, Math.atan2(best.dx, best.dz), 'parked');
+    this.rentalCar = v;
+    G.hud.toast(bi('Your rental is waiting on the nearest road. Look for it on the map.', '대여한 탈것이 가까운 길에 있어요. 지도에서 찾아보세요.'), 2800);
+    return true;
+  }
+
   private bringCar(): boolean {
     const G = this.game;
     const p = G.humans.player;

@@ -261,7 +261,7 @@ export class AudioEngine {
     }
   }
   /** A two-note stop chime, like a bus announcement. */
-  private chime(): void { this.pluck(660, 0.045); window.setTimeout(() => this.pluck(520, 0.045), 380); }
+  private chime(): void { this.pluck(660, 0.03); window.setTimeout(() => this.pluck(520, 0.03), 380); }
 
   private chirp(base: number, dur: number, gain: number): void {
     if (!this.ctx) return;
@@ -294,7 +294,7 @@ export class AudioEngine {
         this.streetT = 0.42;
         const TUNE = [0, 2, 4, 7, 4, 2, 4, 9, 7, 4, 2, 0, 2, 4, 2, -3];        // a pentatonic shop-door tune
         const n = TUNE[this.streetStep++ % TUNE.length];
-        this.pluck(330 * Math.pow(2, n / 12), 0.05 * this.streetLv);
+        this.pluck(330 * Math.pow(2, n / 12), 0.035 * this.streetLv);
       }
     }
     const sea = out ? (a === 'beach' ? 0.14 : a === 'harbor' ? 0.1 : 0) : 0;

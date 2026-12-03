@@ -607,3 +607,9 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - **Epilogue** (`Story.streetEpilogue`): after the ending and the thank-yous, a "months later" scene that reads the ending (law / fist / deal), how many shops you saved or ignored, and how many best friends you have.
 - **Bookshop mystery and the letter** (`src/errands.ts`): the third book read starts a three-step hunt (plaza bench, harbour, back to the shop; clues and $400); a passer-by sometimes hands you a letter for an open street shop (pink marker, 200 s, $35).
 - **Fixed**: the shopping street's own save data (books read, hair, visits) was never read back from the save; it is now (`street`, `flags` in `loadSave`).
+
+## 35. Transit, calendar and work (done)
+- Waiting passengers board a stopped bus (`Humans.board`, `LifeEvents.busStops`); phone rentals of a bicycle or scooter (one at a time, `Phone.rent`); a $3 parking meter beside an open street shop (`LifeEvents.parking`).
+- `CityEvents`: market day (day%3==1, 9-15h, crowds at the plaza, 10% off mart/flowers), marathon (day%5==2, 7-8h, sprint 300 m for a prize), fire drill (day%7==3, 14h); bank interest 2%/day (max $500).
+- Shop staff: five shifts at a shop = employee, 40% more pay (`StreetShops.worked/employee/wage`).
+- Not done: shop open/close churn, home decorating (needs models), parade (dropped by request). Korean lines were not re-reviewed.
