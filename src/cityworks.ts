@@ -10,6 +10,8 @@ import { bi } from './i18n';
  */
 export class CityWorks {
   private t = 0;
+  private recent: number[] = [];
+  private complainAt = 0;
   private queue: { c: CircleCollider; due: number }[] = [];
   private crews: { c: CircleCollider; left: number; spark: number; cones: THREE.Mesh[] }[] = [];
   private pool: THREE.Mesh[] = [];
@@ -27,6 +29,14 @@ export class CityWorks {
   /** A prop was just smashed: the crew will come back for it in two and a half to four minutes. */
   report(c: CircleCollider): void {
     if (!c.smash || c.smash.type === 'palm' || this.game.mode === 'classic') return;
+    // a smashing spree draws complaints to the town hall: 25 props within a minute cost you a little standing where it happens
+    this.recent.push(this.t);
+    while (this.recent.length && this.t - this.recent[0] > 60) this.recent.shift();
+    if (this.recent.length >= 25 && this.t > this.complainAt) {
+      this.complainAt = this.t + 45;
+      this.game.reputation.add(c.x, c.z, -2);
+      this.game.hud.toast(bi('The town hall is getting complaints about the damage.', '시청에 피해 민원이 쌓이고 있어요.'), 3200);
+    }
     this.queue.push({ c, due: this.t + 150 + Math.random() * 100 });
   }
 

@@ -457,6 +457,20 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ persistence
+  private lastBak = 0;
+  /** The saved text: the save itself, or (when that is missing or not readable) its backup. */
+  private readSaveText(): string | null {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) { JSON.parse(raw); return raw; }
+    } catch { /* fall through to the backup */ }
+    try {
+      const bak = localStorage.getItem(SAVE_KEY + '.bak');
+      if (bak) { JSON.parse(bak); return bak; }
+    } catch { /* no backup either */ }
+    return null;
+  }
+
   private loadSave(): SaveData {
     // a new story starts with $50, bare hands and no car; classic keeps the old starting state
     const fallback: SaveData = this.mode === 'story'
@@ -469,7 +483,7 @@ export class Game {
       return { cash: 999999, unlocked: [...PLAYER_ROSTER], selected: 'sports', guns: [...GUN_ORDER], ammo, gear: { smoke: 9, c4: 9, spikes: 9, donut: 9, vest: 9 } };
     }
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = this.readSaveText();
       if (!raw) { this.freshStory = this.mode === 'story'; return fallback; }
       const s = migrateSave(JSON.parse(raw)) as Partial<SaveData>;
       const unlocked = (s.unlocked ?? []).filter((k): k is VehicleKind => PLAYER_ROSTER.includes(k as VehicleKind));
@@ -537,7 +551,16 @@ export class Game {
     this.save.guns = [...this.guns.owned];
     this.save.ammo = { ...this.guns.reserve };
     this.save.gunUp = { ...this.guns.up };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch { /* ignore */ }
+    try {
+      const next = JSON.stringify(this.save);
+      // keep the previous save as a backup (at most once a minute), so a broken or half-written save can be recovered on the next start
+      const nowMs = Date.now();
+      if (nowMs - this.lastBak > 60000) {
+        const prev = localStorage.getItem(SAVE_KEY);
+        if (prev && prev !== next) { localStorage.setItem(SAVE_KEY + '.bak', prev); this.lastBak = nowMs; }
+      }
+      localStorage.setItem(SAVE_KEY, next);
+    } catch { /* ignore */ }
     this.saveDirty = false;
   }
 
@@ -1287,7 +1310,8 @@ export class Game {
     this.dressNearbyCars(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
-    this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; this.interiors.street(this.focusX, this.focusZ, this.clock.hour); }
+    this.streetShops.tick(dt);
+    this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); }
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);

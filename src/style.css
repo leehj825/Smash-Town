@@ -489,3 +489,8 @@ body:has(#loading:not([hidden])) #touch, body:has(#loading:not([hidden])) #hud {
 /* C4 in hand: what the next HIT does */
 #c4-status { position: fixed; left: 50%; bottom: 190px; transform: translateX(-50%); z-index: 6; padding: 6px 16px; border-radius: 16px; background: rgba(20,24,34,.8); border: 2px solid #ff5a5a; color: #fff; font-weight: 700; font-size: 14px; pointer-events: none; }
 #c4-status[hidden] { display: none; }
+
+/* left-handed touch layout: the stick on the right, the action buttons on the left */
+body.lefty #touch .zone-left { left: auto; right: 14px; transform-origin: right bottom; }
+body.lefty #touch .zone-right { right: auto; left: 14px; transform-origin: left bottom; }
+@media (max-height: 460px) { body.lefty #touch .zone-left { left: auto; right: 10px; } body.lefty #touch .zone-right { right: auto; left: 10px; } }

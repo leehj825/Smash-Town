@@ -171,6 +171,14 @@ function applyTouchSize(v: number): void {
 }
 document.querySelectorAll<HTMLElement>('.tsize').forEach((b) => b.addEventListener('click', () => applyTouchSize(Number(b.dataset.t))));
 applyTouchSize([0.85, 1, 1.25].includes(Number(storedGet(TSIZE_KEY))) ? Number(storedGet(TSIZE_KEY)) : 1);
+const TSIDE_KEY = 'smashtown.touchside';
+function applyTouchSide(v: number): void {
+  document.body.classList.toggle('lefty', v === 1);
+  storedSet(TSIDE_KEY, String(v));
+  document.querySelectorAll<HTMLElement>('.tside').forEach((b) => b.classList.toggle('sel', Number(b.dataset.s) === v));
+}
+document.querySelectorAll<HTMLElement>('.tside').forEach((b) => b.addEventListener('click', () => applyTouchSide(Number(b.dataset.s))));
+applyTouchSide(storedGet(TSIDE_KEY) === '1' ? 1 : 0);
 const savedQ = storedGet(QUALITY_KEY);
 applyQuality(savedQ === 'high' || savedQ === 'medium' || savedQ === 'low' ? savedQ : isMobile ? 'medium' : 'high');
 
@@ -426,7 +434,7 @@ newGameBtn.addEventListener('click', () => {
   }
   window.clearTimeout(armedTimer);
   game.noSave = true;
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '.bak'); } catch { /* ignore */ }
   location.reload();
 });
 applyDom();

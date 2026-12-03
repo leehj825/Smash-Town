@@ -285,7 +285,7 @@ export class Interiors {
   }
 
   // ---- the downtown shopping street: the street shops' doors sit on the shop fronts of the towers nearest the plaza, each with a name board
-  private signs: { sprite: THREE.Sprite; room: Room }[] = [];
+  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite }[] = [];
 
   private placeStreet(world: World): void {
     const street = this.rooms.filter((r) => r.street);
@@ -309,8 +309,21 @@ export class Interiors {
       const sprite = this.makeSign(r);
       sprite.position.set(s.x + Math.sin(s.h) * 0.4, 4.6, s.z + Math.cos(s.h) * 0.4);
       this.group.add(sprite);
-      this.signs.push({ sprite, room: r });
+      // the neon halo behind the board: shown only while the shop is open after dark
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: Interiors.haloTexture(), color: new THREE.Color(r.css), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+      glow.scale.set(11, 5, 1); glow.position.copy(sprite.position); glow.position.x -= Math.sin(s.h) * 0.05; glow.position.z -= Math.cos(s.h) * 0.05; glow.visible = false;
+      this.group.add(glow);
+      this.signs.push({ sprite, room: r, glow });
     });
+  }
+
+  private static halo: THREE.CanvasTexture | null = null;
+  private static haloTexture(): THREE.CanvasTexture {
+    if (Interiors.halo) return Interiors.halo;
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    if (g) { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+    return (Interiors.halo = new THREE.CanvasTexture(c));
   }
 
   private makeSign(r: Room): THREE.Sprite {
@@ -336,13 +349,20 @@ export class Interiors {
   }
 
   /** Outside, now and then: the name boards show within about 90 m (dimmed while the shop is shut) and the door markers only while it is open. */
-  street(fx: number, fz: number, hour: number): void {
+  street(fx: number, fz: number, hour: number): number {
+    let near = Infinity;
     for (const s of this.signs) {
       const r = s.room, d = Math.hypot(r.door.x - fx, r.door.z - fz), open = this.isOpen(r, hour);
       s.sprite.visible = d < 90;
       (s.sprite.material as THREE.SpriteMaterial).opacity = open ? 1 : 0.45;
       r.beacon.visible = open && d < 150;
+      if (open && d < near) near = d;
+      const night = hour >= 18 || hour < 6;
+      const lit = open && night && d < 90;
+      s.glow.visible = lit;
+      if (lit) (s.glow.material as THREE.SpriteMaterial).opacity = 0.55 + 0.1 * Math.sin(hour * 97 + s.room.ox);
     }
+    return near;
   }
 
   /** A door spot on the pavement beside a road, outside every building, near the given point. */

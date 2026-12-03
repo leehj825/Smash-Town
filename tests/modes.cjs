@@ -1462,6 +1462,37 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'regulars get a discount and a rank, and street purchases are counted', JSON.stringify(r));
+    // a street sale, the neon at night, the shop-door tune, the spree complaints, the save backup
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const S = G.streetShops;
+      G.state = 'play'; G.inside = null; G.clock.hour = 12;
+      S.sale = null; S.saleIn = 0; S.tick(0.1);
+      out.sale = !!S.sale && G.interiors.rooms.find((q) => q.id === S.sale.id).street === true;
+      if (S.sale) { const rm = G.interiors.rooms.find((q) => q.id === S.sale.id); out.saleTag = /SALE|세일/.test(S.prompt(rm) || ''); S.sale.left = 0.05; S.tick(0.1); out.saleEnds = S.sale === null; }
+      // neon: an open shop near the player, after dark
+      const rm = G.interiors.rooms.find((q) => q.street && !q.hours) || G.interiors.rooms.find((q) => q.id === 'mart');
+      const sg = G.interiors.signs.find((q) => q.room === rm);
+      const near = G.interiors.street(rm.door.x, rm.door.z + 5, 22);
+      out.glow = !!sg && sg.glow.visible === true && near < 10;
+      G.interiors.street(rm.door.x, rm.door.z + 5, 12); out.noGlowDay = sg.glow.visible === false;
+      // complaints
+      const rep0 = G.reputation.get(G.reputation.area(rm.door.x, rm.door.z));
+      const W = G.cityWorks; const prev = G.mode; G.mode = 'sandbox';
+      const c = G.world.circles.find((q) => q.smash && q.smash.type === 'trash');
+      for (let i = 0; i < 26; i++) W.report(c);
+      G.mode = prev;
+      out.complaint = G.reputation.get(G.reputation.area(c.x, c.z)) < rep0 || G.reputation.get(G.reputation.area(c.x, c.z)) <= 0;
+      // the backup of the save
+      const KEY = 'smashtown.save.v1';
+      G.lastBak = 0; localStorage.setItem(KEY, JSON.stringify({ cash: 4242 }));
+      G.save.cash = 4243; G.flushSave();
+      out.bak = (() => { try { return JSON.parse(localStorage.getItem(KEY + '.bak')).cash === 4242; } catch { return false; } })();
+      localStorage.setItem(KEY, '{broken');
+      out.recover = (() => { try { return JSON.parse(G.readSaveText()).cash === 4242; } catch { return false; } })();
+      localStorage.removeItem(KEY + '.bak'); localStorage.setItem(KEY, JSON.stringify(G.save));
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'street sale, night neon, spree complaints and the save backup work', JSON.stringify(r));
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

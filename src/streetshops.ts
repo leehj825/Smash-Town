@@ -46,7 +46,28 @@ export class StreetShops {
   /** 0 newcomer, 1 regular (from 5 purchases), 2 VIP (from 15): regulars get a discount and bigger prizes. */
   tier(id: string): number { const v = this.visits(id); return v >= 15 ? 2 : v >= 5 ? 1 : 0; }
   static readonly TIER_NAME: Pair[] = [['', ''], ['Regular', '단골'], ['VIP', 'VIP']];
-  private price(id: string, base: number): number { return Math.max(1, Math.round(base * (1 - this.tier(id) * 0.1))); }
+  private price(id: string, base: number): number { return Math.max(1, Math.round(base * (1 - this.tier(id) * 0.1) * (this.sale?.id === id ? 0.7 : 1))); }
+
+  /** The shop that holds a sale right now (30% off for a minute and a half), and the timer for the next one. */
+  sale: { id: string; left: number } | null = null;
+  private saleIn = 420;
+  /** Runs outside: every 7 to 11 minutes one open shop on the street has a sale and the town hears about it. */
+  tick(dt: number): void {
+    const G = this.G;
+    if (G.state !== 'play') return;
+    if (this.sale) {
+      this.sale.left -= dt;
+      if (this.sale.left <= 0) { this.sale = null; this.saleIn = 420 + Math.random() * 240; }
+      return;
+    }
+    this.saleIn -= dt;
+    if (this.saleIn > 0) return;
+    const open = G.interiors.rooms.filter((r) => r.street && G.interiors.isOpen(r, G.clock.hour));
+    if (!open.length) { this.saleIn = 60; return; }
+    const r = open[Math.floor(Math.random() * open.length)];
+    this.sale = { id: r.id, left: 90 };
+    G.hud.toast(bi(`SALE on Main Street: ${r.en} is 30% off for a minute and a half!`, `번화가 세일: ${r.ko} 90초 동안 30% 할인!`), 4200);
+  }
   /** Pays for something at a street shop (with the regular's discount) and counts the visit; says so when you reach a new rank. */
   private buy(room: Room, base: number): boolean {
     const G = this.G, before = this.tier(room.id);
@@ -68,7 +89,8 @@ export class StreetShops {
 
   prompt(room: Room): string | null {
     const r = this.rawPrompt(room), t = this.tier(room.id);
-    return r && t ? `${r}   (${bi(StreetShops.TIER_NAME[t][0], StreetShops.TIER_NAME[t][1])})` : r;
+    const sale = this.sale?.id === room.id ? `  ${bi('SALE -30%', '세일 -30%')}` : '';
+    return r && (t || sale) ? `${r}${t ? `   (${bi(StreetShops.TIER_NAME[t][0], StreetShops.TIER_NAME[t][1])})` : ''}${sale}` : r;
   }
   private rawPrompt(room: Room): string | null {
     const G = this.G;

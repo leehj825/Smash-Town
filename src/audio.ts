@@ -50,6 +50,9 @@ export class AudioEngine {
   private cityGain!: GainNode;
   private waveGain!: GainNode;
   private ambArea = 'downtown';
+  private streetLv = 0;
+  private streetT = 0;
+  private streetStep = 0;
   private ambNight = 0;
   private ambInside = false;
   private birdT = 2;
@@ -228,6 +231,19 @@ export class AudioEngine {
     this.ambArea = area; this.ambNight = night; this.ambInside = inside;
   }
 
+  /** How close you are to an open shop on the shopping street, 0..1: a soft tune drifts out of its door. */
+  setStreet(level: number): void { this.streetLv = level; }
+  private pluck(freq: number, gain: number): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+    o.connect(g); g.connect(this.master);
+    o.start(); o.stop(ctx.currentTime + 0.55);
+  }
+
   private chirp(base: number, dur: number, gain: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -245,6 +261,15 @@ export class AudioEngine {
 
   private ambience(dt: number, now: number): void {
     const a = this.ambArea, out = !this.ambInside;
+    if (out && this.streetLv > 0.03) {
+      this.streetT -= dt;
+      if (this.streetT <= 0) {
+        this.streetT = 0.42;
+        const TUNE = [0, 2, 4, 7, 4, 2, 4, 9, 7, 4, 2, 0, 2, 4, 2, -3];        // a pentatonic shop-door tune
+        const n = TUNE[this.streetStep++ % TUNE.length];
+        this.pluck(330 * Math.pow(2, n / 12), 0.05 * this.streetLv);
+      }
+    }
     const sea = out ? (a === 'beach' ? 0.14 : a === 'harbor' ? 0.1 : 0) : 0;
     this.waveGain.gain.setTargetAtTime(sea * (0.65 + 0.35 * Math.sin(this.t * 0.6)), now, 0.4);
     const green = out && (a === 'park' || a === 'suburb' || a === 'beach');
