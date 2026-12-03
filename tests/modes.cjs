@@ -1572,7 +1572,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.save.flags = {}; const E = G.errands;
       E.onBook(2); out.notYet = E.mystery === 0;
       E.onBook(3); out.m1 = E.mystery === 1;
-      const stepTo = (spot) => { H.player.x = spot.x; H.player.z = spot.z; E.update(0.1); };
+      const stepTo = (spot) => { G.dialogue.active = false; G.state = 'play'; H.player.x = spot.x; H.player.z = spot.z; E.update(0.1); };
       G.dialogue.active = false; stepTo(E.spotA); out.m2 = E.mystery === 2;
       G.dialogue.active = false; stepTo(E.spotB); out.m3 = E.mystery === 3;
       const bk = G.interiors.rooms.find((q) => q.id === 'books'); const c0 = G.cash;
