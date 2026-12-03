@@ -597,3 +597,13 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - **Life events** (`src/lifeevents.ts`): greetings by time of day, a late walker's mutters, shouts when you rush past (car or sprint), a stranger asking the way to a street shop (tip for staying 2 s), a welcome for regulars at the shop door, window shopping (walkers stop at open shop doors at lunch and in the evening), a morning news recap of yesterday (smashes, busy street).
 - **Windows** dim through the small hours; clerks stand at the counters of the street shops (and donut, gun, clothes, arcade, cafe); daytime life sounds (a dog in parks and suburbs, a stop chime downtown).
 - Not done: dog walkers (the dogs of `animals.ts` wander on their own), people running for the bus, a visible queue (window shopping stands in for it).
+
+## 34. More story
+
+- **Nine more friends** (`friendstories.ts`, `MORE`): Rosa, Old Pete, Jay, Captain Lou, Grandma May, Kai, Leo, Ranger Ted and Deputy Hale each have three chapters (friendship 3, 8, 14); the middle ones give clues about G (they count towards the ending's clue total).
+- **Shop keeper tales** (`streetshops.ts`, `TALES`): each of the eight street shop keepers tells a short tale when you reach Regular and another (with a clue and $100) at VIP. Story mode only.
+- **The shop racket** (`src/racket.ts`): in the story mode after chapter 4, every 9-13 minutes two of the mayor's crew stand at an open street shop. A short talk with a choice (stand up / not my business), then a fight. Won: the shop is safe for good (5% off, $300, +6 reputation, `save.street.safe`); walked away: counted in `flags['racket-ignored']`.
+- **Choice flags** (`save.flags`, dialogue effect `flag`, counts): the racket choices and the bookshop mystery step live there; `saveDirty` is set so they persist.
+- **Epilogue** (`Story.streetEpilogue`): after the ending and the thank-yous, a "months later" scene that reads the ending (law / fist / deal), how many shops you saved or ignored, and how many best friends you have.
+- **Bookshop mystery and the letter** (`src/errands.ts`): the third book read starts a three-step hunt (plaza bench, harbour, back to the shop; clues and $400); a passer-by sometimes hands you a letter for an open street shop (pink marker, 200 s, $35).
+- **Fixed**: the shopping street's own save data (books read, hair, visits) was never read back from the save; it is now (`street`, `flags` in `loadSave`).
