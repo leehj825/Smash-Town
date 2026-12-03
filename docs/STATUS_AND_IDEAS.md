@@ -578,3 +578,14 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - **City works** (`src/cityworks.ts`): smashed props are mended 2.5-4 min later; out of sight at once, in view a crew sets cones and works for 5 s. Skipped in classic mode. `Props.restore` rebuilds an instance.
 - **Crossings** (`humans.ts` `stepCross`): walkers at a crosswalk end walk to the curb, wait for a red light for the cross street long enough to finish, then cross and rejoin the pavement.
 - Tests: `tests/modes.cjs` (street shops, light, feel/crew/crossing block runs last because it leaves state behind).
+
+## 32. Regulars, sales, neon, goals, backup
+
+- **Regulars** (`StreetShops.tier`): 5 purchases at a shop make you a Regular (10% off, +15% prizes), 15 a VIP (20% off, +30%); saved in `save.street.visits`; the rank shows in the shop prompt.
+- **Sales**: every 7-11 minutes one open street shop sells 30% off for 90 s (toast + prompt tag).
+- **Night neon**: open street shops get a coloured halo behind the sign after 18:00; a pentatonic tune drifts from open shop doors within 28 m (`Audio.setStreet`).
+- **Goals**: stat `buys` (street purchases) feeds two daily goals and two achievements; `mended` counts props the city put back; city completion has a "regular at 4 shops" goal; the stats screen has a "Shopping street" codex (hours, rank, books).
+- **Spree complaints**: 25 props smashed within a minute costs -2 reputation where it happens (45 s cooldown).
+- **Save backup**: the previous save is kept as `<key>.bak` (at most once a minute) and used when the main save cannot be read; reset clears both.
+- **Touch layout**: settings has "Stick right (left-handed)" (`body.lefty`), saved with the button size.
+- Not done: a parade event, visible shopkeepers, a low-poly far-car model (traffic already uses the cheap model), perf HUD changes.
