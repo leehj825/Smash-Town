@@ -1174,6 +1174,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (let i = 0; i < 600 && G.busker.active; i++) G.busker.update(0.2);
       out.over = !G.busker.active;
       const lib = G.peopleLibrary; const all = lib ? [...lib.data.values()] : [];
+      out.dbgLod = JSON.stringify(all.map((d) => [d.lod === null ? null : d.lod.index.count, d.geometry.index.count]));
       out.lod = all.length > 3 && all.every((d) => d.lod === null || d.lod.index.count < d.geometry.index.count * 0.6) && all.some((d) => d.lod !== null);
       out.gunmen = G.humans.list.some((h) => h.gang && h.shooter) && G.humans.list.some((h) => h.gang && h.riot);
       return out;
@@ -1397,6 +1398,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         H.player.weapon = w; for (let i = 0; i < 12; i++) G.update(0.05);
         counts.push([1, 2, 3, 4, 5, 6, 7, 8].map((k) => R.weaponMesh(k).count));
       }
+      out.dbgCounts = JSON.stringify(counts);
       out.packed = counts.every((c, i) => c.every((n, k) => n === (k === i ? 1 : 0)));
       // a two-handed gun lies level, along where the arms point (a unit vector, no pitch)
       H.player.weapon = 5; for (let i = 0; i < 12; i++) G.update(0.05);
