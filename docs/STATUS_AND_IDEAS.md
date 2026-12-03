@@ -589,3 +589,11 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - **Save backup**: the previous save is kept as `<key>.bak` (at most once a minute) and used when the main save cannot be read; reset clears both.
 - **Touch layout**: settings has "Stick right (left-handed)" (`body.lefty`), saved with the button size.
 - Not done: a parade event, visible shopkeepers, a low-poly far-car model (traffic already uses the cheap model), perf HUD changes.
+
+## 33. A town with a life
+
+- **The day's flow** (`Humans.flow`, set by the clock; `migrate`): every 0.35 s one walker nobody can see moves to a lot the hour favours (work: downtown/plaza; lunch: plaza/downtown/park; home: suburb/old town; night: quiet districts). Late walkers (12% of night migrations) weave and walk slowly (`drunk`).
+- **Pairs**: 12 pairs walk together (`buddy`/`leads`; 4 are parent and child); the follower keeps a step behind, pauses with the leader, and the link breaks when either does something else.
+- **Life events** (`src/lifeevents.ts`): greetings by time of day, a late walker's mutters, shouts when you rush past (car or sprint), a stranger asking the way to a street shop (tip for staying 2 s), a welcome for regulars at the shop door, window shopping (walkers stop at open shop doors at lunch and in the evening), a morning news recap of yesterday (smashes, busy street).
+- **Windows** dim through the small hours; clerks stand at the counters of the street shops (and donut, gun, clothes, arcade, cafe); daytime life sounds (a dog in parks and suburbs, a stop chime downtown).
+- Not done: dog walkers (the dogs of `animals.ts` wander on their own), people running for the bus, a visible queue (window shopping stands in for it).
