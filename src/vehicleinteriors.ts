@@ -15,7 +15,8 @@ const HAIR = [0x2a1d12, 0x5a3a1c, 0x161616, 0xb98a3c, 0x777777];
 const PANTS = [0x2c3a5a, 0x3a3a44, 0x5a4a3a, 0x24303a];
 
 /** A seated (or standing) blocky person; `seat` is the top of the cushion they sit on. */
-function person(b: MeshBuilder, x: number, seat: number, z: number, n: number, o: { stand?: boolean; shirt?: number; cap?: number } = {}): void {
+function person(b: MeshBuilder, x: number, seat: number, z: number, n: number, o: { stand?: boolean; shirt?: number; cap?: number; k?: number } = {}): void {
+  const k = o.k ?? 1;   // a smaller person for a low cabin
   const shirt = o.shirt ?? SHIRTS[n % SHIRTS.length], skin = SKINS[(n * 3) % SKINS.length], hair = HAIR[(n * 5) % HAIR.length], pants = PANTS[n % PANTS.length];
   if (o.stand) {
     b.box(0.13, 0.72, 0.15, x - 0.08, seat + 0.36, z, pants); b.box(0.13, 0.72, 0.15, x + 0.08, seat + 0.36, z, pants);
@@ -23,13 +24,13 @@ function person(b: MeshBuilder, x: number, seat: number, z: number, n: number, o
     b.box(0.17, 0.17, 0.17, x, seat + 1.36, z, skin); b.box(0.18, 0.07, 0.18, x, seat + 1.46, z - 0.01, hair);
     return;
   }
-  b.box(0.3, 0.12, 0.34, x, seat + 0.07, z + 0.16, pants);               // thighs
-  b.box(0.12, 0.34, 0.12, x - 0.08, seat - 0.12, z + 0.32, pants); b.box(0.12, 0.34, 0.12, x + 0.08, seat - 0.12, z + 0.32, pants); // shins
-  b.box(0.32, 0.44, 0.19, x, seat + 0.3, z - 0.02, shirt);               // torso
-  b.box(0.17, 0.17, 0.17, x, seat + 0.64, z, skin);                      // head
-  if (o.cap !== undefined) { b.box(0.19, 0.06, 0.19, x, seat + 0.75, z - 0.005, o.cap); b.box(0.19, 0.02, 0.1, x, seat + 0.73, z + 0.12, o.cap); }
-  else b.box(0.18, 0.07, 0.18, x, seat + 0.75, z - 0.012, hair);
-  for (const sx of [-1, 1]) b.rotatedBox(0.08, 0.08, 0.34, x + sx * 0.2, seat + 0.32, z + 0.14, 0.7, 0, 0, shirt); // arms forward
+  b.box(0.3 * k, 0.12 * k, 0.34 * k, x, seat + 0.07 * k, z + 0.16 * k, pants);                       // thighs
+  b.box(0.12 * k, 0.34 * k, 0.12 * k, x - 0.08 * k, seat - 0.12 * k, z + 0.32 * k, pants); b.box(0.12 * k, 0.34 * k, 0.12 * k, x + 0.08 * k, seat - 0.12 * k, z + 0.32 * k, pants); // shins
+  b.box(0.32 * k, 0.44 * k, 0.19 * k, x, seat + 0.3 * k, z - 0.02 * k, shirt);                       // torso
+  b.box(0.17 * k, 0.17 * k, 0.17 * k, x, seat + 0.64 * k, z, skin);                                  // head
+  if (o.cap !== undefined) { b.box(0.19 * k, 0.06 * k, 0.19 * k, x, seat + 0.75 * k, z - 0.005, o.cap); b.box(0.19 * k, 0.02, 0.1 * k, x, seat + 0.73 * k, z + 0.12 * k, o.cap); }
+  else b.box(0.18 * k, 0.07 * k, 0.18 * k, x, seat + 0.75 * k, z - 0.012, hair);
+  for (const sx of [-1, 1]) b.rotatedBox(0.08 * k, 0.08 * k, 0.34 * k, x + sx * 0.2 * k, seat + 0.32 * k, z + 0.14 * k, 0.7, 0, 0, shirt); // arms forward
 }
 
 /** A city bus: hollow, with a floor, seat rows, grab poles, a driver's seat and wheel, big windows (tinted glass) and a roof. Coordinates match SPECS.bus (w 2.7, len 10.2). */
@@ -115,8 +116,8 @@ export function carCabin(b: MeshBuilder, o: { w: number; top: number; cabinH: nu
   b.box(w * 0.8, 0.16, 0.28, 0, top + 0.1, z1 - 0.12, dark);                                         // dashboard
   b.cylinder(0.2, 0.2, 0.03, 10, 0.4, top + 0.36, cabinZ + 0.86, dark, 1.1, 0, 0);                    // steering wheel
   b.box(0.04, 0.2, 0.04, 0.4, top + 0.24, cabinZ + 0.9, dark);
-  person(d, 0.4, sy, cabinZ + 0.38, 2, { cap: o.cap ?? 0x1c1c22, shirt: 0xe6e9f0 });
-  for (const sx of [-1, 1]) { const r = new MeshBuilder(); person(r, sx * 0.4, sy, cabinZ - 0.78, sx > 0 ? 3 : 6); riders.push(r.build()); }
+  person(d, 0.4, sy, cabinZ + 0.38, 2, { cap: o.cap ?? 0x1c1c22, shirt: 0xe6e9f0, k: 0.75 });
+  for (const sx of [-1, 1]) { const r = new MeshBuilder(); person(r, sx * 0.4, sy, cabinZ - 0.78, sx > 0 ? 3 : 6, { k: 0.75 }); riders.push(r.build()); }
   return { glass: g.build(), driver: d.build(), riders };
 }
 
@@ -151,7 +152,7 @@ export function vanBody(color: number, food: boolean, bakeWheels: boolean): Piec
   g.rotatedBox(w * 0.78, 0.98, 0.02, 0, top + 0.47, cabZ + cabLen / 2, -0.3, 0, 0, tint);
   b.box(w * 0.82, 0.18, 0.3, 0, top + 0.1, cabZ + cabLen / 2 - 0.18, dark);
   b.cylinder(0.2, 0.2, 0.03, 10, 0.45, top + 0.42, cabZ + 0.5, dark, 1.0, 0, 0);
-  person(d, 0.45, top + 0.16, cabZ + 0.0, 5, { cap: food ? 0xf2f2f2 : color });
+  person(d, 0.45, top + 0.16, cabZ + 0.0, 5, { cap: food ? 0xf2f2f2 : color, k: 0.85 });
   // the cargo box
   const bt = top + boxH;
   b.box(w, 0.1, boxLen, 0, top + 0.05, boxZ, 0x3a3f4a);                               // its floor
