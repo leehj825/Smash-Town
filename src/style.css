@@ -240,6 +240,9 @@ body.foot-mode #pad-hint .pad-drive { display: none; }
 .panel.wide { width: min(94vw, 520px); }
 .modal { z-index: 40; }
 .modal .scroll { max-height: 52vh; overflow-y: auto; margin: 8px 0; padding-right: 6px; }
+.modal .panel { max-height: 94vh; display: flex; flex-direction: column; }   /* (a long card keeps its title and its button on screen and scrolls in between, with a finger too) */
+.modal .panel .howto, .modal .panel .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.modal .panel .howto { max-height: none; }
 .modal .hint { font-size: 12px; opacity: .75; margin: 4px 0 8px; }
 .seg.key { min-width: 92px; }
 .howto { list-style: none; margin: 10px 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.35; }

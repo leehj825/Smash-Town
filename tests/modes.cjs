@@ -1179,6 +1179,28 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'a street band plays and packs up, the people have reduced models, and gangs have gunmen and shield bearers', JSON.stringify(r));
+    // a smashed bench is gone for sitting too; the how-to card scrolls (title and button stay on screen)
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const n0 = G.props.benches().length;
+      const c = G.world.circles.find((q) => q.smash && q.smash.type === 'bench');
+      if (c) G.props.smash(c.smash, c.x, c.z, 1, 0);
+      out.bench = !!c && G.props.benches().length === n0 - 1;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a smashed bench is no longer a place to sit', JSON.stringify(r));
+    await p.setViewportSize({ width: 800, height: 380 });
+    r = await p.evaluate(async () => {
+      const out = {}; document.getElementById('btn-howto').click();
+      await new Promise((res) => setTimeout(res, 200));
+      const panel = document.querySelector('#howto .panel'), list = document.querySelector('#howto .howto'), btn = document.getElementById('howto-ok');
+      const pb = panel.getBoundingClientRect(), bb = btn.getBoundingClientRect();
+      out.fits = pb.bottom <= window.innerHeight + 1 && bb.bottom <= window.innerHeight + 1;
+      out.scrolls = list.scrollHeight > list.clientHeight && getComputedStyle(list).overflowY === 'auto';
+      document.querySelector('#howto').hidden = true;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the how-to card scrolls and keeps its button on screen', JSON.stringify(r));
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
