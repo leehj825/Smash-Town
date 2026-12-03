@@ -393,10 +393,6 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   }
   // wheel arches, door seams and handles, side mirrors, a grille and number plates
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      b.cylinder(s.wheelR * 1.1, s.wheelR * 1.1, 0.05, 14, sx * (s.w / 2 + 0.012), s.clr + s.wheelR, sz * s.wheelZ, 0x15151a, 0, 0, Math.PI / 2);   // round wheel wells
-      b.cylinder(s.wheelR * 1.17, s.wheelR * 1.17, 0.03, 14, sx * (s.w / 2 + 0.004), s.clr + s.wheelR, sz * s.wheelZ, shade(body, 0.7), 0, 0, Math.PI / 2);   // a lip round them
-    }
     b.box(0.02, 0.03, s.len * 0.74, sx * (s.w / 2 + 0.012), s.clr + s.bodyH * 0.66, 0, shade(body, 0.78));   // the character line
     const dx = sx * (s.w / 2 + 0.014);
     for (const k of [0.5, -0.02]) b.box(0.02, s.bodyH * 0.75, 0.03, dx, s.clr + s.bodyH * 0.5, s.cabinZ + s.cabinLen * k, 0x1c1c22);
