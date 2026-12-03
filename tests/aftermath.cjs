@@ -53,7 +53,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(after.state === 1 && after.active && Math.hypot(after.x - ko.x0, after.z - ko.z0) < 12, 'a knocked-out civilian gets up near where they fell', JSON.stringify({ ko, after }));
     // kill one: dead, murder wanted level, stays down
     const kill = await S(() => {
-      const G = g(); const H = G.humans; const c = window.__c; const w = window.__a; w.state = 1; w.freeT = 0; w.x = c.x + 2; w.z = c.z + 2;
+      const G = g(); const H = G.humans; const c = window.__c; const w = window.__a; w.state = 1; w.freeT = 0; w.fleeing = false; w.pauseT = 0; w.x = c.x + 2; w.z = c.z + 2;
       H.gunHit(H.player, c, 999, 1, 0, true);
       return { state: c.state, stars: G.stars, heat: G.heat };
     });
