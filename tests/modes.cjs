@@ -1531,7 +1531,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // welcome and window shopping at the street
       (G.save.street ??= {}).visits = { mart: 6 };
       const rm = G.interiors.rooms.find((q) => q.id === 'mart'); G.clock.hour = 12;
-      G.focusX = rm.door.x; G.focusZ = rm.door.z + 3; L.shopSaid = {}; const w0 = L.count.welcome, v0 = L.count.window;
+      H.player.x = rm.door.x; H.player.z = rm.door.z + 3; L.shopSaid = {}; const w0 = L.count.welcome, v0 = L.count.window;
       L.welcome(); out.welcome = L.count.welcome > w0;
       L.winT = 0; L.window(); out.window = L.count.window > v0;
       G.save.street.visits = {};
