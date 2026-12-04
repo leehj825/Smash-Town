@@ -6,7 +6,7 @@ import { TrafficBrain } from './ai';
  * When a car is wrecked near you a tow truck comes for it: it drives up, stops beside the wreck while a few passers-by stop to watch, hooks it on and drags it
  * away (the wreck is no longer removed in a blink). If the truck cannot get there, the wreck is cleared after a while as before.
  */
-interface Job { stuck: number; rev: number; wreck: GameVehicle; tow: GameVehicle; phase: 'come' | 'hook' | 'leave'; t: number; placement: ReturnType<typeof TrafficBrain.randomPlacement> }
+interface Job { road?: boolean; stuck: number; rev: number; wreck: GameVehicle; tow: GameVehicle; phase: 'come' | 'hook' | 'leave'; t: number; placement: ReturnType<typeof TrafficBrain.randomPlacement> }
 
 export class Towing {
   private jobs: Job[] = [];
@@ -37,7 +37,8 @@ export class Towing {
     }
     if (!isFinite(bd) || bd > 40) return;
     const tow = G.spawnVehicle('pickup', 0xff8a1f, best.x, best.z, best.heading, 'traffic', true);
-    tow.traffic = null;
+    // it first follows the road lane it spawned on (the traffic brain), then takes over by hand for the last stretch to the wreck
+    tow.traffic = new TrafficBrain(G.rng); tow.traffic.attach(best);
     wreck.wreckTimer = 60;                                // (the truck has time to come; a cap is kept below)
     this.jobs.push({ stuck: 0, rev: 0, wreck, tow, phase: 'come', t: 0, placement: best });
   }
@@ -60,6 +61,12 @@ export class Towing {
     const w = j.wreck, t = j.tow, c = t.ctrl, ctl = t.control;
     const far = Math.hypot(w.x - G.focusX, w.z - G.focusZ) > 140;
     if (far || (j.phase === 'come' && j.t > 30) || j.t > 60) { this.finish(j, false); return; }
+    if (j.phase === 'come' && t.traffic && !j.road) { j.road = true; j.t = 0; }
+    if (j.phase === 'come' && t.traffic) {
+      // road stage: until it is close, or the brain drives it away from the wreck, or 9 s pass
+      const dd = Math.hypot(w.x - t.x, w.z - t.z);
+      if (dd < 20 || j.t > 9 || dd > 55) { t.traffic = null; j.t = 12; } else return;
+    }
     if (j.phase === 'come') {
       const dx = w.x - t.x, dz = w.z - t.z, d = Math.hypot(dx, dz);
       const desired = Math.atan2(dx, dz); let diff = desired - c.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff));

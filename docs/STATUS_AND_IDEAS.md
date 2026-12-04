@@ -680,3 +680,6 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 50. Window figures snap to the real window texture (batch #26, item 1)
 `windowfolk.ts` now enumerates the lit bays of the wall texture (8×7 m tiles, bays at u .25/.75) per face with the BoxGeometry UV origins, so figures stand exactly inside real windows instead of floating panes. Street-level rows are skipped.
+
+## 51. Tow trucks drive along the road first (item 2)
+The truck spawns on a lane with a traffic brain and follows it until it is within 20 m of the wreck (or 9 s pass, or it drifts away), then hand-steers the last stretch.
