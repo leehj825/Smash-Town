@@ -378,7 +378,7 @@ export class Humans {
       const a = free.splice(Math.floor(this.rng() * free.length), 1)[0], b = free.splice(Math.floor(this.rng() * free.length), 1)[0];
       a.leads = true; b.buddy = a;
       b.lot = a.lot; b.dir = a.dir; b.s = a.s - a.dir * 1.1; b.pathSpeed = a.pathSpeed;
-      if (k >= 8) b.scale = 0.66;                              // a parent and a child
+      if (k >= 8) { b.scale = 0.86; if (b.look) b.look = { ...b.look, model: 'student_girl' }; }   // a parent and a teenager (the models are all grown-ups, so no smaller than this)
     }
   }
 
