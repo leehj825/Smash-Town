@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OutlinePass } from './outline';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -93,6 +94,10 @@ const openModal = (): Modal | undefined => modals.find((m) => m.isOpen);
 const composer = new EffectComposer(renderer);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 1.0);
 composer.addPass(new RenderPass(scene, camera));
+// the scene's depth is kept so the outline pass can read it
+for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.depthTexture = new THREE.DepthTexture(1, 1); rt.depthTexture.type = THREE.UnsignedIntType; }
+const outline = new OutlinePass(camera);
+composer.addPass(outline);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -126,6 +131,7 @@ function applyQuality(q: Quality): void {
   env.sun.castShadow = shadows;
   if (tierChanged) env.setShadowMapSize(isMobile ? 512 : 1024);
   bloom.enabled = q === 'high';
+  outline.enabled = q !== 'low' && !/[?&]outline=0/.test(location.search);
   game.useBlob = !shadows;
   game.trafficTarget = TRAFFIC[q];
   // the people's own models cost triangles (about 10,000 each): everybody in the picture on High, the nearer ones on Medium, only the closest on Low (the hero always has his)
@@ -158,6 +164,7 @@ function resize(): void {
   renderer.setSize(w, h, false);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(w, h);
+  outline.setSize(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }

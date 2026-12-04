@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+/**
+ * A thin cartoon line around everything, drawn from the depth of the scene (one extra full-screen pass, nothing is drawn twice): a line where the depth jumps (the
+ * outline of a person, a car, a building against the street) and where the surface bends (the corners of a wall, the edge of a box). Planes are straight in
+ * 1/depth across the screen, so the second difference of 1/depth is zero on a flat wall at any angle and large only at an edge. Lines fade out with distance.
+ */
+export class OutlinePass extends Pass {
+  private quad: FullScreenQuad;
+  private mat: THREE.ShaderMaterial;
+  /** The width of the line in pixels (at 1 device pixel per pixel). */
+  thickness = 1.0;
+
+  constructor(private camera: THREE.PerspectiveCamera) {
+    super();
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        tColor: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2(1, 1) },
+        near: { value: camera.near }, far: { value: camera.far }, strength: { value: 0.6 }, fadeA: { value: 60 }, fadeB: { value: 220 }, thick: { value: 1 },
+        ink: { value: new THREE.Color(0x14182a) },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tColor, tDepth; uniform vec2 texel; uniform float near, far, strength, fadeA, fadeB, thick; uniform vec3 ink;
+        varying vec2 vUv;
+        float viewZ(vec2 uv) { float d = texture2D(tDepth, uv).x; return (near * far) / (far - d * (far - near)); }
+        void main() {
+          vec4 c = texture2D(tColor, vUv);
+          vec2 o = texel * thick;
+          float zc = viewZ(vUv);
+          float zl = viewZ(vUv - vec2(o.x, 0.0)), zr = viewZ(vUv + vec2(o.x, 0.0)), zu = viewZ(vUv + vec2(0.0, o.y)), zd = viewZ(vUv - vec2(0.0, o.y));
+          float ic = 1.0 / zc;
+          // second difference of 1/z along x and along y: zero on a flat surface, big at a silhouette or a crease
+          float lx = abs(1.0 / zl + 1.0 / zr - 2.0 * ic), ly = abs(1.0 / zu + 1.0 / zd - 2.0 * ic);
+          float e = max(lx, ly) / ic;
+          // the sky (the far plane) has no lines, and a line fades with distance
+          float edge = smoothstep(0.02, 0.06, e) * (1.0 - smoothstep(fadeA, fadeB, zc)) * step(zc, far * 0.9);
+          c.rgb = mix(c.rgb, c.rgb * ink * 2.2, edge * strength);
+          gl_FragColor = c;
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+
+  setSize(w: number, h: number): void { this.mat.uniforms.texel.value.set(1 / w, 1 / h); }
+
+  render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
+    const u = this.mat.uniforms;
+    u.tColor.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture;
+    u.near.value = this.camera.near; u.far.value = this.camera.far;
+    u.thick.value = this.thickness * (readBuffer.width / Math.max(1, window.innerWidth)) ;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+}
