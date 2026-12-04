@@ -643,3 +643,7 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - They ride with the body (lean and bounce), climb out on the correct side when a taxi fare ends (calm), run when the car is wrecked, taken or removed in view, and are put away silently when the vehicle is far (>80 m). A hijacked bus/taxi ejects its real driver.
 - The people drawn into the model stay as stand-ins only where nobody real sits (far vehicles, closed cars, the food-truck cook).
 - Limits: 16 slots; the player's own closed car shows no driver; no visible boarding animation yet. Test: the "real people ride" block in `tests/modes.cjs`.
+
+## 41. Facade details per building style
+- `world.ts`: `shopStyle` (bakery / cafe / florist / newsstand goods on the pavement, blade sign, wall lamps, drain pipe), `towerDetail` (lobby canopy, glass doors, lit name plate, planters, fins, dark bands), `oldTownDetail` (planter boxes, balconies, wall AC units, laundry line), `warehouseDetail` (roll-up doors, loading docks, floodlights, safety stripe), `beachDetail` (surfboards, parasol, cooler), `houseDetail` (dormer, flower beds, lamp, bins, doormat).
+- All variety comes from a position hash (`hsh`), so the seeded random layout of the town is unchanged. Details go into the distance-culled `detChunks`.
