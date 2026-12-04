@@ -11,6 +11,8 @@ export class OutlinePass extends Pass {
   private mat: THREE.ShaderMaterial;
   /** The width of the line in pixels (at 1 device pixel per pixel). */
   thickness = 1.0;
+  /** The strength set by the player (1 = the default). */
+  set scale(k: number) { this.mat.uniforms.strength.value = 0.42 * k; }
 
   constructor(private camera: THREE.PerspectiveCamera) {
     super();

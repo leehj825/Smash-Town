@@ -131,7 +131,8 @@ function applyQuality(q: Quality): void {
   env.sun.castShadow = shadows;
   if (tierChanged) env.setShadowMapSize(isMobile ? 512 : 1024);
   bloom.enabled = q === 'high';
-  outline.enabled = q !== 'low' && !/[?&]outline=0/.test(location.search);
+  outline.enabled = q !== 'low' && settings.lines > 0 && !/[?&]outline=0/.test(location.search);
+  outline.scale = settings.lines;
   game.useBlob = !shadows;
   game.trafficTarget = TRAFFIC[q];
   // the people's own models cost triangles (about 10,000 each): everybody in the picture on High, the nearer ones on Medium, only the closest on Low (the hero always has his)
@@ -404,13 +405,14 @@ document.querySelectorAll<HTMLElement>('.tod').forEach((b) => b.addEventListener
 document.querySelectorAll<HTMLElement>('.audio').forEach((b) => b.addEventListener('click', () => applyAudio(b.dataset.a === '1')));
 const segSync = (cls: string, cur: number) =>
   document.querySelectorAll<HTMLElement>('.seg.' + cls).forEach((b) => b.classList.toggle('sel', Math.abs(Number(b.dataset.v) - cur) < 0.01));
-function wireSeg(cls: 'sens' | 'aimSens' | 'fov' | 'shake'): void {
+function wireSeg(cls: 'sens' | 'aimSens' | 'fov' | 'shake' | 'lines'): void {
   segSync(cls, settings[cls]);
   document.querySelectorAll<HTMLElement>('.seg.' + cls).forEach((b) => b.addEventListener('click', () => {
     settings[cls] = Number(b.dataset.v); saveSettings(); segSync(cls, settings[cls]);
+    if (cls === 'lines') applyQuality(quality);
   }));
 }
-wireSeg('sens'); wireSeg('aimSens'); wireSeg('fov'); wireSeg('shake');
+wireSeg('sens'); wireSeg('aimSens'); wireSeg('fov'); wireSeg('shake'); wireSeg('lines');
 /** Accessibility switches: large text and a colour-blind palette. */
 function applyA11y(): void {
   document.documentElement.classList.toggle('big-ui', settings.bigUi);
