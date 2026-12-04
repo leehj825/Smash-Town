@@ -630,7 +630,8 @@ export class VehicleFactory {
       const wg = this.wheelGeometry();
       const wm = this.paletteMat;
       const trike = kind === 'tuktuk';
-      const spots: readonly (readonly [number, number])[] = trike ? [[0, 1.25], [1, -1], [-1, -1]] : [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+      const two = kind === 'bicycle' || kind === 'scooter' || kind === 'motorbike';
+      const spots: readonly (readonly [number, number])[] = trike ? [[0, 1.25], [1, -1], [-1, -1]] : two ? [[0, 1], [0, -1]] : [[1, 1], [-1, 1], [1, -1], [-1, -1]];
       for (const [sx, sz] of spots) {
         const pivot = new THREE.Group();
         pivot.position.set(sx * s.wheelX, s.wheelR, trike ? (sz > 0 ? 1.0 : -0.8) : sz * s.wheelZ);
