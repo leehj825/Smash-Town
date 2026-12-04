@@ -1341,6 +1341,7 @@ export class Game {
     this.racket.update(dt);
     this.cityEvents.update(dt);
     this.errands.update(dt);
+    this.interiors.animateShutters(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); }
     this.updateWanted(dt);
     this.updateHeli(dt);

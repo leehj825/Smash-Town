@@ -660,3 +660,6 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 ## 44. Buses stop at the stops (boarding)
 - `src/busline.ts`: a traffic bus that comes within ~10 m of a shelter holds still (`GameVehicle.hold`, read by the traffic AI), opens its doors for a few seconds, lets 1-2 real passengers off (`Occupants.alight`) and the people waiting at the stop walk to the door (`Human.boarding`) and climb in (`Occupants.board`), then drives on and will not stop again for 70 s.
 - Replaces the old instant "hide the waiting people" in `lifeevents.ts`. Test: the bus-stop block in `tests/modes.cjs`.
+
+## 45. Shop shutters
+- The street shops get a corrugated roll-down shutter over doors and windows while closed (`Interiors.animateShutters`, called every frame; it rolls up/down at about 1.4 s). Out of sight it is simply in the right state. The name board dims and the neon halo is off while shut, as before.

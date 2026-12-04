@@ -295,7 +295,7 @@ export class Interiors {
   }
 
   // ---- the downtown shopping street: the street shops' doors sit on the shop fronts of the towers nearest the plaza, each with a name board
-  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite }[] = [];
+  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite; shutter?: THREE.Mesh; k: number; want: number; near: boolean }[] = [];
 
   private placeStreet(world: World): void {
     const street = this.rooms.filter((r) => r.street);
@@ -303,13 +303,13 @@ export class Interiors {
     const cx = plaza ? (plaza.x0 + plaza.x1) / 2 : world.width / 2, cz = plaza ? (plaza.z0 + plaza.z1) / 2 : world.depth * 0.45;
     const fronts = [...world.storefronts].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
     const used: { x: number; z: number }[] = [];
-    const spots: { x: number; z: number; h: number }[] = [];
+    const spots: { x: number; z: number; h: number; span: number }[] = [];
     for (const f of fronts) {
       const px = f.x + f.dirX * (f.w / 2 + 1.7), pz = f.z + f.dirZ * (f.d / 2 + 1.7);
       if (used.some((u) => Math.hypot(u.x - px, u.z - pz) < 15)) continue;
       if (this.rooms.some((r) => !r.street && !r.story && Math.hypot(r.door.x - px, r.door.z - pz) < 12)) continue;
       used.push({ x: px, z: pz });
-      spots.push({ x: px, z: pz, h: Math.atan2(f.dirX, f.dirZ) });
+      spots.push({ x: px, z: pz, h: Math.atan2(f.dirX, f.dirZ), span: f.dirZ !== 0 ? f.w : f.d });
       if (spots.length >= street.length) break;
     }
     street.forEach((r, i) => {
@@ -323,8 +323,37 @@ export class Interiors {
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: Interiors.haloTexture(), color: new THREE.Color(r.css), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
       glow.scale.set(11, 5, 1); glow.position.copy(sprite.position); glow.position.x -= Math.sin(s.h) * 0.05; glow.position.z -= Math.cos(s.h) * 0.05; glow.visible = false;
       this.group.add(glow);
-      this.signs.push({ sprite, room: r, glow });
+      // a roll-down shutter over the doors and windows while the shop is shut
+      const shutter = new THREE.Mesh(Interiors.shutterGeo(), Interiors.shutterMat());
+      shutter.scale.set(Math.min(s.span * 0.92, 13.5), 1, 1);
+      shutter.rotation.y = s.h;
+      shutter.position.set(s.x - Math.sin(s.h) * 1.55, 1.7, s.z - Math.cos(s.h) * 1.55);
+      shutter.visible = false;
+      this.group.add(shutter);
+      this.signs.push({ sprite, room: r, glow, shutter, k: 0, want: 0, near: false });
     });
+  }
+
+  private static shGeo: THREE.BoxGeometry | null = null;
+  private static shMat: THREE.MeshStandardMaterial | null = null;
+  private static shutterGeo(): THREE.BoxGeometry { return Interiors.shGeo ??= new THREE.BoxGeometry(1, 3.4, 0.12); }
+  private static shutterMat(): THREE.MeshStandardMaterial {
+    if (Interiors.shMat) return Interiors.shMat;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    if (g) { g.fillStyle = '#8d939e'; g.fillRect(0, 0, 64, 128); for (let y = 0; y < 128; y += 8) { g.fillStyle = '#6f7580'; g.fillRect(0, y + 5, 64, 3); g.fillStyle = '#a8aeb8'; g.fillRect(0, y, 64, 2); } }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return (Interiors.shMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.4, flatShading: true }));
+  }
+  /** Every frame: the shutters of the shops roll up when a shop opens and down when it shuts. */
+  animateShutters(dt: number): void {
+    for (const s of this.signs) {
+      if (!s.shutter) continue;
+      if (s.k !== s.want) s.k += Math.sign(s.want - s.k) * Math.min(Math.abs(s.want - s.k), dt * 0.7);
+      const k = Math.max(0.001, s.k);
+      s.shutter.visible = s.near && s.k > 0.01;
+      s.shutter.scale.y = k; s.shutter.position.y = 3.4 - 1.7 * k;
+    }
   }
 
   private static halo: THREE.CanvasTexture | null = null;
@@ -364,6 +393,8 @@ export class Interiors {
     for (const s of this.signs) {
       const r = s.room, d = Math.hypot(r.door.x - fx, r.door.z - fz), open = this.isOpen(r, hour);
       s.sprite.visible = d < 90;
+      s.want = open ? 0 : 1; s.near = d < 110;
+      if (!s.near) s.k = s.want;   // (out of sight the shutter is simply where it should be)
       (s.sprite.material as THREE.SpriteMaterial).opacity = open ? 1 : 0.45;
       r.beacon.visible = open && d < 150;
       if (open && d < near) near = d;
