@@ -1794,6 +1794,16 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.open && r.offered === 1 && r.paid === 1 && r.stars === 0 && r.cash === 750, 'at one star an officer offers a fine: paying clears the wanted level', JSON.stringify(r));
 
+    // a big blast near you gives a short slow-motion beat (once in a while)
+    r = await p.evaluate(() => {
+      const G = g(); G.dialogue.active = false; G.slowCool = 0; const b0 = G.beats2;
+      G.bus.emit({ type: 'explosion', x: G.focusX + 5, z: G.focusZ, byPlayer: true });
+      const slow = performance.now() < G.slowUntil; const one = G.beats2 - b0 === 1;
+      G.bus.emit({ type: 'explosion', x: G.focusX + 5, z: G.focusZ, byPlayer: true });
+      return { slow, one, again: G.beats2 - b0 };
+    });
+    ok(r.slow && r.one && r.again === 1, 'a big blast near you gives a slow-motion beat, but not twice in a row', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

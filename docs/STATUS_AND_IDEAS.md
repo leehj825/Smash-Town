@@ -696,3 +696,12 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Taxi: the passenger says where to (by the drop-off's district) when they get in and tells a short story part-way (`taxi.lastChat`).
 - Delivery: Tony's Pizza has its own pink-orange pickup that only takes riders (motorbike/scooter/bicycle): 15% less time, +35% pay (`delivery.pizzaRuns`); on foot or by car it shows a hint.
 - Tow trucks: longer patience (hook-up after 38 s even if still a bit away) to stop a flaky test.
+
+## 54. Race season, fines, slow-mo, weather radio, ink tint, auto outline, test fix (items 11–17)
+- Race season: five wins make a season; the trophy pays $3000 (+$500 per earlier trophy), the count restarts (`save.flags.raceWins/raceCups`, `race.cups`).
+- Police negotiation (`negotiate.ts`): at exactly one star, standing still near a cruiser for ~1 s offers a $250 fine (clears the star) or running; 70 s cooldown; an option "I cannot pay" when broke.
+- Slow motion (`game.cinematic`): a player blast within 28 m, or a cop dropped at 2+ stars (30 %), gives a 0.4–0.55 s slow-mo beat, at most one every 7 s.
+- Radio: in rain, storm or snow a lo-fi station (not on the dial) takes over and the chosen station returns when it clears (`radio.setWeather`).
+- Outline ink follows the clock: navy by day, warm brown at dawn/dusk, deep blue at night (`outline.setHour`).
+- Auto outline: after 3 s of low frame rate the outlines are switched off first (before lowering the quality); back after 40 s of smooth play.
+- Test fix: the witness test stands the player and two bystanders by the victim and clears the wanted level first (the player had been 400 m away in the flaky runs).

@@ -54,9 +54,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // kill one: dead, murder wanted level, stays down
     const kill = await S(() => {
       const G = g(); const H = G.humans; const c = window.__c; const w = window.__a; w.state = 1; w.freeT = 0; w.fleeing = false; w.pauseT = 0; w.x = c.x + 2; w.z = c.z + 2;
+      H.player.x = c.x - 3; H.player.z = c.z; G.focusX = H.player.x; G.focusZ = H.player.z;   // (the player stands by: far-away people never see a crime)
+      G.clearWanted(); G.heat = 0;                    // (a crime seen at zero stars is what makes witnesses call)
+      // two bystanders stand right beside the victim (so the test never depends on who happens to be walking nearby)
+      H.list.filter((q) => q.active && q.role === 0 && q !== c && q !== w && !q.ally && !q.named && !q.gang).slice(0, 2).forEach((q, k) => { q.x = c.x + 3 + k; q.z = c.z - 3; q.state = 1; q.freeT = 0; q.fleeing = false; q.thief = false; q.calling = 0; q.pauseT = 30; q.cross = null; q.shelter = null; });
       H.gunHit(H.player, c, 999, 1, 0, true);
       const walkers = H.list.filter((q) => q.active && q.role === 0 && !q.ally && q.state === 1 && q.freeT <= 0 && Math.hypot(q.x - c.x, q.z - c.z) < 30).length;
-      return { state: c.state, stars: G.stars, heat: G.heat, calling: H.list.filter((q) => q.calling > 0).length, walkers };
+      return { state: c.state, stars: G.stars, heat: G.heat, calling: H.list.filter((q) => q.calling > 0).length, walkers, wAct: w.active, wAlly: !!w.ally, wState: w.state, act: H.list.filter((q) => q.active && q.role === 0).length, pd: Math.round(Math.hypot(w.x - H.player.x, w.z - H.player.z)), sp: G.stars };
     });
     ok(kill.state === 8 && kill.heat >= 20, 'killing a civilian leaves them dead and raises heat', JSON.stringify(kill));
     const wit = await S(() => {

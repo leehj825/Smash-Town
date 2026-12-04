@@ -252,6 +252,15 @@ export class Game {
   /** A short slow-motion beat (used when a story fight breaks out). `slowUntil` is on the page clock. */
   slowUntil = 0;
   slowMo(seconds: number): void { this.slowUntil = performance.now() + seconds * 1000; }
+  private slowCool = 0;
+  /** Number of cinematic slow-motion beats triggered by blasts and final blows (for tests). */
+  beats2 = 0;
+  /** A big blast close to you, or the blow that drops a cop: a short slow-motion beat (not more than one every few seconds). */
+  cinematic(seconds: number): void {
+    const now = performance.now();
+    if (now < this.slowCool || this.dialogue.active) return;
+    this.slowCool = now + 7000; this.beats2++; this.slowMo(seconds);
+  }
   reputation!: Reputation;
   npcs!: Npcs;
   skills!: Skills;
@@ -458,7 +467,7 @@ export class Game {
     this.sitters = new Sitters(this);
     // a shot or a blast somewhere: the strollers a little way off stop and look that way
     this.bus.on('gunshot', (e) => { this.humans.gather(e.x, e.z, 14, 55, 5); });
-    this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); });
+    this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); if (Math.hypot(e.x - this.focusX, e.z - this.focusZ) < 28) this.cinematic(0.55); });
     this.sideQuests = new SideQuests(this);
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.mood = new Mood(this);
@@ -1724,6 +1733,7 @@ export class Game {
       },
       onPlayerHurt: () => { this.cameraRig.shake(0.35); this.audio.thump(); this.input.rumble(0.9, 0.6, 180); },
       onCopDown: (h) => {
+        if (this.stars >= 2 && Math.random() < 0.3) this.cinematic(0.4);
         this.addCash(POLICE_PAY.copKO, 'police');
         this.progress.add('copsKO');
         this.bus.emit({ type: 'copDown', total: this.humans.copsDefeated });

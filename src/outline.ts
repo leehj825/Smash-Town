@@ -12,6 +12,16 @@ export class OutlinePass extends Pass {
   /** The width of the line in pixels (at 1 device pixel per pixel). */
   thickness = 1.0;
   /** The strength set by the player (1 = the default). */
+  static readonly DAY = new THREE.Color(0x14182a); static readonly DUSK = new THREE.Color(0x3a2018); static readonly NIGHT = new THREE.Color(0x1a2a5e);
+  /** The ink follows the time of day: navy by day, warm brown at dawn and dusk, a deep blue at night (so the lines never look like black stickers on a dark scene). */
+  setHour(hour: number): void {
+    const h = ((hour % 24) + 24) % 24;
+    const bump = (c: number, w: number) => Math.max(0, 1 - Math.abs(h - c) / w);
+    const dusk = Math.max(bump(6, 1.3), bump(18.5, 1.5));
+    const night = h >= 20 || h < 4.5 ? 1 : h >= 19 ? h - 19 : h < 5.5 ? 5.5 - h : 0;
+    const c = this.mat.uniforms.ink.value as THREE.Color;
+    c.copy(OutlinePass.DAY).lerp(OutlinePass.DUSK, Math.min(1, dusk)).lerp(OutlinePass.NIGHT, Math.min(1, night));
+  }
   set scale(k: number) { this.mat.uniforms.strength.value = 0.42 * k; }
 
   constructor(private camera: THREE.PerspectiveCamera) {

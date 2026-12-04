@@ -105,6 +105,7 @@ composer.addPass(new OutputPass());
 let quality: Quality = 'high';
 /** On phones the game steps the graphics down by itself when the frame rate stays low (until the player picks a setting by hand). */
 let autoQuality = isMobile;
+let outlineAutoOff = false;
 let slowT = 0;
 let fastT = 0;
 /** The fine step of the automatic quality ladder: 1 is the tier's own distances, less shortens them (props, chunks, people, cars) before the tier itself drops. */
@@ -132,7 +133,7 @@ function applyQuality(q: Quality): void {
   env.sun.castShadow = shadows;
   if (tierChanged) env.setShadowMapSize(isMobile ? 512 : 1024);
   bloom.enabled = q === 'high';
-  outline.enabled = q !== 'low' && settings.lines > 0 && !/[?&]outline=0/.test(location.search);
+  outline.enabled = q !== 'low' && settings.lines > 0 && !/[?&]outline=0/.test(location.search) && !outlineAutoOff;
   outline.scale = settings.lines;
   game.useBlob = !shadows;
   game.trafficTarget = TRAFFIC[q];
@@ -563,7 +564,13 @@ function tick(): void {
   if (autoQuality && state === 'playing' && !modal && rawDt > 0 && rawDt < 1) {
     slowT = rawDt > 1 / 24 ? slowT + rawDt : Math.max(0, slowT - rawDt * 2);
     fastT = rawDt < 1 / 50 ? fastT + rawDt : 0;
-    if (slowT > 3 && detailScale > 0.6) { slowT = 0; detailScale = Math.max(0.55, detailScale - 0.15); applyQuality(quality); }   // a finer step first: shorter distances
+    if (slowT > 3 && outline.enabled && !outlineAutoOff) {
+      // the outline pass is the cheapest thing to give up: drop it first, and bring it back after a long smooth stretch
+      slowT = 0; outlineAutoOff = true; outline.enabled = false;
+      hud.toast(bi('Cartoon outlines turned off to keep the game smooth', '부드럽게 하려고 외곽선을 껐어요'), 3000);
+    } else if (outlineAutoOff && fastT > 40 && quality !== 'low' && settings.lines > 0) {
+      outlineAutoOff = false; outline.enabled = true; fastT = 0;
+    } else if (slowT > 3 && detailScale > 0.6) { slowT = 0; detailScale = Math.max(0.55, detailScale - 0.15); applyQuality(quality); }   // a finer step first: shorter distances
     else if (fastT > 25 && detailScale < 1) { fastT = 0; detailScale = Math.min(1, detailScale + 0.15); applyQuality(quality); }
     else if (slowT > 3 && quality !== 'low') {
       slowT = 0; detailScale = 1;
@@ -597,6 +604,8 @@ function tick(): void {
   weather.indoors = !!game.inside;
   game.humans.raining = weather.rainAmount > 0.3 && !game.inside;
   weather.update(Math.max(dt, 0.001), camera);
+  outline.setHour(game.clock.hour);
+  radio.setWeather(weather.kind === 'rain' || weather.kind === 'storm' || weather.kind === 'snow');
   if (weather.cover > 0.3 && state === 'playing' && !game.inside) {
     // cars, and the player's kicks and swings, knock snowmen over
     for (const v of game.vehicles) {
