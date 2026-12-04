@@ -28,6 +28,10 @@ export class GameVehicle {
   setPassengers(n: number): void { this.passengers = n; this.syncCrew(); }
   /** Real people (see occupants.ts) sit in the driver's seat / the passenger seats: the stand-ins drawn into the model are hidden then. */
   realDriver = false; realRiders = false;
+  /** A bus at a stop: the traffic driver holds the vehicle still while the doors are open (see busline.ts). */
+  hold = false;
+  /** Which side the doors open on while held at a stop: 1 right, -1 left. */
+  boardSide = 1;
   /** The load (0 to 1) changes how a van or truck drives. */
   get cargo(): number { return this.ctrl.cargo; }
   setCargo(c: number): void { this.ctrl.cargo = Math.max(0, Math.min(1, c)); }

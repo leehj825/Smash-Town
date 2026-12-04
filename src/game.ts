@@ -2,6 +2,7 @@ import { Errands } from './errands';
 import { StreetRacket } from './racket';
 import { CityEvents } from './cityevents';
 import { Occupants } from './occupants';
+import { BusLine } from './busline';
 import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
@@ -195,6 +196,7 @@ export class Game {
   racket!: StreetRacket;
   cityEvents!: CityEvents;
   occupants!: Occupants;
+  busLine!: BusLine;
   errands!: Errands;
   cityWorks!: CityWorks;
   gangs!: Gangs;
@@ -382,6 +384,7 @@ export class Game {
     this.racket = new StreetRacket(this);
     this.cityEvents = new CityEvents(this);
     this.occupants = new Occupants(this);
+    this.busLine = new BusLine(this);
     this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
@@ -1330,6 +1333,7 @@ export class Game {
     this.maintainTraffic();
     this.dressNearbyCars(dt);
     this.occupants.update(dt);
+    this.busLine.update(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);

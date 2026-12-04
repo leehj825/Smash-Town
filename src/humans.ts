@@ -82,6 +82,8 @@ export class Human {
   vaults = 0;
   /** Seconds left of a pause in a stroll (looking at the phone, window shopping). */
   pauseT = 0;
+  /** Walking to a bus door to get on (see busline.ts): where, and what to do on arrival. */
+  boarding: { v: GameVehicle; done: () => void; t: number } | null = null;
   /** A walk across a street at a crosswalk: which one, from which end, and how far it has got (0 on the way to the curb, 1 waiting for the light, 2 crossing). */
   cross: { c: Crossing; from: 0 | 1; phase: 0 | 1 | 2; t: number } | null = null;
   crossCd = 0; crossT = 0;
@@ -1332,8 +1334,22 @@ export class Humans {
   private updateCivilian(h: Human, dt: number): void {
     h.flash = Math.max(0, h.flash - dt);
     if (h.state !== St.Walk) { h.calling = 0; h.cross = null; return; }
-    if (this.updateWitness(h, dt)) return;
+    if (this.updateWitness(h, dt)) { h.boarding = null; return; }
     const ctx = this.ctx;
+    if (h.boarding) {
+      // walking to the bus door, then up the step and in
+      const b = h.boarding, v = b.v;
+      b.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
+      const fx = Math.sin(v.ctrl.heading), fz = Math.cos(v.ctrl.heading), rx = fz, rz = -fx;
+      const side = (v.boardSide || 1);
+      const tx = v.x + rx * side * 1.7 + fx * 2.6, tz = v.z + rz * side * 1.7 + fz * 2.6;
+      const d = Math.hypot(tx - h.x, tz - h.z);
+      if (d < 0.7 || b.t > 14 || h.fleeing || h.freeT > 0) { h.boarding = null; if (d < 0.9) b.done(); return; }
+      h.heading = Math.atan2(tx - h.x, tz - h.z);
+      h.x += (tx - h.x) / d * 1.9 * dt; h.z += (tz - h.z) / d * 1.9 * dt;
+      h.speed = 1.9; h.mvx = h.mvz = 0;
+      return;
+    }
     if (h.freeT > 0) {
       // free-running: away from the hijacked car, then rejoin the crowd somewhere else
       h.freeT -= dt;

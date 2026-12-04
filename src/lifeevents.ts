@@ -177,16 +177,7 @@ export class LifeEvents {
     for (const s of stops) { const d = Math.hypot(s.x - G.focusX, s.z - G.focusZ); if (d < bd) { bd = d; best = s; } }
     if (!best) return;
     const busy = G.clock.rush || G.clock.lunch;
-    // a bus that has slowed beside the stop takes the waiting people on board
-    const bus = G.vehicles.find((v) => v.kind === 'bus' && !v.owned && Math.hypot(v.x - best!.x, v.z - best!.z) < 11 && Math.abs(v.ctrl.speed) < 4);
-    if (bus) {
-      let n = 0;
-      for (const h of G.humans.list) {
-        if (n >= 4 || !this.calm(h) || h.buddy || h.leads) continue;
-        if (Math.hypot(h.x - best.sx, h.z - best.sz) < 9 && h.pauseT > 0) { G.humans.board(h); n++; this.count.board++; }
-      }
-      if (n) return;
-    }
+    // (a bus that pulls up at the stop takes the waiting people on board: see busline.ts)
     if (busy) G.humans.gather(best.sx, best.sz, 0, 14, 20, (h) => !h.buddy && !h.leads && Math.random() < 0.7);
   }
 

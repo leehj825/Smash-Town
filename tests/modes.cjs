@@ -1688,6 +1688,31 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(Object.values(r).every((v) => v === true), 'real people ride in buses, taxis, tuk-tuks and vans: they move with the vehicle, climb out when a fare ends or the car is taken, and go when it is removed', JSON.stringify(r));
 
+    // a bus pulls up at a bus stop, holds still with its doors open, lets passengers off and takes the waiting people on board
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0; G.onFoot = true;
+      const Brain = G.vehicles.find((c) => c.traffic).traffic.constructor;
+      let pick = null;
+      for (let k = 0; k < 8000 && !pick; k++) {
+        const q = Brain.randomPlacement(Math.random, -999, -999, 0);
+        for (const s of G.transit.stops) { const dx = s.x - q.x, dz = s.z - q.z; const fx = Math.sin(q.heading), fz = Math.cos(q.heading); const ah = dx * fx + dz * fz, lat = dx * fz - dz * fx; if (ah > 10 && ah < 14 && Math.abs(lat) < 6) { pick = { q, s }; break; } }
+      }
+      if (!pick) return { skipped: true };
+      const { q, s } = pick;
+      G.humans.setPlayerActive(true, s.sx, s.sz + 3, 0);
+      const bus = G.spawnVehicle('bus', 0x2a6bd6, q.x, q.z, q.heading, 'traffic', true);
+      bus.traffic = new Brain(G.rng); bus.traffic.attach(q);
+      const civs = G.humans.list.filter((h) => h.active && h.role === 0 && !h.named && !h.buddy && !h.leads && !h.gang).slice(0, 4);
+      civs.forEach((h, i) => { h.x = s.sx + i * 0.8; h.z = s.sz; h.pauseT = 30; h.state = 1; });
+      let held = false;
+      for (let i = 0; i < 400; i++) { G.update(0.05); if (bus.hold && Math.abs(bus.ctrl.speed) < 0.5) held = true; }
+      out.held = held; out.boarded = G.busLine.boarded >= 1; out.alighted = G.busLine.alighted >= 1; out.moved = !bus.hold;
+      G.removeVehicle(bus);
+      return out;
+    });
+    ok(r.skipped || (r.held && r.boarded && r.alighted && r.moved), 'a bus stops at a stop with the doors open, passengers get off and the people waiting walk to the door and board, then it drives on', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

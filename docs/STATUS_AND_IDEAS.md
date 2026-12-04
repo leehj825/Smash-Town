@@ -656,3 +656,7 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - `src/outline.ts`: one full-screen pass after the scene render that reads the scene's depth (the composer's render targets carry a DepthTexture) and draws a thin dark line where the depth jumps (silhouettes of people, cars, props, buildings) or where a surface bends (wall corners, box edges): the second difference of 1/depth, which is zero on any flat surface. Lines fade out between 60 and 220 m. A second, weaker term draws lines on painted details (window frames, panels, signs, faces) where neighbouring pixels jump in brightness, within about 55 m. Strength 0.42. Nothing is drawn twice, so people, vehicles, buildings and props all get it at once.
 - On at medium/high quality; off on low, or with `?outline=0` in the address. Colour is a dark navy multiply (0.6), not pure black, so it stays soft at night and in rain.
 - Limits: window panes and painted details are textures, so they get no lines; a very thin object far away can flicker slightly.
+
+## 44. Buses stop at the stops (boarding)
+- `src/busline.ts`: a traffic bus that comes within ~10 m of a shelter holds still (`GameVehicle.hold`, read by the traffic AI), opens its doors for a few seconds, lets 1-2 real passengers off (`Occupants.alight`) and the people waiting at the stop walk to the door (`Human.boarding`) and climb in (`Occupants.board`), then drives on and will not stop again for 70 s.
+- Replaces the old instant "hide the waiting people" in `lifeevents.ts`. Test: the bus-stop block in `tests/modes.cjs`.

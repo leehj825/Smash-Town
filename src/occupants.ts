@@ -14,6 +14,8 @@ export class Occupants {
   private t = 0;
   /** Seated people by vehicle: seat index -> person. */
   private seats = new Map<GameVehicle, Map<number, Human>>();
+  /** Seats a bus passenger has just left: nobody sits there until someone boards. */
+  private skip = new Map<GameVehicle, Set<number>>();
 
   constructor(private game: Game) {}
 
@@ -35,7 +37,8 @@ export class Occupants {
     if (v.kind === 'bus') {
       if (v.ai === 'traffic') for (let k = 0; k < 4; k++) { const i = pass[(v.id * 5 + k * 7) % pass.length]; if (!out.includes(i)) out.push(i); }
     } else if (v.kind !== 'foodtruck') for (let k = 0; k < Math.min(v.passengers, pass.length); k++) out.push(pass[k]);
-    return out;
+    const sk = this.skip.get(v);
+    return sk ? out.filter((i) => !sk.has(i)) : out;
   }
 
   private lookFor(v: GameVehicle, seat: number): import('./characters').Look {
@@ -51,6 +54,7 @@ export class Occupants {
     const G = this.game, H = G.humans;
     // vehicles that are gone
     for (const v of [...this.seats.keys()]) if (!G.vehicles.includes(v)) this.release(v, false);
+    for (const v of [...this.skip.keys()]) if (!G.vehicles.includes(v)) this.skip.delete(v);
     const near: { v: GameVehicle; d: number }[] = [];
     for (const v of G.vehicles) {
       if (!v.ctrl.model.seats || !v.ctrl.model.seats.length) continue;
@@ -85,6 +89,29 @@ export class Occupants {
       }
       this.dress(v);
     }
+  }
+
+  /** One passenger of a bus gets off at the stop (on the side of the stop) and walks away; their seat stays free until someone boards. */
+  alight(v: GameVehicle, side: number): boolean {
+    const m = this.seats.get(v);
+    if (!m) return false;
+    for (const [i, h] of m) {
+      if (v.ctrl.model.seats![i].driver) continue;
+      m.delete(i);
+      const sk = this.skip.get(v) ?? new Set<number>(); sk.add(i); this.skip.set(v, sk);
+      const s = v.ctrl.model.seats![i];
+      this.game.humans.ejectDriver(v.x, v.z, v.ctrl.heading, false, { look: h.look, side, back: 2.2, calm: true });
+      void s;
+      this.game.humans.unseat(h);
+      return true;
+    }
+    return false;
+  }
+  /** Somebody boarded: an empty seat is taken again. */
+  board(v: GameVehicle): void {
+    const sk = this.skip.get(v);
+    if (!sk || !sk.size) return;
+    sk.delete([...sk][0]);
   }
 
   /** The stand-ins in the model show only where nobody real sits. */
