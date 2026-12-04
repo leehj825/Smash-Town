@@ -636,3 +636,4 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Renderer: ~45 small instanced meshes (a part is only drawn when somebody wears it, `wrote[]` hides the rest); flat textured faces (3 expressions, drawn on a canvas); a shared cloth grain; a little shade at the bottom of each part; hands split from the forearms so sleeves can be long.
 - Tests: the hero/library/LOD blocks in tests/modes.cjs became one "every person is a built-in model" block.
 - Rounder people: limbs, torso, pelvis, shoulders, hands and feet-joints are cylinders and spheres (`cyl`/`ball` parts in characters.ts), the head a bevelled box, the hair rounded caps; the hero has a swept quiff (hair 8) and a rounded hood.
+- Reverted by request: the people are the custom .cmf models again (MODEL_FILES restored; the built-in styled box figures remain for far people and until a model has loaded). The styled/rounded rig and `peoplestyle.ts` stay in the code.

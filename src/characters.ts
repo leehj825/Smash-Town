@@ -447,6 +447,10 @@ export class CharacterRenderer {
     return this.frustum.intersectsSphere(this.ball.set(this.p.set(x, 1, z), 1.6));
   }
 
+  meshIndex(name: string): number {
+    return MESHES.findIndex((m) => m.name === name);
+  }
+
   /** Paint a character's instances (dirty flag flushed in `finish`). */
   setLook(slot: number, look: Look, flash = 0): void {
     const f = (c: number) => {
