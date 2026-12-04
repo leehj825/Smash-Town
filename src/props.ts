@@ -618,6 +618,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
 
   const brokenBench = new Set<number>();
   function restore(ref: SmashRef): void {
+    { const q = ref.type in DECOR_SMASH ? decor[ref.type as DecorType][ref.index] : lists[ref.type as PropType][ref.index]; if (q) sweep(q.x, q.z); }
     if (ref.type in DECOR_SMASH) {
       const k = ref.type as DecorType, mi = decorKinds.indexOf(k), p = decor[k][ref.index];
       if (mi < 0 || !p) return;
@@ -635,6 +636,38 @@ export function buildProps(world: World, vfx: Vfx): Props {
     if (ref0.type === 'bench') brokenBench.delete(ref0.index);
     lastFx = 1e9;   // (the lists of what is drawn are rebuilt at once)
   }
+  // ---- rubble: the broken pieces stay on the pavement until the city crew (or time) clears them
+  const RUBBLE = 480;
+  const rubbleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.09, 0.32), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), RUBBLE);
+  rubbleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rubbleMesh.frustumCulled = false; rubbleMesh.castShadow = false; rubbleMesh.receiveShadow = true;
+  const rubbleLife = new Float32Array(RUBBLE); let rubbleNext = 0, rubbleClock = 0, rubbleLive = 0;
+  { const zero4 = new THREE.Matrix4().makeScale(0, 0, 0); const c0 = new THREE.Color(1, 1, 1); for (let i = 0; i < RUBBLE; i++) { rubbleMesh.setMatrixAt(i, zero4); rubbleMesh.setColorAt(i, c0); } }
+  group.add(rubbleMesh);
+  const rubbleCol = new THREE.Color();
+  function addRubble(x: number, z: number, color: number, n: number): void {
+    for (let k = 0; k < n; k++) {
+      const i = rubbleNext; rubbleNext = (rubbleNext + 1) % RUBBLE;
+      const a = Math.random() * Math.PI * 2, r = 0.2 + Math.random() * 0.9, s = 0.6 + Math.random() * 1.1;
+      dummy.position.set(x + Math.cos(a) * r, SLAB + 0.03 + Math.random() * 0.03, z + Math.sin(a) * r); dummy.rotation.set(0, Math.random() * 6.28, 0); dummy.scale.set(s, 1, s); dummy.updateMatrix();
+      rubbleMesh.setMatrixAt(i, dummy.matrix);
+      rubbleCol.setHex(k % 4 === 0 ? 0x555555 : color).multiplyScalar(0.75 + Math.random() * 0.4);
+      rubbleMesh.setColorAt(i, rubbleCol);
+      rubbleLife[i] = rubbleClock + 150 + Math.random() * 90;
+    }
+    rubbleLive = Math.min(RUBBLE, rubbleLive + n);
+    rubbleMesh.instanceMatrix.needsUpdate = true; if (rubbleMesh.instanceColor) rubbleMesh.instanceColor.needsUpdate = true;
+  }
+  /** Clears the pieces near a spot (the crew has come to mend it). */
+  function sweep(x: number, z: number): void {
+    const m = new THREE.Matrix4(), zero4 = new THREE.Matrix4().makeScale(0, 0, 0), v = new THREE.Vector3();
+    let any = false;
+    for (let i = 0; i < RUBBLE; i++) {
+      if (rubbleLife[i] <= rubbleClock) continue;
+      rubbleMesh.getMatrixAt(i, m); v.setFromMatrixPosition(m);
+      if (Math.abs(v.x - x) < 1.4 && Math.abs(v.z - z) < 1.4) { rubbleMesh.setMatrixAt(i, zero4); rubbleLife[i] = 0; any = true; }
+    }
+    if (any) rubbleMesh.instanceMatrix.needsUpdate = true;
+  }
   const decorFlyers = new Map<DecorType, Flyer[]>();
   /** Smashing a piece of street furniture: it vanishes from its place and a pooled copy of it tumbles away in a shower of pieces. */
   function smashDecor(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
@@ -651,6 +684,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
       }
     }
     vfx.emitDebris(x, 0.7, z, vx, vz, info.color, info.debris);
+    addRubble(x, z, info.color, Math.round(info.debris * 0.5));
     if (k === 'busstop') vfx.emitDebris(x, 1.6, z, vx, vz, 0xdff3ff, 10);
     if (k === 'mailbox') vfx.emitDebris(x, 1.0, z, vx, vz, 0xffffff, 8);
     if (k === 'sign' || k === 'bikerack' || k === 'crane') vfx.emitSparks(x, 1.5, z, 6);
@@ -682,6 +716,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
       f.ttl = 3;
     }
     // (the big props throw more pieces: planks of a bench, the panes of a news stand, the pole of a lamp)
+    addRubble(x, z, DEBRIS_COLOR[rt], rt === 'palm' ? 3 : rt === 'bench' || rt === 'newsstand' ? 9 : 5);
     vfx.emitDebris(x, 0.6, z, vx, vz, DEBRIS_COLOR[rt], rt === 'palm' ? 6 : rt === 'bench' ? 20 : rt === 'newsstand' ? 22 : rt === 'lamp' ? 14 : 10);
     if (rt === 'bench' || rt === 'newsstand') vfx.emitDebris(x, 1.0, z, vx * 1.3, vz * 1.3, 0xd9c9a0, 8);
     if (rt === 'lamp') vfx.emitSparks(x, 3, z, 10);
@@ -692,6 +727,12 @@ export function buildProps(world: World, vfx: Vfx): Props {
   }
 
   function update(dt: number): void {
+    rubbleClock += dt;
+    if (rubbleLive > 0 && ((rubbleClock * 4) | 0) !== (((rubbleClock - dt) * 4) | 0)) {
+      const zero4 = new THREE.Matrix4().makeScale(0, 0, 0); let any = false;
+      for (let i = 0; i < RUBBLE; i++) if (rubbleLife[i] > 0 && rubbleLife[i] <= rubbleClock) { rubbleMesh.setMatrixAt(i, zero4); rubbleLife[i] = 0; any = true; }
+      if (any) rubbleMesh.instanceMatrix.needsUpdate = true;
+    }
     cullT -= dt;
     if (cullT <= 0 || Math.hypot(fx - lastFx, fz - lastFz) > 10 || dx0 * lastDx + dz0 * lastDz < 0.96) { cullT = 0.5; refreshCull(); }
     for (const k of Object.keys(flyers) as PropType[]) {
