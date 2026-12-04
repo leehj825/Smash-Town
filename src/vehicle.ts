@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBuilder, paletteMaterial } from './geo';
 import type { VehicleData, VehicleLibrary } from './vehiclemodels';
 import type { I18nKey } from './i18n';
-import { busBody, carCabin, vanBody, tukBody, type Crew } from './vehicleinteriors';
+import { busBody, carCabin, vanBody, tukBody, type Crew, type Seat } from './vehicleinteriors';
 
 /** Per model: the height (part of the body's height), the sideways place (part of the width) and the size of the glow panels on the nose and the tail. */
 const LAMPS: Partial<Record<string, { y: number; x: number; s: number }>> = {
@@ -156,6 +156,8 @@ export interface VehicleModel {
   /** The people in an open cabin: the driver, and groups of passengers (hidden until `setPassengers`). */
   driver?: THREE.Mesh | null;
   riders?: THREE.Mesh[];
+  /** Where real people can sit (see occupants.ts), in the body's axes. */
+  seats?: Seat[];
   /** Made from a vehicle model (see vehiclemodels.ts) rather than the procedural low-poly parts. */
   glb?: boolean;
 }
@@ -658,6 +660,7 @@ export class VehicleFactory {
     }
     let driver: THREE.Mesh | null = null;
     const riders: THREE.Mesh[] = [];
+    const seats = built.crew ? built.crew.seats : [];
     if (built.crew) {
       if (built.crew.glass) body.add(new THREE.Mesh(built.crew.glass, this.glassMat));
       if (built.crew.driver) { driver = new THREE.Mesh(built.crew.driver, this.paletteMat); body.add(driver); }
@@ -710,7 +713,7 @@ export class VehicleFactory {
       blob.visible = false;
       root.add(blob);
     }
-    return { root, body, chassis, frontPivots, wheelMeshes, wheelRadius: s.wheelR, headMat, tailMat, headGlow, blob, full, driver, riders };
+    return { root, body, chassis, frontPivots, wheelMeshes, wheelRadius: s.wheelR, headMat, tailMat, headGlow, blob, full, driver, riders, seats };
   }
 
   private static createFromModel(kind: VehicleKind, d: VehicleData, color: number | undefined): VehicleModel {

@@ -2,7 +2,12 @@ import type * as THREE from 'three';
 import { MeshBuilder } from './geo';
 
 /** What an open-cabin vehicle adds to its plain body: tinted glass, a driver, and groups of passengers (shown by `GameVehicle.setPassengers`). */
+/** A seat in an open cabin, in the vehicle's own axes: `y` is the top of the cushion, `k` how big a person sitting there is (a low cabin takes smaller people). */
+export interface Seat { x: number; y: number; z: number; k: number; driver?: boolean }
+
 export interface Crew {
+  /** Where a real person can sit (see occupants.ts): the people drawn into the model below are only stand-ins for when nobody does. */
+  seats: Seat[];
   glass: THREE.BufferGeometry | null;
   driver: THREE.BufferGeometry | null;
   /** Each entry is a group of figures: the taxi has one per rear seat, the bus has one group for everybody. */
@@ -85,7 +90,8 @@ export function busBody(b: MeshBuilder, color: number, w: number, len: number, l
   for (const z of [2.75, 3.7]) b.cylinder(0.025, 0.025, 1.6, 6, -hw + 0.28, floor + 0.82, z, steel, 0, 0, 0); // handrails at the door
   for (const s of spots) person(r, s.x, floor + 0.46, s.z, s.n);
   person(r, 0.0, floor + 0.04, -2.0, 11, { stand: true }); person(r, -0.05, floor + 0.04, 0.9, 14, { stand: true });
-  return { glass: g.build(), driver: d.build(), riders: [r.build()] };
+  const seats: Seat[] = [{ x: 0.7, y: floor + 0.44, z: 4.2, k: 1, driver: true }, ...spots.map((s) => ({ x: s.x, y: floor + 0.46, z: s.z, k: 1 }))];
+  return { seats, glass: g.build(), driver: d.build(), riders: [r.build()] };
 }
 
 /** The open cabin of a car (taxi): pillars, a roof, tinted glass, two front seats and a rear bench, a dashboard and wheel, and the people. */
@@ -118,7 +124,8 @@ export function carCabin(b: MeshBuilder, o: { w: number; top: number; cabinH: nu
   b.box(0.04, 0.2, 0.04, 0.4, top + 0.24, cabinZ + 0.9, dark);
   person(d, 0.4, sy, cabinZ + 0.38, 2, { cap: o.cap ?? 0x1c1c22, shirt: 0xe6e9f0, k: 0.75 });
   for (const sx of [-1, 1]) { const r = new MeshBuilder(); person(r, sx * 0.4, sy, cabinZ - 0.78, sx > 0 ? 3 : 6, { k: 0.75 }); riders.push(r.build()); }
-  return { glass: g.build(), driver: d.build(), riders };
+  const seats: Seat[] = [{ x: 0.4, y: sy, z: cabinZ + 0.38, k: 0.75, driver: true }, { x: 0.4, y: sy, z: cabinZ - 0.78, k: 0.75 }, { x: -0.4, y: sy, z: cabinZ - 0.78, k: 0.75 }];
+  return { seats, glass: g.build(), driver: d.build(), riders };
 }
 
 export interface Piece { chassis: THREE.BufferGeometry; crew: Crew; head: THREE.BufferGeometry; tail: THREE.BufferGeometry; lights: THREE.BufferGeometry }
@@ -205,7 +212,7 @@ export function vanBody(color: number, food: boolean, bakeWheels: boolean): Piec
     b.cylinder(0.24, 0.24, 0.32, 6, x * (hw - 0.05), 0.42, z * (len / 2 - 1.2), 0xc9ccd6, 0, 0, Math.PI / 2);
   }
   const L = lamps(len, w, clr + bodyH * 0.65, hw - 0.4, 0.5);
-  return { chassis: b.build(), crew: { glass: g.build(), driver: d.build(), riders: r.isEmpty ? [] : [r.build()] }, ...L };
+  return { chassis: b.build(), crew: { seats: [{ x: 0.45, y: top + 0.16, z: cabZ, k: 0.85, driver: true }], glass: g.build(), driver: d.build(), riders: r.isEmpty ? [] : [r.build()] }, ...L };
 }
 
 /** A tuk-tuk: a three-wheeler with a driver's bench, a rear bench for two, a canopy on posts, a small windscreen and handlebars. */
@@ -233,5 +240,5 @@ export function tukBody(color: number, bakeWheels: boolean): Piece {
   const hb = new MeshBuilder(), tb = new MeshBuilder(), lb = new MeshBuilder();
   hb.box(0.26, 0.18, 0.06, 0, 0.7, 1.5, 0xffffff); lb.box(0.26, 0.18, 0.06, 0, 0.7, 1.5, 0xfff3c4);
   tb.box(0.9, 0.1, 0.05, 0, 0.78, -1.45, 0xffffff); lb.box(0.9, 0.1, 0.05, 0, 0.78, -1.45, 0xff2a3a);
-  return { chassis: b.build(), crew: { glass: g.build(), driver: d.build(), riders }, head: hb.build(), tail: tb.build(), lights: lb.build() };
+  return { chassis: b.build(), crew: { seats: [{ x: 0, y: 0.61, z: 0.12, k: 1, driver: true }, { x: 0.27, y: 0.62, z: -0.98, k: 1 }, { x: -0.27, y: 0.62, z: -0.98, k: 1 }], glass: g.build(), driver: d.build(), riders }, head: hb.build(), tail: tb.build(), lights: lb.build() };
 }

@@ -8,6 +8,7 @@ import {
 import { makeRng } from './geo';
 import type { Input } from './input';
 import type { GameVehicle } from './vehicles';
+import type { Seat } from './vehicleinteriors';
 import type { CircleCollider, Lot, World } from './world';
 import { net } from './world';
 import { isJunction, redLeft } from './lights';
@@ -18,6 +19,10 @@ export interface Crossing { x0: number; z0: number; x1: number; z1: number; b: n
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
 const N = 85;
+/** People sitting in vehicles (see occupants.ts): their own slots after the others, outside `list`, so nothing in the street ever treats them as a pedestrian. */
+const N_RIDERS = 16;
+/** How far below the top of a seat cushion a seated person's feet are (metres, for a person of size 1). */
+const SIT_DROP = 0.5;
 const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand']);
 const COP_FIRST = 1, COP_LAST = 10;
 /** Gang members: their own pool of slots, so they never mix with the police. */
@@ -83,6 +88,8 @@ export class Human {
   /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
   /** Sitting on a bench (the sit-down clip, then the sitting loop) and for how long. */
   seated = false; sitT = 0;
+  /** Sitting in a vehicle: which one and which seat (the person is moved with it every frame). */
+  ride: { v: GameVehicle; seat: Seat } | null = null;
   gawk: { x: number; z: number } | null = null; chatWith: Human | null = null; chatCheck = 0;
   scale = 1;
   look: Look = { shirt: 0xffffff, pants: 0x222222, skin: 0xf1c27d, shoe: 0x222222, hair: 0x222222, cap: false };
@@ -168,7 +175,10 @@ interface Pickup { active: boolean; x: number; z: number; t: number; mesh: THREE
 /** All humans: the player, foot cops and civilians, as pooled slots drawn through instanced rig parts. */
 export class Humans {
   readonly group = new THREE.Group();
-  readonly renderer = new CharacterRenderer(N);
+  readonly renderer = new CharacterRenderer(N + N_RIDERS);
+  /** The slots for people riding in vehicles. */
+  readonly riders: Human[] = [];
+  private rideV = new THREE.Vector3();
   readonly list: Human[] = [];
   readonly player: Human;
   unlockedBaton = false;
@@ -247,6 +257,7 @@ export class Humans {
       h.lot = this.walkLots[0];
       this.list.push(h);
     }
+    for (let i = N; i < N + N_RIDERS; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.riders.push(r); }
     this.player = this.list[0];
     this.player.role = Role.Player;
     this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false, model: 'player' };
@@ -859,13 +870,14 @@ export class Humans {
    * The driver of a hijacked car climbs out on the driver's (left) side. Civilians run away; police officers get out too
    * (and fight you if you stay on foot). Uses a free pooled slot, so no allocation.
    */
-  ejectDriver(carX: number, carZ: number, carHeading: number, isCop: boolean): void {
-    const x = carX + Math.cos(carHeading) * 1.9;
-    const z = carZ - Math.sin(carHeading) * 1.9;
+  ejectDriver(carX: number, carZ: number, carHeading: number, isCop: boolean, who?: { look: Look; side?: number; back?: number; calm?: boolean }): Human | null {
+    const side = who?.side ?? 1, back = who?.back ?? 0;
+    const x = carX + Math.cos(carHeading) * 1.9 * side + Math.sin(carHeading) * back;
+    const z = carZ - Math.sin(carHeading) * 1.9 * side + Math.cos(carHeading) * back;
     let h: Human | null = null;
     if (isCop) {
       for (let i = COP_FIRST; i <= COP_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
-      if (!h) return;
+      if (!h) return null;
       h.active = true; h.role = Role.Cop; h.ko = false; h.freeT = 0; h.riot = false; h.shooter = false;
       h.hp = h.maxHp = 60; h.weapon = 2; h.atkScale = 0.55; h.scale = 1.03; h.cd = 1.2 + this.rng();
       h.slotAngle = this.rng() * TWO_PI;
@@ -879,15 +891,16 @@ export class Humans {
         const d = Math.hypot(c.x - x, c.z - z);
         if (d > far) { far = d; h = c; }
       }
-      if (!h) return;
-      h.freeT = 5; h.fleeing = true; h.ko = false;
-      h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
+      if (!h) return null;
+      h.freeT = who?.calm ? 4 : 5; h.fleeing = !who?.calm; h.ko = false;
+      h.look = who ? { ...who.look } : { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
     }
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
-    h.heading = Math.atan2(Math.cos(carHeading), -Math.sin(carHeading)); // facing away from the car's side
+    h.heading = Math.atan2(Math.cos(carHeading) * side, -Math.sin(carHeading) * side); // facing away from the car's side
     h.attack = null; h.invuln = 0; h.leaving = false; h.speed = 0;
     h.state = St.GetUp; h.stateDur = h.stateT = 0.7; // tumbles out of the car, then stands up
     this.renderer.setLook(h.slot, h.look);
+    return h;
   }
 
   /** Bring the bodyguard to a spot beside the player. */
@@ -931,6 +944,41 @@ export class Humans {
       if (foe && h.cd <= 0 && dist < 2.4) { h.heading = Math.atan2(dx, dz); this.beginAttack(h, ATTACKS.cross); h.cd = 1.0; }
       else if (!foe) h.heading += wrap((h.hold ? Math.atan2(p.x - h.x, p.z - h.z) : p.heading) - h.heading) * Math.min(1, dt * 3);
     }
+  }
+
+  /** A person's look made from a number (the same number always gives the same person): the people who ride in vehicles. */
+  lookFromSeed(seed: number): Look {
+    const r = makeRng(seed * 7919 + 13);
+    const pk = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
+    const u = r();
+    const model = u < 0.22 ? 'ped_female' : u < 0.42 ? 'ped_male' : u < 0.55 ? 'civic' : u < 0.67 ? 'student_girl' : u < 0.79 ? 'taxi_passenger' : u < 0.9 ? 'dave' : 'ped_male';
+    return { shirt: pk(SHIRTS), pants: pk(PANTS), skin: pk(SKINS), shoe: 0x2a2a30, hair: pk(HAIRS), cap: false, model };
+  }
+  /** Sit a person in a vehicle's seat (null if all the rider slots are taken). They stay in it and move with it until `unseat`. */
+  seatRider(v: GameVehicle, seat: Seat, look: Look): Human | null {
+    const h = this.riders.find((r) => !r.active);
+    if (!h) return null;
+    h.active = true; h.ko = false; h.leaving = false; h.hostile = false; h.fleeing = false; h.calling = 0; h.freeT = 0; h.named = false; h.gang = false; h.ally = false;
+    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0;
+    h.seated = true; h.sitT = 99; h.scale = seat.k; h.ride = { v, seat };
+    h.look = look;
+    this.renderer.setLook(h.slot, h.look);
+    this.updateRider(h, 0.016);
+    return h;
+  }
+  /** Take a person out of their seat without a trace (the vehicle is far away). */
+  unseat(h: Human): void { h.active = false; h.ride = null; h.seated = false; this.hide(h); }
+  /** Where a person in a seat is now: the seat carried by the vehicle's body (so they lean and bounce with it), upright, facing the way it drives. */
+  private updateRider(h: Human, dt: number): void {
+    const ride = h.ride!;
+    const m = ride.v.ctrl.model;
+    m.root.updateMatrixWorld(true);
+    this.rideV.set(ride.seat.x, ride.seat.y - SIT_DROP * ride.seat.k, ride.seat.z);
+    m.body.localToWorld(this.rideV);
+    h.x = this.rideV.x; h.y = this.rideV.y; h.z = this.rideV.z;
+    h.heading = ride.v.ctrl.heading; h.scale = ride.seat.k;
+    h.state = St.Idle; h.seated = true;
+    this.animate(h, dt);
   }
 
   /** Put somebody on a bench: they sit down and stay. Returns null if the three seats are taken. */
@@ -1370,6 +1418,7 @@ export class Humans {
       if (!civWalking) this.integrate(h, dt, true);
       this.animate(h, dt);
     }
+    for (const r of this.riders) if (r.active && r.ride) this.updateRider(r, dt);
     // separate overlapping cops
     for (let i = COP_FIRST; i <= COP_LAST; i++) {
       const a = this.list[i];

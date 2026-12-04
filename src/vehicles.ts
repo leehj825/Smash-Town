@@ -26,6 +26,8 @@ export class GameVehicle {
   /** Passengers on board (the taxi and tuk-tuk show them in the back seat; a bus is full of people while it drives in traffic). */
   passengers = 0;
   setPassengers(n: number): void { this.passengers = n; this.syncCrew(); }
+  /** Real people (see occupants.ts) sit in the driver's seat / the passenger seats: the stand-ins drawn into the model are hidden then. */
+  realDriver = false; realRiders = false;
   /** The load (0 to 1) changes how a van or truck drives. */
   get cargo(): number { return this.ctrl.cargo; }
   setCargo(c: number): void { this.ctrl.cargo = Math.max(0, Math.min(1, c)); }
@@ -34,9 +36,9 @@ export class GameVehicle {
     const m = this.ctrl?.model;
     if (!m) return;
     const live = this.aiMode === 'player' || this.aiMode === 'traffic';
-    if (m.driver) m.driver.visible = live;
+    if (m.driver) m.driver.visible = live && !this.realDriver;
     const busy = this.kind === 'bus' && this.aiMode === 'traffic';
-    (m.riders ?? []).forEach((r, i) => { r.visible = busy || i < this.passengers; });
+    (m.riders ?? []).forEach((r, i) => { r.visible = !this.realRiders && (busy || i < this.passengers); });
   }
   control: ControlState = { throttle: 0, steer: 0, handbrake: false, nitro: false };
   traffic: TrafficBrain | null = null;

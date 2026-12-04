@@ -1653,6 +1653,41 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'built-in vehicle models: crews, van, food truck, tuk-tuk, loads', JSON.stringify(r));
+    // real people ride in the open-cabin vehicles: seated in the seats, they move with the car, climb out when a fare ends or the car is taken, and are put away when it is removed
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const O = G.occupants; const out = {};
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0; G.onFoot = true;
+      const sp = G.world.spawn; H.setPlayerActive(true, sp.x, sp.z, 0);
+      const mk = (k, dx, ai) => { const v = G.spawnVehicle(k, 0x2a6bd6, sp.x + dx, sp.z + 12, 0, ai, true); v.traffic = null; return v; };
+      const bus = mk('bus', 0, 'traffic');
+      O.update(1); O.update(1);
+      out.busCrew = O.count(bus) === 5 && bus.realDriver === true && bus.ctrl.model.driver.visible === false && O.of(bus).every((h) => h.ride && h.ride.v === bus && h.active);
+      const seat = O.of(bus)[1]; const sx0 = seat.x;
+      bus.ctrl.reset(sp.x + 30, sp.z + 12, 0); G.update(0.05);
+      out.moves = Math.abs(seat.x - (sx0 + 30)) < 3 && seat.y > 0.9 && seat.y < 1.6;
+      // a taxi: the fare's passengers sit in the back, and climb out when the fare ends
+      const taxi = mk('taxi', -14, 'traffic'); taxi.setPassengers(2);
+      O.update(1); O.update(1);
+      out.taxiCrew = O.count(taxi) === 3 && taxi.realRiders === true;
+      const free0 = H.list.filter((h) => h.active && h.freeT > 0).length;
+      taxi.setPassengers(0); O.update(1);
+      out.stepOut = O.count(taxi) === 1 && H.list.filter((h) => h.active && h.freeT > 0).length >= free0 + 2;
+      // the player drives a taxi: the player's own seat shows the player
+      const mine = mk('taxi', -28, 'player'); O.update(1); O.update(1);
+      out.hero = O.count(mine) === 1 && O.of(mine)[0].look.model === 'player';
+      // a hijack: the driver and the passengers get out
+      const hj = O.hijack(bus);
+      out.hijack = hj === true && O.count(bus) === 0 && bus.realDriver === false;
+      // a removed vehicle puts its people away
+      const van = mk('van', 14, 'traffic'); O.update(1); O.update(1);
+      out.van = O.count(van) === 1;
+      const before = O.total - O.count(van) - O.count(taxi) - O.count(mine) - O.count(bus);
+      G.removeVehicle(van); G.removeVehicle(taxi); G.removeVehicle(mine); G.removeVehicle(bus);
+      out.away = O.count(van) + O.count(taxi) + O.count(mine) + O.count(bus) === 0 && O.total === before && H.riders.filter((h) => h.active).length === before;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'real people ride in buses, taxis, tuk-tuks and vans: they move with the vehicle, climb out when a fare ends or the car is taken, and go when it is removed', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

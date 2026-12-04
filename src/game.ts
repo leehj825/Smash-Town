@@ -1,6 +1,7 @@
 import { Errands } from './errands';
 import { StreetRacket } from './racket';
 import { CityEvents } from './cityevents';
+import { Occupants } from './occupants';
 import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
@@ -193,6 +194,7 @@ export class Game {
   life!: LifeEvents;
   racket!: StreetRacket;
   cityEvents!: CityEvents;
+  occupants!: Occupants;
   errands!: Errands;
   cityWorks!: CityWorks;
   gangs!: Gangs;
@@ -379,6 +381,7 @@ export class Game {
     this.life = new LifeEvents(this);
     this.racket = new StreetRacket(this);
     this.cityEvents = new CityEvents(this);
+    this.occupants = new Occupants(this);
     this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
@@ -644,6 +647,7 @@ export class Game {
   }
 
   removeVehicle(v: GameVehicle): void {
+    this.occupants?.release(v, this.inCameraView(v.x, v.z));   // (whoever is on board climbs out if you can see it)
     v.remove();
     const i = this.vehicles.indexOf(v);
     if (i >= 0) this.vehicles.splice(i, 1);
@@ -966,7 +970,7 @@ export class Game {
         v.police = null;
       }
       if (hadDriver) {
-        this.humans.ejectDriver(v.x, v.z, v.ctrl.heading, v.isPolice);
+        if (v.isPolice || !this.occupants.hijack(v)) this.humans.ejectDriver(v.x, v.z, v.ctrl.heading, v.isPolice);
         v.ctrl.vx *= 0.2; v.ctrl.vz *= 0.2; // the car rolls to a stop as the driver bails out
       }
       if (!v.owned && !v.isGigTarget && v.ai === 'parked' && !v.isPolice && !hadDriver && !(this.mode === 'story' && !this.sideOpen) && Math.random() < (this.mode === 'story' ? 0.1 : 0.3)) this.bus.emit({ type: 'carAlarm', vehicle: v });
@@ -1325,6 +1329,7 @@ export class Game {
     this.vehicleLifecycle(dt);
     this.maintainTraffic();
     this.dressNearbyCars(dt);
+    this.occupants.update(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);

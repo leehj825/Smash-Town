@@ -637,3 +637,9 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Tests: the hero/library/LOD blocks in tests/modes.cjs became one "every person is a built-in model" block.
 - Rounder people: limbs, torso, pelvis, shoulders, hands and feet-joints are cylinders and spheres (`cyl`/`ball` parts in characters.ts), the head a bevelled box, the hair rounded caps; the hero has a swept quiff (hair 8) and a rounded hood.
 - Reverted by request: the people are the custom .cmf models again (MODEL_FILES restored; the built-in styled box figures remain for far people and until a model has loaded). The styled/rounded rig and `peoplestyle.ts` stay in the code.
+
+## 40. Real people in buses, taxis, tuk-tuks and vans
+- The driver and the passengers of the open-cabin vehicles are now the town's own people (the custom models), not a picture baked into the vehicle: `src/occupants.ts` seats them in `model.seats` (from `vehicleinteriors.ts`), using 16 rider slots in `humans.ts` that sit outside `list` so no game logic ever mistakes them for pedestrians.
+- They ride with the body (lean and bounce), climb out on the correct side when a taxi fare ends (calm), run when the car is wrecked, taken or removed in view, and are put away silently when the vehicle is far (>80 m). A hijacked bus/taxi ejects its real driver.
+- The people drawn into the model stay as stand-ins only where nobody real sits (far vehicles, closed cars, the food-truck cook).
+- Limits: 16 slots; the player's own closed car shows no driver; no visible boarding animation yet. Test: the "real people ride" block in `tests/modes.cjs`.
