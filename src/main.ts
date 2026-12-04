@@ -142,7 +142,7 @@ function applyQuality(q: Quality): void {
   r.budget = Math.round((q === 'high' ? 30 : q === 'medium' ? 14 : 6) * ds); r.radius = (q === 'high' ? 70 : q === 'medium' ? 45 : 28) * ds;
   game.chunkRadius = (q === 'high' ? 520 : q === 'medium' ? 380 : 280) * (0.5 + 0.5 * ds);
   props.setDrawRadius((q === 'high' ? 170 : q === 'medium' ? 120 : 80) * ds);
-  game.carModelBudget = Math.max(3, Math.round((q === 'high' ? 24 : q === 'medium' ? 12 : 5) * ds));   // (parked and passing cars near the camera with their models)
+  game.carModelBudget = Math.max(3, Math.round((q === 'high' ? 34 : q === 'medium' ? 14 : 5) * ds));   // (parked and passing cars near the camera with their models)
   props.setVegetation(q === 'high' ? 0.7 : q === 'medium' ? 0.4 : 0.25);
   game.world.detail.visible = q === 'high';
   props.setDecor(q === 'high' ? 2 : q === 'medium' ? 1 : 0);
