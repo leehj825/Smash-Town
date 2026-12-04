@@ -5,7 +5,7 @@ import type { Look } from './characters';
  * look (the same look always gives the same person), and the town's named people and the gangs have their own (a fisherman in a straw hat, a surfer in shorts).
  */
 export interface Style {
-  /** 0 bald, 1 short, 2 long, 3 ponytail, 4 bob, 5 curly, 6 bun, 7 spiky. */
+  /** 0 bald, 1 short, 2 long, 3 ponytail, 4 bob, 5 curly, 6 bun, 7 spiky, 8 swept quiff. */
   hair: number;
   /** 0 none, 1 cap (the police cap), 2 beanie, 3 straw hat, 4 hard hat, 5 fedora. */
   hat: number;
@@ -44,7 +44,7 @@ const base = (): Style => ({ hair: 1, hat: 0, hatCol: 0x23386b, glasses: 0, bear
 
 /** The named people (and the gangs, police and crowd archetypes) by the model key their look carries. */
 const OWN: Record<string, Partial<Style>> = {
-  player: { hair: 1, outfit: 1, face: 1 },
+  player: { hair: 8, outfit: 1, face: 1 },
   police_officer: { hair: 1, outfit: 7, hat: 1, face: 2, h: 1.03 },
   mr_park: { hair: 1, outfit: 2, glasses: 1, accent: 0x8a8f99, face: 0 },
   donna: { hair: 6, outfit: 3, accent: 0xf4a7b9, face: 1 },
