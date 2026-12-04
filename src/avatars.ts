@@ -11,7 +11,8 @@ import { BONES, PARENT } from './characters';
  */
 
 /** Model key -> file name (without .cmf) in public/models. */
-export const MODEL_FILES: Record<string, string> = {
+/** The custom textured people (kept in public/models; switched off: every person is a built-in model now, see peoplestyle.ts). */
+export const CUSTOM_MODEL_FILES: Record<string, string> = {
   player: 'smashtown_player', mr_park: 'mr_park', donna: 'donna', bonnie: 'bonnie', kane: 'kane', mayor_bigsby: 'mayor_bigsby',
   wealthy_bodyguard: 'wealthy_bodyguard', street_brawler: 'street_brawler', civic: 'civic', ped_female: 'street_pedestrian_female', ped_male: 'street_pedestrian_male',
   gang0: 'gang0', gang1: 'gang1', gang2: 'gang2', gang3: 'gang3', gang4: 'gang4',
@@ -21,6 +22,8 @@ export const MODEL_FILES: Record<string, string> = {
   // (the paramedic and the firefighter are not in the street yet)
   paramedic: 'paramedic', firefighter: 'firefighter',
 };
+
+export const MODEL_FILES: Record<string, string> = {};
 
 const tmpColor = new THREE.Color();
 

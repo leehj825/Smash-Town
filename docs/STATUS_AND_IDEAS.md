@@ -629,3 +629,9 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - 20 civilian colours; body material with a little metal/gloss and a shared 64x64 generated grain texture (no file added).
 - Baked vertex-colour gradient (darker low, lighter high); two-tone roofs on some sedans/muscle/pickups/limos.
 - Geometry decals: taxi checker band, sedan pinstripe, race roundels, monster flames, police badge/door panel.
+
+## 39. Every person is a built-in model
+- No custom people any more: `MODEL_FILES` is empty (the old list lives on as `CUSTOM_MODEL_FILES`; the .cmf files are still in public/models for now). The hero, named people, gangs, police and the crowd are all the box rig in characters.ts.
+- `src/peoplestyle.ts`: `styleFor(look)` makes the person (hair 8 kinds, hat 5, glasses/shades, beard/moustache, outfit tee/hoodie/jacket/apron/suit/skirt/shorts/uniform, bag/scarf/headphones, face expression, belly, height). Same look gives the same person; named people have their own (`OWN` table), gangs wear hoodies, police the cap.
+- Renderer: ~45 small instanced meshes (a part is only drawn when somebody wears it, `wrote[]` hides the rest); flat textured faces (3 expressions, drawn on a canvas); a shared cloth grain; a little shade at the bottom of each part; hands split from the forearms so sleeves can be long.
+- Tests: the hero/library/LOD blocks in tests/modes.cjs became one "every person is a built-in model" block.

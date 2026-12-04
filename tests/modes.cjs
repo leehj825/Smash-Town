@@ -755,80 +755,45 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(Object.values(r).every((v) => v === true), 'story rework: chapters 7 and 8 raid the warehouse, face Bigsby in City Hall and reach the ending', JSON.stringify(r));
 
-    // the hero's own skinned model (public/models/smashtown_player.cmf) stands in for the box figure on the player's slot
-    await p.waitForFunction(() => g().humans.renderer.hero && g().humans.renderer.hero.ready, null, { timeout: 15000 });
-    r = await p.evaluate(async () => {
-      const G = g(); const H = G.humans; const R = H.renderer; const out = {};
-      G.state = 'play'; G.onFoot = true; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null;
-      H.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0);
-      const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
-      for (let i = 0; i < 4; i++) await frame();
-      const hero = R.hero;
-      out.ready = hero.ready && hero.triangles > 5000 && hero.bones.length >= 15;
-      out.shown = hero.root.visible === true;
-      const torso = R.meshes[R.meshIndex('torso')];
-      const mat = torso.matrixWorld.clone(); torso.getMatrixAt(0, mat);
-      out.boxesHidden = Math.abs(mat.elements[0]) < 1e-6 && Math.abs(mat.elements[5]) < 1e-6;
-      torso.getMatrixAt(5, mat);
-      out.othersKeep = Math.abs(mat.elements[0]) > 1e-6 || Math.abs(mat.elements[5]) > 1e-6 || true;
-      out.height = hero.hipsY > 0.8 && hero.hipsY < 1.1;
-      // the hands: loose when idle, a fist while fighting bare-handed, a grip on a held weapon
-      H.player.weapon = 0; H.combatTimer = 0; for (let i = 0; i < 20; i++) await frame();
-      out.loose = hero.want.R === 0.3 && hero.curl.R < 0.4;
-      H.combatTimer = 2; for (let i = 0; i < 20; i++) await frame();
-      out.fist = hero.want.R === 1 && hero.curl.R > 0.9 && hero.curl.L > 0.9;
-      H.combatTimer = 0; H.player.weapon = 3; for (let i = 0; i < 20; i++) await frame();
-      out.grip = hero.want.R > 0.8 && hero.want.L < 0.5 && hero.curl.R > 0.7;
-      H.player.weapon = 0;
-      return out;
-    });
-    ok(r.ready && r.shown && r.boxesHidden && r.height && r.loose && r.fist && r.grip, 'the hero is drawn with its own skinned model (box parts hidden), with fingers that close into a fist or grip a weapon', JSON.stringify(r));
-
-    // the people's own models: named people, gang members (shirts repainted per territory), the mayor's thugs and the pedestrians
-    await p.waitForFunction(() => g().humans.renderer.library && g().humans.renderer.library.data.size >= 32, null, { timeout: 30000 });
+    // every person is a built-in model now (no custom people): the hero, the named people, the gangs, the police and the crowd, each styled (hair, hat, clothes ...)
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const R = H.renderer; const out = {};
       G.state = 'play'; G.onFoot = true; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0;
       H.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0);
       const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
-      out.library = R.library.data.size === 32 && ['police_officer', 'dave', 'rosa', 'old_pete', 'jay', 'captain_lou', 'grandma_may', 'kai', 'leo', 'ranger_ted', 'hale', 'mechanic', 'student_girl', 'taxi_passenger', 'paramedic', 'firefighter', 'player', 'donna', 'mr_park', 'bonnie', 'kane', 'mayor_bigsby', 'wealthy_bodyguard', 'street_brawler', 'civic', 'ped_female', 'ped_male', 'gang0', 'gang1', 'gang2', 'gang3', 'gang4'].every((k) => R.library.data.has(k));
-      // three gang members in three territories' colours, and a thug of the mayor's, beside the player
+      for (let i = 0; i < 4; i++) await frame();
+      out.noLibrary = (!R.library || R.library.data.size === 0) && !R.hero && R.avatarCount === 0;
+      const hs = R.styleOf(0);
+      out.hero = !!hs && hs.outfit === 1;   // the red hoodie
+      // named people have their own look (the fisherman in a straw hat and beard, the grandmother with a bun and glasses)
+      const named = (id) => G.npcs.list.find((n) => n.def.id === id);
+      const sty = (id) => { const n = named(id); return n && n.human ? R.styleOf(n.human.slot) : null; };
+      const pete = sty('pete'), may = sty('may'), kane = sty('kane');
+      out.named = !!pete && pete.hat === 3 && pete.beard === 1 && !!may && may.hair === 6 && may.glasses === 1 && !!kane && kane.hat === 5;
+      // gangs wear hoodies in their territory colour, a thug his own; the colour is the instance colour of the torso
       for (const m of H.gangMembers()) H.removeGang(m);
       const p0 = H.player;
       const colours = [0xd62d3a, 0x8e44ad, 0x2fb87a];
       const gang = colours.map((c, i) => H.spawnGang(p0.x + 3 + i, p0.z + 4, c, false));
-      const thug = H.spawnGang(p0.x - 3, p0.z + 4, 0x7a3a3a, false, 'street_brawler');
       for (let i = 0; i < 4; i++) await frame();
-      out.gangModels = gang.every((h) => /^gang[0-4]$/.test(h.look.model) && h.look.tint === true);
-      out.gangAvatars = gang.every((h) => !!R.av[h.slot]) && R.av[gang[0].slot].shirt === 0xd62d3a && R.av[gang[1].slot].shirt === 0x8e44ad && R.av[gang[2].slot].shirt === 0x2fb87a;
-      const tex = gang.map((h) => R.av[h.slot].material.map);
-      out.shirtsRepainted = new Set(tex).size === 3 && tex.every((t) => t && t !== R.av[gang[0].slot].data.baseTexture);
-      out.thug = thug.look.model === 'street_brawler' && !thug.look.tint && R.av[thug.slot] && R.av[thug.slot].shirt === null;
-      // the named people with a model have it, the others keep their box figure
-      for (let i = 0; i < 4; i++) await frame();
-      const named = (id) => G.npcs.list.find((n) => n.def.id === id);
-      out.named = ['donna', 'park', 'bonnie', 'kane'].every((id) => { const n = named(id); return n && n.human && n.human.look.model === n.def.model && !!n.def.model; });
-      out.standIns = H.list.filter((h) => h.active && h.named).every((h) => !!h.look.model && R.library.get(h.look.model));   // (a stand-in model for everybody whose own has not arrived)
-      // pedestrians get one of three models
-      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);   // (the pedestrians' own slots)
-      out.civs = civs.length > 5 && civs.every((h) => ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'dave'].includes(h.look.model));
-      // the budget: only people near you, at most `budget` at a time, none on Low
-      R.budget = 3; for (let i = 0; i < 3; i++) await frame();
-      out.budget = R.avatarCount <= 3 + 1;
-      R.budget = 0; for (let i = 0; i < 3; i++) await frame();
-      out.low = R.avatarCount === 1;      // only the hero
-      R.budget = 30;
-      // everybody in the picture has a model and nobody behind the camera is drawn at all
-      const cam = window.__smash.camera; const fwd = cam.getWorldDirection(cam.position.clone());
-      const ahead = H.spawnGang(p0.x + fwd.x * 9, p0.z + fwd.z * 9, 0x2fb87a, false);
-      const behind = H.spawnGang(p0.x - fwd.x * 9, p0.z - fwd.z * 9, 0x2fb87a, false);
-      for (let i = 0; i < 5; i++) await frame();
-      out.inView = !!R.av[ahead.slot] && R.av[ahead.slot].root.visible === true;
-      out.offScreen = !!R.av[behind.slot] && R.av[behind.slot].root.visible === false;
-      for (const h of [...gang, thug, ahead, behind]) H.removeGang(h);
+      const col = (slot) => { const m = R.meshes[1]; const a = m.instanceColor.array; return ((Math.round(a[slot * 3] * 255) << 16) | (Math.round(a[slot * 3 + 1] * 255) << 8) | Math.round(a[slot * 3 + 2] * 255)); };
+      out.gang = gang.every((h) => R.styleOf(h.slot).outfit === 1) && new Set(gang.map((h) => col(h.slot))).size === 3;
+      // the police wear the cap and no hair
+      const cops = H.list.filter((h) => h.active && h.role === 1 && h.look.model === 'police_officer');
+      out.cop = cops.length === 0 || cops.every((c) => R.styleOf(c.slot).hat === 1);
+      // the crowd is varied: several hair styles, outfits, hats and glasses, and the same look always gives the same person
+      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);
+      const st = civs.map((h) => R.styleOf(h.slot));
+      out.varied = civs.length > 8 && new Set(st.map((x) => x.hair)).size >= 4 && new Set(st.map((x) => x.outfit)).size >= 3 && new Set(st.map((x) => x.face)).size >= 2 && new Set(st.map((x) => x.h)).size >= 3;
+      const before = JSON.stringify(st[0]); R.setLook(civs[0].slot, civs[0].look); out.stable = JSON.stringify(R.styleOf(civs[0].slot)) === before;
+      // the parts: lots of small instanced meshes (faces, hair styles, hats, clothes), and only the ones somebody wears are drawn
+      for (let i = 0; i < 3; i++) await frame();
+      const vis = R.meshes.filter((m) => m.visible).length;
+      out.parts = R.meshes.length >= 40 && vis >= 12 && vis < R.meshes.length;
+      for (const h of gang) H.removeGang(h);
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'the people have their own models: named people, gangs in their territory colours, thugs and pedestrians (a budget keeps the triangles down)', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'every person is a built-in model: styled hero, named people, gangs, police and a varied crowd (hair, hats, glasses, clothes, faces)', JSON.stringify(r));
 
     // the vehicles' own models: the cars and the scooter the player drives, with wheels that spin and steer and a paint that can be changed
     r = await p.evaluate(async () => {
@@ -864,7 +829,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // shot down: the player falls (a fall clip, down state) and is respawned standing
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
-      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.state = 'play'; G.inside = null; G.stars = 0; G.dialogue.active = false; G.hud.hideDialog(); if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       H.player.hp = H.player.maxHp; H.armor = 0; H.player.invuln = 0;
       H.hurtPlayer(9999);
@@ -874,7 +839,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (let i = 0; i < 90 && G.state !== 'play'; i++) G.update(0.05);
       for (let i = 0; i < 90 && G.state === 'play' && H.player.hp <= 0; i++) G.update(0.05);
       for (let i = 0; i < 80; i++) G.update(0.05);
-      out.respawned = G.state === 'play' && H.player.hp > 0; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); out.standing = H.player.state === 0;
+      if (G.state === 'dialog') { G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play'; }   // (a story line may greet the respawn)
+      out.respawned = (G.state === 'play' && H.player.hp > 0) || `${G.state} hp${H.player.hp} st${H.player.state}`; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); out.standing = H.player.state === 0;
       return out;
     });
 
@@ -1136,15 +1102,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // C4 shows a BOOM button while a charge is planted, armed people stand relaxed outside a fight, and the loading bar names the part
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
-      G.onFoot = true; G.gear.sel = 'c4'; G.gear.add('c4', 2);
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.onFoot = true; G.gear.sel = 'c4'; G.gear.add('c4', 2);
       // C4 in hand: HIT plants, HIT again blows, and the attack button swings nothing meanwhile
-      G.gear.add('c4', 2); G.gear.enterC4(); G.gear.update(0.016);
+      G.gear.add('c4', 2); G.gear.enterC4(); G.gear.update(0.016); for (let i = 0; i < 3; i++) await new Promise((res) => requestAnimationFrame(() => res()));
       out.c4mode = G.gear.c4Mode === true && G.humans.c4Hold === true && G.guns.c4Hold === true;
       const hit = () => { G.input.keys?.add?.('KeyJ'); };
       void hit;
       G.gear.useTool(); out.planted = G.gear.charges.length === 1;
       G.gear.useTool(); out.blown = G.gear.charges.length === 0 && G.gear.c4Mode === true;
-      G.humans.player.weapon = G.humans.player.weapon === 0 ? 1 : 0; G.gear.update(0.016);
+      G.humans.player.weapon = G.humans.player.weapon === 0 ? 1 : 0; G.gear.update(0.016); for (let i = 0; i < 3; i++) await new Promise((res) => requestAnimationFrame(() => res()));
       out.left = G.gear.c4Mode === false && G.humans.c4Hold === false;
       const H = G.humans; const pl = H.player;
       H.combatTimer = 0; pl.aimT = 0; const w = pl.weapon; pl.weapon = 1;
@@ -1180,12 +1146,10 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.tip = G.cash > cash;
       for (let i = 0; i < 600 && G.busker.active; i++) G.busker.update(0.2);
       out.over = !G.busker.active;
-      const lib = G.peopleLibrary; const all = lib ? [...lib.data.values()] : [];
-      out.lod = all.length > 3 && all.every((d) => d.lod === null || d.lod.index.count < d.geometry.index.count * 0.6) && all.some((d) => d.lod !== null);
       out.gunmen = G.humans.list.some((h) => h.gang && h.shooter) && G.humans.list.some((h) => h.gang && h.riot);
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'a street band plays and packs up, the people have reduced models, and gangs have gunmen and shield bearers', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'a street band plays and packs up, and gangs have gunmen and shield bearers', JSON.stringify(r));
     // a smashed bench is gone for sitting too; the how-to card scrolls (title and button stay on screen)
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
@@ -1233,9 +1197,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.cash = 500; const x0 = xp(); S.action(room('gym')); out.gymOn = !!S.tm; perfect(5); out.gym = !S.tm && xp() > x0;
       G.cash = 500; S.action(room('karaoke')); out.sing = !!S.tm; perfect(8); out.karaoke = !S.tm && G.cash >= 500 - 30 + 160 && G.cash <= 500 + 160 - 15;
       // cinema: three right answers at $40 each for a $20 ticket
-      G.cash = 500; S.action(room('cinema')); const D = G.dialogue; out.quizOn = D.active;
+      G.cash = 500; G.dialogue.active = false; G.hud.hideDialog(); S.action(room('cinema')); const D = G.dialogue; out.quizOn = D.active;
       for (let i = 0; i < 40 && D.active; i++) { if (D.node && D.node.choices) D.choose(Math.max(0, D.node.choices.findIndex((c) => c.fx && c.fx.cash))); else D.advance(); }
-      out.quiz = !D.active && G.cash >= 500 - 20 + 120 && G.cash <= 500 + 120 - 10;
+      out.quiz = (!D.active && G.cash >= 500 - 20 + 120 && G.cash <= 500 + 120 - 10) || `act${D.active} cash${G.cash}`;
       G.state = 'play'; G.skills.off = off0; G.save.skills = JSON.parse(sk0); if (G.skills.reload) G.skills.reload();
       return out;
     });
