@@ -23,7 +23,7 @@ const N = 85;
 const N_RIDERS = 16;
 /** How far below the top of a seat cushion a seated person's feet are (metres, for a person of size 1). */
 const SIT_DROP = 0.5;
-const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand']);
+const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand', 'barrier', 'bollard', 'mailbox', 'planter', 'bikerack', 'sign']);
 const COP_FIRST = 1, COP_LAST = 10;
 /** Gang members: their own pool of slots, so they never mix with the police. */
 const GANG_FIRST = 11, GANG_LAST = 16;

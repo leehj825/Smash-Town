@@ -629,6 +629,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(petty.pre && petty.faded && petty.questFree && petty.otherSmall, 'petty heat fades by itself, and smashing the quest junk is no crime', JSON.stringify(petty));
+    const furn = await S(() => {
+      const G = g(); const out = {}; const kinds = ['barrier', 'dumpster', 'planter', 'mailbox', 'bollard', 'bikerack', 'busstop', 'sign'];
+      out.have = kinds.filter((k) => G.world.circles.some((c) => c.smash && c.smash.type === k));
+      G.heat = 0; G.stars = 0;
+      for (const k of out.have) { const c = G.world.circles.find((q) => q.smash && q.smash.type === k && !q.dead); G.smashProp(c, 1, 0, 10, true); out[k] = c.dead === true; }
+      const c0 = G.world.circles.find((q) => q.smash && q.smash.type === 'bollard' && q.dead);
+      if (c0) { G.props.restore(c0.smash); c0.dead = false; out.mended = true; }
+      G.heat = 0; G.stars = 0;
+      return out;
+    });
+    ok(furn.have.length >= 6 && furn.have.every((k) => furn[k] === true), 'street furniture (barriers, skips, planters, mailboxes, bollards, bike racks, bus stops, signs) can be smashed too', JSON.stringify(furn));
     const gar = await S(() => {
       const G = g(); const out = {};
       G.inside = null; G.state = 'play'; G.stars = 0; G.heat = 0; G.garageLock = false;

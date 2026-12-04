@@ -6,7 +6,7 @@ export type District = 'beach' | 'oldtown' | 'downtown' | 'harbor' | 'suburb' | 
 
 /** A 2D footprint the player and cars cannot enter. `h` (when known) is the building's height, so a shot or the camera can pass over a low roof. */
 export interface BoxCollider { minX: number; maxX: number; minZ: number; maxZ: number; h?: number }
-export interface SmashRef { type: 'hydrant' | 'lamp' | 'palm' | 'bench' | 'newsstand' | 'trash'; index: number; value: number }
+export interface SmashRef { type: 'hydrant' | 'lamp' | 'palm' | 'bench' | 'newsstand' | 'trash' | 'barrier' | 'dumpster' | 'planter' | 'mailbox' | 'bollard' | 'bikerack' | 'busstop' | 'sign' | 'crane'; index: number; value: number }
 export interface CircleCollider { x: number; z: number; r: number; smash?: SmashRef; dead?: boolean }
 /** Climbable wedge (no longer placed in the city; kept so the physics code stays generic). */
 export interface Ramp { x: number; z: number; dx: number; dz: number; len: number; width: number; h: number }

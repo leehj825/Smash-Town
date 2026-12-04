@@ -4,7 +4,15 @@ import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import type { SmashRef, World } from './world';
 import type { Vfx } from './vfx';
 
-type PropType = SmashRef['type'];
+type AnyType = SmashRef['type'];
+/** The first six have their own lists and meshes; the rest are the street furniture (`decor`), which can be smashed too. */
+type PropType = 'hydrant' | 'lamp' | 'palm' | 'bench' | 'newsstand' | 'trash';
+type DecorType = Exclude<AnyType, PropType>;
+const DECOR_SMASH: Record<DecorType, { value: number; color: number; r: number; debris: number }> = {
+  barrier: { value: 900, color: 0xe8e2d0, r: 1.0, debris: 12 }, dumpster: { value: 2000, color: 0x3a6b4a, r: 1.3, debris: 16 }, planter: { value: 700, color: 0x7a4a2e, r: 0.7, debris: 10 },
+  mailbox: { value: 800, color: 0x2e5fa8, r: 0.35, debris: 8 }, bollard: { value: 500, color: 0xf2c230, r: 0.2, debris: 6 }, bikerack: { value: 600, color: 0x8a8f9c, r: 1.0, debris: 8 },
+  busstop: { value: 3000, color: 0x9ec4d8, r: 1.4, debris: 22 }, sign: { value: 700, color: 0x2f7fd1, r: 0.15, debris: 8 }, crane: { value: 3500, color: 0xf2b01e, r: 1.0, debris: 18 },
+};
 interface Placement { x: number; z: number; rot: number; scale: number }
 
 const VALUE: Record<PropType, number> = { hydrant: 2500, lamp: 3000, palm: 1800, bench: 1500, newsstand: 2200, trash: 1200 };
@@ -461,7 +469,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
     if (decor[k].length) { decorMeshes.push(instance(dgeo[k], mat, decor[k], k !== 'bush' && k !== 'cone' && k !== 'flower' && k !== 'grass')); decorKinds.push(k); }
   }
   const dradius: Partial<Record<keyof typeof decor, number>> = { barrier: 1.0, dumpster: 1.3, crane: 1.0, planter: 0.7, mailbox: 0.35, bollard: 0.2, bikerack: 1.0, busstop: 1.4, sign: 0.15 };
-  for (const k of Object.keys(dradius) as (keyof typeof decor)[]) for (const p of decor[k]) world.circles.push({ x: p.x, z: p.z, r: dradius[k]! });
+  for (const k of Object.keys(dradius) as (keyof typeof decor)[]) decor[k].forEach((p, index) => world.circles.push({ x: p.x, z: p.z, r: dradius[k]!, smash: { type: k as DecorType, index, value: DECOR_SMASH[k as DecorType].value } }));
 
   // ---- distance culling: only the instances near the player are in the instanced meshes (the props are models with thousands of triangles, and a city has
   // hundreds of them: drawing a far one costs its vertices even when fog hides it). Everything else (smash, the lamp heads, the decor switches) keeps using the
@@ -610,24 +618,57 @@ export function buildProps(world: World, vfx: Vfx): Props {
 
   const brokenBench = new Set<number>();
   function restore(ref: SmashRef): void {
+    if (ref.type in DECOR_SMASH) {
+      const k = ref.type as DecorType, mi = decorKinds.indexOf(k), p = decor[k][ref.index];
+      if (mi < 0 || !p) return;
+      dummy.position.set(p.x, SLAB, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.scale); dummy.updateMatrix();
+      decorMeshes[mi].setMatrixAt(ref.index, dummy.matrix); decorMeshes[mi].instanceMatrix.needsUpdate = true;
+      lastFx = 1e9;
+      return;
+    }
     if (ref.type === 'palm') return;
-    const p = lists[ref.type][ref.index];
+    const ref0 = ref as { type: PropType; index: number };
+    const p = lists[ref0.type][ref0.index];
     dummy.position.set(p.x, SLAB, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.scale); dummy.updateMatrix();
-    meshes[ref.type].setMatrixAt(ref.index, dummy.matrix); meshes[ref.type].instanceMatrix.needsUpdate = true;
-    if (ref.type === 'lamp') { lampHeads.setMatrixAt(ref.index, dummy.matrix); lampHeads.instanceMatrix.needsUpdate = true; }
-    if (ref.type === 'bench') brokenBench.delete(ref.index);
+    meshes[ref0.type].setMatrixAt(ref0.index, dummy.matrix); meshes[ref0.type].instanceMatrix.needsUpdate = true;
+    if (ref0.type === 'lamp') { lampHeads.setMatrixAt(ref0.index, dummy.matrix); lampHeads.instanceMatrix.needsUpdate = true; }
+    if (ref0.type === 'bench') brokenBench.delete(ref0.index);
     lastFx = 1e9;   // (the lists of what is drawn are rebuilt at once)
   }
+  const decorFlyers = new Map<DecorType, Flyer[]>();
+  /** Smashing a piece of street furniture: it vanishes from its place and a pooled copy of it tumbles away in a shower of pieces. */
+  function smashDecor(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
+    const k = ref.type as DecorType, mi = decorKinds.indexOf(k), info = DECOR_SMASH[k], p = decor[k][ref.index];
+    if (mi >= 0 && p) {
+      decorMeshes[mi].setMatrixAt(ref.index, zero); decorMeshes[mi].instanceMatrix.needsUpdate = true;
+      let pool = decorFlyers.get(k);
+      if (!pool) { pool = []; decorFlyers.set(k, pool); for (let i = 0; i < 3; i++) { const mesh = new THREE.Mesh(decorMeshes[mi].geometry, decorMeshes[mi].material); mesh.castShadow = true; mesh.visible = false; group.add(mesh); pool.push({ mesh, vx: 0, vy: 0, vz: 0, ax: 0, az: 0, ttl: 0 }); } }
+      const f = pool.find((q) => q.ttl <= 0);
+      if (f) {
+        f.mesh.geometry = decorMeshes[mi].geometry; f.mesh.visible = true; f.mesh.position.set(x, SLAB, z); f.mesh.rotation.set(0, p.rot, 0); f.mesh.scale.setScalar(p.scale);
+        f.vx = vx * 0.9 + (Math.random() - 0.5) * 2; f.vz = vz * 0.9 + (Math.random() - 0.5) * 2; f.vy = 4 + Math.random() * 4;
+        f.ax = (Math.random() - 0.5) * 6 + (vz > 0 ? 3 : -3); f.az = (Math.random() - 0.5) * 6 - (vx > 0 ? 3 : -3); f.ttl = 3;
+      }
+    }
+    vfx.emitDebris(x, 0.7, z, vx, vz, info.color, info.debris);
+    if (k === 'busstop') vfx.emitDebris(x, 1.6, z, vx, vz, 0xdff3ff, 10);
+    if (k === 'mailbox') vfx.emitDebris(x, 1.0, z, vx, vz, 0xffffff, 8);
+    if (k === 'sign' || k === 'bikerack' || k === 'crane') vfx.emitSparks(x, 1.5, z, 6);
+    lastFx = 1e9;
+    return ref.value;
+  }
   function smash(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
-    const p = lists[ref.type][ref.index];
-    if (ref.type === 'bench') brokenBench.add(ref.index);
-    meshes[ref.type].setMatrixAt(ref.index, zero);
-    meshes[ref.type].instanceMatrix.needsUpdate = true;
-    if (ref.type === 'lamp') {
+    if (ref.type in DECOR_SMASH) return smashDecor(ref, x, z, vx, vz);
+    const rt = ref.type as PropType;
+    const p = lists[rt][ref.index];
+    if (rt === 'bench') brokenBench.add(ref.index);
+    meshes[rt].setMatrixAt(ref.index, zero);
+    meshes[rt].instanceMatrix.needsUpdate = true;
+    if (rt === 'lamp') {
       lampHeads.setMatrixAt(ref.index, zero);
       lampHeads.instanceMatrix.needsUpdate = true;
     }
-    const f = flyers[ref.type].find((q) => q.ttl <= 0);
+    const f = flyers[rt].find((q) => q.ttl <= 0);
     if (f) {
       f.mesh.visible = true;
       f.mesh.position.set(x, SLAB, z);
@@ -641,12 +682,12 @@ export function buildProps(world: World, vfx: Vfx): Props {
       f.ttl = 3;
     }
     // (the big props throw more pieces: planks of a bench, the panes of a news stand, the pole of a lamp)
-    vfx.emitDebris(x, 0.6, z, vx, vz, DEBRIS_COLOR[ref.type], ref.type === 'palm' ? 6 : ref.type === 'bench' ? 20 : ref.type === 'newsstand' ? 22 : ref.type === 'lamp' ? 14 : 10);
-    if (ref.type === 'bench' || ref.type === 'newsstand') vfx.emitDebris(x, 1.0, z, vx * 1.3, vz * 1.3, 0xd9c9a0, 8);
-    if (ref.type === 'lamp') vfx.emitSparks(x, 3, z, 10);
-    if (ref.type === 'hydrant') geysers.push({ x, z, t: 5, acc: 0 });
-    if (ref.type === 'newsstand') vfx.emitDebris(x, 1, z, vx, vz, 0xffffff, 10); // scattered paper sheets
-    if (ref.type === 'trash') vfx.emitDebris(x, 0.9, z, vx, vz, 0xb9b39a, 8);
+    vfx.emitDebris(x, 0.6, z, vx, vz, DEBRIS_COLOR[rt], rt === 'palm' ? 6 : rt === 'bench' ? 20 : rt === 'newsstand' ? 22 : rt === 'lamp' ? 14 : 10);
+    if (rt === 'bench' || rt === 'newsstand') vfx.emitDebris(x, 1.0, z, vx * 1.3, vz * 1.3, 0xd9c9a0, 8);
+    if (rt === 'lamp') vfx.emitSparks(x, 3, z, 10);
+    if (rt === 'hydrant') geysers.push({ x, z, t: 5, acc: 0 });
+    if (rt === 'newsstand') vfx.emitDebris(x, 1, z, vx, vz, 0xffffff, 10); // scattered paper sheets
+    if (rt === 'trash') vfx.emitDebris(x, 0.9, z, vx, vz, 0xb9b39a, 8);
     return ref.value;
   }
 

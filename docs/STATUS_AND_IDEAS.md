@@ -647,3 +647,7 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 ## 41. Facade details per building style
 - `world.ts`: `shopStyle` (bakery / cafe / florist / newsstand goods on the pavement, blade sign, wall lamps, drain pipe), `towerDetail` (lobby canopy, glass doors, lit name plate, planters, fins, dark bands), `oldTownDetail` (planter boxes, balconies, wall AC units, laundry line), `warehouseDetail` (roll-up doors, loading docks, floodlights, safety stripe), `beachDetail` (surfboards, parasol, cooler), `houseDetail` (dormer, flower beds, lamp, bins, doormat).
 - All variety comes from a position hash (`hsh`), so the seeded random layout of the town is unchanged. Details go into the distance-culled `detChunks`.
+
+## 42. Street furniture can be smashed
+- Barriers, skips, planters, mailboxes, bollards, bike racks, bus stops, street signs and the harbor crane no longer block as solid walls: each is a smashable circle (`DECOR_SMASH` in `props.ts`) with its own value, debris and a tumbling copy. The city crew repairs them like the other props; the light ones can be vaulted by the player.
+- Still solid: trees and pines, the plaza fountain, machines and the buildings themselves.
