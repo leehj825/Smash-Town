@@ -1713,6 +1713,19 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.skipped || (r.held && r.boarded && r.alighted && r.moved), 'a bus stops at a stop with the doors open, passengers get off and the people waiting walk to the door and board, then it drives on', JSON.stringify(r));
 
+    // a wrecked car near you is hauled away by a tow truck instead of vanishing
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0; G.onFoot = true;
+      const sp = G.world.spawn; G.humans.setPlayerActive(true, sp.x, sp.z, 0);
+      const v = G.spawnVehicle('sedan', 0x2a6bd6, sp.x + 6, sp.z + 12, 0, 'traffic', true); v.traffic = null; v.ctrl.hp = 0;
+      let seen = false;
+      for (let i = 0; i < 1000; i++) { G.update(0.05); if (G.towing.jobs.length) seen = true; }
+      out.skipped = !seen; out.hauled = G.towing.hauled >= 1; out.gone = !G.vehicles.includes(v);
+      return out;
+    });
+    ok(r.skipped || (r.hauled && r.gone), 'a tow truck comes for a wreck near you, hooks it and drags it off', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

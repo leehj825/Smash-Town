@@ -668,3 +668,6 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Smashed props leave pieces on the pavement (`props.ts`, 480 pooled boxes); the crew sweeps them when it repairs the prop, and they clear by themselves after 2.5-4 minutes.
 - Snow now settles: white patches on the lots and snowmen in parks, the plaza and suburbs grow while it snows (`Weather.cover`) and melt afterwards. Rain already had puddles and umbrellas.
 - The outline pass replaces NaN/infinite pixels with black: one stray bad pixel used to spread through the bloom and blank the whole screen.
+
+## 47. Tow trucks
+- `src/towing.ts`: a car wrecked within 70 m of you gets an orange tow truck (placed on a road 14-40 m away, driving straight to it with stuck recovery); passers-by stop to watch; it hooks the wreck and drags it away, then joins the traffic. If it cannot arrive in 30 s the wreck is cleared as before. The wreck's own timer is raised to 60 s while a truck is on its way.
