@@ -671,3 +671,6 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 47. Tow trucks
 - `src/towing.ts`: a car wrecked within 70 m of you gets an orange tow truck (placed on a road 14-40 m away, driving straight to it with stuck recovery); passers-by stop to watch; it hooks the wreck and drags it away, then joins the traffic. If it cannot arrive in 30 s the wreck is cleared as before. The wreck's own timer is raised to 60 s while a truck is on its way.
+
+## 48. Market stalls and marathon runners
+- The events themselves (market day, marathon, fire drill, bank interest) already existed in `cityevents.ts`; now market day shows eight stalls around the plaza fountain and the town's walkers jog during the marathon.
