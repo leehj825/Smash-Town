@@ -17,7 +17,7 @@ export class OutlinePass extends Pass {
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         tColor: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2(1, 1) },
-        near: { value: camera.near }, far: { value: camera.far }, strength: { value: 0.6 }, fadeA: { value: 60 }, fadeB: { value: 220 }, thick: { value: 1 },
+        near: { value: camera.near }, far: { value: camera.far }, strength: { value: 0.42 }, fadeA: { value: 60 }, fadeB: { value: 220 }, thick: { value: 1 },
         ink: { value: new THREE.Color(0x14182a) },
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -36,7 +36,13 @@ export class OutlinePass extends Pass {
           float e = max(lx, ly) / ic;
           // the sky (the far plane) has no lines, and a line fades with distance
           float edge = smoothstep(0.02, 0.06, e) * (1.0 - smoothstep(fadeA, fadeB, zc)) * step(zc, far * 0.9);
-          c.rgb = mix(c.rgb, c.rgb * ink * 2.2, edge * strength);
+          // painted details (window frames, panels, signs, faces): a jump in brightness between neighbours, only near and only where it is strong
+          float lc = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+          float ll = dot(texture2D(tColor, vUv - vec2(o.x, 0.0)).rgb, vec3(0.299, 0.587, 0.114)), lr = dot(texture2D(tColor, vUv + vec2(o.x, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+          float lu = dot(texture2D(tColor, vUv + vec2(0.0, o.y)).rgb, vec3(0.299, 0.587, 0.114)), ld = dot(texture2D(tColor, vUv - vec2(0.0, o.y)).rgb, vec3(0.299, 0.587, 0.114));
+          float g = max(abs(lr - ll), abs(lu - ld)) / (lc + 0.12);
+          float paint = smoothstep(0.38, 0.8, g) * (1.0 - smoothstep(18.0, 55.0, zc)) * step(zc, far * 0.9) * (1.0 - edge);
+          c.rgb = mix(c.rgb, c.rgb * ink * 2.2, edge * strength + paint * strength * 0.7);
           gl_FragColor = c;
         }`,
       depthTest: false, depthWrite: false,
