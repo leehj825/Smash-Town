@@ -84,6 +84,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { counting, running, paid: G.cash - cash0, done: R.completed, best: Object.keys(R.best).length };
     });
     ok(race.counting && race.running && race.paid >= 600 && race.done === 1 && race.best === 1, 'a street race counts down, runs through checkpoints and pays the winner', JSON.stringify(race));
+    const season = await S(() => {
+      const G = g(); const R = G.race;
+      G.save.flags = G.save.flags || {}; G.save.flags.raceWins = 4;
+      G.stars = 0; G.heat = 0; R.cooldown = 0; const st = R.starts[0];
+      const v = G.spawnVehicle('sports', 0xffd500, st.x, st.z, 0, 'player', true);
+      G.driving = v; G.onFoot = false; G.state = 'play'; G.inside = null;
+      R.update(0.05); for (let i = 0; i < 80; i++) R.update(0.05);
+      const cash0 = G.cash; let n = 0;
+      while (R.phase === 'run' && n++ < 20) { const c = R.cp[R.idx]; v.ctrl.position.x = c.x; v.ctrl.position.z = c.z; R.update(0.05); }
+      return { cups: R.cups, paid: G.cash - cash0, wins: G.save.flags.raceWins };
+    });
+    ok(season.cups === 1 && season.paid >= 3600 && season.wins === 0, 'five race wins make a season: a trophy and a big prize', JSON.stringify(season));
     const heist = await S(() => {
       const G = g(); const r = G.interiors.rooms.find((q) => q.id === 'bank');
       G.stars = 0; G.heat = 0; G.driving = null; G.onFoot = true; G.state = 'play';

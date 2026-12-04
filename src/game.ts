@@ -9,6 +9,7 @@ import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
 import { NightBugs } from './nightbugs';
+import { Negotiation } from './negotiate';
 import { SeasonDecor } from './seasondecor';
 import { Beacon } from './beacon';
 import { Collectibles } from './collectibles';
@@ -204,6 +205,7 @@ export class Game {
   towing!: Towing;
   windowFolk!: WindowFolk;
   nightBugs!: NightBugs;
+  negotiation!: Negotiation;
   seasonDecor!: SeasonDecor;
   errands!: Errands;
   cityWorks!: CityWorks;
@@ -397,6 +399,7 @@ export class Game {
     this.towing = new Towing(this);
     this.windowFolk = new WindowFolk(this);
     this.nightBugs = new NightBugs(this);
+    this.negotiation = new Negotiation(this);
     this.seasonDecor = new SeasonDecor(this);
     this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
@@ -1369,7 +1372,7 @@ export class Game {
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.negotiation.update(dt); this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);

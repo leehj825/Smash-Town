@@ -1781,6 +1781,19 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.winter[0] > 0 && r.winter[1] === 0 && r.autumn[1] > 0 && r.autumn[0] === 0 && r.normal[0] === 0 && r.normal[1] === 0, 'winter puts lights on the lamps, autumn leaves on the pavement', JSON.stringify(r));
 
+    // at one star an officer offers a fine instead of an arrest
+    r = await p.evaluate(() => {
+      const G = g(); G.state = 'play'; G.inside = null; G.dialogue.active = false; G.stars = 1; G.heat = 20; G.cash = 1000; G.onFoot = true; G.driving = null;
+      const N = G.negotiation; const o0 = N.offered;
+      N.offer();
+      const open = G.dialogue.active;
+      G.dialogue.choose(0);                       // pay
+      G.dialogue.advance(); G.dialogue.advance();
+      for (let i = 0; i < 5 && G.dialogue.active; i++) G.dialogue.advance();
+      return { open, offered: N.offered - o0, paid: N.paid, stars: G.stars, cash: G.cash };
+    });
+    ok(r.open && r.offered === 1 && r.paid === 1 && r.stars === 0 && r.cash === 750, 'at one star an officer offers a fine: paying clears the wanted level', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

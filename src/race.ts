@@ -29,6 +29,9 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
  * checkpoints along the roads. You are guided by glowing chevrons painted on the road along the route, a floating arrow above your car, the
  * guide arrow and route line on the HUD and the map, and your position (1st, 2nd, 3rd) is shown all the time. First across the line pays most.
  */
+/** Race wins that make a season. */
+const SEASON_WINS = 5;
+
 export class StreetRace {
   private phase: Phase = 'idle';
   private starts: (P2 & { dx: number; dz: number })[] = [];
@@ -47,6 +50,8 @@ export class StreetRace {
   private elapsed = 0;
   private rivals: Rival[] = [];
   private finishedBefore = 0;
+  /** Season trophies won (for tests). */
+  cups = 0;
   private graceT = 0;
   // guidance
   private route: P2[] = [];
@@ -360,7 +365,19 @@ export class StreetRace {
         this.bonus = 1;
         G.addCash(pay, 'gigs');
         G.progress.add('gigs');
-        if (placeAtFinish === 1) { G.progress.add('races'); this.done++; }
+        if (placeAtFinish === 1) {
+          G.progress.add('races'); this.done++;
+          // a season is five wins: the trophy comes with a big prize, then the next season starts
+          const fl = (G.save.flags ??= {});
+          fl.raceWins = (fl.raceWins ?? 0) + 1;
+          if (fl.raceWins >= SEASON_WINS) {
+            fl.raceWins = 0; fl.raceCups = (fl.raceCups ?? 0) + 1;
+            const prize = 3000 + (fl.raceCups - 1) * 500;
+            G.addCash(prize, 'gigs'); G.flushSave(); this.cups = fl.raceCups;
+            G.popups.spawn(d!.x, 4.2, d!.z, bi(`SEASON TROPHY! +$${prize}`, `시즌 트로피! +$${prize}`), '#ffd23a');
+            G.hud.toast(bi(`Race season won! Trophy #${fl.raceCups} and a $${prize} prize. A new season begins.`, `레이스 시즌 우승! 트로피 ${fl.raceCups}개째, 상금 $${prize}. 새 시즌이 시작돼요.`), 4200);
+          } else G.hud.toast(bi(`Season: ${fl.raceWins}/${SEASON_WINS} wins`, `시즌: ${fl.raceWins}/${SEASON_WINS}승`), 2200);
+        }
         const prev = this.best[this.which];
         if (placeAtFinish === 1 && (prev === undefined || this.elapsed < prev)) {
           this.best[this.which] = this.elapsed;
