@@ -640,6 +640,16 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(furn.have.length >= 6 && furn.have.every((k) => furn[k] === true), 'street furniture (barriers, skips, planters, mailboxes, bollards, bike racks, bus stops, signs) can be smashed too', JSON.stringify(furn));
+    const wf = await S(() => {
+      const G = g(); const out = {}; const s = G.world.storefronts[3]; const h0 = G.clock.hour, pp = { x: G.humans.player.x, z: G.humans.player.z, h: G.humans.player.heading };
+      G.inside = null; G.state = 'play'; G.clock.hour = 21; G.humans.setPlayerActive(true, s.x + s.dirX * (s.w / 2 + 12), s.z + s.dirZ * (s.d / 2 + 12), 0);
+      const fx0 = G.focusX, fz0 = G.focusZ; G.focusX = G.humans.player.x; G.focusZ = G.humans.player.z; G.windowFolk.update(5); G.focusX = fx0; G.focusZ = fz0;
+      const total = G.windowFolk.meshes.reduce((n, m) => n + m.count, 0); out.night = total > 0;
+      G.clock.hour = 13; G.windowFolk.update(0.1); out.day = G.windowFolk.meshes.every((m) => !m.visible);
+      G.clock.hour = h0; G.humans.setPlayerActive(true, pp.x, pp.z, pp.h);
+      return out;
+    });
+    ok(wf.night && wf.day, 'evening windows show people and they are gone by day', JSON.stringify(wf));
     const gar = await S(() => {
       const G = g(); const out = {};
       G.inside = null; G.state = 'play'; G.stars = 0; G.heat = 0; G.garageLock = false;

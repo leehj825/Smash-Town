@@ -674,3 +674,6 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 48. Market stalls and marathon runners
 - The events themselves (market day, marathon, fire drill, bank interest) already existed in `cityevents.ts`; now market day shows eight stalls around the plaza fountain and the town's walkers jog during the marathon.
+
+## 49. People in the windows
+- `src/windowfolk.ts`: from 18h to 5:30 up to 48 lit panes with a dark figure (standing, at a table, two together) sit in front of the walls, at floors 1-4 of the buildings within 48 m; each window is lit by its own rhythm (changes every half hour). Hidden by day and indoors. They are added panes, not the texture's windows, so now and then one sits next to a real window.

@@ -4,6 +4,7 @@ import { CityEvents } from './cityevents';
 import { Occupants } from './occupants';
 import { BusLine } from './busline';
 import { Towing } from './towing';
+import { WindowFolk } from './windowfolk';
 import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
@@ -199,6 +200,7 @@ export class Game {
   occupants!: Occupants;
   busLine!: BusLine;
   towing!: Towing;
+  windowFolk!: WindowFolk;
   errands!: Errands;
   cityWorks!: CityWorks;
   gangs!: Gangs;
@@ -388,6 +390,7 @@ export class Game {
     this.occupants = new Occupants(this);
     this.busLine = new BusLine(this);
     this.towing = new Towing(this);
+    this.windowFolk = new WindowFolk(this);
     this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
@@ -1338,6 +1341,7 @@ export class Game {
     this.occupants.update(dt);
     this.busLine.update(dt);
     this.towing.update(dt);
+    this.windowFolk.update(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);
