@@ -1760,6 +1760,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.started >= 1 && r.under >= 1 && r.left === 0, 'in the rain people run for a shop awning and wait there, then go on when it stops', JSON.stringify(r));
 
+    // night: bugs circle the street lamps (not by day or in the rain)
+    r = await p.evaluate(() => {
+      const G = g(); G.state = 'play'; G.inside = null; G.weatherKind = 'clear';
+      const sp = G.world.spawn; const l = G.props.lamps().sort((a, b) => Math.hypot(a.x - sp.x, a.z - sp.z) - Math.hypot(b.x - sp.x, b.z - sp.z))[0];
+      G.focusX = l.x; G.focusZ = l.z;
+      G.clock.hour = 12; G.nightBugs.update(0.1); const day = G.nightBugs.count;
+      G.clock.hour = 23; for (let i = 0; i < 40; i++) G.nightBugs.update(0.1);
+      return { day, night: G.nightBugs.count, vis: G.nightBugs.pts.visible };
+    });
+    ok(r.day === 0 && r.night > 0 && r.vis, 'night bugs circle the street lamps', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

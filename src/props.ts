@@ -278,6 +278,7 @@ export interface Props {
   /** 0 = none, 1 = street furniture, 2 = also flowers and grass tufts. */
   setDecor(level: number): void;
   /** Where the bus shelters stand (they are the stops of the bus line). */
+  lamps(): { x: number; z: number }[];
   busStops(): { x: number; z: number }[];
   /** Swap in the props' own models (propmodels.ts) by key: palm, tree, pine, lamp, hydrant, bench, newsstand, trash and the street furniture. */
   setModels(geo: Map<string, THREE.BufferGeometry>, mat: Map<string, THREE.Material>, far?: Map<string, THREE.BufferGeometry>): void;
@@ -815,5 +816,5 @@ export function buildProps(world: World, vfx: Vfx): Props {
     }
   }
 
-  return { group, lampHeadMaterial, smash, restore, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, setFocus: (x: number, z: number, dirX = 0, dirZ = 1) => { fx = x; fz = z; const l = Math.hypot(dirX, dirZ) || 1; dx0 = dirX / l; dz0 = dirZ / l; }, setDrawRadius: (r: number) => { drawRadius = r; lastFx = 1e9; }, benches: () => lists.bench.filter((_, i) => !brokenBench.has(i)).map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
+  return { group, lampHeadMaterial, smash, restore, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, lamps: () => lists.lamp.map((p) => ({ x: p.x, z: p.z })), busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, setFocus: (x: number, z: number, dirX = 0, dirZ = 1) => { fx = x; fz = z; const l = Math.hypot(dirX, dirZ) || 1; dx0 = dirX / l; dz0 = dirZ / l; }, setDrawRadius: (r: number) => { drawRadius = r; lastFx = 1e9; }, benches: () => lists.bench.filter((_, i) => !brokenBench.has(i)).map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
 }

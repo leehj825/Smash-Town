@@ -404,7 +404,12 @@ export class Interiors {
       const night = hour >= 18 || hour < 6;
       const lit = open && night && d < 90;
       s.glow.visible = lit;
-      if (lit) (s.glow.material as THREE.SpriteMaterial).opacity = 0.55 + 0.1 * Math.sin(hour * 97 + s.room.ox);
+      if (lit) {
+        // a tired neon tube now and then stutters (each sign has its own habit)
+        const tm = performance.now() / 1000, bad = Math.abs(Math.sin(s.room.ox * 12.9898)) % 1 > 0.7;
+        const stutter = bad && Math.sin(tm * 2.3 + s.room.ox) > 0.82 && Math.sin(tm * 31 + s.room.ox) > 0 ? 0.25 : 1;
+        (s.glow.material as THREE.SpriteMaterial).opacity = (0.55 + 0.1 * Math.sin(hour * 97 + s.room.ox)) * stutter;
+      }
     }
     return near;
   }

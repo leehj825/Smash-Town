@@ -8,6 +8,7 @@ import { WindowFolk } from './windowfolk';
 import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
+import { NightBugs } from './nightbugs';
 import { Beacon } from './beacon';
 import { Collectibles } from './collectibles';
 import { StoryManager, type StorySave } from './story';
@@ -201,6 +202,7 @@ export class Game {
   busLine!: BusLine;
   towing!: Towing;
   windowFolk!: WindowFolk;
+  nightBugs!: NightBugs;
   errands!: Errands;
   cityWorks!: CityWorks;
   gangs!: Gangs;
@@ -392,6 +394,7 @@ export class Game {
     this.busLine = new BusLine(this);
     this.towing = new Towing(this);
     this.windowFolk = new WindowFolk(this);
+    this.nightBugs = new NightBugs(this);
     this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
@@ -1343,6 +1346,7 @@ export class Game {
     this.busLine.update(dt);
     this.towing.update(dt);
     this.windowFolk.update(dt);
+    this.nightBugs.update(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);
