@@ -53,7 +53,7 @@ export const STATS: Record<VehicleKind, VehicleStats> = {
 
 export const PLAYER_ROSTER: VehicleKind[] = ['sports', 'sedan', 'taxi', 'bicycle', 'scooter', 'motorbike', 'pickup', 'muscle', 'supercar', 'limo', 'monster', 'van', 'foodtruck', 'tuktuk'];
 export const CIVILIAN_KINDS: VehicleKind[] = ['sedan', 'sedan', 'taxi', 'pickup', 'muscle', 'bus', 'van'];
-export const CIVILIAN_COLORS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4, 0x8d99ae];
+export const CIVILIAN_COLORS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4, 0x8d99ae, 0x9b1d2f, 0x1f3a6b, 0x2b2f38, 0xc9ced8, 0xd8c7a1, 0x6b8e3a, 0xe8d23a, 0x0f6f6a, 0xb5651d, 0x7a1f6b, 0xf2f2f2];
 
 interface Spec {
   w: number; len: number; bodyH: number; clr: number;
@@ -71,6 +71,32 @@ function shade(c: number, f: number): number {
   return (r << 16) | (g << 8) | bl;
 }
 const GLASS = 0x233a52;
+const hashOf = (n: number): number => { let h = (n ^ 0x9e3779b9) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
+/** Darker near the ground (road dirt and shadow) and lighter on the roof, baked into the vertex colours of a body. */
+function bakeGradient(g: THREE.BufferGeometry): void {
+  g.computeBoundingBox();
+  const top = Math.max(0.5, g.boundingBox!.max.y), pos = g.attributes.position, col = g.attributes.color as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const f = 0.7 + 0.3 * Math.min(1, Math.max(0, pos.getY(i) / top));
+    col.setXYZ(i, col.getX(i) * f, col.getY(i) * f, col.getZ(i) * f);
+  }
+  col.needsUpdate = true;
+}
+let grainTex: THREE.CanvasTexture | null = null;
+/** A small tiling grain (fine paint flecks and wear), shared by every body. Nearly white, so it only breaks up the flat colour. */
+function grain(): THREE.CanvasTexture {
+  if (!grainTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, 64, 64);
+    let s = 7; const rnd = (): number => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 520; i++) { const v = 200 + Math.floor(rnd() * 55); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(rnd() * 64, rnd() * 64, 1 + rnd() * 1.6, 1 + rnd() * 1.6); }
+    for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(120,120,120,0.35)'; g.fillRect(rnd() * 64, rnd() * 64, 1, 1 + rnd() * 3); }
+    grainTex = new THREE.CanvasTexture(c);
+    grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return grainTex;
+}
 const SPECS: Record<VehicleKind, Spec> = {
   sports:  { w: 1.9, len: 4.3, bodyH: 0.5, clr: 0.3, hoodLen: 1.6, wedge: true, trunkLen: 1.2, cabinLen: 1.9, cabinH: 0.55, cabinZ: -0.15, taper: 0.72, cabinColor: DARK, wheelR: 0.38, wheelX: 0.95, wheelZ: 1.35, spoiler: true, louvers: true },
   supercar:{ w: 2.0, len: 4.5, bodyH: 0.42, clr: 0.26, hoodLen: 1.9, wedge: true, trunkLen: 1.3, cabinLen: 1.8, cabinH: 0.5, cabinZ: -0.1, taper: 0.62, cabinColor: DARK, wheelR: 0.38, wheelX: 1.0, wheelZ: 1.4, spoiler: true, louvers: true, stripe: 0xffffff },
@@ -331,7 +357,8 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   } else {
     const pillar = kind === 'sports' || kind === 'supercar' ? DARK : body;   // (a sports car has a black roof and pillars)
     b.box(s.w * 0.86, s.cabinH, s.cabinLen, 0, top + s.cabinH / 2, s.cabinZ, pillar, taperTweak(s.taper));
-    b.box(s.w * 0.86 * s.taper * 0.9, 0.05, s.cabinLen * s.taper * 0.9, 0, cabinTop + 0.02, s.cabinZ, cabinCol === DARK ? DARK : body);
+    const hv = hashOf(color), twoTone = (kind === 'sedan' || kind === 'muscle' || kind === 'pickup' || kind === 'limo') && hv % 3 === 0;
+    b.box(s.w * 0.86 * s.taper * 0.9, 0.05, s.cabinLen * s.taper * 0.9, 0, cabinTop + 0.02, s.cabinZ, cabinCol === DARK ? DARK : twoTone ? (hv % 2 ? 0xf0f0f0 : 0x23262f) : body);
     // window panes that follow the slope of the cabin: side windows (more of them on a long car), the windscreen and the rear window
     const hw2 = s.w * 0.43, mid = hw2 * (1 + s.taper) / 2, lean = Math.atan2(hw2 * (1 - s.taper), s.cabinH), hl = s.cabinLen / 2;
     const nWin = Math.max(2, Math.round(s.cabinLen / 1.05)), span = s.cabinLen * 0.78, wl = span / nWin - 0.1;
@@ -448,6 +475,17 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   if (kind === 'sedan' || kind === 'taxi') {
     b.box(0.02, 0.04, s.len * 0.8, -(s.w / 2 + 0.014), s.clr + s.bodyH * 0.35, 0, shade(body, 1.18)); b.box(0.02, 0.04, s.len * 0.8, s.w / 2 + 0.014, s.clr + s.bodyH * 0.35, 0, shade(body, 1.18));
   }
+  // paint and decals: a checker band on the taxi, a pinstripe on some sedans, a race roundel on the sports cars, flames on the monster truck, a badge on the police cars
+  const hv2 = hashOf(color);
+  if (kind === 'taxi') for (const sx of [-1, 1]) for (let k = 0; k < 18; k++) b.box(0.025, 0.07, 0.2, sx * (s.w / 2 + 0.016), s.clr + s.bodyH * 0.42 + ((k % 2) ? 0.07 : 0), s.len * 0.38 - k * 0.2 - 0.0, (k % 2) ? 0x15151a : 0xf2f2f2);
+  if (kind === 'taxi') for (const sx of [-1, 1]) for (let k = 0; k < 18; k++) b.box(0.025, 0.07, 0.2, sx * (s.w / 2 + 0.017), s.clr + s.bodyH * 0.42 + ((k % 2) ? 0 : 0.07), s.len * 0.38 - k * 0.2, (k % 2) ? 0xf2f2f2 : 0x15151a);
+  if (kind === 'sedan' && hv2 % 4 === 1) for (const sx of [-1, 1]) b.box(0.025, 0.035, s.len * 0.9, sx * (s.w / 2 + 0.016), s.clr + s.bodyH * 0.5, 0, hv2 % 8 === 1 ? 0xf2f2f2 : 0x15151a);
+  if (kind === 'sports' || kind === 'supercar' || kind === 'muscle') for (const sx of [-1, 1]) {
+    b.cylinder(0.2, 0.2, 0.02, 14, sx * (s.w / 2 + 0.018), s.clr + s.bodyH * 0.5, s.cabinZ - 0.15, 0xf2f2f2, 0, 0, Math.PI / 2);
+    b.box(0.03, 0.2, 0.05, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.5, s.cabinZ - 0.15, 0x15151a); b.box(0.03, 0.05, 0.14, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.6, s.cabinZ - 0.19, 0x15151a);
+  }
+  if (kind === 'monster') for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) b.rotatedBox(0.03, 0.14 + 0.05 * (4 - k), 0.5 - k * 0.07, sx * (s.w / 2 + 0.018), s.clr + 0.32 + k * 0.03, s.len / 2 - 0.9 - k * 0.42, 0.5 - k * 0.12, 0, 0, k % 2 ? 0xffd23a : 0xff3b1a);
+  if (s.police) for (const sx of [-1, 1]) { b.box(0.03, 0.2, 0.2, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.55, s.cabinZ + 0.45, 0xffd23a); b.box(0.03, 0.34, 0.5, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.5, s.cabinZ - 0.4, 0x1e3a8a); }
   // lamp housings with a chrome rim, a dark sill under the doors, an antenna
   for (const sx of [-1, 1]) { b.box(0.7, 0.2, 0.05, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65, s.len / 2 + 0.105, 0x1a1a1f); b.box(0.72, 0.022, 0.052, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65 + 0.1, s.len / 2 + 0.105, 0xc9ced8); }
   b.box(s.w * 0.88, 0.16, 0.05, 0, s.clr + s.bodyH * 0.78, -s.len / 2 - 0.105, 0x2a1015);
@@ -504,6 +542,12 @@ export class VehicleFactory {
   /** Unlit vertex-coloured material for the lights of AI cars (they stay bright at night). */
   private static lightsBasic = new THREE.MeshBasicMaterial({ vertexColors: true });
   private static paletteMat = paletteMaterial();
+  /** The paint of a body: a little metal and gloss, and the shared grain. */
+  private static bodyMat: THREE.MeshStandardMaterial | null = null;
+  private static paintMat(): THREE.MeshStandardMaterial {
+    if (!this.bodyMat) this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.46, metalness: 0.22, map: grain() });
+    return this.bodyMat;
+  }
   /** Tinted window glass for the open cabins. */
   private static glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.3, roughness: 0.15, metalness: 0.2, depthWrite: false });
   private static wheelGeo: THREE.BufferGeometry | null = null;
@@ -590,13 +634,14 @@ export class VehicleFactory {
     let built = geoCache.get(key);
     if (!built) {
       built = buildGeometry(kind, col, !full);
+      bakeGradient(built.chassis);
       geoCache.set(key, built);
     }
     const root = new THREE.Group();
     const body = new THREE.Group();
     root.add(body);
 
-    const chassis = new THREE.Mesh(built.chassis, this.paletteMat);
+    const chassis = new THREE.Mesh(built.chassis, this.paintMat());
     chassis.castShadow = full;
     chassis.receiveShadow = full;
     body.add(chassis);

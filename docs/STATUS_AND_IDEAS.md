@@ -624,3 +624,8 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - `VEHICLE_FILES` and `FIRST_WAVE` are empty: no `.cmf` vehicle model is loaded any more (the files stay in `public/models/vehicles`, unused). Every vehicle is built in `vehicle.ts` / `vehicleinteriors.ts`.
 - Cars near the camera still get the full model (spinning wheels, lamp glow) through `dressNearbyCars`, within the `carModelBudget`.
 - More detail per model: haunches, side intakes, front lip and diffuser (sports, supercar, muscle), hood scoop and side pipes (muscle), lifted axles with shocks, roll cage, bull bar and light bar (monster), roll bar and bull bar (pickup), chrome trim and door seams (limo), window panes on every car.
+
+## 38. Paint upgrade (built-in vehicles)
+- 20 civilian colours; body material with a little metal/gloss and a shared 64x64 generated grain texture (no file added).
+- Baked vertex-colour gradient (darker low, lighter high); two-tone roofs on some sedans/muscle/pickups/limos.
+- Geometry decals: taxi checker band, sedan pinstripe, race roundels, monster flames, police badge/door panel.
