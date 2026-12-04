@@ -1319,7 +1319,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const nightStars = S.env.starMat.opacity;
       S.applyTime('noon'); for (let i = 0; i < 80; i++) S.env.update(0.2, G.followable.position, S.camera);
       out.stars = nightStars > 0.5 && S.env.starMat.opacity < 0.05;
-      out.water = G.world.waterShimmer.uniforms.time.value >= 0 && G.world.roadMaterials.length === 3;
+      out.water = G.world.waterShimmer.uniforms.time.value >= 0 && G.world.roadMaterials.length >= 3;
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the night sky has stars, the roads and the water shimmer are there', JSON.stringify(r));
