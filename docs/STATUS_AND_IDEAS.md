@@ -688,3 +688,11 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Snowmen: cars (speed>3), and the player's attacks hit them; three snowballs fly off and bounce; they return after the snow melts (`weather.smashSnowmen`).
 - Shop shutters make a rattling roll sound when a nearby shutter starts moving (`audio.shutter`, `interiors.onShutter`).
 - Rain: up to ten strollers at a time run to the nearest shop awning (`humans.sendToShelter`, `Human.shelter`) and wait there until the rain stops.
+
+## 53. Accident scene, night life, seasons, taxi talk, pizza riders (items 6–10)
+- Accident: a police cruiser parks 14 m back and six cones line the lane up to the wrecks; all removed when the scene ends.
+- Night: moths/bugs (`nightbugs.ts`) circle the nearest street lamps (not by day, in rain/snow or indoors); some neon signs stutter now and then.
+- Seasons (`seasondecor.ts`, from the calendar like the tree colours): winter = coloured string lights round the lamps, autumn = fallen leaves on the pavement round them.
+- Taxi: the passenger says where to (by the drop-off's district) when they get in and tells a short story part-way (`taxi.lastChat`).
+- Delivery: Tony's Pizza has its own pink-orange pickup that only takes riders (motorbike/scooter/bicycle): 15% less time, +35% pay (`delivery.pizzaRuns`); on foot or by car it shows a hint.
+- Tow trucks: longer patience (hook-up after 38 s even if still a bit away) to stop a flaky test.

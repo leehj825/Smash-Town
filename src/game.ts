@@ -9,6 +9,7 @@ import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
 import { NightBugs } from './nightbugs';
+import { SeasonDecor } from './seasondecor';
 import { Beacon } from './beacon';
 import { Collectibles } from './collectibles';
 import { StoryManager, type StorySave } from './story';
@@ -203,6 +204,7 @@ export class Game {
   towing!: Towing;
   windowFolk!: WindowFolk;
   nightBugs!: NightBugs;
+  seasonDecor!: SeasonDecor;
   errands!: Errands;
   cityWorks!: CityWorks;
   gangs!: Gangs;
@@ -395,6 +397,7 @@ export class Game {
     this.towing = new Towing(this);
     this.windowFolk = new WindowFolk(this);
     this.nightBugs = new NightBugs(this);
+    this.seasonDecor = new SeasonDecor(this);
     this.errands = new Errands(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
@@ -1347,6 +1350,7 @@ export class Game {
     this.towing.update(dt);
     this.windowFolk.update(dt);
     this.nightBugs.update(dt);
+    this.seasonDecor.update(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);

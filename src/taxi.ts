@@ -19,6 +19,9 @@ export class TaxiJob {
   private hpAtStart = 1;
   private cooldown = 6;
   private fares = 0;
+  /** The passenger's small talk on the way: a line when they get in (where to) and a short story part way there. */
+  private story: { at: number; line: string } | null = null;
+  lastChat = '';
   private kind: 'normal' | 'rush' | 'vip' | 'group' = 'normal';
   private legs = 1;
 
@@ -93,13 +96,17 @@ export class TaxiJob {
         this.pick.visible = false;
         this.drop.setPosition(dest.x, dest.z); this.drop.visible = true;
         G.audio.cash();
-        G.hud.toast(bi('Passenger on board! Take them to the green marker.', '손님 탑승! 초록 마커로 가세요.'), 3000);
+        const chat = this.chat(dest.x, dest.z);
+        this.story = { at: this.dist * 0.45, line: chat.story };
+        this.lastChat = chat.go;
+        G.hud.toast(`${bi('Passenger on board!', '손님 탑승!')} ${chat.go}`, 3600);
       }
       return;
     }
     // ride
     this.time -= dt;
     const left = Math.hypot(this.to.x - d!.x, this.to.z - d!.z);
+    if (this.story && left < this.story.at) { G.hud.toast(this.story.line, 4200); this.lastChat = this.story.line; this.story = null; }
     G.hud.showGig(true, bi('TAXI', '택시'), `${bi('Destination', '목적지')}: ${Math.round(left)} m`, `${Math.max(0, Math.ceil(this.time))}s`);
     if (left < 8 && sp < 8) {
       const damage = Math.max(0, this.hpAtStart - d!.ctrl.hp);
@@ -134,5 +141,21 @@ export class TaxiJob {
     } else if (this.time <= -10) {
       this.cancel(bi('The passenger got out and walked away.', '손님이 화가 나서 내렸어요.'));
     }
+  }
+
+  /** Where they are going (by the district of the drop-off point) and a little story to go with it. */
+  private chat(x: number, z: number): { go: string; story: string } {
+    const lot = this.game.world.lots.find((l) => x >= l.x0 && x <= l.x1 && z >= l.z0 && z <= l.z1);
+    const T: Record<string, [string, string, string, string]> = {
+      beach: ['To the beach, please!', '해변으로 가 주세요!', '"I proposed there ten years ago. We go back every summer."', '"십 년 전에 거기서 청혼했어요. 여름마다 가요."'],
+      oldtown: ['To the old town, please.', '구시가지로 가 주세요.', '"My grandma still sells dumplings there. Best in town."', '"할머니가 아직도 거기서 만두를 팔아요. 최고예요."'],
+      downtown: ['Downtown, please. I am late!', '시내로요. 늦었어요!', '"Job interview. Wish me luck, I really need this one."', '"면접이에요. 행운을 빌어 주세요, 꼭 붙어야 해요."'],
+      harbor: ['To the harbor, please.', '항구로 가 주세요.', '"My brother\'s boat comes in tonight. He has been away two years."', '"형 배가 오늘 밤 들어와요. 이 년 만이에요."'],
+      suburb: ['Home, please. The suburbs.', '집으로 가 주세요. 주택가요.', '"Long day. My dog waits by the door every single evening."', '"긴 하루였어요. 강아지가 매일 저녁 문 앞에서 기다려요."'],
+      park: ['To the park, please.', '공원으로 가 주세요.', '"I am meeting someone from the internet. Is that crazy? Be honest."', '"인터넷에서 만난 사람을 만나요. 이상한가요? 솔직히 말해 줘요."'],
+      plaza: ['To the plaza, please.', '광장으로 가 주세요.', '"There is a street band tonight. They are friends of mine!"', '"오늘 밤 거리 공연이 있어요. 제 친구들이에요!"'],
+    };
+    const e = T[lot?.district ?? 'plaza'] ?? T.plaza;
+    return { go: bi(e[0], e[1]), story: bi(e[2], e[3]) };
   }
 }

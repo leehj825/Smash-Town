@@ -60,7 +60,7 @@ export class Towing {
     if (!G.vehicles.includes(j.tow)) { this.jobs.splice(this.jobs.indexOf(j), 1); j.wreck.wreckTimer = Math.min(j.wreck.wreckTimer, 3); return; }
     const w = j.wreck, t = j.tow, c = t.ctrl, ctl = t.control;
     const far = Math.hypot(w.x - G.focusX, w.z - G.focusZ) > 140;
-    if (far || (j.phase === 'come' && j.t > 30) || j.t > 60) { this.finish(j, false); return; }
+    if (far || (j.phase === 'come' && j.t > 44) || j.t > 60) { this.finish(j, false); return; }
     if (j.phase === 'come' && t.traffic && !j.road) { j.road = true; j.t = 0; }
     if (j.phase === 'come' && t.traffic) {
       // road stage: until it is close, or the brain drives it away from the wreck, or 9 s pass
@@ -77,7 +77,7 @@ export class Towing {
       if (j.rev > 0) { j.rev -= dt; ctl.throttle = -1; ctl.steer = -ctl.steer; }
       else if (c.speed < 0.6 && d > 8) { j.stuck += dt; if (j.stuck > 1.6) { j.stuck = 0; j.rev = 1.3; } }
       else j.stuck = Math.max(0, j.stuck - dt);
-      if (d < 7.5 || (j.t > 25 && d < 18)) { j.phase = 'hook'; j.t = 0; ctl.throttle = 0; ctl.steer = 0; ctl.handbrake = true;
+      if (d < 7.5 || (j.t > 18 && d < 24) || j.t > 38) { j.phase = 'hook'; j.t = 0; ctl.throttle = 0; ctl.steer = 0; ctl.handbrake = true;
         // passers-by stop to watch
         G.humans.gather(w.x, w.z, 5, 18, 12, (h) => !h.buddy && !h.leads && Math.random() < 0.6);
       }

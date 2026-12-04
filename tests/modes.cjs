@@ -1721,7 +1721,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const sp = G.world.spawn; G.humans.setPlayerActive(true, sp.x, sp.z, 0);
       const v = G.spawnVehicle('sedan', 0x2a6bd6, sp.x + 6, sp.z + 12, 0, 'traffic', true); v.traffic = null; v.ctrl.hp = 0;
       let seen = false;
-      for (let i = 0; i < 1000; i++) { G.update(0.05); if (G.towing.jobs.length) seen = true; }
+      const log = []; for (let i = 0; i < 1700; i++) { G.update(0.05); const j = G.towing.jobs[0]; if (j) seen = true; if (j && i % 100 === 0) log.push([i, j.phase, Math.round(j.t), Math.round(Math.hypot(j.tow.x - v.x, j.tow.z - v.z)), !!j.tow.traffic]); }
+      out.log = JSON.stringify(log);
       out.skipped = !seen; out.hauled = G.towing.hauled >= 1; out.gone = !G.vehicles.includes(v);
       return out;
     });
@@ -1770,6 +1771,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { day, night: G.nightBugs.count, vis: G.nightBugs.pts.visible };
     });
     ok(r.day === 0 && r.night > 0 && r.vis, 'night bugs circle the street lamps', JSON.stringify(r));
+
+    // the season shows on the street: lights in winter, leaves in autumn, nothing otherwise
+    r = await p.evaluate(() => {
+      const G = g(); const sd = G.seasonDecor; const out = {};
+      G.inside = null;
+      for (const s of ['winter', 'autumn', 'normal']) { sd.set(s); sd.update(0.1); out[s] = [sd.bulbCount, sd.leafCount]; }
+      return out;
+    });
+    ok(r.winter[0] > 0 && r.winter[1] === 0 && r.autumn[1] > 0 && r.autumn[0] === 0 && r.normal[0] === 0 && r.normal[1] === 0, 'winter puts lights on the lamps, autumn leaves on the pavement', JSON.stringify(r));
 
     await ctx.close();
 
