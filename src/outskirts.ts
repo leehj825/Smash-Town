@@ -26,6 +26,14 @@ export interface OutData {
   /** Parking spots along the main street and the ring road (x, z, heading). */
   parking: { x: number; z: number; heading: number }[];
   mini: { canvas: HTMLCanvasElement; scale: number; x0: number; z0: number };
+  /** Doors of the real (enterable) shops on the main street: where to stand, which way the door faces and how wide the front is. */
+  fronts: { x: number; z: number; h: number; span: number }[];
+  /** A spot in front of each house (for parcels). */
+  houseDoors: P[];
+  pond: { x: number; z: number; r: number };
+  farm: { x: number; z: number };
+  /** Places a lost cat can hide, and the tea house keeper's hints are about. */
+  hideouts: P[];
 }
 
 export const PORTAL_X = -40, EXIT_X = -300, VALLEY_X = -345;
@@ -287,6 +295,9 @@ export function buildOutskirts(world: World): OutData {
   const housesPlaced: { x: number; z: number; hx: number; hz: number }[] = [];
   const claim = (x: number, z: number, hx: number, hz: number) => { keepouts.push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz }); };
   const parking: OutData['parking'] = [];
+  const houseDoors: P[] = [];
+  const realFronts: OutData['fronts'] = [];
+  const shopCands: { door: OutData['fronts'][number]; sign: (typeof signs)[number] | null }[] = [];
   const signs: { x: number; y: number; z: number; ry: number; w: number; tex: THREE.CanvasTexture }[] = [];
 
   // the village green, the pond, the church, the playground, the water tower and the gas station, claimed first
@@ -342,6 +353,7 @@ export function buildOutskirts(world: World): OutData {
     if (rng() < 0.4) { const sh = lat(lw / 2 + 2.2, dd * 0.1); pal(3.0, 2.4, 4.2, sh.x, 1.2, sh.z, 0xc9c2b0); pal(3.4, 0.3, 4.6, sh.x, 2.5, sh.z, rcol); }  // a carport / shed
     addBoxCol(x, z, ex + 0.4, ez + 0.4, h);
     housesPlaced.push({ x, z, hx: ex / 2, hz: ez / 2 });
+    houseDoors.push({ x: x + fx * (dd / 2 + 3.2), z: z + fz * (dd / 2 + 3.2) });
     claim(x, z, ex / 2 + 5, ez / 2 + 5);
     if (rng() < 0.45) { const pk = lat(lw / 2 + 4.2, dd / 2 + 2); parking.push({ x: pk.x, z: pk.z, heading: Math.atan2(fx, fz) }); }
   };
@@ -374,16 +386,29 @@ export function buildOutskirts(world: World): OutData {
         // a crate or two of goods out front
         if (rng() < 0.6) { pal(0.9, 0.6, 0.7, x - w * 0.35, 0.5, tz + side * 8.4, 0xb08968); pal(0.8, 0.3, 0.6, x - w * 0.35, 0.95, tz + side * 8.4, pick([0xe85a4f, 0xffd23a, 0x6fae5c])); }
         // name board above the awning
+        let sg: (typeof signs)[number] | null = null;
         if (shopNo < 22) {
           const nm = SHOPS[shopNo % SHOPS.length]; const k = shopNo % SHOP_COLORS.length;
-          signs.push({ x, y: 4.7, z: tz + side * 10.55, ry: side > 0 ? Math.PI : 0, w: Math.min(w * 0.8, 6), tex: signTexture(bi(nm[0], nm[1]), SHOP_COLORS[k], '#fff7e0') });
+          sg = { x, y: 4.7, z: tz + side * 10.55, ry: side > 0 ? Math.PI : 0, w: Math.min(w * 0.8, 6), tex: signTexture(bi(nm[0], nm[1]), SHOP_COLORS[k], '#fff7e0') };
+          signs.push(sg);
         }
+        shopCands.push({ door: { x: x + w * 0.3, z: tz + side * 8.6, h: side > 0 ? Math.PI : 0, span: w }, sign: sg });
         shopNo++;
         addBoxCol(x, zc, w, dpt, h);
         housesPlaced.push({ x, z: zc, hx: w / 2, hz: dpt / 2 });
         x += w / 2 + rand(0.4, 2.2) + (rng() < 0.12 ? 8 : 0) + 0;
         x += w / 2;
       }
+    }
+    // five of the shops are real (enterable, see valleylife.ts): spread along the street, east (the entry) first; they get their name boards from the Interiors
+    {
+      const step = shopCands.length / 5;
+      for (let i = 0; i < 5; i++) {
+        const c = shopCands[Math.min(shopCands.length - 1, Math.floor(i * step + step / 2))];
+        if (c.sign) signs.splice(signs.indexOf(c.sign), 1);
+        realFronts.push(c.door);
+      }
+      realFronts.sort((a, b) => b.x - a.x);
     }
     // the plaza: a stone well in the middle of the street's gap, with a bus stop shelter
     const wx = C.x, wz = tz + 14;
@@ -634,7 +659,7 @@ export function buildOutskirts(world: World): OutData {
   mg.beginPath(); mg.lineWidth = Math.max(3, HW * 2 * MM); mg.moveTo(X(VALLEY_X + 40), Z(tz)); mg.lineTo(X(C.x - ringR(Math.PI)), Z(tz)); mg.stroke();
 
   void bi;
-  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
+  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, fronts: realFronts, houseDoors, pond: { x: POND.x, z: POND.z, r: 17 }, farm: { x: -420, z: 215 }, hideouts: [{ x: CHURCH.x + 12, z: CHURCH.z - 14 }, { x: POND.x + 10, z: POND.z + 19 }, { x: -420 - 12, z: 215 + 14 }, { x: GAS.x + 6, z: GAS.z - 10 }, { x: PLAY.x - 9, z: PLAY.z + 10 }], mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
 }
 
 const wrapA = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));

@@ -23,6 +23,8 @@ export class Fishing {
   atWater(): boolean {
     const G = this.game;
     const p = G.humans.player;
+    const pond = G.world.out?.pond;
+    if (pond) { const d = Math.hypot(p.x - pond.x, p.z - pond.z); if (d < pond.r + 3.4 && d > 12) return true; }
     for (const l of G.world.lots) {
       if (l.district !== 'water') continue;
       const r = l.rim ?? 0;

@@ -713,3 +713,11 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Limits: shops are decorative (no interiors), fences and props are not smashable, no missions/bus/taxi there yet, the big map shows only the city, tunnel interior is dark, real-device performance unchecked.
 - Tests: `tests/outskirts.cjs` (zones, own traffic, police, no page errors); full `npm test` passes.
 - Next ideas: outskirts missions and shops, then a countryside zone.
+
+## 56. Pinewood Heights: five real shops and three jobs (`valleylife.ts`)
+- Five of the main-street shop fronts in the valley are real now (enterable, hours, name board, shutter, minimap blip): Post Office, Pine Tea House, Pine Needle Noodles, Heights Hardware, Han's Farm Stand. `outskirts.ts` sets the fronts aside (`OutData.fronts`, their decorative boards are dropped) and `interiors.ts` builds the rooms (`valley` flag, `placeValley`, shared `placeSpots`).
+- Shops (F): postcard (a friend likes you more), tea (+30 % HP and gossip), noodles (+60 % HP, or a kitchen shift when healthy), work vest, fruit basket; hardware also sells spike strips with H. Regulars: 10 % off from 5 purchases, 20 % from 15 (`save.flags['vv-<shop>']`).
+- Jobs (H in the shop, one at a time, 25 s break after each, cancelled when you leave the valley): PARCEL ROUND (three houses, then an express parcel to Lucky Mart in the city through the tunnel), CRATE ROUNDUP (six apple crates in the fields, 80-170 s), MRS. SOL'S CAT (five hiding places, a "warmer / colder" meow every 4 s, carry her back to the tea house). Gold / red / green markers on the minimap, a beacon on the current target, timer in the gig HUD.
+- The pond now has fishing (`Fishing.atWater` knows `OutData.pond`).
+- Tests: `tests/outskirts.cjs` plays all three jobs, the shops, the cancel rule, fishing and the opening hours.
+- Limits: the shops use the shared room layout, the cat and crates are simple props, jobs are not saved mid-way, still no valley bus or taxi.

@@ -1,4 +1,5 @@
 import { Errands } from './errands';
+import { ValleyLife } from './valleylife';
 import { StreetRacket } from './racket';
 import { CityEvents } from './cityevents';
 import { Occupants } from './occupants';
@@ -210,6 +211,7 @@ export class Game {
   negotiation!: Negotiation;
   seasonDecor!: SeasonDecor;
   errands!: Errands;
+  valley!: ValleyLife;
   cityWorks!: CityWorks;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
@@ -414,6 +416,7 @@ export class Game {
     this.negotiation = new Negotiation(this);
     this.seasonDecor = new SeasonDecor(this);
     this.errands = new Errands(this);
+    this.valley = new ValleyLife(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
@@ -1374,6 +1377,7 @@ export class Game {
     this.racket.update(dt);
     this.cityEvents.update(dt);
     this.errands.update(dt);
+    this.valley.update(dt);
     this.interiors.animateShutters(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
     this.updateWanted(dt);
@@ -2325,6 +2329,7 @@ export class Game {
       for (const m of this.sideQuests.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
       for (const m of this.errands.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     }
+    for (const m of this.valley.markers()) this.pushBlip(m.x, m.z, m.color, true, 5.5);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
     for (let i = 0; i < this.collectibles.total; i++) {
