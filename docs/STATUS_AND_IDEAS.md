@@ -677,3 +677,6 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 49. People in the windows
 - `src/windowfolk.ts`: from 18h to 5:30 up to 48 lit panes with a dark figure (standing, at a table, two together) sit in front of the walls, at floors 1-4 of the buildings within 48 m; each window is lit by its own rhythm (changes every half hour). Hidden by day and indoors. They are added panes, not the texture's windows, so now and then one sits next to a real window.
+
+## 50. Window figures snap to the real window texture (batch #26, item 1)
+`windowfolk.ts` now enumerates the lit bays of the wall texture (8×7 m tiles, bays at u .25/.75) per face with the BoxGeometry UV origins, so figures stand exactly inside real windows instead of floating panes. Street-level rows are skipped.

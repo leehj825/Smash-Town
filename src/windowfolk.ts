@@ -52,19 +52,25 @@ export class WindowFolk {
       if (w < 5 || d < 5 || w > 60 || d > 60) continue;
       const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
       if (Math.hypot(cx - fx, cz - fz) > RADIUS) continue;
-      const hs = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233)) * 43758.5453 % 1;
-      for (let f = 0; f < 4; f++) for (let k = 0; k < 4; k++) {
-        const seed = (hs * 7 + f * 0.37 + k * 0.211) % 1;
-        const along = (k - 1.5) * 0.22;
-        const floor = 1 + Math.floor(seed * 40) % Math.max(1, Math.min(4, Math.floor((h - 4) / 3.5)));
-        const y = floor * 3.5 + 1.7;
-        const kind = Math.floor(seed * 30) % KINDS;
-        // the four faces: +z, -z, +x, -x (the pane sits 0.06 in front of the wall)
-        if (f === 0) found.push({ kind, x: cx + along * w, y, z: b.maxZ + 0.06, rot: 0, seed });
-        else if (f === 1) found.push({ kind, x: cx + along * w, y, z: b.minZ - 0.06, rot: Math.PI, seed });
-        else if (f === 2) found.push({ kind, x: b.maxX + 0.06, y, z: cz + along * d, rot: Math.PI / 2, seed });
-        else found.push({ kind, x: b.minX - 0.06, y, z: cz + along * d, rot: -Math.PI / 2, seed });
+      // candidate windows: the lit bays of the wall texture (8 m x 7 m tiles, bays at u .25/.75, v .76/.26 of a tile)
+      const y0 = (b as { y0?: number }).y0 ?? 0;
+      const cand: WindowFolk['panes'] = [];
+      for (let f = 0; f < 4; f++) {
+        const fw = f < 2 ? w : d;
+        for (let i = 0; i * 8 + 8 <= fw + 0.01; i++) for (let j = 0; (j + 1) * 7 <= h + 0.01; j++) for (let n = 0; n < 2; n++) {
+          const s = i * 8 + (n ? 6 : 2), y = y0 + j * 7 + (n ? 1.84 : 5.33);
+          if (y < 1.5) continue;                                  // skip the street-level row (shops, doors)
+          const seed = Math.abs(Math.sin((cx + i * 3.1) * 12.9898 + (cz + j * 5.7 + f * 9.3 + n * 1.3) * 78.233)) * 43758.5453 % 1;
+          const kind = Math.floor(seed * 30) % KINDS;
+          // u origin per face: +z at minX, -z at maxX (going +x / -x), +x at maxZ (going -z), -x at minZ (going +z)
+          if (f === 0) cand.push({ kind, x: b.minX + s, y, z: b.maxZ + 0.06, rot: 0, seed });
+          else if (f === 1) cand.push({ kind, x: b.maxX - s, y, z: b.minZ - 0.06, rot: Math.PI, seed });
+          else if (f === 2) cand.push({ kind, x: b.maxX + 0.06, y, z: b.maxZ - s, rot: Math.PI / 2, seed });
+          else cand.push({ kind, x: b.minX - 0.06, y, z: b.minZ + s, rot: -Math.PI / 2, seed });
+        }
       }
+      cand.sort((p, q) => p.seed - q.seed);
+      for (const c of cand.slice(0, 10)) found.push(c);
     }
     found.sort((a, b) => Math.hypot(a.x - fx, a.z - fz) - Math.hypot(b.x - fx, b.z - fz));
     this.panes = found.slice(0, PER_KIND * KINDS * 3);
@@ -87,7 +93,7 @@ export class WindowFolk {
     for (const p of this.panes) {
       if (counts[p.kind] >= PER_KIND) continue;
       if ((Math.sin(p.seed * 91.7 + slot * 1.7) + 1) / 2 < 0.45) continue;
-      d.position.set(p.x, p.y, p.z); d.rotation.set(0, p.rot, 0); d.scale.setScalar(1); d.updateMatrix();
+      d.position.set(p.x, p.y, p.z); d.rotation.set(0, p.rot, 0); d.scale.set(2.1, 1.55, 1); d.updateMatrix();
       this.meshes[p.kind].setMatrixAt(counts[p.kind]++, d.matrix);
     }
     this.meshes.forEach((m, k) => { m.count = counts[k]; m.instanceMatrix.needsUpdate = true; });
