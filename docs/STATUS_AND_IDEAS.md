@@ -650,7 +650,7 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 42. Street furniture can be smashed
 - Barriers, skips, planters, mailboxes, bollards, bike racks, bus stops, street signs and the harbor crane no longer block as solid walls: each is a smashable circle (`DECOR_SMASH` in `props.ts`) with its own value, debris and a tumbling copy. The city crew repairs them like the other props; the light ones can be vaulted by the player.
-- Still solid: trees and pines, the plaza fountain, machines and the buildings themselves.
+- Trees and pines can be smashed too (they fall over and the crew replants them). Still solid: the plaza fountain, machines and the buildings themselves.
 
 ## 43. Cartoon outlines
 - `src/outline.ts`: one full-screen pass after the scene render that reads the scene's depth (the composer's render targets carry a DepthTexture) and draws a thin dark line where the depth jumps (silhouettes of people, cars, props, buildings) or where a surface bends (wall corners, box edges): the second difference of 1/depth, which is zero on any flat surface. Lines fade out between 60 and 220 m. A second, weaker term draws lines on painted details (window frames, panels, signs, faces) where neighbouring pixels jump in brightness, within about 55 m. Strength 0.42. Nothing is drawn twice, so people, vehicles, buildings and props all get it at once.

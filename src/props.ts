@@ -7,11 +7,11 @@ import type { Vfx } from './vfx';
 type AnyType = SmashRef['type'];
 /** The first six have their own lists and meshes; the rest are the street furniture (`decor`), which can be smashed too. */
 type PropType = 'hydrant' | 'lamp' | 'palm' | 'bench' | 'newsstand' | 'trash';
-type DecorType = Exclude<AnyType, PropType>;
-const DECOR_SMASH: Record<DecorType, { value: number; color: number; r: number; debris: number }> = {
+type DecorType = Exclude<AnyType, PropType | 'tree' | 'pine'>;
+const DECOR_SMASH: Record<DecorType | 'tree' | 'pine', { value: number; color: number; r: number; debris: number }> = {
   barrier: { value: 900, color: 0xe8e2d0, r: 1.0, debris: 12 }, dumpster: { value: 2000, color: 0x3a6b4a, r: 1.3, debris: 16 }, planter: { value: 700, color: 0x7a4a2e, r: 0.7, debris: 10 },
   mailbox: { value: 800, color: 0x2e5fa8, r: 0.35, debris: 8 }, bollard: { value: 500, color: 0xf2c230, r: 0.2, debris: 6 }, bikerack: { value: 600, color: 0x8a8f9c, r: 1.0, debris: 8 },
-  busstop: { value: 3000, color: 0x9ec4d8, r: 1.4, debris: 22 }, sign: { value: 700, color: 0x2f7fd1, r: 0.15, debris: 8 }, crane: { value: 3500, color: 0xf2b01e, r: 1.0, debris: 18 },
+  busstop: { value: 3000, color: 0x9ec4d8, r: 1.4, debris: 22 }, sign: { value: 700, color: 0x2f7fd1, r: 0.15, debris: 8 }, crane: { value: 3500, color: 0xf2b01e, r: 1.0, debris: 18 }, tree: { value: 1100, color: 0x3f8f45, r: 0.55, debris: 16 }, pine: { value: 1000, color: 0x2f6f3a, r: 0.55, debris: 16 },
 };
 interface Placement { x: number; z: number; rot: number; scale: number }
 
@@ -408,8 +408,10 @@ export function buildProps(world: World, vfx: Vfx): Props {
   const treeMesh = instance(treeGeometry(false), mat, trees, true);
   const pineMesh = instance(treeGeometry(true), mat, pines, true);
   const veg = [treeMesh, pineMesh].map((m) => ({ m, orig: Float32Array.from(m.instanceMatrix.array as Float32Array) }));
-  for (const p of trees) world.circles.push({ x: p.x, z: p.z, r: 0.55 });
-  for (const p of pines) world.circles.push({ x: p.x, z: p.z, r: 0.55 });
+  const vegOrig0 = veg.map((v) => Float32Array.from(v.orig));
+  let vegF = 1;
+  trees.forEach((p, index) => world.circles.push({ x: p.x, z: p.z, r: 0.55, smash: { type: 'tree', index, value: 1100 } }));
+  pines.forEach((p, index) => world.circles.push({ x: p.x, z: p.z, r: 0.55, smash: { type: 'pine', index, value: 1000 } }));
   const lampHeadMaterial = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffe2a0, emissiveIntensity: 0.2, flatShading: true });
   const lampHeads = instance(lampHeadGeometry(), lampHeadMaterial, lists.lamp, false);
 
@@ -618,6 +620,13 @@ export function buildProps(world: World, vfx: Vfx): Props {
 
   const brokenBench = new Set<number>();
   function restore(ref: SmashRef): void {
+    if (ref.type === 'tree' || ref.type === 'pine') {
+      const vi = ref.type === 'tree' ? 0 : 1, o = ref.index * 16, q = (vi ? pines : trees)[ref.index];
+      for (let k = 0; k < 16; k++) veg[vi].orig[o + k] = vegOrig0[vi][o + k];
+      sweep(q.x, q.z);
+      setVegetation(vegF);
+      return;
+    }
     { const q = ref.type in DECOR_SMASH ? decor[ref.type as DecorType][ref.index] : lists[ref.type as PropType][ref.index]; if (q) sweep(q.x, q.z); }
     if (ref.type in DECOR_SMASH) {
       const k = ref.type as DecorType, mi = decorKinds.indexOf(k), p = decor[k][ref.index];
@@ -669,8 +678,25 @@ export function buildProps(world: World, vfx: Vfx): Props {
     if (any) rubbleMesh.instanceMatrix.needsUpdate = true;
   }
   const decorFlyers = new Map<DecorType, Flyer[]>();
+  const treeFlyers: Flyer[][] = [[], []];
   /** Smashing a piece of street furniture: it vanishes from its place and a pooled copy of it tumbles away in a shower of pieces. */
   function smashDecor(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
+    if (ref.type === 'tree' || ref.type === 'pine') {
+      const vi = ref.type === 'tree' ? 0 : 1, o = ref.index * 16, p = (vi ? pines : trees)[ref.index];
+      for (let k = 0; k < 16; k++) veg[vi].orig[o + k] = 0;
+      setVegetation(vegF);
+      const pool = treeFlyers[vi];
+      if (!pool.length) for (let i = 0; i < 3; i++) { const mesh = new THREE.Mesh(veg[vi].m.geometry, veg[vi].m.material); mesh.castShadow = true; mesh.visible = false; group.add(mesh); pool.push({ mesh, vx: 0, vy: 0, vz: 0, ax: 0, az: 0, ttl: 0 }); }
+      const f = pool.find((q) => q.ttl <= 0);
+      if (f) {
+        f.mesh.geometry = veg[vi].m.geometry; f.mesh.visible = true; f.mesh.position.set(x, SLAB, z); f.mesh.rotation.set(0, p.rot, 0); f.mesh.scale.setScalar(p.scale);
+        f.vx = vx * 0.5 + (Math.random() - 0.5) * 1.5; f.vz = vz * 0.5 + (Math.random() - 0.5) * 1.5; f.vy = 3 + Math.random() * 2;
+        f.ax = (Math.random() - 0.5) * 2 + (vz > 0 ? 1.4 : -1.4); f.az = (Math.random() - 0.5) * 2 - (vx > 0 ? 1.4 : -1.4); f.ttl = 3;
+      }
+      vfx.emitDebris(x, 1.4, z, vx, vz, DECOR_SMASH[ref.type].color, 16); vfx.emitDebris(x, 2.4, z, vx, vz, 0x7bd070, 10);
+      addRubble(x, z, 0x3f8f45, 6);
+      return ref.value;
+    }
     const k = ref.type as DecorType, mi = decorKinds.indexOf(k), info = DECOR_SMASH[k], p = decor[k][ref.index];
     if (mi >= 0 && p) {
       decorMeshes[mi].setMatrixAt(ref.index, zero); decorMeshes[mi].instanceMatrix.needsUpdate = true;
@@ -735,8 +761,9 @@ export function buildProps(world: World, vfx: Vfx): Props {
     }
     cullT -= dt;
     if (cullT <= 0 || Math.hypot(fx - lastFx, fz - lastFz) > 10 || dx0 * lastDx + dz0 * lastDz < 0.96) { cullT = 0.5; refreshCull(); }
-    for (const k of Object.keys(flyers) as PropType[]) {
-      for (const f of flyers[k]) {
+    const allFlyers: Flyer[][] = [...(Object.keys(flyers) as PropType[]).map((k) => flyers[k]), ...decorFlyers.values(), ...treeFlyers];
+    for (const list of allFlyers) {
+      for (const f of list) {
         if (f.ttl <= 0) continue;
         f.ttl -= dt;
         if (f.ttl <= 0) { f.mesh.visible = false; continue; }
@@ -772,6 +799,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
 
   /** Thins out trees and pines for slower devices: `f` is the share kept (1 = all). Spread evenly, not cut off district by district. */
   function setVegetation(f: number): void {
+    vegF = f;
     for (const { m, orig } of veg) {
       const total = orig.length / 16;
       const arr = m.instanceMatrix.array as Float32Array;
