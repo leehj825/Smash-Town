@@ -619,3 +619,8 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - New kinds: delivery van (cargo box; 20% better delivery pay, heavy while loaded), food truck (serving window, awning, cook; sells to passers-by while parked and owned), tuk-tuk (3 wheels, takes taxi fares). All three are in the roster/garage.
 - Load: `CarController.cargo` 0..1 = up to 15% slower, 40% slower pickup, looser grip. Bicycle gets a basket and rear rack; scooter a top case.
 - Not done: separate far-LOD models (traffic cars already use the cheap non-full model), visible boxes inside the van, bus passengers who board visibly.
+
+## 37. All vehicles are built-in models (done)
+- `VEHICLE_FILES` and `FIRST_WAVE` are empty: no `.cmf` vehicle model is loaded any more (the files stay in `public/models/vehicles`, unused). Every vehicle is built in `vehicle.ts` / `vehicleinteriors.ts`.
+- Cars near the camera still get the full model (spinning wheels, lamp glow) through `dressNearbyCars`, within the `carModelBudget`.
+- More detail per model: haunches, side intakes, front lip and diffuser (sports, supercar, muscle), hood scoop and side pipes (muscle), lifted axles with shocks, roll cage, bull bar and light bar (monster), roll bar and bull bar (pickup), chrome trim and door seams (limo), window panes on every car.

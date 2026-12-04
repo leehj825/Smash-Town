@@ -9,12 +9,7 @@ import type { VehicleKind } from './vehicle';
  */
 
 /** Vehicle kind -> file (without .cmf). (The taxi and the bus are not here: their built-in models have seats, a driver and passengers you can see through the windows.) */
-export const VEHICLE_FILES: Partial<Record<VehicleKind, string>> = {
-  sports: 'sports_car', supercar: 'supercar', muscle: 'musclecar', sedan: 'sedan', pickup: 'pickup_truck', limo: 'limo', scooter: 'scooter',
-  // the second pack: the emergency vehicles, the bus and the two-wheelers (the armoured truck uses the SWAT truck's model)
-  // (the monster truck wears the pickup's model, repainted)
-  monster: 'pickup_truck', police: 'police_car', interceptor: 'interceptor', swat: 'swat_truck', armored: 'swat_truck', ambulance: 'ambulance', firetruck: 'fire_truck', motorbike: 'motorbike', bicycle: 'bicycle',
-};
+export const VEHICLE_FILES: Partial<Record<VehicleKind, string>> = {};
 
 interface Wheel { geometry: THREE.BufferGeometry; center: THREE.Vector3; radius: number }
 
@@ -124,7 +119,7 @@ export class VehicleData {
 }
 
 /** The everyday cars: they are loaded before the game opens; the rest (the emergency vehicles, the bus, the two-wheelers) arrive while you play. */
-export const FIRST_WAVE = new Set<VehicleKind>(['sports', 'supercar', 'muscle', 'sedan', 'pickup', 'limo', 'scooter']);
+export const FIRST_WAVE = new Set<VehicleKind>();
 
 /** All the vehicle models, loaded in the background. */
 export class VehicleLibrary {

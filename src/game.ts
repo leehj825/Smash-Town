@@ -1871,7 +1871,6 @@ export class Game {
   private dressT = 0;
   /** Parked and passing cars near the camera get their models too (the ones far off keep the cheap low-poly body): at most `carModelBudget` at once. */
   carModelBudget = 24;
-  private boxWarned = new WeakSet<GameVehicle>();
   private spotT = 0;
   private streetT = 0;
   /**
@@ -1905,22 +1904,19 @@ export class Game {
     this.dressT -= dt;
     if (this.dressT > 0) return;
     this.dressT = 0.3;
-    const lib = VehicleFactory.library;
-    if (!lib || lib.data.size === 0) return;
     let used = 0;
-    for (const v of this.vehicles) if (v.ctrl.model.glb) used++;
+    for (const v of this.vehicles) if (v.ctrl.model.full) used++;
     // (the cars within 30 m always get their models, a few beyond the budget: the one you stand next to must never be a box)
     const extra = Math.max(0, used - this.carModelBudget) < 6;
     if (used >= this.carModelBudget && !extra) return;
     // up to three cars a time, the nearest ones first, within 170 m and in the picture
     const cands: { v: GameVehicle; d2: number }[] = [];
     for (const v of this.vehicles) {
-      if (v.ctrl.model.glb || v.ctrl.model.full || v.ctrl.wrecked || !lib.get(v.kind)) continue;
+      if (v.ctrl.model.full || v.ctrl.wrecked) continue;
       const d2 = (v.x - this.focusX) ** 2 + (v.z - this.focusZ) ** 2;
       if (d2 < 170 * 170 && this.inCameraView(v.x, v.z)) cands.push({ v, d2 });
     }
     cands.sort((a, b) => a.d2 - b.d2);
-    for (const c of cands) if (c.d2 < 20 * 20 && !this.boxWarned.has(c.v) && lib.get(c.v.kind)) { this.boxWarned.add(c.v); if (used >= this.carModelBudget + 6) console.warn('[cars] a ' + c.v.kind + ' within 20 m still has no model (the budget is spent)'); }
     for (const c of cands.slice(0, 3)) { if (used >= this.carModelBudget && c.d2 > 30 * 30) break; c.v.ensureFull(); used++; }
   }
 

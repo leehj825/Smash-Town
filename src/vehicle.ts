@@ -403,6 +403,51 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   b.box(s.w * 0.5, 0.14, 0.04, 0, s.clr + s.bodyH * 0.5, s.len / 2 + 0.01, 0x1a1a1f);
   for (let g = 0; g < 4; g++) b.box(s.w * 0.5, 0.012, 0.045, 0, s.clr + s.bodyH * 0.5 - 0.045 + g * 0.03, s.len / 2 + 0.012, 0x6b7280);
   for (const zz of [s.len / 2 + 0.14, -s.len / 2 - 0.14]) { b.box(0.52, 0.13, 0.03, 0, s.clr + 0.13, zz, 0xf2f2f2); b.box(0.38, 0.045, 0.035, 0, s.clr + 0.13, zz + Math.sign(zz) * 0.002, 0x2a2f45); }
+  // the character of each model
+  const chrome = 0xc9ced8;
+  if (kind === 'sports' || kind === 'supercar' || kind === 'muscle') {
+    // wide haunches over the rear wheels, side skirts, side intakes with slats, a front lip and a rear diffuser
+    for (const sx of [-1, 1]) {
+      b.box(0.16, s.bodyH * 0.78, s.wheelR * 2.7, sx * (s.w / 2 + 0.05), s.clr + s.bodyH * 0.42, -s.wheelZ, shade(body, 0.92));
+      b.box(0.06, 0.12, s.len * 0.42, sx * (s.w / 2 + 0.03), s.clr + 0.1, 0.1, DARK);
+      if (kind !== 'muscle') { b.box(0.05, s.bodyH * 0.5, 0.7, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.5, -s.wheelZ + s.wheelR * 2.1, DARK); for (let k = 0; k < 4; k++) b.box(0.06, s.bodyH * 0.44, 0.03, sx * (s.w / 2 + 0.035), s.clr + s.bodyH * 0.5, -s.wheelZ + s.wheelR * 2.1 - 0.24 + k * 0.16, shade(body, 0.7)); }
+    }
+    b.box(s.w * 0.92, 0.06, 0.34, 0, s.clr + 0.05, s.len / 2 + 0.12, DARK);
+    b.box(s.w * 0.7, 0.14, 0.3, 0, s.clr + 0.12, -s.len / 2 - 0.1, DARK);
+    for (let k = 0; k < 4; k++) b.box(0.03, 0.14, 0.3, (k - 1.5) * 0.2, s.clr + 0.12, -s.len / 2 - 0.12, shade(body, 0.6));
+    if (kind === 'muscle') { b.box(0.7, 0.1, 0.9, 0, top + 0.29, s.len / 2 - s.hoodLen * 0.55, DARK); for (let k = 0; k < 3; k++) b.box(0.62, 0.02, 0.05, 0, top + 0.35, s.len / 2 - s.hoodLen * 0.4 - k * 0.2, chrome); for (const sx of [-1, 1]) b.cylinder(0.05, 0.05, 1.6, 8, sx * (s.w / 2 + 0.03), s.clr + 0.06, 0.4, chrome, Math.PI / 2, 0, 0); }
+    if (kind === 'supercar') { for (const sx of [-1, 1]) b.box(0.28, 0.03, 0.5, sx * 0.4, top + 0.1, s.len / 2 - s.hoodLen * 0.5, DARK); b.box(0.1, 0.1, 0.6, 0, top + 0.12, -0.4, shade(body, 0.7)); }
+  }
+  if (kind === 'monster') {
+    // a lifted truck: axles, shocks and springs between the wheels, a roll cage over the bed, a bull bar, a roof light bar, mud flaps
+    for (const sz of [-1, 1]) {
+      b.box(s.wheelX * 2 - 0.3, 0.2, 0.22, 0, s.wheelR, sz * s.wheelZ, 0x3a3f4a);
+      b.box(0.34, 0.3, 0.4, 0, s.wheelR + 0.1, sz * s.wheelZ, 0x23262f);
+      for (const sx of [-1, 1]) {
+        b.cylinder(0.06, 0.06, s.clr - 0.1, 8, sx * (s.w / 2 - 0.45), s.clr * 0.55 + s.wheelR * 0.5, sz * s.wheelZ * 0.82, 0xffd23a, 0, 0, 0);
+        b.cylinder(0.1, 0.1, 0.22, 10, sx * (s.w / 2 - 0.45), s.wheelR + 0.15, sz * s.wheelZ * 0.82, 0x3a3f4a, 0, 0, 0);
+      }
+    }
+    for (const sx of [-1, 1]) { b.box(0.07, 0.7, 0.07, sx * (s.w / 2 - 0.2), top + 0.65, -s.len / 2 + 0.9, DARK); b.box(0.07, 0.7, 0.07, sx * (s.w / 2 - 0.2), top + 0.65, -s.len / 2 + 1.7, DARK); }
+    b.box(s.w - 0.3, 0.07, 0.07, 0, top + 1.0, -s.len / 2 + 0.9, DARK); b.box(s.w - 0.3, 0.07, 0.07, 0, top + 1.0, -s.len / 2 + 1.7, DARK);
+    for (const sx of [-1, 1]) b.box(0.07, 0.07, 0.85, sx * (s.w / 2 - 0.2), top + 1.0, -s.len / 2 + 1.3, DARK);
+    b.box(s.w - 0.2, 0.28, 0.14, 0, s.clr + 0.3, s.len / 2 + 0.3, DARK); for (const sx of [-1, 1]) b.box(0.08, 0.5, 0.08, sx * 0.5, s.clr + 0.5, s.len / 2 + 0.28, DARK);
+    b.box(1.5, 0.12, 0.2, 0, cabinTop + 0.15, s.cabinZ + 0.1, DARK); for (let k = 0; k < 4; k++) b.box(0.2, 0.1, 0.06, (k - 1.5) * 0.36, cabinTop + 0.15, s.cabinZ + 0.22, 0xfff3c4);
+  }
+  if (kind === 'pickup') {
+    b.box(s.w - 0.3, 0.07, 0.07, 0, top + 0.9, -s.len / 2 + 1.55, DARK); for (const sx of [-1, 1]) { b.box(0.07, 0.6, 0.07, sx * (s.w / 2 - 0.15), top + 0.6, -s.len / 2 + 1.55, DARK); b.box(0.06, 0.06, 1.0, sx * (s.w / 2 - 0.15), top + 0.62, -s.len / 2 + 1.0, chrome); }
+    b.box(s.w - 0.3, 0.2, 0.1, 0, s.clr + 0.28, s.len / 2 + 0.22, chrome); b.box(0.12, 0.12, 0.3, 0, s.clr + 0.08, -s.len / 2 - 0.2, 0x6b7280);
+    for (let k = 0; k < 5; k++) b.box(s.w - 0.3, 0.025, 0.04, 0, top + 0.11, -s.len / 2 + 0.3 + k * 0.28, 0x2a2d35);
+  }
+  if (kind === 'limo') {
+    b.box(0.02, 0.04, s.len * 0.86, -(s.w / 2 + 0.014), s.clr + s.bodyH * 0.55, 0, chrome); b.box(0.02, 0.04, s.len * 0.86, s.w / 2 + 0.014, s.clr + s.bodyH * 0.55, 0, chrome);
+    for (const sx of [-1, 1]) for (const k of [-0.32, 0.22]) b.box(0.02, s.bodyH * 0.75, 0.03, sx * (s.w / 2 + 0.014), s.clr + s.bodyH * 0.5, s.cabinZ + s.cabinLen * k, 0x1c1c22);
+    b.box(s.w * 0.4, 0.3, 0.06, 0, s.clr + 0.32, s.len / 2 + 0.03, chrome);
+    b.box(0.08, 0.14, 0.08, 0, s.clr + s.bodyH + 0.1, s.len / 2 - 0.2, chrome);
+  }
+  if (kind === 'sedan' || kind === 'taxi') {
+    b.box(0.02, 0.04, s.len * 0.8, -(s.w / 2 + 0.014), s.clr + s.bodyH * 0.35, 0, shade(body, 1.18)); b.box(0.02, 0.04, s.len * 0.8, s.w / 2 + 0.014, s.clr + s.bodyH * 0.35, 0, shade(body, 1.18));
+  }
   // lamp housings with a chrome rim, a dark sill under the doors, an antenna
   for (const sx of [-1, 1]) { b.box(0.7, 0.2, 0.05, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65, s.len / 2 + 0.105, 0x1a1a1f); b.box(0.72, 0.022, 0.052, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65 + 0.1, s.len / 2 + 0.105, 0xc9ced8); }
   b.box(s.w * 0.88, 0.16, 0.05, 0, s.clr + s.bodyH * 0.78, -s.len / 2 - 0.105, 0x2a1015);

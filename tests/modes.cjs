@@ -833,19 +833,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // the vehicles' own models: the cars and the scooter the player drives, with wheels that spin and steer and a paint that can be changed
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
-      const lib = G.vehicleLibrary;
-      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 16) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
-      out.library = !!lib && lib.data.size === 16;
+      out.noLibrary = G.vehicleLibrary.data.size === 0;   // every vehicle is a built-in model now
       G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
       const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
       const car = G.spawnVehicle('sedan', G.paintOf('sedan'), road.x, road.z, Math.atan2(road.dx, road.dz), 'player', true);
       const m = car.ctrl.model;
-      out.glb = m.glb === true && m.wheelMeshes.length === 4 && m.frontPivots.length === 2 && m.wheelRadius > 0.2 && m.wheelRadius < 0.6;
-      out.limo = make('limo').ctrl.model.wheelMeshes.length === 6;
+      out.glb = m.glb !== true && m.full === true && m.wheelMeshes.length === 4 && m.frontPivots.length === 2 && m.wheelRadius > 0.2 && m.wheelRadius < 0.6;
+      out.limo = make('limo').ctrl.model.wheelMeshes.length === 4;
       out.scooter = make('scooter').ctrl.model.wheelMeshes.length === 2;
       // the others stay low-poly (a police car; the bus and the taxi are built-in models with people inside), and a car that is not the player's has the cheap model
-      out.others = make('police').ctrl.model.glb === true && make('bus').ctrl.model.glb !== true && make('taxi').ctrl.model.glb !== true && make('boat').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
+      out.others = make('police').ctrl.model.glb !== true && make('bus').ctrl.model.glb !== true && make('taxi').ctrl.model.glb !== true && make('boat').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
       // spin and steer
       G.boardVehicle(car);
       car.control.throttle = 1; car.control.steer = 1;
@@ -853,15 +851,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.spin = Math.abs(m.wheelMeshes[0].rotation.x) > 0.3;
       out.steer = Math.abs(m.frontPivots[0].rotation.y) > 0.05;
       // the paint: the default colour keeps the model's own texture, another colour repaints it
-      const plain = make('sports').ctrl.model.chassis.material.map;
-      const blue = make('sports', 0x3b82f6).ctrl.model.chassis.material.map;
-      const red = make('sports', 0xe85a4f).ctrl.model.chassis.material.map;
+      const plain = make('sports').ctrl.model.chassis.geometry;
+      const blue = make('sports', 0x3b82f6).ctrl.model.chassis.geometry;
+      const red = make('sports', 0xe85a4f).ctrl.model.chassis.geometry;
       out.paint = !!plain && !!blue && !!red && plain !== blue && blue !== red;
       // a wreck is charred
       const w = make('taxi'); w.markWrecked(); out.charred = w.ctrl.model.chassis.material === window.__smash.game.constructor.CHARRED || w.ctrl.model.chassis.material.color.getHex() === 0x2a2a2e;
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'the cars and the scooter have their own models: wheels that spin and steer, paint that changes, six wheels on the limo', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'the vehicles are built-in models: wheels that spin and steer, paint that changes', JSON.stringify(r));
 
     // shot down: the player falls (a fall clip, down state) and is respawned standing
     r = await p.evaluate(async () => {
@@ -1068,16 +1066,16 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone()); const l = Math.hypot(d.x, d.z);
       G.carModelBudget = 40;
       const car = G.spawnVehicle('musclecar' in {} ? 'muscle' : 'muscle', 0xe85a4f, G.focusX + d.x / l * 14, G.focusZ + d.z / l * 14, 0, 'parked');
-      const had = car.ctrl.model.glb === true;
+      const had = car.ctrl.model.full === true;
       for (let i = 0; i < 40; i++) G.update(0.05);
       out.before = !had;
-      out.after = car.ctrl.model.glb === true;
-      const n = G.vehicles.filter((v) => v.ctrl.model.glb).length;
+      out.after = car.ctrl.model.full === true;
+      const n = G.vehicles.filter((v) => v.ctrl.model.full).length;
       out.budget = n <= G.carModelBudget + 1;
       G.removeVehicle(car);
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'a parked car near the camera gets its model, within a budget', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'a parked car near the camera gets the full model (spinning wheels), within a budget', JSON.stringify(r));
     // bench sitters: by day a few people sit on benches out of view, sit down and stay; at a shot they get up
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
