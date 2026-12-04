@@ -6,7 +6,7 @@ import { TrafficBrain } from './ai';
  * When a car is wrecked near you a tow truck comes for it: it drives up, stops beside the wreck while a few passers-by stop to watch, hooks it on and drags it
  * away (the wreck is no longer removed in a blink). If the truck cannot get there, the wreck is cleared after a while as before.
  */
-interface Job { road?: boolean; stuck: number; rev: number; wreck: GameVehicle; tow: GameVehicle; phase: 'come' | 'hook' | 'leave'; t: number; placement: ReturnType<typeof TrafficBrain.randomPlacement> }
+interface Job { d0?: number; road?: boolean; stuck: number; rev: number; wreck: GameVehicle; tow: GameVehicle; phase: 'come' | 'hook' | 'leave'; t: number; placement: ReturnType<typeof TrafficBrain.randomPlacement> }
 
 export class Towing {
   private jobs: Job[] = [];
@@ -65,7 +65,8 @@ export class Towing {
     if (j.phase === 'come' && t.traffic) {
       // road stage: until it is close, or the brain drives it away from the wreck, or 9 s pass
       const dd = Math.hypot(w.x - t.x, w.z - t.z);
-      if (dd < 20 || j.t > 9 || dd > 55) { t.traffic = null; j.t = 0; } else return;
+      if (j.d0 === undefined) j.d0 = dd;
+      if (dd < 20 || j.t > 9 || dd > Math.min(55, j.d0 + 8)) { t.traffic = null; j.t = 0; } else return;
     }
     if (j.phase === 'come') {
       const dx = w.x - t.x, dz = w.z - t.z, d = Math.hypot(dx, dz);
@@ -73,6 +74,8 @@ export class Towing {
       ctl.steer = Math.max(-1, Math.min(1, -diff * 2.4)); ctl.handbrake = false; ctl.nitro = false;
       const target = d < 14 ? 3 : 10;
       ctl.throttle = c.forwardSpeed < target - 1 ? 1 : c.forwardSpeed > target + 1.5 ? -1 : 0;
+      // facing away from the wreck: back up while turning (a three-point turn) instead of driving off in a circle
+      if (Math.abs(diff) > 1.9 && d > 10 && j.rev <= 0) { ctl.throttle = c.forwardSpeed > -4 ? -1 : 0; ctl.steer = Math.max(-1, Math.min(1, diff * 2.4)); }
       // stuck against something: back up, turning the other way, and try again
       if (j.rev > 0) { j.rev -= dt; ctl.throttle = -1; ctl.steer = -ctl.steer; }
       else if (c.speed < 0.6 && d > 8) { j.stuck += dt; if (j.stuck > 1.6) { j.stuck = 0; j.rev = 1.3; } }

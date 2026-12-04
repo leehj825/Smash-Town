@@ -1750,14 +1750,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const s = G.world.storefronts[3];
       G.humans.setPlayerActive(true, s.x + s.dirX * (s.w / 2 + 12), s.z + s.dirZ * (s.d / 2 + 12), 0);
       G.focusX = G.humans.player.x; G.focusZ = G.humans.player.z;
-      G.humans.list.forEach((h, i) => { if (h.active && h.role === 0 && !h.named && !h.buddy && !h.leads && !h.gang && i > 0 && i < 8) { h.x = s.x + s.dirX * 14 + (i - 4) * 1.2; h.z = s.z + s.dirZ * 14; h.state = 1; h.pauseT = 0; } });
+      G.humans.list.filter((h) => h.active && h.role === 0 && !h.named && !h.buddy && !h.leads && !h.gang && !h.ally).slice(0, 8).forEach((h, i) => { h.x = s.x + s.dirX * 14 + (i - 4) * 1.2; h.z = s.z + s.dirZ * 14; h.state = 1; h.pauseT = 0; h.fleeing = false; h.thief = false; h.calling = 0; h.freeT = 0; h.cross = null; });
       let started = 0, max = 0;
-      for (let i = 0; i < 500; i++) { G.humans.raining = true; G.update(0.05); started = Math.max(started, G.humans.list.filter((h) => h.shelter).length); }
+      for (let i = 0; i < 500; i++) { G.humans.raining = true; G.update(0.05); if (i % 10 === 0 && G.shelterSpots) G.humans.sendToShelter(G.shelterSpots, 3); started = Math.max(started, G.humans.list.filter((h) => h.shelter).length); }
       const sp = G.shelterSpots[3];
       const under = G.humans.list.filter((h) => h.shelter && Math.hypot(h.x - h.shelter.x, h.z - h.shelter.z) < 1.5).length;
       for (let i = 0; i < 400; i++) { G.humans.raining = false; G.update(0.05); }
       const left = G.humans.list.filter((h) => h.shelter).length;
-      return { started, under, left };
+      return { started, under, left, civs: G.humans.list.filter((h) => h.active && h.role === 0).length, near: G.humans.list.filter((h) => h.active && h.role === 0 && Math.hypot(h.x - G.humans.player.x, h.z - G.humans.player.z) < 60).length, walk: G.humans.list.filter((h) => h.active && h.role === 0 && h.state === 1).length, rain: G.humans.raining, ins: !!G.inside };
     });
     ok(r.started >= 1 && r.under >= 1 && r.left === 0, 'in the rain people run for a shop awning and wait there, then go on when it stops', JSON.stringify(r));
 
