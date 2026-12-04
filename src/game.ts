@@ -374,6 +374,7 @@ export class Game {
     this.scene.add(this.guns.group);
     this.heli.attach(this.scene);
     this.interiors = new Interiors(d.world, this.scene);
+    this.interiors.onShutter = () => this.audio.shutter();
     this.machines = new Machines(this);
     this.news = new News(this);
     this.taxi = new TaxiJob(this);
@@ -1350,7 +1351,7 @@ export class Game {
     this.cityEvents.update(dt);
     this.errands.update(dt);
     this.interiors.animateShutters(dt);
-    this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); }
+    this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);
@@ -1962,6 +1963,15 @@ export class Game {
   policeSight(): number {
     const w: Record<string, number> = { clear: 1, rain: 0.8, snow: 0.75, fog: 0.55, storm: 0.6 };
     return Math.max(0.4, (w[this.weatherKind] ?? 1) * (1 - 0.3 * this.env.night));
+  }
+
+  /** Under the shop awnings: in the rain the people nearby run for cover (a few at a time, up to ten waiting). */
+  private shelterSpots: { x: number; z: number }[] | null = null;
+  private rainShelter(): void {
+    if (!this.humans.raining || this.inside) return;
+    this.shelterSpots ??= this.world.storefronts.map((s) => ({ x: s.x + s.dirX * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4), z: s.z + s.dirZ * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4) }));
+    let waiting = 0; for (const h of this.humans.list) if (h.shelter) waiting++;
+    if (waiting < 10) this.humans.sendToShelter(this.shelterSpots, 2);
   }
 
   private updateWanted(dt: number): void {

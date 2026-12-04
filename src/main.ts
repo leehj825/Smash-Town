@@ -597,6 +597,15 @@ function tick(): void {
   weather.indoors = !!game.inside;
   game.humans.raining = weather.rainAmount > 0.3 && !game.inside;
   weather.update(Math.max(dt, 0.001), camera);
+  if (weather.cover > 0.3 && state === 'playing' && !game.inside) {
+    // cars, and the player's kicks and swings, knock snowmen over
+    for (const v of game.vehicles) {
+      const sp = Math.abs(v.ctrl.forwardSpeed);
+      if (sp > 3 && Math.hypot(v.x - game.focusX, v.z - game.focusZ) < 60) weather.smashSnowmen(v.x + Math.sin(v.ctrl.heading) * 1.5, v.z + Math.cos(v.ctrl.heading) * 1.5, 1.7, Math.sin(v.ctrl.heading) * sp, Math.cos(v.ctrl.heading) * sp);
+    }
+    const ph = game.humans.player;
+    if (game.onFoot && ph.attack) weather.smashSnowmen(ph.x + Math.sin(ph.heading) * 1, ph.z + Math.cos(ph.heading) * 1, 1.5, Math.sin(ph.heading) * 6, Math.cos(ph.heading) * 6);
+  }
   {
     // wet roads: darker, glossier, as the ground gets wet; the water shimmers
     const wet = weather.wet;

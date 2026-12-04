@@ -65,7 +65,7 @@ export class Towing {
     if (j.phase === 'come' && t.traffic) {
       // road stage: until it is close, or the brain drives it away from the wreck, or 9 s pass
       const dd = Math.hypot(w.x - t.x, w.z - t.z);
-      if (dd < 20 || j.t > 9 || dd > 55) { t.traffic = null; j.t = 12; } else return;
+      if (dd < 20 || j.t > 9 || dd > 55) { t.traffic = null; j.t = 0; } else return;
     }
     if (j.phase === 'come') {
       const dx = w.x - t.x, dz = w.z - t.z, d = Math.hypot(dx, dz);

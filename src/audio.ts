@@ -365,6 +365,20 @@ export class AudioEngine {
   step(): void {
     this.burst(0.07, 500 + Math.random() * 200, 0.07);
   }
+  /** A roll-down shop shutter: rattling metal for about a second and a half. */
+  shutter(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 5; f.frequency.value = 1400;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 26;                 // the slats clatter
+    const lg = ctx.createGain(); lg.gain.value = 0.07;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.1, now + 0.15); g.gain.setValueAtTime(0.1, now + 1.2); g.gain.linearRampToValueAtTime(0.0001, now + 1.5);
+    lfo.connect(lg); lg.connect(g.gain);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(now); lfo.start(now); src.stop(now + 1.6); lfo.stop(now + 1.6);
+    this.burst(0.08, 300, 0.2);
+  }
   /** Fast-sweeping bandpass whoosh for punches, kicks and swings. */
   whoosh(heavy: boolean): void {
     if (!this.ctx) return;

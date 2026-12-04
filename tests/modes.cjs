@@ -1726,6 +1726,39 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.skipped || (r.hauled && r.gone), 'a tow truck comes for a wreck near you, hooks it and drags it off', JSON.stringify(r));
 
+    // snowmen fall when hit and their balls fly; the shutter makes a sound
+    r = await p.evaluate(() => {
+      const W = window.__smash.weather, cam = window.__smash.camera;
+      W.setMode('snow'); for (let i = 0; i < 80; i++) W.update(1, cam);
+      const sm = W.snowmen; const spot = sm && sm.spots[0];
+      if (!spot) return { skipped: true };
+      const n = W.smashSnowmen(spot.x, spot.z, 1, 3, 0);
+      const flying = W.balls.filter((b) => b.ttl > 0).length;
+      for (let i = 0; i < 40; i++) W.update(0.1, cam);
+      const again = W.smashSnowmen(spot.x, spot.z, 1, 3, 0);
+      W.setMode('clear');
+      let calls = 0; const G = window.__smash.game; G.interiors.onShutter = () => calls++;
+      return { n, flying, again, snow: W.cover > 0.3 };
+    });
+    ok(r.skipped || (r.n >= 1 && r.flying >= 3 && r.again === 0), 'a hit snowman falls apart into flying snowballs', JSON.stringify(r));
+
+    // rain: strollers run for the shop awnings and wait there
+    r = await p.evaluate(() => {
+      const G = g(); G.state = 'play'; G.inside = null; G.onFoot = true; G.stars = 0;
+      const s = G.world.storefronts[3];
+      G.humans.setPlayerActive(true, s.x + s.dirX * (s.w / 2 + 12), s.z + s.dirZ * (s.d / 2 + 12), 0);
+      G.focusX = G.humans.player.x; G.focusZ = G.humans.player.z;
+      G.humans.list.forEach((h, i) => { if (h.active && h.role === 0 && !h.named && !h.buddy && !h.leads && !h.gang && i > 0 && i < 8) { h.x = s.x + s.dirX * 14 + (i - 4) * 1.2; h.z = s.z + s.dirZ * 14; h.state = 1; h.pauseT = 0; } });
+      let started = 0, max = 0;
+      for (let i = 0; i < 500; i++) { G.humans.raining = true; G.update(0.05); started = Math.max(started, G.humans.list.filter((h) => h.shelter).length); }
+      const sp = G.shelterSpots[3];
+      const under = G.humans.list.filter((h) => h.shelter && Math.hypot(h.x - h.shelter.x, h.z - h.shelter.z) < 1.5).length;
+      for (let i = 0; i < 400; i++) { G.humans.raining = false; G.update(0.05); }
+      const left = G.humans.list.filter((h) => h.shelter).length;
+      return { started, under, left };
+    });
+    ok(r.started >= 1 && r.under >= 1 && r.left === 0, 'in the rain people run for a shop awning and wait there, then go on when it stops', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)

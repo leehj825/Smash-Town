@@ -295,7 +295,7 @@ export class Interiors {
   }
 
   // ---- the downtown shopping street: the street shops' doors sit on the shop fronts of the towers nearest the plaza, each with a name board
-  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite; shutter?: THREE.Mesh; k: number; want: number; near: boolean }[] = [];
+  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite; shutter?: THREE.Mesh; moving?: boolean; k: number; want: number; near: boolean }[] = [];
 
   private placeStreet(world: World): void {
     const street = this.rooms.filter((r) => r.street);
@@ -346,9 +346,12 @@ export class Interiors {
     return (Interiors.shMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.4, flatShading: true }));
   }
   /** Every frame: the shutters of the shops roll up when a shop opens and down when it shuts. */
+  /** Called when a nearby shutter starts moving (the game plays the roll sound). */
+  onShutter: (() => void) | null = null;
   animateShutters(dt: number): void {
     for (const s of this.signs) {
       if (!s.shutter) continue;
+      if (s.near && s.k !== s.want && !s.moving) { s.moving = true; this.onShutter?.(); } else if (s.k === s.want) s.moving = false;
       if (s.k !== s.want) s.k += Math.sign(s.want - s.k) * Math.min(Math.abs(s.want - s.k), dt * 0.7);
       const k = Math.max(0.001, s.k);
       s.shutter.visible = s.near && s.k > 0.01;

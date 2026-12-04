@@ -683,3 +683,8 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 51. Tow trucks drive along the road first (item 2)
 The truck spawns on a lane with a traffic brain and follows it until it is within 20 m of the wreck (or 9 s pass, or it drifts away), then hand-steers the last stretch.
+
+## 52. Snowmen smash, shutter sound, rain shelter (items 3–5)
+- Snowmen: cars (speed>3), and the player's attacks hit them; three snowballs fly off and bounce; they return after the snow melts (`weather.smashSnowmen`).
+- Shop shutters make a rattling roll sound when a nearby shutter starts moving (`audio.shutter`, `interiors.onShutter`).
+- Rain: up to ten strollers at a time run to the nearest shop awning (`humans.sendToShelter`, `Human.shelter`) and wait there until the rain stops.
