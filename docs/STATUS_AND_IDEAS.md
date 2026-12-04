@@ -663,3 +663,8 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 45. Shop shutters
 - The street shops get a corrugated roll-down shutter over doors and windows while closed (`Interiors.animateShutters`, called every frame; it rolls up/down at about 1.4 s). Out of sight it is simply in the right state. The name board dims and the neon halo is off while shut, as before.
+
+## 46. Rubble and snow
+- Smashed props leave pieces on the pavement (`props.ts`, 480 pooled boxes); the crew sweeps them when it repairs the prop, and they clear by themselves after 2.5-4 minutes.
+- Snow now settles: white patches on the lots and snowmen in parks, the plaza and suburbs grow while it snows (`Weather.cover`) and melt afterwards. Rain already had puddles and umbrellas.
+- The outline pass replaces NaN/infinite pixels with black: one stray bad pixel used to spread through the bloom and blank the whole screen.

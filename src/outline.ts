@@ -29,6 +29,8 @@ export class OutlinePass extends Pass {
         float viewZ(vec2 uv) { float d = texture2D(tDepth, uv).x; return (near * far) / (far - d * (far - near)); }
         void main() {
           vec4 c = texture2D(tColor, vUv);
+          // a stray NaN or infinite pixel would spread through the bloom and blank the whole screen: it is replaced by black here
+          if (!(c.r >= 0.0 && c.r < 1e4 && c.g >= 0.0 && c.g < 1e4 && c.b >= 0.0 && c.b < 1e4)) c = vec4(0.0, 0.0, 0.0, 1.0);
           vec2 o = texel * thick;
           float zc = viewZ(vUv);
           float zl = viewZ(vUv - vec2(o.x, 0.0)), zr = viewZ(vUv + vec2(o.x, 0.0)), zu = viewZ(vUv + vec2(0.0, o.y)), zd = viewZ(vUv - vec2(0.0, o.y));

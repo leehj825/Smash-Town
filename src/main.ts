@@ -82,6 +82,7 @@ const radio = new Radio(game.audio);
 const weather = new Weather(env, game.audio);
 scene.add(weather.group);
 weather.addPuddles(game.world.segments);
+weather.addSnow(game.world.lots);
 { const mo = new Date().getMonth(); props.setSeason(mo >= 8 && mo <= 10 ? 'autumn' : mo === 11 || mo <= 1 ? 'winter' : 'normal'); }
 game.radioDuck = (v) => radio.setDuck(v);
 const controlsPanel = new ControlsPanel();
