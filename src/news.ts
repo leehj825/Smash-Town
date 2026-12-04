@@ -1,7 +1,7 @@
 import type { Game } from './game';
 import { bi, getLang } from './i18n';
 
-type Kind = 'murder' | 'wanted3' | 'wanted5' | 'escaped' | 'heist' | 'police' | 'race' | 'bounty' | 'blackout' | 'festival' | 'explosion' | 'turf' | 'fire' | 'theft' | 'riot' | 'crossfire' | 'truck' | 'rumor';
+type Kind = 'murder' | 'wanted3' | 'wanted5' | 'escaped' | 'heist' | 'police' | 'race' | 'bounty' | 'blackout' | 'festival' | 'explosion' | 'turf' | 'fire' | 'theft' | 'riot' | 'crossfire' | 'truck' | 'rumor' | 'recap';
 const HEADLINES: Record<Kind, [string, string][]> = {
   murder: [
     ['A pedestrian was killed downtown. Police are looking for a suspect.', '시내에서 보행자가 숨졌습니다. 경찰이 용의자를 쫓고 있습니다.'],
@@ -62,6 +62,9 @@ const HEADLINES: Record<Kind, [string, string][]> = {
   festival: [
     ['A street party and fireworks show are under way in the plaza.', '광장에서 거리 축제와 불꽃놀이가 한창입니다.'],
   ],
+  recap: [
+    ['Yesterday in town.', '어제 동네 소식입니다.'],
+  ],
   bounty: [
     ['A bounty hunter is reported to be tracking a wanted driver.', '현상금 사냥꾼이 수배 중인 운전자를 추적 중이라고 합니다.'],
   ],
@@ -79,7 +82,7 @@ export class News {
   constructor(private game: Game) {
     this.el = document.getElementById('news')!;
     const bus = game.bus;
-    bus.on('civKilled', (e) => { if (!e.kids) this.report('murder'); });
+    bus.on('civKilled', () => { this.report('murder'); });
     bus.on('wantedRaised', (e) => { if (e.stars >= 5) this.report('wanted5', true); else if (e.stars >= 3) this.report('wanted3'); });
     bus.on('wantedLost', () => this.report('escaped'));
     bus.on('copDown', (e) => { if (e.total % 6 === 0) this.report('police'); });
@@ -97,13 +100,13 @@ export class News {
 
   update(dt: number): void { this.cooldown = Math.max(0, this.cooldown - dt); }
 
-  report(kind: Kind, force = false, index?: number): void {
+  report(kind: Kind, force = false, index?: number, text?: [string, string]): void {
     if (this.cooldown > 0 && !force) return;
     const list = HEADLINES[kind];
-    const [en, ko] = list[index !== undefined ? Math.max(0, Math.min(list.length - 1, index)) : Math.floor(Math.random() * list.length)];
+    const [en, ko] = text ?? list[index !== undefined ? Math.max(0, Math.min(list.length - 1, index)) : Math.floor(Math.random() * list.length)];
     this.cooldown = 30;
     this.log.push({ kind, en });
-    this.el.innerHTML = `<b>${kind === 'rumor' ? bi('ON THE RADIO', '라디오') : bi('BREAKING NEWS', '속보')}</b> ${bi(en, ko)}`;
+    this.el.innerHTML = `<b>${kind === 'recap' ? bi('MORNING NEWS', '아침 뉴스') : kind === 'rumor' ? bi('ON THE RADIO', '라디오') : bi('BREAKING NEWS', '속보')}</b> ${bi(en, ko)}`;
     this.el.classList.add('show');
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.el.classList.remove('show'), 7000);

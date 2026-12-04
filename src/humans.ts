@@ -8,12 +8,22 @@ import {
 import { makeRng } from './geo';
 import type { Input } from './input';
 import type { GameVehicle } from './vehicles';
+import type { Seat } from './vehicleinteriors';
 import type { CircleCollider, Lot, World } from './world';
+import { net } from './world';
+import { isJunction, redLeft } from './lights';
+
+/** A crosswalk on an arm of a junction: its two ends on the pavements, the junction it belongs to and the way the cars run on the road it crosses. */
+export interface Crossing { x0: number; z0: number; x1: number; z1: number; b: number; a: number; axisZ: boolean; len: number }
 
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
 const N = 85;
-const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand']);
+/** People sitting in vehicles (see occupants.ts): their own slots after the others, outside `list`, so nothing in the street ever treats them as a pedestrian. */
+const N_RIDERS = 16;
+/** How far below the top of a seat cushion a seated person's feet are (metres, for a person of size 1). */
+const SIT_DROP = 0.5;
+const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand', 'barrier', 'bollard', 'mailbox', 'planter', 'bikerack', 'sign']);
 const COP_FIRST = 1, COP_LAST = 10;
 /** Gang members: their own pool of slots, so they never mix with the police. */
 const GANG_FIRST = 11, GANG_LAST = 16;
@@ -28,6 +38,8 @@ const SIT_FIRST = 36, SIT_LAST = 38;
 const CIV_FIRST = 39;
 const GROUND = 0.1;
 /** How people who are not fighting stand about (idleEase = upright, hands relaxed; idleHold = hands held in front). Picked per person. */
+/** The same without the ones that need empty hands (the phone, examining something). */
+const ARMED_STAND = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift'];
 const STAND_STYLES = ['idleEase', 'idleHold', 'idleCalm', 'idleLook', 'idleShift', 'idleEase', 'idleHold', 'idleExamine', 'phoneTalk'];
 /** The model the police wear. */
 const COP_MODEL = 'police_officer';
@@ -70,9 +82,16 @@ export class Human {
   vaults = 0;
   /** Seconds left of a pause in a stroll (looking at the phone, window shopping). */
   pauseT = 0;
+  /** Walking to a bus door to get on (see busline.ts): where, and what to do on arrival. */
+  boarding: { v: GameVehicle; done: () => void; t: number } | null = null;
+  /** A walk across a street at a crosswalk: which one, from which end, and how far it has got (0 on the way to the curb, 1 waiting for the light, 2 crossing). */
+  cross: { c: Crossing; from: 0 | 1; phase: 0 | 1 | 2; t: number } | null = null;
+  crossCd = 0; crossT = 0;
   /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
   /** Sitting on a bench (the sit-down clip, then the sitting loop) and for how long. */
   seated = false; sitT = 0;
+  /** Sitting in a vehicle: which one and which seat (the person is moved with it every frame). */
+  ride: { v: GameVehicle; seat: Seat } | null = null;
   gawk: { x: number; z: number } | null = null; chatWith: Human | null = null; chatCheck = 0;
   scale = 1;
   look: Look = { shirt: 0xffffff, pants: 0x222222, skin: 0xf1c27d, shoe: 0x222222, hair: 0x222222, cap: false };
@@ -111,7 +130,9 @@ export class Human {
   freeT = 0;
   lastStepSign = 1;
   // civilian path
-  lot!: Lot; s = 0; dir = 1; pathSpeed = 1.6;
+  lot!: Lot; s = 0; dir = 1; pathSpeed = 1.6; drunk = false;
+  /** Walking together: the follower keeps a step behind the leader, stops when the leader stops, and does not cross streets on its own. */
+  buddy: Human | null = null; leads = false;
   // cop ai
   cd = 0; slotAngle = 0; leaving = false; leaveT = 0;
   constructor(readonly slot: number) {}
@@ -156,18 +177,17 @@ interface Pickup { active: boolean; x: number; z: number; t: number; mesh: THREE
 /** All humans: the player, foot cops and civilians, as pooled slots drawn through instanced rig parts. */
 export class Humans {
   readonly group = new THREE.Group();
-  readonly renderer = new CharacterRenderer(N);
+  readonly renderer = new CharacterRenderer(N + N_RIDERS);
+  /** The slots for people riding in vehicles. */
+  readonly riders: Human[] = [];
+  private rideV = new THREE.Vector3();
   readonly list: Human[] = [];
   readonly player: Human;
   unlockedBaton = false;
-  /** Kids Play: nobody is hurt or knocked down. People hit run away instead (cops too, but others take their place), and the player cannot be hurt. */
-  gentle = false;
   /** The baseball bat: a new story starts without it and finds it in the first fight. */
   batOwned = true;
   /** Which guns the player owns (pistol, SMG, shotgun, rocket, paintball). */
   guns: boolean[] = [true, false, false, false, false, false];
-  /** Kids Play (its own mode): nobody dies. Defeated cops and the player are only knocked out. Off in every other mode: the defeated stay down. */
-  kids = false;
   /** Set by the game while it rains: passers-by put up umbrellas. */
   raining = false;
   copsDefeated = 0;
@@ -176,12 +196,55 @@ export class Humans {
   /** Set by the game clock: walking pace of strollers and the chance per second that one stops. */
   pace = 1;
   pauseRate = 0.04;
+  /** Where the day's walkers drift to (set by the clock): to the busy streets in the morning, the plaza and downtown at lunch, back to the quiet districts in the evening and at night. */
+  flow: 'none' | 'work' | 'lunch' | 'home' | 'night' = 'none';
+  private flowT = 0;
+  private anyDrunk = false;
+  /** How many walkers the time of day has moved (for the tests). */
+  migrations = 0;
+  private flowWeight(l: Lot): number {
+    const d = l.district as string;
+    switch (this.flow) {
+      case 'work': return d === 'downtown' ? 3 : d === 'plaza' ? 2.5 : d === 'suburb' ? 0.3 : 1;
+      case 'lunch': return d === 'plaza' ? 4 : d === 'downtown' ? 3 : d === 'park' ? 2 : 0.5;
+      case 'home': return d === 'suburb' ? 3 : d === 'oldtown' ? 2.5 : d === 'downtown' ? 0.6 : 1;
+      case 'night': return d === 'suburb' ? 2.5 : d === 'oldtown' ? 2 : d === 'beach' ? 1.5 : d === 'downtown' ? 0.4 : 0.8;
+      default: return 1;
+    }
+  }
+  /** Now and then a walker nobody is looking at moves to a lot the time of day favours (so the crowds shift with the clock without anyone popping into view). */
+  private migrate(dt: number): void {
+    if (this.flow !== 'night' && this.anyDrunk) { this.anyDrunk = false; for (const q of this.list) q.drunk = false; }   // morning: everybody walks straight again
+    this.flowT -= dt;
+    if (this.flowT > 0 || this.flow === 'none') return;
+    this.flowT = 0.35;
+    const p = this.player, c = this.ctx;
+    for (let tries = 0; tries < 6; tries++) {
+      const h = this.list[CIV_FIRST + Math.floor(this.rng() * (this.list.length - CIV_FIRST))];
+      if (!h || !h.active || h.role !== Role.Civ || h.named || h.ally || h.gang || h.thief || h.fleeing || h.cross || h.buddy || h.state !== St.Walk || h.pauseT > 0) continue;
+      if (Math.hypot(h.x - p.x, h.z - p.z) < 95 || Math.hypot(h.x - c.playerCarX, h.z - c.playerCarZ) < 95) continue;
+      let best = h.lot, bw = -1;
+      for (let k = 0; k < 6; k++) {
+        const l = this.walkLots[Math.floor(this.rng() * this.walkLots.length)];
+        const w = this.flowWeight(l) * (0.4 + this.rng());
+        if (w > bw) { bw = w; best = l; }
+      }
+      if (Math.hypot((best.x0 + best.x1) / 2 - p.x, (best.z0 + best.z1) / 2 - p.z) < 95) continue;   // not right in front of the player
+      h.drunk = this.flow === 'night' && this.rng() < 0.12; if (h.drunk) this.anyDrunk = true;
+      h.lot = best; h.s = this.rng() * this.perim(best).P;
+      const [x, z] = this.pointOn(this.perim(best), h.s);
+      h.x = x; h.z = z; this.migrations++;
+      return;
+    }
+  }
   /** How fast a thief runs (the story's chase makes it a little slower than your sprint). */
   thiefSpeed = 6.6;
   combatTimer = 0;
 
   private rng = makeRng(4242);
   private walkLots: Lot[];
+  /** Every crosswalk of the city (walkers cross at these, and only when the cars across their way have a red light). */
+  readonly crossings: Crossing[];
   private copSpawnT = 0;
   readonly pickups: Pickup[] = [];
   private ctx!: HumanCtx;
@@ -189,12 +252,14 @@ export class Humans {
 
   constructor(private world: World, private hooks: HumanHooks) {
     this.walkLots = world.lots.filter((l) => l.district !== 'harbor' && l.district !== 'water');
+    this.crossings = this.buildCrossings();
     this.group.add(this.renderer.group);
     for (let i = 0; i < N; i++) {
       const h = new Human(i);
       h.lot = this.walkLots[0];
       this.list.push(h);
     }
+    for (let i = N; i < N + N_RIDERS; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.riders.push(r); }
     this.player = this.list[0];
     this.player.role = Role.Player;
     this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false, model: 'player' };
@@ -202,6 +267,7 @@ export class Humans {
     this.player.atkScale = 0.75; // punches, kicks and swings play ~30 % slower than the raw GDD frame data
     this.renderer.setLook(0, this.player.look); // bright red hoodie, jeans, white sneakers
     for (let i = CIV_FIRST; i < N; i++) this.initCivilian(this.list[i]);
+    this.makePairs();
     const baton = new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6).rotateZ(Math.PI / 2);
     for (let i = 0; i < 4; i++) {
       const mesh = new THREE.Mesh(baton, new THREE.MeshLambertMaterial({ color: 0x16161c, emissive: 0x3344ff, emissiveIntensity: 0.6, flatShading: true }));
@@ -213,6 +279,82 @@ export class Humans {
 
   // ------------------------------------------------------------------ setup helpers
   private pick<T>(a: readonly T[]): T { return a[Math.floor(this.rng() * a.length)]; }
+
+  // ------------------------------------------------------------------ crossings: walkers wait at the curb for the red light and cross
+  private buildCrossings(): Crossing[] {
+    const out: Crossing[] = [];
+    const lotNear = (x: number, z: number): boolean => this.walkLots.some((l) => Math.max(l.x0 - x, 0, x - l.x1) ** 2 + Math.max(l.z0 - z, 0, z - l.z1) ** 2 < 49);
+    const add = (x0: number, z0: number, x1: number, z1: number, b: number, a: number, axisZ: boolean): void => {
+      if (lotNear(x0, z0) && lotNear(x1, z1)) out.push({ x0, z0, x1, z1, b, a, axisZ, len: Math.hypot(x1 - x0, z1 - z0) });
+    };
+    for (let i = 0; i <= net.nx; i++) for (let j = 0; j <= net.nz; j++) {
+      if (!isJunction(i, j)) continue;
+      const cx = net.xs[i], cz = net.zs[j];
+      const east = i < net.nx && net.segH[j][i], west = i > 0 && net.segH[j][i - 1], south = j < net.nz && net.segV[i][j], north = j > 0 && net.segV[i][j - 1];
+      if (net.hwZ[j] >= 5.5) for (const [on, sg] of [[east, 1], [west, -1]] as const) if (on) { const px = cx + sg * (net.hwX[i] + 1.6), h = net.hwZ[j] + 1.3; add(px, cz - h, px, cz + h, i, j, false); }
+      if (net.hwX[i] >= 5.5) for (const [on, sg] of [[south, 1], [north, -1]] as const) if (on) { const pz = cz + sg * (net.hwZ[j] + 1.6), h = net.hwX[i] + 1.3; add(cx - h, pz, cx + h, pz, i, j, true); }
+    }
+    return out;
+  }
+
+  /** The walkers' side of a crossing: returns true while the person is busy with it this frame (walking to the curb, waiting, crossing). */
+  private stepCross(h: Human, dt: number): boolean {
+    h.crossCd -= dt;
+    let cr = h.cross;
+    if (!cr) {
+      h.crossT -= dt;
+      if (h.crossT > 0 || h.crossCd > 0 || h.fleeing || h.thief || h.calling > 0) return false;
+      h.crossT = 0.5 + this.rng() * 0.4;
+      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 110 * 110 || this.rng() > 0.4) return false;
+      for (const c of this.crossings) {
+        const d0 = (h.x - c.x0) ** 2 + (h.z - c.z0) ** 2, d1 = (h.x - c.x1) ** 2 + (h.z - c.z1) ** 2;
+        if (Math.min(d0, d1) < 9) { cr = h.cross = { c, from: d0 <= d1 ? 0 : 1, phase: 0, t: 0 }; break; }
+      }
+      if (!cr) return false;
+    }
+    const c = cr.c, sx = cr.from === 0 ? c.x0 : c.x1, sz = cr.from === 0 ? c.z0 : c.z1, ex = cr.from === 0 ? c.x1 : c.x0, ez = cr.from === 0 ? c.z1 : c.z0;
+    if (cr.phase < 2 && (h.fleeing || h.thief || h.calling > 0)) { h.cross = null; h.crossCd = 10; return false; }
+    const go = (tx: number, tz: number, v: number): number => {
+      const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz);
+      h.heading += wrap(Math.atan2(dx, dz) - h.heading) * Math.min(1, dt * 8);
+      const step = Math.min(d, v * dt);
+      if (d > 1e-4) { h.x += (dx / d) * step; h.z += (dz / d) * step; }
+      h.speed = v; h.mvx = h.mvz = 0;
+      return d - step;
+    };
+    cr.t += dt;
+    if (cr.phase === 0) {                        // to the curb
+      if (go(sx, sz, 1.5) < 0.15 || cr.t > 8) { cr.phase = 1; cr.t = 0; }
+    } else if (cr.phase === 1) {                 // wait for the red light for the cars on the road ahead
+      h.speed = 0; h.mvx = h.mvz = 0;
+      h.heading += wrap(Math.atan2(ex - sx, ez - sz) - h.heading) * Math.min(1, dt * 6);
+      if (redLeft(c.b, c.a, c.axisZ) >= (c.len / 2.1) * 0.85) { cr.phase = 2; cr.t = 0; }
+      else if (cr.t > 45) { h.cross = null; h.crossCd = 20; return false; }
+    } else {                                     // across
+      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = 30; }
+    }
+    return true;
+  }
+
+  /** Put a walker on the pavement loop of the lot nearest to a point (where a crossing has brought them). */
+  private attachNear(h: Human, x: number, z: number): void {
+    let best: Lot | null = null, bd = Infinity;
+    for (const l of this.walkLots) {
+      const d = Math.max(l.x0 - x, 0, x - l.x1) ** 2 + Math.max(l.z0 - z, 0, z - l.z1) ** 2;
+      if (d < bd) { bd = d; best = l; }
+    }
+    if (!best) return;
+    const p = this.perim(best);
+    let bs = 0, bds = Infinity;
+    for (let s = 0; s < p.P; s += 0.75) { const [px, pz] = this.pointOn(p, s); const d = (px - x) ** 2 + (pz - z) ** 2; if (d < bds) { bds = d; bs = s; } }
+    h.lot = best; h.s = bs;
+  }
+
+  /** For the tests: send this person across a crossing from the given end. */
+  forceCross(h: Human, c: Crossing, from: 0 | 1): void {
+    h.x = from === 0 ? c.x0 : c.x1; h.z = from === 0 ? c.z0 : c.z1;
+    h.cross = { c, from, phase: 0, t: 0 }; h.crossCd = 0; h.fleeing = false; h.pauseT = 0;
+  }
 
   private perim(lot: Lot) {
     const inset = 2.3;
@@ -229,6 +371,28 @@ export class Humans {
     if (s < p.w) return [p.x0 + p.w - s, p.z0 + p.d];
     s -= p.w;
     return [p.x0, p.z0 + p.d - s];
+  }
+
+  /** A few couples and parents with a child walk the streets together. */
+  private makePairs(): void {
+    const free = this.list.slice(CIV_FIRST).filter((q) => q.role === Role.Civ);
+    for (let k = 0; k < 12 && free.length >= 2; k++) {
+      const a = free.splice(Math.floor(this.rng() * free.length), 1)[0], b = free.splice(Math.floor(this.rng() * free.length), 1)[0];
+      a.leads = true; b.buddy = a;
+      b.lot = a.lot; b.dir = a.dir; b.s = a.s - a.dir * 1.1; b.pathSpeed = a.pathSpeed;
+      if (k >= 8) { b.scale = 0.86; if (b.look) b.look = { ...b.look, model: 'student_girl' }; }   // a parent and a teenager (the models are all grown-ups, so no smaller than this)
+    }
+  }
+
+  /** The follower of a pair keeps to the leader's path; the link breaks when either has something else to do. */
+  private followBuddy(h: Human): void {
+    const a = h.buddy;
+    if (!a) return;
+    if (!a.active || a.role !== Role.Civ || a.named || a.ally || a.gang || a.thief || a.fleeing || a.cross || a.state !== St.Walk || h.named) { h.buddy = null; return; }
+    h.lot = a.lot; h.dir = a.dir; h.pathSpeed = a.pathSpeed;
+    h.s = a.s - a.dir * 1.1;
+    if (a.pauseT > 0 && h.pauseT <= 0) h.pauseT = a.pauseT;
+    else if (a.pauseT <= 0 && h.pauseT > 0 && !h.gawk) h.pauseT = 0;
   }
 
   /** A model for an ordinary pedestrian: the woman, the man in the hoodie, or the man in the grey tee. */
@@ -256,11 +420,14 @@ export class Humans {
       break;
     }
     const [x, z] = this.pointOn(this.perim(h.lot), h.s);
-    h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true;
-    h.pathSpeed = 1.3 + this.rng() * 0.8;
+    h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true; h.cross = null;
+    h.pathSpeed = 1.3 + this.rng() * 0.8; h.drunk = false; h.buddy = null;
     h.phase = this.rng() * 6.28;
     h.state = St.Walk; h.hp = h.maxHp = 30; h.active = true; h.fleeing = false;
   }
+
+  /** A walker gets on a bus: gone from the street, back at a random lot a little later. */
+  board(h: Human, secs = 25): void { h.active = false; this.hide(h); h.buddy = null; if (h.role === Role.Civ) h.respawnT = secs + this.rng() * 15; }
 
   private hide(h: Human): void {
     this.renderer.hide(h.slot);
@@ -341,7 +508,18 @@ export class Humans {
     this.player.weapon = slot;
   }
 
+  /** C4 is in hand: the attack button plants or blows it instead of swinging. */
+  c4Hold = false;
+
   inCombat(): boolean { return this.combatContext(); }
+
+  /** Is this person in a fight just now (so that the combat stance is right)? The player in his own fight or aiming, a hostile gang member, the police while you are wanted, or anyone armed near a brawl. */
+  fighting(h: Human): boolean {
+    if (h.aimT > 0 || h.state === St.Attack || h.state === St.Hit) return true;
+    if (h.role === Role.Player) return this.combatContext();
+    if (h.hostile || (h.role === Role.Cop && (this.ctx?.wantCops ?? 0) > 0)) return true;
+    return this.combatContext() && (h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 < 40 * 40;
+  }
 
   private combatContext(): boolean {
     return this.combatTimer > 0 || this.player.state === St.Attack || this.player.state === St.Hit;
@@ -370,7 +548,7 @@ export class Humans {
     if (inp.wasPressed('WheelDown') || inp.wasPressed('KeyV')) cycle(-1 + (inp.wasPressed('KeyV') ? 2 : 0));
 
     // with a gun in hand the attack button fires (handled by the gun system) instead of starting a melee combo
-    const wantAttack = h.weapon < 3 && (inp.wasPressed('Attack') || inp.wasPressed('KeyJ'));
+    const wantAttack = h.weapon < 3 && !this.c4Hold && (inp.wasPressed('Attack') || inp.wasPressed('KeyJ'));
     const wantKick = inp.wasPressed('Kick') || inp.wasPressed('KeyK') || inp.wasPressed('KeyQ');
     const space = inp.wasPressed('Space');
     const wantJump = inp.wasPressed('KeyC') || (space && !this.combatContext());
@@ -572,21 +750,8 @@ export class Humans {
     void landed;
   }
 
-  /** Kids Play: a hit does not hurt: whoever it lands on runs away. */
-  private scare(att: Human, t: Human, a: Attack, nx: number, nz: number): void {
-    t.flash = 0.14; t.attack = null; t.buffered = 0;
-    t.vx = nx * a.push * 0.4; t.vz = nz * a.push * 0.4;
-    if (t.role === Role.Cop) { t.leaving = true; t.leaveT = 6 + this.rng() * 3; t.hostile = false; }
-    else t.fleeing = true;
-    this.hooks.onHit(att, t, a, (att.x + t.x) / 2, t.y + 1.2, (att.z + t.z) / 2, false);
-  }
-
   private applyHit(att: Human, t: Human, a: Attack, nx: number, nz: number): boolean {
     if (t.invuln > 0) { if (t.role === Role.Player) this.hooks.onWhiff(att); return false; }
-    if (this.gentle) {
-      if (t.role === Role.Player) return false;
-      if (!t.ally) { this.scare(att, t, a, nx, nz); return true; }
-    }
     // a riot shield soaks most hits that come from the front
     const blocked = t.riot && !this.ignoreShield && Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz > 0.25;
     const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1);
@@ -596,9 +761,6 @@ export class Humans {
     t.flash = 0.14;
     if (t.gang) { t.hostile = true; this.provokeGang(t.x, t.z, 24); }
     let killed = t.hp <= 0;
-    if (t.role === Role.Civ && killed && this.kids) { t.hp = 1; killed = false; this.hooks.onCivDown?.(t, att); } // Kids Play: nobody dies, but it still counts as a crime
-    // Kids Play: a defeated cop is knocked out (hp stays above 0 so they get up and leave); nobody ever enters the Dead state
-    if (this.kids && killed && t.role === Role.Cop) t.hp = 1, t.ko = true;
     const heavy = (a.heavy && !blocked) || killed;
     t.attack = null; t.buffered = 0;
     // a bullet knocks you out the way it hit: facing the shooter, back turned, or from the side
@@ -611,7 +773,7 @@ export class Humans {
       else t.fallClip = 'proDieFront';
     }
     if (heavy) {
-      t.state = killed && !this.kids ? St.Dead : St.Down;
+      t.state = killed ? St.Dead : St.Down;
       t.stateDur = t.stateT = killed ? (t.role === Role.Civ ? 9 : 2.4) : 1.4; // a dead civilian lies there for a while
       t.vx = nx * a.push; t.vz = nz * a.push;
       t.vy = Math.max(a.up, 2.6);
@@ -637,18 +799,15 @@ export class Humans {
       if (!t.active || t.role === Role.Player || t.state === St.Down || t.state === St.Dead) continue;
       if (Math.abs(t.x - cx) > r + 0.7 || Math.abs(t.z - cz) > r + 0.7) continue;
       if (Math.hypot(t.x - cx, t.z - cz) > r + 0.45) continue;
-      if (this.gentle) continue; // Kids Play: cars never touch people
       t.attack = null;
       const fast = Math.hypot(vx, vz) > 9;
       let killed = (t.role === Role.Cop || t.role === Role.Civ) && (t.hp -= fast || t.role === Role.Cop ? 40 : 12) <= 0;
-      if (this.kids && killed) { t.hp = 1; killed = false; if (t.role === Role.Cop) t.ko = true; else this.hooks.onCivDown?.(t, null); }
-      t.state = killed && !this.kids ? St.Dead : St.Down;
+      t.state = killed ? St.Dead : St.Down;
       t.stateDur = t.stateT = killed ? (t.role === Role.Civ ? 9 : 2.4) : 2.0;
-      // Kids Play: cars only bump people over gently
-      const k = this.kids ? 0.5 : 1.05;
+      const k = 1.05;
       t.vx = vx * k + (this.rng() - 0.5) * 3;
       t.vz = vz * k + (this.rng() - 0.5) * 3;
-      t.vy = this.kids ? 3 : 5 + this.rng() * 3;
+      t.vy = 5 + this.rng() * 3;
       t.grounded = false;
       t.flash = 0.14;
       t.fleeing = true;
@@ -661,7 +820,6 @@ export class Humans {
   }
 
   private dropBaton(x: number, z: number): void {
-    if (this.gentle) return;
     if (this.unlockedBaton) return;
     const p = this.pickups.find((q) => !q.active);
     if (!p) return;
@@ -714,13 +872,14 @@ export class Humans {
    * The driver of a hijacked car climbs out on the driver's (left) side. Civilians run away; police officers get out too
    * (and fight you if you stay on foot). Uses a free pooled slot, so no allocation.
    */
-  ejectDriver(carX: number, carZ: number, carHeading: number, isCop: boolean): void {
-    const x = carX + Math.cos(carHeading) * 1.9;
-    const z = carZ - Math.sin(carHeading) * 1.9;
+  ejectDriver(carX: number, carZ: number, carHeading: number, isCop: boolean, who?: { look: Look; side?: number; back?: number; calm?: boolean }): Human | null {
+    const side = who?.side ?? 1, back = who?.back ?? 0;
+    const x = carX + Math.cos(carHeading) * 1.9 * side + Math.sin(carHeading) * back;
+    const z = carZ - Math.sin(carHeading) * 1.9 * side + Math.cos(carHeading) * back;
     let h: Human | null = null;
     if (isCop) {
       for (let i = COP_FIRST; i <= COP_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
-      if (!h) return;
+      if (!h) return null;
       h.active = true; h.role = Role.Cop; h.ko = false; h.freeT = 0; h.riot = false; h.shooter = false;
       h.hp = h.maxHp = 60; h.weapon = 2; h.atkScale = 0.55; h.scale = 1.03; h.cd = 1.2 + this.rng();
       h.slotAngle = this.rng() * TWO_PI;
@@ -734,15 +893,16 @@ export class Humans {
         const d = Math.hypot(c.x - x, c.z - z);
         if (d > far) { far = d; h = c; }
       }
-      if (!h) return;
-      h.freeT = 5; h.fleeing = true; h.ko = false;
-      h.look = { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
+      if (!h) return null;
+      h.freeT = who?.calm ? 4 : 5; h.fleeing = !who?.calm; h.ko = false;
+      h.look = who ? { ...who.look } : { shirt: this.pick(SHIRTS), pants: this.pick(PANTS), skin: this.pick(SKINS), shoe: 0x2a2a30, hair: this.pick(HAIRS), cap: false, model: this.civModel() };
     }
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
-    h.heading = Math.atan2(Math.cos(carHeading), -Math.sin(carHeading)); // facing away from the car's side
+    h.heading = Math.atan2(Math.cos(carHeading) * side, -Math.sin(carHeading) * side); // facing away from the car's side
     h.attack = null; h.invuln = 0; h.leaving = false; h.speed = 0;
     h.state = St.GetUp; h.stateDur = h.stateT = 0.7; // tumbles out of the car, then stands up
     this.renderer.setLook(h.slot, h.look);
+    return h;
   }
 
   /** Bring the bodyguard to a spot beside the player. */
@@ -786,6 +946,41 @@ export class Humans {
       if (foe && h.cd <= 0 && dist < 2.4) { h.heading = Math.atan2(dx, dz); this.beginAttack(h, ATTACKS.cross); h.cd = 1.0; }
       else if (!foe) h.heading += wrap((h.hold ? Math.atan2(p.x - h.x, p.z - h.z) : p.heading) - h.heading) * Math.min(1, dt * 3);
     }
+  }
+
+  /** A person's look made from a number (the same number always gives the same person): the people who ride in vehicles. */
+  lookFromSeed(seed: number): Look {
+    const r = makeRng(seed * 7919 + 13);
+    const pk = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
+    const u = r();
+    const model = u < 0.22 ? 'ped_female' : u < 0.42 ? 'ped_male' : u < 0.55 ? 'civic' : u < 0.67 ? 'student_girl' : u < 0.79 ? 'taxi_passenger' : u < 0.9 ? 'dave' : 'ped_male';
+    return { shirt: pk(SHIRTS), pants: pk(PANTS), skin: pk(SKINS), shoe: 0x2a2a30, hair: pk(HAIRS), cap: false, model };
+  }
+  /** Sit a person in a vehicle's seat (null if all the rider slots are taken). They stay in it and move with it until `unseat`. */
+  seatRider(v: GameVehicle, seat: Seat, look: Look): Human | null {
+    const h = this.riders.find((r) => !r.active);
+    if (!h) return null;
+    h.active = true; h.ko = false; h.leaving = false; h.hostile = false; h.fleeing = false; h.calling = 0; h.freeT = 0; h.named = false; h.gang = false; h.ally = false;
+    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0;
+    h.seated = true; h.sitT = 99; h.scale = seat.k; h.ride = { v, seat };
+    h.look = look;
+    this.renderer.setLook(h.slot, h.look);
+    this.updateRider(h, 0.016);
+    return h;
+  }
+  /** Take a person out of their seat without a trace (the vehicle is far away). */
+  unseat(h: Human): void { h.active = false; h.ride = null; h.seated = false; this.hide(h); }
+  /** Where a person in a seat is now: the seat carried by the vehicle's body (so they lean and bounce with it), upright, facing the way it drives. */
+  private updateRider(h: Human, dt: number): void {
+    const ride = h.ride!;
+    const m = ride.v.ctrl.model;
+    m.root.updateMatrixWorld(true);
+    this.rideV.set(ride.seat.x, ride.seat.y - SIT_DROP * ride.seat.k, ride.seat.z);
+    m.body.localToWorld(this.rideV);
+    h.x = this.rideV.x; h.y = this.rideV.y; h.z = this.rideV.z;
+    h.heading = ride.v.ctrl.heading; h.scale = ride.seat.k;
+    h.state = St.Idle; h.seated = true;
+    this.animate(h, dt);
   }
 
   /** Put somebody on a bench: they sit down and stay. Returns null if the three seats are taken. */
@@ -846,6 +1041,12 @@ export class Humans {
     h.active = true; h.role = Role.Cop; h.gang = true; h.hostile = false; h.ko = false; h.leaving = false; h.riot = false; h.shooter = false;
     h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.state = St.Idle; h.hp = h.maxHp = 70; h.weapon = armed ? 1 : 0; h.cd = 0.8 + this.rng(); h.atkScale = 0.6; h.scale = 1.04; h.attack = null; h.invuln = 0;
+    // three kinds of gang member, by slot: a brute (tall, a lot of health, slow heavy swings), a quick one (lighter, fast, short pauses between swings) and the usual
+    const kind = h.slot % 7;
+    if (kind === 0 || kind === 4) { h.hp = h.maxHp = 130; h.scale = 1.13; h.atkScale = 0.5; h.cd += 0.5; }
+    else if (kind === 2) { h.hp = h.maxHp = 45; h.scale = 0.98; h.atkScale = 0.8; h.cd = Math.max(0.4, h.cd - 0.4); }
+    else if (kind === 5) { h.hp = h.maxHp = 50; h.shooter = true; }                                        // a gunman: stands off and shoots (see policefire.ts)
+    else if (kind === 6) { h.hp = h.maxHp = 100; h.riot = true; h.scale = 1.08; h.atkScale = 0.5; }       // a shield bearer: the shield soaks the blows from the front
     h.slotAngle = this.rng() * TWO_PI;
     h.heading = this.rng() * TWO_PI;
     h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false, model: model ?? `gang${this.gangPick++ % 5}`, tint: !model };
@@ -907,9 +1108,9 @@ export class Humans {
       h.leaveT -= dt;
       const a = Math.atan2(-dx, -dz);
       h.heading += wrap(a - h.heading) * Math.min(1, dt * 6);
-      const away = this.gentle ? 5.4 : 3.2; // Kids Play: they run
+      const away = 3.2;
       h.mvx = Math.sin(h.heading) * away; h.mvz = Math.cos(h.heading) * away;
-      h.speed = away; h.state = this.gentle ? St.Run : St.Walk;
+      h.speed = away; h.state = St.Walk;
       if (h.leaveT <= 0 || dist > 70) { h.active = false; this.hide(h); }
       return;
     }
@@ -1008,7 +1209,7 @@ export class Humans {
         h.peak = gy;
         if (h.role === Role.Player && fall > 5) {
           const dmg = (fall - 5) * 6;
-          if (!this.kids) h.hp = Math.max(10, h.hp - dmg);
+          h.hp = Math.max(10, h.hp - dmg);
           this.hooks.onPlayerHurt(dmg);
         }
       }
@@ -1092,10 +1293,11 @@ export class Humans {
   }
 
   /** A shot, a blast or a fight: strollers a little way off stop and look toward it for a few seconds (the ones close by run, see `scare`). */
-  gather(x: number, z: number, near: number, far: number, secs: number): number {
+  gather(x: number, z: number, near: number, far: number, secs: number, pick?: (h: Human) => boolean): number {
     let n = 0;
     for (const h of this.list) {
-      if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0) continue;
+      if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0 || h.cross) continue;
+      if (pick && !pick(h)) continue;
       const d2 = (h.x - x) ** 2 + (h.z - z) ** 2;
       if (d2 < near * near || d2 > far * far) continue;
       if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 120 * 120) continue;
@@ -1131,9 +1333,23 @@ export class Humans {
 
   private updateCivilian(h: Human, dt: number): void {
     h.flash = Math.max(0, h.flash - dt);
-    if (h.state !== St.Walk) { h.calling = 0; return; }
-    if (this.updateWitness(h, dt)) return;
+    if (h.state !== St.Walk) { h.calling = 0; h.cross = null; return; }
+    if (this.updateWitness(h, dt)) { h.boarding = null; return; }
     const ctx = this.ctx;
+    if (h.boarding) {
+      // walking to the bus door, then up the step and in
+      const b = h.boarding, v = b.v;
+      b.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
+      const fx = Math.sin(v.ctrl.heading), fz = Math.cos(v.ctrl.heading), rx = fz, rz = -fx;
+      const side = (v.boardSide || 1);
+      const tx = v.x + rx * side * 1.7 + fx * 2.6, tz = v.z + rz * side * 1.7 + fz * 2.6;
+      const d = Math.hypot(tx - h.x, tz - h.z);
+      if (d < 0.7 || b.t > 14 || h.fleeing || h.freeT > 0) { h.boarding = null; if (d < 0.9) b.done(); return; }
+      h.heading = Math.atan2(tx - h.x, tz - h.z);
+      h.x += (tx - h.x) / d * 1.9 * dt; h.z += (tz - h.z) / d * 1.9 * dt;
+      h.speed = 1.9; h.mvx = h.mvz = 0;
+      return;
+    }
     if (h.freeT > 0) {
       // free-running: away from the hijacked car, then rejoin the crowd somewhere else
       h.freeT -= dt;
@@ -1169,13 +1385,20 @@ export class Humans {
       return;
     }
     h.pauseT = 0; h.gawk = null; h.chatWith = null;
-    if (!h.fleeing && !h.thief && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
-    const v = h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace;
+    if (h.buddy) this.followBuddy(h);
+    if (!h.buddy && !h.leads && this.stepCross(h, dt)) return;
+    if (!h.fleeing && !h.thief && !h.buddy && this.rng() < dt * this.pauseRate) h.pauseT = 2 + this.rng() * 5;
+    const v = (h.thief ? this.thiefSpeed : h.fleeing ? 5.2 : h.pathSpeed * this.pace) * (h.drunk && !h.fleeing ? 0.55 : 1);
     const p = this.perim(h.lot);
     h.s += h.dir * v * dt;
     const [nx, nz] = this.pointOn(p, h.s);
     h.heading = Math.atan2(nx - h.x, nz - h.z);
     h.x = nx; h.z = nz;
+    if (h.drunk && !h.fleeing) {                                // a late walker weaves along the pavement and now and then says so
+      const w = Math.sin(this.time * 1.6 + h.phase) * 0.7;
+      h.x += Math.cos(h.heading) * w; h.z -= Math.sin(h.heading) * w;
+      h.heading += Math.sin(this.time * 2.3 + h.phase) * 0.6;
+    }
     h.speed = v;
     h.mvx = h.mvz = 0;
   }
@@ -1185,6 +1408,7 @@ export class Humans {
     this.time += dt;
     const p = this.player;
     this.manageCops(dt);
+    this.migrate(dt);
     for (const h of this.list) {
       if (!h.active && h.role === Role.Civ && h.respawnT > 0) { h.respawnT -= dt; if (h.respawnT <= 0) { if (h.named) { h.active = true; h.state = St.Idle; h.hp = h.maxHp; h.x = h.homeX; h.z = h.homeZ; h.grounded = true; h.y = GROUND; } else this.assign(h, p.x, p.z); } continue; }
       if (!h.active) continue;
@@ -1210,6 +1434,7 @@ export class Humans {
       if (!civWalking) this.integrate(h, dt, true);
       this.animate(h, dt);
     }
+    for (const r of this.riders) if (r.active && r.ride) this.updateRider(r, dt);
     // separate overlapping cops
     for (let i = COP_FIRST; i <= COP_LAST; i++) {
       const a = this.list[i];
@@ -1319,10 +1544,12 @@ export class Humans {
       return;
     }
     if (speed < 0.4) {
-      // people standing about: each has their own way of standing (by character); the armed keep the combat stance, the police stay alert
-      this.selName = h.role === Role.Player ? (h.weapon > 0 ? 'idle' : 'idleEase')
-        : h.role === Role.Cop ? 'idleAlert'
-        : h.weapon > 0 ? 'idle' : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
+      // people standing about: each has their own way of standing (by character), the armed too (a bat or a pipe hangs from a relaxed hand); the combat stance
+      // only while there is a fight (the player's own fight, or a brawl going on near enough to be part of it); the police stay alert
+      const fight = this.fighting(h);
+      this.selName = h.role === Role.Player ? (fight ? 'idle' : 'idleEase')
+        : h.role === Role.Cop ? (fight ? 'idleAlert' : 'idleEase')
+        : fight && h.weapon > 0 ? 'idle' : h.weapon > 0 ? ARMED_STAND[(h.slot * 7 + 3) % ARMED_STAND.length] : STAND_STYLES[(h.slot * 7 + 3) % STAND_STYLES.length];
       h.clipU += dt / CLIPS[this.selName].d;
       this.selU = h.role === Role.Player ? h.clipU : (h.clipU + h.slot * 0.137) % 1;
       return;
@@ -1334,7 +1561,7 @@ export class Humans {
     let name: string;
     if (civ || (Math.abs(left) < Math.abs(fwd) * 0.9 && fwd >= 0) || h.mvx * h.mvx + h.mvz * h.mvz < 0.01) {
       // unarmed characters (player with fists, civilians) use the relaxed Calm clips; armed ones the combat stance
-      const calm = civ || (h.role === Role.Player && h.weapon === 0);
+      const calm = civ || (h.role === Role.Player && h.weapon === 0) || !this.fighting(h);   // (armed ones too, while there is no fight)
       name = calm ? (run ? 'runCalm' : 'walkCalm') : run ? 'run' : 'walk';
     } else if (Math.abs(fwd) >= Math.abs(left) * 0.9 && fwd < 0) name = run ? 'runB' : 'walkB';
     else name = left > 0 ? (run ? 'strafeRunP' : 'strafeWalkP') : (run ? 'strafeRunN' : 'strafeWalkN');
@@ -1362,6 +1589,11 @@ export class Humans {
       return true;
     }
     const aim = h.aimT > 0;
+    if (h.speed < 0.4 && !aim && !this.combatContext()) {
+      // not aiming, no fight: the gun hangs from a relaxed hand
+      this.selName = 'idleEase'; h.clipU += dt / CLIPS.idleEase.d; this.selU = h.clipU;
+      return true;
+    }
     if (h.speed < 0.4) {
       this.selName = pistol ? 'pistolIdle' : rocket ? (aim ? 'rifleAimIdle' : 'proIdle') : aim ? 'proIdleAim' : 'proIdle';
       h.clipU += dt / CLIPS[this.selName].d;

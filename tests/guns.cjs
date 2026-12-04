@@ -120,15 +120,6 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(rk2.up && rk2.down, 'a rocket rises toward a high crosshair and does not climb at a low one', JSON.stringify(rk2));
-    // Kids Play: gunfire never kills
-    const kids = await S(() => {
-      const G = g(); const pl = G.humans.player;
-      const h = G.humans.list.find((q) => q !== pl && q.role === 1) ?? G.humans.list.find((q) => q !== pl);
-      G.humans.kids = true; h.active = true; h.ko = false; h.hp = 5; h.state = 0;
-      for (let i = 0; i < 4; i++) { h.invuln = 0; G.humans.gunHit(pl, h, 60, 1, 0, true); }
-      return { dead: h.state === 8 };
-    });
-    ok(!kids.dead, 'Kids Play: nobody dies from gunfire');
     // busted loses spare ammo but keeps the guns
     await S(() => { const G = g(); G.guns.reserve.shotgun = 12; G.guns.loseAmmo(); });
     ok(await S(() => g().guns.reserve.shotgun === 0 && g().guns.has('shotgun')), 'losing ammo keeps the guns');

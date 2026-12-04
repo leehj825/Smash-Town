@@ -25,13 +25,14 @@ export class Sitters {
     for (const h of H.sitSlots) {
       const d2 = (h.x - G.focusX) ** 2 + (h.z - G.focusZ) ** 2;
       const far = d2 > 110 * 110;
-      if (!h.seated) { if (far || G.mode === 'kids') H.standUp(h); continue; }   // one who got up stays standing there until you are far away
+      if (!h.seated) { if (far) H.standUp(h); continue; }
+      if (!G.props.benches().some((b) => (b.x - h.x) ** 2 + (b.z - h.z) ** 2 < 1.5 * 1.5)) { h.seated = false; continue; }   // (the bench was smashed: up they get)   // one who got up stays standing there until you are far away
       const startled = G.stars > 0 || (H.combatTimer > 0 && d2 < 20 * 20);
-      if (far || G.mode === 'kids') H.standUp(h);
+      if (far) H.standUp(h);
       else if (!day && !G.inCameraView(h.x, h.z)) H.standUp(h);
       else if (startled || !day) h.seated = false;
     }
-    if (!day || G.stars > 0 || G.inside || G.state !== 'play' || G.mode === 'kids') return;
+    if (!day || G.stars > 0 || G.inside || G.state !== 'play') return;
     if (H.sitters.length >= this.limit) return;
     const spots = G.props.benches();
     for (let tries = 0; tries < 12; tries++) {

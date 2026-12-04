@@ -561,3 +561,125 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 - Sky: stars (650 points, fade in with the night, hidden by cloud), a moon opposite the sun, a sun disc; wet roads (darker, glossier by `Weather.wet`); a shimmer layer on the water (`World.waterShimmer`).
 - Four more rooms with their own doors: Sunset Clinic (full HP and armour, $120, $250 when wanted), Police Station (pay a fine of $400 per star to clear the wanted level; the only room you may enter while wanted besides the hideouts), Fire Station (a vest, +50 armour, $120), Corner Cafe (coffee, +30% HP, $8). Staff are not shown inside yet.
 - Not done: LOD for trees and pines, people models by distance, a longer auto-quality ladder, new escape routes, NPC relations in the story, lunch crowds, bullet marks per surface, touch button size settings, camera and HUD polish.
+
+### 30. The code-only rounds after the vehicle pack
+- Vehicles: the pack is turned so each vehicle's long axis lies along z (the bus was 3.6 degrees off), textures are real (UV-preserving simplification), tail and head panels sit inside the body, big vehicles get a higher camera that looks further ahead, cars within 30 m always get their models, the second wave of vehicle files loads after the game opens (`FIRST_WAVE`). `tools/vehicle_shots.cjs` takes back/side/front pictures in game.
+- Quality: finer automatic ladder (`detailScale` in main.ts shortens the draw distances before a tier drops), touch button size (settings), people some way off wear a third-of-the-triangles model (`AvatarData.lod`, made with meshoptimizer at load).
+- Gameplay: C4 is "in hand" (`Gear.c4Mode`): HIT plants, HIT again blows, another weapon puts it away; first-use tips for tools; vehicle collection count (`save.seenCars`); shifts (5 s, in the clinic, police and fire stations, cafe); three-to-five kinds of gang member (brute, quick, gunman who shoots from a distance, shield bearer); people stand relaxed even with a weapon, the combat stance only in a fight (`Humans.fighting`).
+- City: street accidents (`accident.ts`), a street band (`busker.ts`), crowds by kind and time (`Game.crowdSpots`: workers at bus stops in the morning, students and tourists in the plaza by day, everyone at bus stops in the rain), five jump ramps, a fifth chapter for each friend.
+- Removed: Kids Play (mode, button, code, tests) and the BOOM button. The sandbox shows no main story.
+- Still open: car lamp positions per model, a lower vehicle model for far cars, the boat (needs a model), camera and HUD polish (needs feedback), gun recoil and wanted-stage tuning (needs play).
+
+## 31. Shopping street, smash feel, city works, crossings
+
+- **Shopping street**: 8 enterable shops on the downtown storefronts (mart, books, pizza, barber, flowers, cinema, gym, karaoke) with opening hours (closed shops show a dimmed sign), name signs and beacons; content: snacks and scratch cards, books that give skill XP, pizza and shifts, hair colours (saved), friendship gifts, timing workout, karaoke, cinema quiz night. Code: `src/streetshops.ts`, `src/interiors.ts` (`placeStreet`, `isOpen`, `street`), save field `street`.
+- **One shared room light** (`Interiors.roomLight`) instead of one PointLight per room (shader cost).
+- **Smash feel**: heavy props (bench, newsstand, lamp) freeze the frame longer (hit stop), throw more debris and shake the camera more; the crash pitch rises with the combo.
+- **City works** (`src/cityworks.ts`): smashed props are mended 2.5-4 min later; out of sight at once, in view a crew sets cones and works for 5 s. Skipped in classic mode. `Props.restore` rebuilds an instance.
+- **Crossings** (`humans.ts` `stepCross`): walkers at a crosswalk end walk to the curb, wait for a red light for the cross street long enough to finish, then cross and rejoin the pavement.
+- Tests: `tests/modes.cjs` (street shops, light, feel/crew/crossing block runs last because it leaves state behind).
+
+## 32. Regulars, sales, neon, goals, backup
+
+- **Regulars** (`StreetShops.tier`): 5 purchases at a shop make you a Regular (10% off, +15% prizes), 15 a VIP (20% off, +30%); saved in `save.street.visits`; the rank shows in the shop prompt.
+- **Sales**: every 7-11 minutes one open street shop sells 30% off for 90 s (toast + prompt tag).
+- **Night neon**: open street shops get a coloured halo behind the sign after 18:00; a pentatonic tune drifts from open shop doors within 28 m (`Audio.setStreet`).
+- **Goals**: stat `buys` (street purchases) feeds two daily goals and two achievements; `mended` counts props the city put back; city completion has a "regular at 4 shops" goal; the stats screen has a "Shopping street" codex (hours, rank, books).
+- **Spree complaints**: 25 props smashed within a minute costs -2 reputation where it happens (45 s cooldown).
+- **Save backup**: the previous save is kept as `<key>.bak` (at most once a minute) and used when the main save cannot be read; reset clears both.
+- **Touch layout**: settings has "Stick right (left-handed)" (`body.lefty`), saved with the button size.
+- Not done: a parade event, visible shopkeepers, a low-poly far-car model (traffic already uses the cheap model), perf HUD changes.
+
+## 33. A town with a life
+
+- **The day's flow** (`Humans.flow`, set by the clock; `migrate`): every 0.35 s one walker nobody can see moves to a lot the hour favours (work: downtown/plaza; lunch: plaza/downtown/park; home: suburb/old town; night: quiet districts). Late walkers (12% of night migrations) weave and walk slowly (`drunk`).
+- **Pairs**: 12 pairs walk together (`buddy`/`leads`; 4 are parent and child); the follower keeps a step behind, pauses with the leader, and the link breaks when either does something else.
+- **Life events** (`src/lifeevents.ts`): greetings by time of day, a late walker's mutters, shouts when you rush past (car or sprint), a stranger asking the way to a street shop (tip for staying 2 s), a welcome for regulars at the shop door, window shopping (walkers stop at open shop doors at lunch and in the evening), a morning news recap of yesterday (smashes, busy street).
+- **Windows** dim through the small hours; clerks stand at the counters of the street shops (and donut, gun, clothes, arcade, cafe); daytime life sounds (a dog in parks and suburbs, a stop chime downtown).
+- Not done: dog walkers (the dogs of `animals.ts` wander on their own), people running for the bus, a visible queue (window shopping stands in for it).
+
+## 34. More story
+
+- **Nine more friends** (`friendstories.ts`, `MORE`): Rosa, Old Pete, Jay, Captain Lou, Grandma May, Kai, Leo, Ranger Ted and Deputy Hale each have three chapters (friendship 3, 8, 14); the middle ones give clues about G (they count towards the ending's clue total).
+- **Shop keeper tales** (`streetshops.ts`, `TALES`): each of the eight street shop keepers tells a short tale when you reach Regular and another (with a clue and $100) at VIP. Story mode only.
+- **The shop racket** (`src/racket.ts`): in the story mode after chapter 4, every 9-13 minutes two of the mayor's crew stand at an open street shop. A short talk with a choice (stand up / not my business), then a fight. Won: the shop is safe for good (5% off, $300, +6 reputation, `save.street.safe`); walked away: counted in `flags['racket-ignored']`.
+- **Choice flags** (`save.flags`, dialogue effect `flag`, counts): the racket choices and the bookshop mystery step live there; `saveDirty` is set so they persist.
+- **Epilogue** (`Story.streetEpilogue`): after the ending and the thank-yous, a "months later" scene that reads the ending (law / fist / deal), how many shops you saved or ignored, and how many best friends you have.
+- **Bookshop mystery and the letter** (`src/errands.ts`): the third book read starts a three-step hunt (plaza bench, harbour, back to the shop; clues and $400); a passer-by sometimes hands you a letter for an open street shop (pink marker, 200 s, $35).
+- **Fixed**: the shopping street's own save data (books read, hair, visits) was never read back from the save; it is now (`street`, `flags` in `loadSave`).
+
+## 35. Transit, calendar and work (done)
+- Waiting passengers board a stopped bus (`Humans.board`, `LifeEvents.busStops`); phone rentals of a bicycle or scooter (one at a time, `Phone.rent`); a $3 parking meter beside an open street shop (`LifeEvents.parking`).
+- `CityEvents`: market day (day%3==1, 9-15h, crowds at the plaza, 10% off mart/flowers), marathon (day%5==2, 7-8h, sprint 300 m for a prize), fire drill (day%7==3, 14h); bank interest 2%/day (max $500).
+- Shop staff: five shifts at a shop = employee, 40% more pay (`StreetShops.worked/employee/wage`).
+- Not done: shop open/close churn, home decorating (needs models), parade (dropped by request). Korean lines were not re-reviewed.
+
+## 36. Built-in vehicle models with people (done)
+- The bus and the taxi no longer use the custom `.cmf` models (removed from `VEHICLE_FILES`/`FIRST_WAVE`): their built-in models are hollow with tinted glass, seats, a driver and passengers (`src/vehicleinteriors.ts`). `GameVehicle.syncCrew/setPassengers`: the driver shows while in use or in traffic; the bus is full in traffic; taxi/tuk-tuk fares show their passengers.
+- New kinds: delivery van (cargo box; 20% better delivery pay, heavy while loaded), food truck (serving window, awning, cook; sells to passers-by while parked and owned), tuk-tuk (3 wheels, takes taxi fares). All three are in the roster/garage.
+- Load: `CarController.cargo` 0..1 = up to 15% slower, 40% slower pickup, looser grip. Bicycle gets a basket and rear rack; scooter a top case.
+- Not done: separate far-LOD models (traffic cars already use the cheap non-full model), visible boxes inside the van, bus passengers who board visibly.
+
+## 37. All vehicles are built-in models (done)
+- `VEHICLE_FILES` and `FIRST_WAVE` are empty: no `.cmf` vehicle model is loaded any more (the files stay in `public/models/vehicles`, unused). Every vehicle is built in `vehicle.ts` / `vehicleinteriors.ts`.
+- Cars near the camera still get the full model (spinning wheels, lamp glow) through `dressNearbyCars`, within the `carModelBudget`.
+- More detail per model: haunches, side intakes, front lip and diffuser (sports, supercar, muscle), hood scoop and side pipes (muscle), lifted axles with shocks, roll cage, bull bar and light bar (monster), roll bar and bull bar (pickup), chrome trim and door seams (limo), window panes on every car.
+
+## 38. Paint upgrade (built-in vehicles)
+- 20 civilian colours; body material with a little metal/gloss and a shared 64x64 generated grain texture (no file added).
+- Baked vertex-colour gradient (darker low, lighter high); two-tone roofs on some sedans/muscle/pickups/limos.
+- Geometry decals: taxi checker band, sedan pinstripe, race roundels, monster flames, police badge/door panel.
+
+## 39. Every person is a built-in model
+- No custom people any more: `MODEL_FILES` is empty (the old list lives on as `CUSTOM_MODEL_FILES`; the .cmf files are still in public/models for now). The hero, named people, gangs, police and the crowd are all the box rig in characters.ts.
+- `src/peoplestyle.ts`: `styleFor(look)` makes the person (hair 8 kinds, hat 5, glasses/shades, beard/moustache, outfit tee/hoodie/jacket/apron/suit/skirt/shorts/uniform, bag/scarf/headphones, face expression, belly, height). Same look gives the same person; named people have their own (`OWN` table), gangs wear hoodies, police the cap.
+- Renderer: ~45 small instanced meshes (a part is only drawn when somebody wears it, `wrote[]` hides the rest); flat textured faces (3 expressions, drawn on a canvas); a shared cloth grain; a little shade at the bottom of each part; hands split from the forearms so sleeves can be long.
+- Tests: the hero/library/LOD blocks in tests/modes.cjs became one "every person is a built-in model" block.
+- Rounder people: limbs, torso, pelvis, shoulders, hands and feet-joints are cylinders and spheres (`cyl`/`ball` parts in characters.ts), the head a bevelled box, the hair rounded caps; the hero has a swept quiff (hair 8) and a rounded hood.
+- Reverted by request: the people are the custom .cmf models again (MODEL_FILES restored; the built-in styled box figures remain for far people and until a model has loaded). The styled/rounded rig and `peoplestyle.ts` stay in the code.
+
+## 40. Real people in buses, taxis, tuk-tuks and vans
+- The driver and the passengers of the open-cabin vehicles are now the town's own people (the custom models), not a picture baked into the vehicle: `src/occupants.ts` seats them in `model.seats` (from `vehicleinteriors.ts`), using 16 rider slots in `humans.ts` that sit outside `list` so no game logic ever mistakes them for pedestrians.
+- They ride with the body (lean and bounce), climb out on the correct side when a taxi fare ends (calm), run when the car is wrecked, taken or removed in view, and are put away silently when the vehicle is far (>80 m). A hijacked bus/taxi ejects its real driver.
+- The people drawn into the model stay as stand-ins only where nobody real sits (far vehicles, closed cars, the food-truck cook).
+- Limits: 16 slots; the player's own closed car shows no driver; no visible boarding animation yet. Test: the "real people ride" block in `tests/modes.cjs`.
+
+## 41. Facade details per building style
+- `world.ts`: `shopStyle` (bakery / cafe / florist / newsstand goods on the pavement, blade sign, wall lamps, drain pipe), `towerDetail` (lobby canopy, glass doors, lit name plate, planters, fins, dark bands), `oldTownDetail` (planter boxes, balconies, wall AC units, laundry line), `warehouseDetail` (roll-up doors, loading docks, floodlights, safety stripe), `beachDetail` (surfboards, parasol, cooler), `houseDetail` (dormer, flower beds, lamp, bins, doormat).
+- All variety comes from a position hash (`hsh`), so the seeded random layout of the town is unchanged. Details go into the distance-culled `detChunks`.
+
+## 42. Street furniture can be smashed
+- Barriers, skips, planters, mailboxes, bollards, bike racks, bus stops, street signs and the harbor crane no longer block as solid walls: each is a smashable circle (`DECOR_SMASH` in `props.ts`) with its own value, debris and a tumbling copy. The city crew repairs them like the other props; the light ones can be vaulted by the player.
+- Trees and pines can be smashed too (they fall over and the crew replants them). Still solid: the plaza fountain, machines and the buildings themselves.
+
+## 43. Cartoon outlines
+- `src/outline.ts`: one full-screen pass after the scene render that reads the scene's depth (the composer's render targets carry a DepthTexture) and draws a thin dark line where the depth jumps (silhouettes of people, cars, props, buildings) or where a surface bends (wall corners, box edges): the second difference of 1/depth, which is zero on any flat surface. Lines fade out between 60 and 220 m. A second, weaker term draws lines on painted details (window frames, panels, signs, faces) where neighbouring pixels jump in brightness, within about 55 m. Strength 0.42. Nothing is drawn twice, so people, vehicles, buildings and props all get it at once.
+- On at medium/high quality; off on low, or with `?outline=0` in the address. Colour is a dark navy multiply (0.6), not pure black, so it stays soft at night and in rain.
+- Limits: window panes and painted details are textures, so they get no lines; a very thin object far away can flicker slightly.
+
+## 44. Buses stop at the stops (boarding)
+- `src/busline.ts`: a traffic bus that comes within ~10 m of a shelter holds still (`GameVehicle.hold`, read by the traffic AI), opens its doors for a few seconds, lets 1-2 real passengers off (`Occupants.alight`) and the people waiting at the stop walk to the door (`Human.boarding`) and climb in (`Occupants.board`), then drives on and will not stop again for 70 s.
+- Replaces the old instant "hide the waiting people" in `lifeevents.ts`. Test: the bus-stop block in `tests/modes.cjs`.
+
+## 45. Shop shutters
+- The street shops get a corrugated roll-down shutter over doors and windows while closed (`Interiors.animateShutters`, called every frame; it rolls up/down at about 1.4 s). Out of sight it is simply in the right state. The name board dims and the neon halo is off while shut, as before.
+
+## 46. Rubble and snow
+- Smashed props leave pieces on the pavement (`props.ts`, 480 pooled boxes); the crew sweeps them when it repairs the prop, and they clear by themselves after 2.5-4 minutes.
+- Snow now settles: white patches on the lots and snowmen in parks, the plaza and suburbs grow while it snows (`Weather.cover`) and melt afterwards. Rain already had puddles and umbrellas.
+- The outline pass replaces NaN/infinite pixels with black: one stray bad pixel used to spread through the bloom and blank the whole screen.
+
+## 47. Tow trucks
+- `src/towing.ts`: a car wrecked within 70 m of you gets an orange tow truck (placed on a road 14-40 m away, driving straight to it with stuck recovery); passers-by stop to watch; it hooks the wreck and drags it away, then joins the traffic. If it cannot arrive in 30 s the wreck is cleared as before. The wreck's own timer is raised to 60 s while a truck is on its way.
+
+## 48. Market stalls and marathon runners
+- The events themselves (market day, marathon, fire drill, bank interest) already existed in `cityevents.ts`; now market day shows eight stalls around the plaza fountain and the town's walkers jog during the marathon.
+
+## 49. People in the windows
+- `src/windowfolk.ts`: from 18h to 5:30 up to 48 lit panes with a dark figure (standing, at a table, two together) sit in front of the walls, at floors 1-4 of the buildings within 48 m; each window is lit by its own rhythm (changes every half hour). Hidden by day and indoors. They are added panes, not the texture's windows, so now and then one sits next to a real window.
+
+## 50. Window figures snap to the real window texture (batch #26, item 1)
+`windowfolk.ts` now enumerates the lit bays of the wall texture (8×7 m tiles, bays at u .25/.75) per face with the BoxGeometry UV origins, so figures stand exactly inside real windows instead of floating panes. Street-level rows are skipped.
+
+## 51. Tow trucks drive along the road first (item 2)
+The truck spawns on a lane with a traffic brain and follows it until it is within 20 m of the wreck (or 9 s pass, or it drifts away), then hand-steers the last stretch.

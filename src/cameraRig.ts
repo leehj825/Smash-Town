@@ -145,7 +145,8 @@ export class CameraRig {
 
     const speedT = Math.min(1, Math.abs(car.speed) / 40);
     const dist = (8.6 + speedT * 1.8 + (car.nitroActive ? 1.2 : 0)) * car.camScale;
-    const height = (3.7 + speedT * 0.6) * (0.55 + 0.45 * car.camScale);
+    const big = Math.max(0, car.camScale - 1);                       // a bus or a truck: the camera goes up and looks further ahead so that its front is in the picture
+    const height = (3.7 + speedT * 0.6) * (0.55 + 0.45 * car.camScale) + big * 2.2;
     const desired = this.tmp.set(
       car.position.x - Math.sin(this.yaw) * dist,
       height,
@@ -164,9 +165,9 @@ export class CameraRig {
       this.pos.lerp(desired, 1 - Math.exp(-dt * 9));
     }
     this.look.set(
-      car.position.x + Math.sin(this.yaw) * 4,
-      1.4,
-      car.position.z + Math.cos(this.yaw) * 4,
+      car.position.x + Math.sin(this.yaw) * (4 + big * 5),
+      1.4 + big * 0.5,
+      car.position.z + Math.cos(this.yaw) * (4 + big * 5),
     );
 
     // screen shake

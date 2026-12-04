@@ -135,6 +135,7 @@ export class TrafficBrain {
     ctl.nitro = false;
 
     let target = Math.min(Math.abs(diff) > 0.5 ? 6 : this.cruise, lightStop);
+    if (v.hold) target = 0;
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     for (const o of others) {
       if (o === v) continue;

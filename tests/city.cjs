@@ -629,6 +629,27 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(petty.pre && petty.faded && petty.questFree && petty.otherSmall, 'petty heat fades by itself, and smashing the quest junk is no crime', JSON.stringify(petty));
+    const furn = await S(() => {
+      const G = g(); const out = {}; const kinds = ['barrier', 'dumpster', 'planter', 'mailbox', 'bollard', 'bikerack', 'busstop', 'sign', 'tree', 'pine'];
+      out.have = kinds.filter((k) => G.world.circles.some((c) => c.smash && c.smash.type === k));
+      G.heat = 0; G.stars = 0;
+      for (const k of out.have) { const c = G.world.circles.find((q) => q.smash && q.smash.type === k && !q.dead); G.smashProp(c, 1, 0, 10, true); out[k] = c.dead === true; }
+      const c0 = G.world.circles.find((q) => q.smash && q.smash.type === 'bollard' && q.dead);
+      if (c0) { G.props.restore(c0.smash); c0.dead = false; out.mended = true; }
+      G.heat = 0; G.stars = 0;
+      return out;
+    });
+    ok(furn.have.length >= 7 && furn.have.every((k) => furn[k] === true), 'street furniture (barriers, skips, planters, mailboxes, bollards, bike racks, bus stops, signs) and trees can be smashed too', JSON.stringify(furn));
+    const wf = await S(() => {
+      const G = g(); const out = {}; const s = G.world.storefronts[3]; const h0 = G.clock.hour, pp = { x: G.humans.player.x, z: G.humans.player.z, h: G.humans.player.heading };
+      G.inside = null; G.state = 'play'; G.clock.hour = 21; G.humans.setPlayerActive(true, s.x + s.dirX * (s.w / 2 + 12), s.z + s.dirZ * (s.d / 2 + 12), 0);
+      const fx0 = G.focusX, fz0 = G.focusZ; G.focusX = G.humans.player.x; G.focusZ = G.humans.player.z; G.windowFolk.update(5); G.focusX = fx0; G.focusZ = fz0;
+      const total = G.windowFolk.meshes.reduce((n, m) => n + m.count, 0); out.night = total > 0;
+      G.clock.hour = 13; G.windowFolk.update(0.1); out.day = G.windowFolk.meshes.every((m) => !m.visible);
+      G.clock.hour = h0; G.humans.setPlayerActive(true, pp.x, pp.z, pp.h);
+      return out;
+    });
+    ok(wf.night && wf.day, 'evening windows show people and they are gone by day', JSON.stringify(wf));
     const gar = await S(() => {
       const G = g(); const out = {};
       G.inside = null; G.state = 'play'; G.stars = 0; G.heat = 0; G.garageLock = false;
@@ -842,7 +863,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const stayedHurt = G.humans.player.hp === 20;
       // hurting people costs reputation where it happened; helping earns it back
       G.save.rep = {};
-      G.bus.emit({ type: 'civAssaulted', x: spot.x, z: spot.z }); G.bus.emit({ type: 'civKilled', x: spot.x, z: spot.z, human: donna.human, byPlayer: true, kids: true });
+      G.bus.emit({ type: 'civAssaulted', x: spot.x, z: spot.z }); G.bus.emit({ type: 'civKilled', x: spot.x, z: spot.z, human: donna.human, byPlayer: true });
       const down = R.get(area);
       G.bus.emit({ type: 'helped', x: spot.x, z: spot.z, amount: 10 });
       return { placed, near: !!near, prompt: /Donna|도나/.test(prompt), open, healed, refused, stayedHurt, down, up: R.get(area) };

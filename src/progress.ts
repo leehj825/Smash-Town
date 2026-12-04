@@ -1,8 +1,8 @@
 // Long-term progress: lifetime stats, achievements, daily challenges and shop ownership.
 
-export type StatKey = 'smashes' | 'stars' | 'copsKO' | 'gigs' | 'earned' | 'driveM' | 'playSec' | 'roofs' | 'shops' | 'quests' | 'fares' | 'races' | 'heists' | 'bounties' | 'hides' | 'deliveries' | 'robberies' | 'fish' | 'turfs' | 'rescues' | 'fires' | 'patrols' | 'thieves';
+export type StatKey = 'smashes' | 'stars' | 'copsKO' | 'gigs' | 'earned' | 'driveM' | 'playSec' | 'roofs' | 'shops' | 'quests' | 'fares' | 'races' | 'heists' | 'bounties' | 'hides' | 'deliveries' | 'robberies' | 'fish' | 'turfs' | 'rescues' | 'fires' | 'patrols' | 'thieves' | 'buys' | 'mended';
 export type Stats = Record<StatKey, number>;
-export const emptyStats = (): Stats => ({ smashes: 0, stars: 0, copsKO: 0, gigs: 0, earned: 0, driveM: 0, playSec: 0, roofs: 0, shops: 0, quests: 0, fares: 0, races: 0, heists: 0, bounties: 0, hides: 0, deliveries: 0, robberies: 0, fish: 0, turfs: 0, rescues: 0, fires: 0, patrols: 0, thieves: 0 });
+export const emptyStats = (): Stats => ({ smashes: 0, stars: 0, copsKO: 0, gigs: 0, earned: 0, driveM: 0, playSec: 0, roofs: 0, shops: 0, quests: 0, fares: 0, races: 0, heists: 0, bounties: 0, hides: 0, deliveries: 0, robberies: 0, fish: 0, turfs: 0, rescues: 0, fires: 0, patrols: 0, thieves: 0, buys: 0, mended: 0 });
 
 export interface Achievement { id: string; en: string; ko: string; key: StatKey; target: number }
 export const ACHIEVEMENTS: Achievement[] = [
@@ -32,6 +32,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'fire5', en: 'Firefighter: put out 5 fires', ko: '소방대원: 불 5번 끄기', key: 'fires', target: 5 },
   { id: 'patrol5', en: 'Officer: handle 5 patrol calls', ko: '경찰관: 순찰 출동 5번 처리', key: 'patrols', target: 5 },
   { id: 'thief3', en: 'Thief Catcher: catch 3 thieves', ko: '도둑 잡이: 도둑 3명 잡기', key: 'thieves', target: 3 },
+  { id: 'buys20', en: 'Street Shopper: buy 20 times on the shopping street', ko: '번화가 쇼핑: 번화가에서 20번 구매', key: 'buys', target: 20 },
+  { id: 'buys100', en: 'Main Street Regular: buy 100 times on the shopping street', ko: '번화가 단골: 번화가에서 100번 구매', key: 'buys', target: 100 },
   { id: 'quests5', en: 'Helpful Neighbour: finish 5 street quests', ko: '이웃 도우미: 거리 퀘스트 5번', key: 'quests', target: 5 },
 ];
 
@@ -49,6 +51,8 @@ const DAILY_POOL: DailyTemplate[] = [
   { id: 'd-race', en: 'Win a street race', ko: '스트리트 레이스 우승', key: 'races', target: 1, reward: 1200 },
   { id: 'd-deliv', en: 'Finish a delivery run', ko: '배달 1번 완료하기', key: 'deliveries', target: 1, reward: 900 },
   { id: 'd-rescue', en: 'Treat 3 patients as a paramedic', ko: '구급대원으로 환자 3명 치료', key: 'rescues', target: 3, reward: 1000 },
+  { id: 'd-street', en: 'Buy 3 things on the shopping street', ko: '번화가에서 3번 구매하기', key: 'buys', target: 3, reward: 700 },
+  { id: 'd-street2', en: 'Buy 6 things on the shopping street', ko: '번화가에서 6번 구매하기', key: 'buys', target: 6, reward: 1300 },
   { id: 'd-quest', en: 'Finish 2 street quests', ko: '거리 퀘스트 2번 완료하기', key: 'quests', target: 2, reward: 900 },
 ];
 

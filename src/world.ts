@@ -6,7 +6,7 @@ export type District = 'beach' | 'oldtown' | 'downtown' | 'harbor' | 'suburb' | 
 
 /** A 2D footprint the player and cars cannot enter. `h` (when known) is the building's height, so a shot or the camera can pass over a low roof. */
 export interface BoxCollider { minX: number; maxX: number; minZ: number; maxZ: number; h?: number }
-export interface SmashRef { type: 'hydrant' | 'lamp' | 'palm' | 'bench' | 'newsstand' | 'trash'; index: number; value: number }
+export interface SmashRef { type: 'hydrant' | 'lamp' | 'palm' | 'bench' | 'newsstand' | 'trash' | 'barrier' | 'dumpster' | 'planter' | 'mailbox' | 'bollard' | 'bikerack' | 'busstop' | 'sign' | 'crane' | 'tree' | 'pine'; index: number; value: number }
 export interface CircleCollider { x: number; z: number; r: number; smash?: SmashRef; dead?: boolean }
 /** Climbable wedge (no longer placed in the city; kept so the physics code stays generic). */
 export interface Ramp { x: number; z: number; dx: number; dz: number; len: number; width: number; h: number }
@@ -69,6 +69,8 @@ export interface World {
   /** Show only the chunks within `r` metres of (x, z) (a chunk counts by its bounding sphere). */
   cullChunks(x: number, z: number, r: number): void;
   lots: Lot[];
+  /** The ground floors with a shop front that face a road in the downtown towers: where the street shops put their doors. dirX/dirZ point out of the front. */
+  storefronts: { x: number; z: number; w: number; d: number; dirX: number; dirZ: number }[];
   boxes: BoxCollider[];
   circles: CircleCollider[];
   ramps: Ramp[];
@@ -829,6 +831,7 @@ export function buildWorld(): World {
     plain(0.5, 2.6, 0.5, x + w / 2 - 1, h + 3.1, z, 0xb08968);                                  // chimney
     const keepB = bld; bld = chunkOf(detChunks, x, z);
     plain(0.7, 0.3, 0.7, x + w / 2 - 1, h + rh + 0.9, z, 0x6b5a4a);                             // chimney cap
+    houseDetail(x, z, w, d, h, rh, dirZ);
     plain(w + 0.3, 0.7, d + 0.3, x, 0.35, z, 0x8a8f99);                                          // stone foundation
     // a porch over the front door: slab, roof, two posts, steps
     const fz = z + dirZ * (d / 2);
@@ -858,6 +861,136 @@ export function buildWorld(): World {
     addBoxCollider(x, z, w, d).h = h + rh + 1;
   };
 
+  // ================================================================ facade details per style (all from a position hash, so the town's random layout is untouched)
+  const hsh = (x: number, z: number, k: number): number => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+  /** A placer on one face of a block: `o` along the face, `y` height, `out` how far the middle of the part is in front of the wall. */
+  const faceOf = (x: number, z: number, w: number, d: number, dirX: number, dirZ: number) => (o: number, y: number, ww: number, hh: number, dd: number, c: number, out = 0, glow = false) => {
+    const keep = bld; bld = chunkOf(detChunks, x, z);
+    const put = glow ? neon : plain;
+    if (dirZ !== 0) put(ww, hh, dd, x + o, y, z + dirZ * (d / 2 + dd / 2 + out), c);
+    else put(dd, hh, ww, x + dirX * (w / 2 + dd / 2 + out), y, z + o, c);
+    bld = keep;
+  };
+  /** What kind of shop a street-level front is (bakery, cafe, florist, newsstand): sidewalk goods, a blade sign and a lamp, so no two fronts look alike. */
+  const shopStyle = (x: number, z: number, w: number, d: number, dirX: number, dirZ: number, color: number) => {
+    const f = faceOf(x, z, w, d, dirX, dirZ);
+    const span = dirZ !== 0 ? w : d;
+    const kind = Math.floor(hsh(x, z, 1) * 4);
+    const G0 = SLAB_H;
+    const wood = 0x8a6a45, dark = 0x3a2f28;
+    const reach = Math.min(span * 0.28, 5);
+    if (kind === 0) {
+      // a bakery: a chalkboard, bread crates and a striped bread-basket by each window
+      f(-reach - 2.1, G0 + 0.55, 0.7, 1.1, 0.06, 0x2b3a36, 0.4); f(-reach - 2.1, G0 + 0.85, 0.5, 0.06, 0.07, 0xf2f2f2, 0.4); f(-reach - 2.1, G0 + 0.6, 0.5, 0.06, 0.07, 0xf2f2f2, 0.4);
+      for (let i = 0; i < 3; i++) { f(reach + 2.0 + i * 0.5, G0 + 0.25, 0.45, 0.5, 0.45, wood, 0.55); f(reach + 2.0 + i * 0.5, G0 + 0.55, 0.38, 0.14, 0.38, [0xd9a45b, 0xc98a3f, 0xe8c27a][i], 0.55); }
+      f(0, 3.35, 1.8, 0.45, 0.08, 0xf2e6c8, 0.02); f(0, 3.35, 1.5, 0.3, 0.1, 0xb5651d, 0.02);   // a bread board sign
+    } else if (kind === 1) {
+      // a cafe: two round tables and chairs on the pavement, a small parasol
+      for (const s of [-1, 1]) {
+        const o = s * (reach + 1.4);
+        f(o, G0 + 0.72, 0.8, 0.06, 0.8, 0xeeeeee, 1.0); f(o, G0 + 0.36, 0.1, 0.72, 0.1, dark, 1.0);
+        f(o - 0.65, G0 + 0.45, 0.4, 0.06, 0.4, 0xb5651d, 1.0); f(o + 0.65, G0 + 0.45, 0.4, 0.06, 0.4, 0xb5651d, 1.0);
+        f(o - 0.65, G0 + 0.22, 0.06, 0.44, 0.06, dark, 1.0); f(o + 0.65, G0 + 0.22, 0.06, 0.44, 0.06, dark, 1.0);
+        f(o - 0.8, G0 + 0.8, 0.06, 0.7, 0.4, 0xb5651d, 1.0); f(o + 0.8, G0 + 0.8, 0.06, 0.7, 0.4, 0xb5651d, 1.0);
+      }
+      f(reach + 1.4, G0 + 2.0, 0.07, 2.0, 0.07, dark, 1.0); f(reach + 1.4, G0 + 2.9, 2.2, 0.1, 2.2, color, 1.0);
+    } else if (kind === 2) {
+      // a florist: buckets of flowers lined up under the windows and a hanging basket
+      for (let i = 0; i < 6; i++) {
+        const o = (i < 3 ? -1 : 1) * (reach + (i % 3) * 0.55 - 0.5);
+        f(o, G0 + 0.22, 0.4, 0.44, 0.4, 0x5b7d8a, 0.5);
+        f(o, G0 + 0.58, 0.34, 0.3, 0.34, [0xe85a4f, 0xf2a73b, 0xf4a7b9, 0xffe36a, 0xd8c2f0, 0xffffff][i], 0.5);
+      }
+      f(1.4, 3.0, 0.5, 0.3, 0.5, 0x2f7a3b, 0.2); f(1.4, 3.2, 0.1, 0.4, 0.04, 0x555a66, 0.2);
+    } else {
+      // a newsstand corner: a magazine rack, a newspaper box and a bench
+      f(-reach - 1.9, G0 + 0.9, 1.2, 1.8, 0.4, 0x4a5a6a, 0.45);
+      for (let r = 0; r < 4; r++) f(-reach - 1.9, G0 + 0.45 + r * 0.38, 1.0, 0.28, 0.06, [0xe85a4f, 0xf2a73b, 0x2f7fd1, 0xffffff][r], 0.67);
+      f(reach + 1.8, G0 + 0.5, 0.5, 1.0, 0.45, 0xd33a3a, 0.5); f(reach + 1.8, G0 + 0.78, 0.38, 0.3, 0.02, 0xf2f2f2, 0.75);
+      f(reach + 3.0, G0 + 0.45, 1.5, 0.08, 0.5, wood, 0.5); f(reach + 3.0, G0 + 0.8, 1.5, 0.5, 0.08, wood, 0.28);
+    }
+    // all of them: a hanging blade sign, a wall lamp each side of the door, and a drain pipe at the corner
+    f(span * 0.36, 3.4, 0.08, 0.9, 0.9, shade(color, 0.5), 0.0);
+    f(span * 0.36, 3.4, 0.05, 0.65, 0.7, 0xfff3d0, 0.45, true);
+    for (const s of [-1, 1]) { f(s * 1.2, 2.55, 0.16, 0.26, 0.2, 0xffe9a6, 0.0, true); f(s * 1.2, 2.45, 0.05, 0.2, 0.05, dark, 0.0); }
+    f(-span / 2 + 0.2, 4.0, 0.12, 8, 0.12, 0x5d6370, 0.0);
+  };
+  /** The upper floors of an old-town block: planter boxes with flowers under some windows, small balconies and an AC unit on the wall. */
+  const oldTownDetail = (x: number, z: number, w: number, d: number, h: number, dirX: number, dirZ: number) => {
+    const f = faceOf(x, z, w, d, dirX, dirZ);
+    const span = dirZ !== 0 ? w : d;
+    const floors = Math.min(3, Math.floor((h - 5) / 3.5));
+    for (let fl = 1; fl <= floors; fl++) {
+      const y = fl * 3.5 + 1.6;
+      for (let i = 0; i < 3; i++) {
+        const o = (i - 1) * span * 0.28;
+        const k = hsh(x + fl, z + i, 3);
+        if (k < 0.35) { f(o, y, 2.0, 0.24, 0.4, 0x7a4a2e, 0.0); f(o, y + 0.26, 1.8, 0.24, 0.3, [0x2f7a3b, 0xe85a4f, 0xf4a7b9, 0xffe36a][Math.floor(hsh(x, z + i, fl) * 4)], 0.0); }
+        else if (k < 0.55 && fl > 1) { f(o, y - 0.25, 2.2, 0.14, 1.0, 0xd8d2c4, 0.0); for (let r = -1; r <= 1; r += 0.5) f(o + r * 0.95, y + 0.25, 0.06, 0.9, 0.06, 0x2a2d35, 0.9); f(o, y + 0.7, 2.2, 0.06, 0.06, 0x2a2d35, 0.9); }
+        else if (k > 0.85) { f(o + 0.3, y - 0.2, 0.9, 0.6, 0.55, 0x9aa0ad, 0.0); }
+      }
+    }
+    // laundry line across a gap on the top floor of some blocks
+    if (floors >= 2 && hsh(x, z, 9) < 0.4) { f(0, h - 2.0, span * 0.5, 0.04, 0.04, 0x555a66, 0.4); for (let i = -2; i <= 2; i++) f(i * span * 0.1, h - 2.4, 0.5, 0.7, 0.04, [0xe85a4f, 0xffffff, 0x2f7fd1, 0xf2a73b, 0xffe36a][i + 2], 0.4); }
+  };
+  /** A lobby for the towers: a canopy, a revolving door, a name plate with a lit bar, and vertical fins up the front. */
+  const towerDetail = (x: number, z: number, w: number, d: number, h: number, dirX: number, dirZ: number, color: number) => {
+    const f = faceOf(x, z, w, d, dirX, dirZ);
+    const span = dirZ !== 0 ? w : d;
+    const metal = 0x8a909c, glass = 0x2c4660;
+    f(0, 3.9, Math.min(span * 0.5, 7), 0.18, 2.6, 0x3a4150, 0.3);                       // canopy
+    for (const s of [-1, 1]) f(s * Math.min(span * 0.25, 3.4), 2.0, 0.14, 3.9, 0.14, metal, 2.2); // its posts
+    f(0, 1.4, 2.6, 2.7, 0.2, glass, 0.0); f(0, 1.4, 0.12, 2.7, 0.24, metal, 0.0);     // glass doors
+    f(0, 4.5, Math.min(span * 0.4, 6), 0.7, 0.2, 0x1d2230, 0.02); f(0, 4.5, Math.min(span * 0.34, 5), 0.12, 0.24, 0xcfe8ff, 0.02, true);
+    for (const s of [-1, 1]) f(s * (Math.min(span * 0.25, 3.4) + 1.3), 0.5, 0.9, 1.0, 0.9, 0x6b7280, 1.0);   // stone planters
+    // fins: thin vertical ribs every few metres on the upper face
+    const top = Math.min(h - 1, 40);
+    for (let o = -span / 2 + 2; o < span / 2 - 1; o += 3.2) f(o, 5 + (top - 5) / 2, 0.2, top - 5, 0.35, shade(color, 0.85), 0.0);
+    // a band of dark spandrel at every fourth floor
+    for (let yy = 14; yy < top; yy += 14) f(0, yy, span - 0.4, 0.5, 0.22, shade(color, 0.55), 0.0);
+  };
+  /** A harbor warehouse: roll-up doors with ribs, a loading dock, pipes, and floodlights. */
+  const warehouseDetail = (x: number, z: number, w: number, d: number, h: number, dirX: number, dirZ: number) => {
+    const f = faceOf(x, z, w, d, dirX, dirZ);
+    const span = dirZ !== 0 ? w : d;
+    const n = Math.max(1, Math.min(3, Math.floor(span / 9)));
+    for (let i = 0; i < n; i++) {
+      const o = (i - (n - 1) / 2) * 8;
+      f(o, 2.1, 4.2, 4.2, 0.14, 0x9aa5b4, 0.0);
+      for (let r = 0; r < 8; r++) f(o, 0.45 + r * 0.5, 4.2, 0.06, 0.18, 0x7a8494, 0.0);
+      f(o, 4.55, 4.5, 0.25, 0.3, 0x5d6370, 0.0);
+      f(o, 0.45, 4.6, 0.9, 1.6, 0xb9b4a8, 0.2);                                      // dock slab
+      f(o + 2.5, 4.9, 0.3, 0.2, 0.4, 0xfff0b0, 0.2, true);
+    }
+    f(0, h - 1.6, span - 1, 0.5, 0.22, 0xf2b01e, 0.0);                              // safety stripe
+    f(-span / 2 + 0.6, h / 2, 0.2, h, 0.2, 0x6b7280, 0.1);
+    f(span / 2 - 0.6, h / 2, 0.2, h * 0.7, 0.2, 0x6b7280, 0.1);
+    f(0, h - 0.5, span * 0.6, 0.2, 0.2, 0x6b7280, 0.2);
+  };
+  /** A beach shack: surfboards in a rack, a parasol, a buoy and a striped cooler on the sand side. */
+  const beachDetail = (x: number, z: number, w: number, d: number, dirX: number, dirZ: number) => {
+    const f = faceOf(x, z, w, d, dirX, dirZ);
+    const span = dirZ !== 0 ? w : d;
+    for (let i = 0; i < 4; i++) f(-span * 0.3 + i * 0.4, 1.2, 0.3, 2.4, 0.08, [0xe85a4f, 0x2f7fd1, 0xffe36a, 0x2fb87a][i], 0.55);
+    f(-span * 0.3 + 0.6, 0.15, 1.8, 0.3, 0.1, 0x8a6a45, 0.5);
+    f(span * 0.3, 1.2, 0.08, 2.4, 0.08, 0xffffff, 1.6); f(span * 0.3, 2.45, 2.6, 0.1, 2.6, 0xe85a4f, 1.6); f(span * 0.3, 2.4, 1.3, 0.1, 1.3, 0xffffff, 1.6);
+    f(span * 0.3, 0.3, 0.9, 0.6, 0.6, 0x2f7fd1, 2.2); f(span * 0.3, 0.64, 0.95, 0.08, 0.65, 0xffffff, 2.2);
+    f(span * 0.18, 3.5, 0.6, 0.6, 0.12, 0xf2f2f2, 0.0); f(span * 0.18, 3.5, 0.3, 0.3, 0.14, 0xe85a4f, 0.02);
+  };
+  /** Extras for a suburban house: a dormer, flower beds, a lamp, bins, a bird house and a doormat. */
+  const houseDetail = (x: number, z: number, w: number, d: number, h: number, rh: number, dirZ: number) => {
+    const keep = bld; bld = chunkOf(detChunks, x, z);
+    const fz = z + dirZ * (d / 2);
+    plain(1.6, 1.2, 0.9, x - w * 0.25, h + rh * 0.55, fz - dirZ * 0.5, 0xffffff); plain(1.1, 0.8, 0.12, x - w * 0.25, h + rh * 0.55, fz - dirZ * 0.02, 0x4b6a8a); plain(1.9, 0.15, 1.1, x - w * 0.25, h + rh * 0.55 + 0.65, fz - dirZ * 0.5, 0x6b4a3e);
+    for (const s of [-1, 1]) { plain(1.4, 0.35, 0.5, x + s * (w * 0.22 + 0.8), 0.35, fz + dirZ * 0.4, 0x7a4a2e); plain(1.2, 0.3, 0.4, x + s * (w * 0.22 + 0.8), 0.7, fz + dirZ * 0.4, [0xe85a4f, 0xf4a7b9, 0xffe36a][Math.floor(hsh(x, z, s + 5) * 3)]); }
+    plain(0.18, 0.3, 0.18, x + 1.5, 2.2, fz + dirZ * 0.1, 0xffe9a6);
+    plain(0.5, 0.8, 0.5, x - w / 2 + 0.6, 0.5, z - dirZ * (d / 2 + 0.5), 0x3a6b4a); plain(0.5, 0.8, 0.5, x - w / 2 + 1.3, 0.5, z - dirZ * (d / 2 + 0.5), 0x2f3a4f);
+    plain(1.0, 0.04, 0.6, x, 0.17, fz + dirZ * 0.4, 0x7a2a2a);
+    plain(0.4, 0.4, 0.4, x + w / 2 - 0.6, 2.2, fz - dirZ * 0.2, 0xffffff);
+    bld = keep;
+  };
+
+  const storefronts: World['storefronts'] = [];
   const roofCands: { box: BoxCollider; h: number; x: number; z: number; w: number; d: number; nx: number; nz: number; off: number }[] = [];
   const downtownCx = W * 0.5, downtownCz = D * 0.4;
   for (const lot of lots) {
@@ -882,7 +1015,11 @@ export function buildWorld(): World {
           const h1 = rand(14, 26) * heightScale;
           building(t.w, h1, t.d, t.x, y, t.z, color);
           trim(t.w, h1, t.d, t.x, y, t.z, color, true);
-          shopFront(t.x, t.z, t.w, t.d, 0, rng() < 0.5 ? -1 : 1, color);
+          const sdz = rng() < 0.5 ? -1 : 1;
+          shopFront(t.x, t.z, t.w, t.d, 0, sdz, color);
+          shopStyle(t.x, t.z, t.w, t.d, 0, sdz, color);
+          towerDetail(t.x, t.z, t.w, t.d, h1, 0, sdz, color);
+          storefronts.push({ x: t.x, z: t.z, w: t.w, d: t.d, dirX: 0, dirZ: sdz });
           const towerBox = addBoxCollider(t.x, t.z, t.w, t.d);
           y += h1;
           const h2 = rand(12, 34) * heightScale;
@@ -925,12 +1062,16 @@ export function buildWorld(): World {
           if (alongX) {
             const dirZ = rng() < 0.5 ? -1 : 1;
             shopFront(x, z, w, d, 0, dirZ, oc);
+            shopStyle(x, z, w, d, 0, dirZ, oc);
+            oldTownDetail(x, z, w, d, h, 0, dirZ);
             roofCands.push({ box: colBox, h, x, z, w, d, nx: 0, nz: dirZ, off: w * 0.36 });
             awning(x, z + dirZ * d / 2, 0, dirZ, w * 0.82);
             addSign(x, z + dirZ * d / 2, 0, dirZ, w);
           } else {
             const dirX = rng() < 0.5 ? -1 : 1;
             shopFront(x, z, w, d, dirX, 0, oc);
+            shopStyle(x, z, w, d, dirX, 0, oc);
+            oldTownDetail(x, z, w, d, h, dirX, 0);
             roofCands.push({ box: colBox, h, x, z, w, d, nx: dirX, nz: 0, off: d * 0.36 });
             awning(x + dirX * w / 2, z, dirX, 0, d * 0.82);
             addSign(x + dirX * w / 2, z, dirX, 0, d);
@@ -945,6 +1086,7 @@ export function buildWorld(): World {
           bld.box(fw + 0.6, 2.2, fd * 0.55, cx, h + 1.1, cz, 0x7d8696, (p) => {
             for (let n = 0; n < p.count; n++) if (p.getY(n) > 0) p.setX(n, p.getX(n) * 0.55);
           });
+          warehouseDetail(cx, cz, fw, fd, h, 0, 1); warehouseDetail(cx, cz, fw, fd, h, 0, -1);
           addBoxCollider(cx, cz, fw, fd).h = h + 2.2;
         } else {
           const cw = 6, ch = 2.4, cd = 2.6, gap = 1.6;
@@ -998,6 +1140,7 @@ export function buildWorld(): World {
           addBoxCollider(x, z, w, d).h = h + 1.2;
           trim(w, h, d, x, 0, z, 0xf2ead8, true);
           shopFront(x, z, w, d, 0, 1, 0xf2ead8);
+          beachDetail(x, z, w, d, 0, 1);
           roofExtras(x, z, w, d, h);
           awning(x, z + d / 2, 0, 1, w * 0.8);
         }
@@ -1220,7 +1363,7 @@ export function buildWorld(): World {
         const s = g.boundingSphere!;
         m.visible = Math.hypot(s.center.x - x, s.center.z - z) < r + s.radius;
       }
-    }, homes, waterRects, lots, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
+    }, homes, waterRects, lots, storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
     windowMaterial, signMaterial, spawn, minimap: { canvas: mm, scale: MM, pad: PAD },
   };
 }

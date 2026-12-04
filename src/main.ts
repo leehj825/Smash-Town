@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OutlinePass } from './outline';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -81,6 +82,7 @@ const radio = new Radio(game.audio);
 const weather = new Weather(env, game.audio);
 scene.add(weather.group);
 weather.addPuddles(game.world.segments);
+weather.addSnow(game.world.lots);
 { const mo = new Date().getMonth(); props.setSeason(mo >= 8 && mo <= 10 ? 'autumn' : mo === 11 || mo <= 1 ? 'winter' : 'normal'); }
 game.radioDuck = (v) => radio.setDuck(v);
 const controlsPanel = new ControlsPanel();
@@ -93,6 +95,10 @@ const openModal = (): Modal | undefined => modals.find((m) => m.isOpen);
 const composer = new EffectComposer(renderer);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 1.0);
 composer.addPass(new RenderPass(scene, camera));
+// the scene's depth is kept so the outline pass can read it
+for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.depthTexture = new THREE.DepthTexture(1, 1); rt.depthTexture.type = THREE.UnsignedIntType; }
+const outline = new OutlinePass(camera);
+composer.addPass(outline);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -115,14 +121,19 @@ function setPhoto(on: boolean): void {
   hint.textContent = bi('PHOTO MODE - move the mouse to look, [Enter] save a picture, [H] exit', '사진 모드 - 마우스로 둘러보기, [Enter] 사진 저장, [H] 종료');
 }
 
+let appliedTier: Quality | null = null;
 function applyQuality(q: Quality): void {
+  const tierChanged = q !== appliedTier;   // (a finer step of the auto ladder only moves distances and budgets: no shader rebuilds, no resize)
+  appliedTier = q;
   quality = q;
   storedSet(QUALITY_KEY, q);
   const shadows = q !== 'low';
   renderer.shadowMap.enabled = shadows;
   env.sun.castShadow = shadows;
-  env.setShadowMapSize(isMobile ? 512 : 1024);
+  if (tierChanged) env.setShadowMapSize(isMobile ? 512 : 1024);
   bloom.enabled = q === 'high';
+  outline.enabled = q !== 'low' && settings.lines > 0 && !/[?&]outline=0/.test(location.search);
+  outline.scale = settings.lines;
   game.useBlob = !shadows;
   game.trafficTarget = TRAFFIC[q];
   // the people's own models cost triangles (about 10,000 each): everybody in the picture on High, the nearer ones on Medium, only the closest on Low (the hero always has his)
@@ -131,19 +142,21 @@ function applyQuality(q: Quality): void {
   r.budget = Math.round((q === 'high' ? 30 : q === 'medium' ? 14 : 6) * ds); r.radius = (q === 'high' ? 70 : q === 'medium' ? 45 : 28) * ds;
   game.chunkRadius = (q === 'high' ? 520 : q === 'medium' ? 380 : 280) * (0.5 + 0.5 * ds);
   props.setDrawRadius((q === 'high' ? 170 : q === 'medium' ? 120 : 80) * ds);
-  game.carModelBudget = Math.max(3, Math.round((q === 'high' ? 24 : q === 'medium' ? 12 : 5) * ds));   // (parked and passing cars near the camera with their models)
+  game.carModelBudget = Math.max(3, Math.round((q === 'high' ? 34 : q === 'medium' ? 14 : 5) * ds));   // (parked and passing cars near the camera with their models)
   props.setVegetation(q === 'high' ? 0.7 : q === 'medium' ? 0.4 : 0.25);
   game.world.detail.visible = q === 'high';
   props.setDecor(q === 'high' ? 2 : q === 'medium' ? 1 : 0);
   game.lights.visible = q !== 'low';
   game.animals.visible = q !== 'low';
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'low' ? 1.25 : 2));
-  resize();
-  scene.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
-    else if (m) m.needsUpdate = true;
-  });
+  if (tierChanged) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'low' ? 1.25 : 2));
+    resize();
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
+      else if (m) m.needsUpdate = true;
+    });
+  }
   document.querySelectorAll<HTMLElement>('.quality').forEach((b) => b.classList.toggle('sel', b.dataset.q === q));
 }
 
@@ -153,6 +166,7 @@ function resize(): void {
   renderer.setSize(w, h, false);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(w, h);
+  outline.setSize(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -166,6 +180,14 @@ function applyTouchSize(v: number): void {
 }
 document.querySelectorAll<HTMLElement>('.tsize').forEach((b) => b.addEventListener('click', () => applyTouchSize(Number(b.dataset.t))));
 applyTouchSize([0.85, 1, 1.25].includes(Number(storedGet(TSIZE_KEY))) ? Number(storedGet(TSIZE_KEY)) : 1);
+const TSIDE_KEY = 'smashtown.touchside';
+function applyTouchSide(v: number): void {
+  document.body.classList.toggle('lefty', v === 1);
+  storedSet(TSIDE_KEY, String(v));
+  document.querySelectorAll<HTMLElement>('.tside').forEach((b) => b.classList.toggle('sel', Number(b.dataset.s) === v));
+}
+document.querySelectorAll<HTMLElement>('.tside').forEach((b) => b.addEventListener('click', () => applyTouchSide(Number(b.dataset.s))));
+applyTouchSide(storedGet(TSIDE_KEY) === '1' ? 1 : 0);
 const savedQ = storedGet(QUALITY_KEY);
 applyQuality(savedQ === 'high' || savedQ === 'medium' || savedQ === 'low' ? savedQ : isMobile ? 'medium' : 'high');
 
@@ -244,7 +266,9 @@ const titleEl = document.getElementById('title')!;
     if (loadingEl.hidden) return;
     const p = game.loadProgress;
     fill.style.width = `${Math.round(Math.max(p, 0.04) * 100)}%`;
-    text.textContent = `${bi('Loading the town', '도시를 불러오는 중')} ${Math.round(p * 100)}%`;
+    // which part is on its way: the people first, then the weapons, the cars and the props (by how much of each has arrived)
+    const part = game.loadPart();
+    text.textContent = `${bi('Loading the town', '도시를 불러오는 중')} - ${bi(part[0], part[1])} ${Math.round(p * 100)}%`;
     if (performance.now() - shown > 2500) { shown = performance.now(); hint.textContent = bi(HINTS[hi][0], HINTS[hi][1]); hi = (hi + 1) % HINTS.length; }
     if (game.modelsDone || performance.now() - t0 > 90000) { fill.style.width = '100%'; window.setTimeout(finish, 200); return; }
     requestAnimationFrame(tick);
@@ -288,11 +312,10 @@ function buildModes(): void {
   const defs: [string, string, string][] = [
     ['story', bi('STORY', '스토리'), bi('start with nothing, grow', '맨몸으로 시작해 성장')],
     ['sandbox', bi('FREE SANDBOX', '프리 샌드박스'), bi('everything unlocked, not saved', '모두 해금, 저장 안 됨')],
-    ['kids', bi('KIDS PLAY', '어린이 모드'), bi('fists only, everyone runs away', '주먹만, 모두 도망가요')],
   ];
   for (const [id, name, sub] of defs) {
     const b = document.createElement('button');
-    const active = game.mode === 'sandbox' ? id === 'sandbox' : game.mode === 'kids' ? id === 'kids' : id === 'story';
+    const active = game.mode === 'sandbox' ? id === 'sandbox' : id === 'story';
     b.className = active ? 'sel' : '';
     b.innerHTML = `${name}<small>${sub}</small>`;
     b.addEventListener('click', () => {
@@ -303,7 +326,7 @@ function buildModes(): void {
     box.appendChild(b);
   }
   const slots = document.getElementById('slots');
-  if (slots) slots.style.display = game.mode === 'sandbox' || game.mode === 'kids' ? 'none' : '';
+  if (slots) slots.style.display = game.mode === 'sandbox' ? 'none' : '';
 }
 /** Story difficulty (easy / normal / hard): shown only for the story mode; a change reloads the page like the mode does. */
 function buildDiffs(): void {
@@ -340,7 +363,7 @@ function startGame(): void {
   hudEl.hidden = false;
   if (!settings.tutorialDone) howto.open();
   window.setTimeout(() => game.welcomeBack(), 900);
-  if (!navigator.webdriver && game.mode !== 'sandbox' && game.mode !== 'kids') window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
+  if (!navigator.webdriver && game.mode !== 'sandbox') window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
   try {
     game.audio.init(); // needs a user gesture
     applyRadio(radioChoice());
@@ -383,13 +406,14 @@ document.querySelectorAll<HTMLElement>('.tod').forEach((b) => b.addEventListener
 document.querySelectorAll<HTMLElement>('.audio').forEach((b) => b.addEventListener('click', () => applyAudio(b.dataset.a === '1')));
 const segSync = (cls: string, cur: number) =>
   document.querySelectorAll<HTMLElement>('.seg.' + cls).forEach((b) => b.classList.toggle('sel', Math.abs(Number(b.dataset.v) - cur) < 0.01));
-function wireSeg(cls: 'sens' | 'aimSens' | 'fov' | 'shake'): void {
+function wireSeg(cls: 'sens' | 'aimSens' | 'fov' | 'shake' | 'lines'): void {
   segSync(cls, settings[cls]);
   document.querySelectorAll<HTMLElement>('.seg.' + cls).forEach((b) => b.addEventListener('click', () => {
     settings[cls] = Number(b.dataset.v); saveSettings(); segSync(cls, settings[cls]);
+    if (cls === 'lines') applyQuality(quality);
   }));
 }
-wireSeg('sens'); wireSeg('aimSens'); wireSeg('fov'); wireSeg('shake');
+wireSeg('sens'); wireSeg('aimSens'); wireSeg('fov'); wireSeg('shake'); wireSeg('lines');
 /** Accessibility switches: large text and a colour-blind palette. */
 function applyA11y(): void {
   document.documentElement.classList.toggle('big-ui', settings.bigUi);
@@ -420,7 +444,7 @@ newGameBtn.addEventListener('click', () => {
   }
   window.clearTimeout(armedTimer);
   game.noSave = true;
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '.bak'); } catch { /* ignore */ }
   location.reload();
 });
 applyDom();
@@ -555,7 +579,7 @@ function tick(): void {
     for (let i = 0; i < steps; i++) game.update(dt / steps);
     vfx.update(dt);
     if (clockEl) {
-      const t = (game.mode === 'sandbox' ? 'SANDBOX ' : game.mode === 'kids' ? 'KIDS ' : '') + game.clock.text();
+      const t = (game.mode === 'sandbox' ? 'SANDBOX ' : '') + game.clock.text();
       if (t !== clockEl.textContent) clockEl.textContent = t;
       const b = game.clock.band;
       if (b !== lastClockBand) { lastClockBand = b; document.querySelectorAll<HTMLElement>('.tod').forEach((el) => el.classList.toggle('sel', el.dataset.t === b)); }

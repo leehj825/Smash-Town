@@ -44,6 +44,16 @@ export class Gear {
   private badge: HTMLElement | null = null;
   private smokeT = 0;
 
+  /** C4 in hand: HIT plants a charge, HIT again blows it (the weapon stays C4 until another one is picked). */
+  c4Mode = false;
+  private c4Label: HTMLElement | null = null;
+  private c4Weapon = 0;
+  enterC4(): void {
+    const G = this.game;
+    if (this.count('c4') <= 0 && !this.charges.length) { G.hud.toast(bi('C4: none left - buy more at the gun shop', 'C4: 없어요 - 총기 상점에서 사세요'), 1800); return; }
+    this.c4Mode = true; this.c4Weapon = G.humans.player.weapon;
+    G.hud.toast(bi('C4 in hand: HIT plants it, HIT again blows it. Pick another weapon to put it away.', 'C4를 들었어요: HIT로 설치, 한 번 더 HIT로 폭파. 다른 무기를 고르면 집어넣어요.'), 3600);
+  }
   constructor(private game: Game) {
     game.scene.add(this.group);
     const s = new MeshBuilder();
@@ -114,6 +124,17 @@ export class Gear {
     if (id === 'c4' && this.charges.length) { this.detonate(); return true; }
     if (this.count(id) <= 0) { G.hud.toast(`${bi(BY_ID[id].en, BY_ID[id].ko)}: ${bi('none left - buy more at the gun shop', '없어요 - 총기 상점에서 사세요')}`, 1800); return false; }
     const p = this.pos();
+    // the first time a tool is used, a line on how it works (kept in the save)
+    const tipId = 'tool_' + id;
+    if (!(G.save.tips ??= []).includes(tipId)) {
+      G.save.tips.push(tipId); G.saveDirty = true;
+      const how: Record<string, [string, string]> = {
+        smoke: ['Smoke grenade: stay inside the cloud and the police lose you (it lasts 16 seconds).', '연막탄: 구름 안에 있으면 경찰이 놓쳐요 (16초).'],
+        spikes: ['Spike strip: laid behind you, it pops the tyres of the car that follows (best on a chase).', '스파이크: 뒤에 깔려서 쫓아오는 차의 타이어를 터뜨려요 (추격 중에 좋아요).'],
+        c4: ['C4: pick it in GEAR, then HIT plants it. Back off 9 m or more and press HIT again to blow it.', 'C4: GEAR에서 고르면 HIT로 설치돼요. 9m 넘게 물러나서 HIT를 한 번 더 누르면 폭파해요.'],
+      };
+      if (how[id]) window.setTimeout(() => G.hud.toast(bi(how[id][0], how[id][1]), 5200), 1800);
+    }
     if (id === 'smoke') {
       this.add(id, -1);
       const x = p.x + Math.sin(p.h) * 4, z = p.z + Math.cos(p.h) * 4;
@@ -135,7 +156,7 @@ export class Gear {
       mesh.position.set(x, 0, z);
       this.group.add(mesh);
       this.charges.push({ x, z, mesh });
-      G.hud.toast(bi('C4 planted. Back off and press Z to detonate.', 'C4 설치 완료. 물러나서 Z를 눌러 폭파하세요.'), 2400);
+      G.hud.toast(this.c4Mode ? bi('C4 planted. Back off (9 m or more!) and press HIT again to blow it.', 'C4 설치 완료. 9m 넘게 물러나서 HIT를 한 번 더 누르면 폭파돼요.') : document.body.classList.contains('is-touch') ? bi('C4 planted. Back off (9 m or more!) and press HIT again.', 'C4 설치 완료. 9m 넘게 물러나서 HIT를 한 번 더 누르세요.') : bi('C4 planted. Back off (9 m or more!) and press Z to detonate.', 'C4 설치 완료. 9m 넘게 물러나서 Z를 눌러 폭파하세요.'), 3200);
     }
     return true;
   }
@@ -178,13 +199,13 @@ export class Gear {
     }
     const items: { label: string; sub: string; pick: () => void }[] = [];
     const slotName = ['Fists', 'Bat', 'Baton'], slotKo = ['맨손', '배트', '경찰봉'];
-    for (let s = 0; s < 3; s++) if (G.humans.weaponOwned(s)) items.push({ label: bi(slotName[s], slotKo[s]), sub: '', pick: () => { G.humans.player.weapon = s; } });
+    for (let s = 0; s < 3; s++) if (G.humans.weaponOwned(s)) items.push({ label: bi(slotName[s], slotKo[s]), sub: '', pick: () => { this.c4Mode = false; G.humans.player.weapon = s; } });
     for (const id of GUN_ORDER) {
       if (!G.guns.has(id)) continue;
       const g = GUNS[id];
-      items.push({ label: `${g.icon} ${bi(g.en, g.ko)}`, sub: g.infinite ? '∞' : String(G.guns.reserve[id]), pick: () => { G.humans.player.weapon = 3 + GUN_ORDER.indexOf(id); } });
+      items.push({ label: `${g.icon} ${bi(g.en, g.ko)}`, sub: g.infinite ? '∞' : String(G.guns.reserve[id]), pick: () => { this.c4Mode = false; G.humans.player.weapon = 3 + GUN_ORDER.indexOf(id); } });
     }
-    for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); if (document.body.classList.contains('is-touch')) window.setTimeout(() => this.useTool(), 0); } });   // (on touch there is no Z: a tool picked in the wheel is used at once)
+    for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; if (d.id === 'c4') { this.enterC4(); return; } this.c4Mode = false; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); if (document.body.classList.contains('is-touch')) window.setTimeout(() => this.useTool(), 0); } });   // (on touch there is no Z: a tool picked in the wheel is used at once)
     this.wheel.innerHTML = '';
     const n = items.length;
     items.forEach((it, i) => {
@@ -222,9 +243,19 @@ export class Gear {
   update(dt: number): void {
     const G = this.game;
     const input = G.input;
-    if (G.state !== 'play' || G.inside || G.mode === 'kids') { if (this.wheelOpen) this.closeWheel(); return; }
+    if (G.state !== 'play' || G.inside) { if (this.wheelOpen) this.closeWheel(); G.guns.c4Hold = false; G.humans.c4Hold = false; if (this.c4Label) this.c4Label.hidden = true; return; }
     if (input.wasPressed('KeyG')) { if (this.wheelOpen) this.closeWheel(); else this.openWheel(); }
-    if (input.wasPressed('KeyZ')) this.useTool();
+    if (input.wasPressed('KeyZ')) { if (this.charges.length && this.sel !== 'c4') this.detonate(); else this.useTool(); }   // (Z blows a planted charge whatever tool is chosen)
+    // C4 in hand: the HIT button (or the attack key) plants and then blows; it ends when another weapon is chosen or the charges are used up
+    const pl = G.humans.player;
+    if (this.c4Mode && (!G.onFoot || pl.weapon !== this.c4Weapon || (this.count('c4') <= 0 && !this.charges.length))) this.c4Mode = false;
+    G.guns.c4Hold = this.c4Mode; G.humans.c4Hold = this.c4Mode;
+    this.c4Label ??= document.getElementById('c4-status');
+    if (this.c4Label) {
+      this.c4Label.hidden = !this.c4Mode;
+      if (this.c4Mode) this.c4Label.textContent = this.charges.length ? bi(`C4 planted x${this.charges.length} - HIT to blow it`, `C4 설치됨 x${this.charges.length} - HIT로 폭파`) : bi(`C4 x${this.count('c4')} - HIT to plant`, `C4 x${this.count('c4')} - HIT로 설치`);
+    }
+    if (this.c4Mode && (input.wasPressed('Attack') || input.wasPressed('KeyJ'))) { this.sel = 'c4'; this.useTool(); }
     if (input.wasPressed('KeyU')) this.quick('donut');
     if (input.wasPressed('KeyI')) this.quick('vest');
     const real = dt / Math.max(0.05, G.timeScale);

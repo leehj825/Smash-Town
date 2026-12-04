@@ -31,6 +31,9 @@ export const ENGINES: Record<string, { pitch: number; bright: number; vol: numbe
   scooter: { pitch: 1.7, bright: 1.6, vol: 0.7, ratio: 0.75, wave: 'sawtooth' },
   motorbike: { pitch: 1.5, bright: 1.7, vol: 0.9, ratio: 0.75, wave: 'sawtooth' },
   bicycle: { pitch: 1, bright: 1, vol: 0, ratio: 0.5, wave: 'triangle' },
+  van: { pitch: 0.82, bright: 0.8, vol: 1.0, ratio: 0.5, wave: 'sawtooth' },
+  foodtruck: { pitch: 0.7, bright: 0.7, vol: 1.1, ratio: 0.5, wave: 'square' },
+  tuktuk: { pitch: 1.6, bright: 1.3, vol: 0.8, ratio: 0.75, wave: 'square' },
   boat: { pitch: 0.55, bright: 0.7, vol: 1.1, ratio: 0.5, wave: 'sawtooth' },
 };
 
@@ -50,6 +53,10 @@ export class AudioEngine {
   private cityGain!: GainNode;
   private waveGain!: GainNode;
   private ambArea = 'downtown';
+  private streetLv = 0;
+  private lifeT = 20;
+  private streetT = 0;
+  private streetStep = 0;
   private ambNight = 0;
   private ambInside = false;
   private birdT = 2;
@@ -201,9 +208,11 @@ export class AudioEngine {
     this.burst(0.25 + k * 0.3, 2400, 0.25 + k * 0.4);
     this.thud(150, 0.3, 0.4 + k * 0.4);
   }
-  smash(): void {
-    this.burst(0.22, 3200, 0.3);
-    this.thud(210, 0.18, 0.35);
+  /** A prop breaking: `pitch` climbs with the combo, and the big props (benches, news stands, lamps) get a deeper thump under it. */
+  smash(pitch = 1, heavy = false): void {
+    this.burst(0.22, 3200 * pitch, 0.3);
+    this.thud(210 * pitch, 0.18, 0.35);
+    if (heavy) this.thud(110 * pitch, 0.26, 0.5);
   }
   thump(): void {
     this.thud(120, 0.25, 0.5);
@@ -226,6 +235,37 @@ export class AudioEngine {
     this.ambArea = area; this.ambNight = night; this.ambInside = inside;
   }
 
+  /** How close you are to an open shop on the shopping street, 0..1: a soft tune drifts out of its door. */
+  setStreet(level: number): void { this.streetLv = level; }
+  private pluck(freq: number, gain: number): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+    o.connect(g); g.connect(this.master);
+    o.start(); o.stop(ctx.currentTime + 0.55);
+  }
+
+  /** A dog barking somewhere (two short falling growls). */
+  private bark(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    for (let k = 0; k < 2; k++) {
+      const t0 = ctx.currentTime + k * 0.22;
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(420 - k * 40, t0); o.frequency.exponentialRampToValueAtTime(170, t0 + 0.14);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      o.connect(lp); lp.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + 0.2);
+    }
+  }
+  /** A two-note stop chime, like a bus announcement. */
+  private chime(): void { this.pluck(660, 0.03); window.setTimeout(() => this.pluck(520, 0.03), 380); }
+
   private chirp(base: number, dur: number, gain: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -243,6 +283,23 @@ export class AudioEngine {
 
   private ambience(dt: number, now: number): void {
     const a = this.ambArea, out = !this.ambInside;
+    if (out && this.ambNight < 0.4) {                    // everyday sounds of a town in daylight: a dog in the parks and suburbs, a stop chime downtown
+      this.lifeT -= dt;
+      if (this.lifeT <= 0) {
+        this.lifeT = 22 + Math.random() * 30;
+        if (a === 'park' || a === 'suburb') this.bark();
+        else if (a === 'downtown' || a === 'plaza') this.chime();
+      }
+    }
+    if (out && this.streetLv > 0.03) {
+      this.streetT -= dt;
+      if (this.streetT <= 0) {
+        this.streetT = 0.42;
+        const TUNE = [0, 2, 4, 7, 4, 2, 4, 9, 7, 4, 2, 0, 2, 4, 2, -3];        // a pentatonic shop-door tune
+        const n = TUNE[this.streetStep++ % TUNE.length];
+        this.pluck(330 * Math.pow(2, n / 12), 0.035 * this.streetLv);
+      }
+    }
     const sea = out ? (a === 'beach' ? 0.14 : a === 'harbor' ? 0.1 : 0) : 0;
     this.waveGain.gain.setTargetAtTime(sea * (0.65 + 0.35 * Math.sin(this.t * 0.6)), now, 0.4);
     const green = out && (a === 'park' || a === 'suburb' || a === 'beach');

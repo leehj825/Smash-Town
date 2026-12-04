@@ -69,6 +69,8 @@ export class CarController {
   }
   /** How far back the chase camera sits, as a multiple of the usual (a long bus needs more room than a bike). */
   camBase = 1;
+  /** A load on board (0 to 1): up to 15% slower, 40% slower to pick up speed and a looser grip (vans, trucks, the tuk-tuk). */
+  cargo = 0;
   get camScale(): number { return this.camBase; }
   get collisionRadius(): number { return this.radius; }
   get collisionOffsets(): number[] { return this.offsets; }
@@ -118,7 +120,7 @@ export class CarController {
     this.nitroActive = wantsNitro;
     if (wantsNitro) this.nitro = Math.max(0, this.nitro - (dt * 0.35) / this.nitroEff);
     else this.nitro = Math.min(1, this.nitro + dt * 0.12 * this.nitroEff);
-    const maxSpeed = wantsNitro ? st.maxSpeed * 1.47 : st.maxSpeed;
+    const maxSpeed = (wantsNitro ? st.maxSpeed * 1.47 : st.maxSpeed) * (1 - 0.15 * this.cargo);
 
     const grounded = !this.airborne;
 
@@ -136,7 +138,7 @@ export class CarController {
     // --- longitudinal ---
     if (grounded) {
       if (throttle > 0) {
-        if (vf < maxSpeed) vf += st.accel * (wantsNitro ? NITRO_BOOST : 1) * (1 - Math.max(0, vf) / (maxSpeed + 8)) * dt;
+        if (vf < maxSpeed) vf += st.accel * (1 - 0.4 * this.cargo) * (wantsNitro ? NITRO_BOOST : 1) * (1 - Math.max(0, vf) / (maxSpeed + 8)) * dt;
         else vf -= (vf - maxSpeed) * Math.min(1, dt * 2);
       } else if (throttle < 0) {
         if (vf > 0.5) vf = Math.max(0, vf - 46 * dt);
@@ -147,7 +149,7 @@ export class CarController {
       if (hb) vf *= Math.exp(-0.9 * dt);
 
       const hardTurn = Math.abs(steerIn) > 0.5 && speedAbs > st.maxSpeed * 0.63;
-      const grip = (hb ? 1.1 : hardTurn ? st.grip * 0.47 : st.grip) * CarController.gripMul;
+      const grip = (hb ? 1.1 : hardTurn ? st.grip * 0.47 : st.grip) * CarController.gripMul * (1 - 0.12 * this.cargo);
       vl *= Math.exp(-grip * dt);
     }
 

@@ -8,13 +8,8 @@ import type { VehicleKind } from './vehicle';
  * is changed by repainting the saturated (body) texels of the texture. Other vehicles, and cars that are not the player's, keep the low-poly procedural look.
  */
 
-/** Vehicle kind -> file (without .cmf). */
-export const VEHICLE_FILES: Partial<Record<VehicleKind, string>> = {
-  sports: 'sports_car', supercar: 'supercar', muscle: 'musclecar', sedan: 'sedan', taxi: 'taxi', pickup: 'pickup_truck', limo: 'limo', scooter: 'scooter',
-  // the second pack: the emergency vehicles, the bus and the two-wheelers (the armoured truck uses the SWAT truck's model)
-  // (the monster truck wears the pickup's model, repainted)
-  monster: 'pickup_truck', police: 'police_car', interceptor: 'interceptor', swat: 'swat_truck', armored: 'swat_truck', ambulance: 'ambulance', firetruck: 'fire_truck', bus: 'bus', motorbike: 'motorbike', bicycle: 'bicycle',
-};
+/** Vehicle kind -> file (without .cmf). (The taxi and the bus are not here: their built-in models have seats, a driver and passengers you can see through the windows.) */
+export const VEHICLE_FILES: Partial<Record<VehicleKind, string>> = {};
 
 interface Wheel { geometry: THREE.BufferGeometry; center: THREE.Vector3; radius: number }
 
@@ -123,6 +118,9 @@ export class VehicleData {
   }
 }
 
+/** The everyday cars: they are loaded before the game opens; the rest (the emergency vehicles, the bus, the two-wheelers) arrive while you play. */
+export const FIRST_WAVE = new Set<VehicleKind>();
+
 /** All the vehicle models, loaded in the background. */
 export class VehicleLibrary {
   readonly data = new Map<VehicleKind, VehicleData>();
@@ -130,7 +128,7 @@ export class VehicleLibrary {
   /** The everyday cars first (they are what the street is full of), then the second pack, one wave after the other so the first ones are not slowed by the rest. A file two kinds share is fetched once. */
   async loadAll(baseUrl: string, onReady: () => void): Promise<void> {
     const entries = Object.entries(VEHICLE_FILES) as [VehicleKind, string][];
-    const first = new Set<VehicleKind>(['sports', 'supercar', 'muscle', 'sedan', 'taxi', 'pickup', 'limo', 'scooter']);
+    const first = FIRST_WAVE;
     const buffers = new Map<string, Promise<ArrayBuffer | null>>();
     const fetchFile = (file: string): Promise<ArrayBuffer | null> => {
       let p = buffers.get(file);
@@ -148,7 +146,8 @@ export class VehicleLibrary {
       } catch { /* the low-poly vehicle stays */ }
     };
     await Promise.all(entries.filter(([k]) => first.has(k)).map(one));
-    await Promise.all(entries.filter(([k]) => !first.has(k)).map(one));
+    // (the second wave is not waited for: the loading bar and the title do not hold for it, the cars are dressed as each one arrives)
+    void Promise.all(entries.filter(([k]) => !first.has(k)).map(one));
   }
 
   get(kind: VehicleKind): VehicleData | null { return this.data.get(kind) ?? null; }

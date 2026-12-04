@@ -4,7 +4,15 @@ import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import type { SmashRef, World } from './world';
 import type { Vfx } from './vfx';
 
-type PropType = SmashRef['type'];
+type AnyType = SmashRef['type'];
+/** The first six have their own lists and meshes; the rest are the street furniture (`decor`), which can be smashed too. */
+type PropType = 'hydrant' | 'lamp' | 'palm' | 'bench' | 'newsstand' | 'trash';
+type DecorType = Exclude<AnyType, PropType | 'tree' | 'pine'>;
+const DECOR_SMASH: Record<DecorType | 'tree' | 'pine', { value: number; color: number; r: number; debris: number }> = {
+  barrier: { value: 900, color: 0xe8e2d0, r: 1.0, debris: 12 }, dumpster: { value: 2000, color: 0x3a6b4a, r: 1.3, debris: 16 }, planter: { value: 700, color: 0x7a4a2e, r: 0.7, debris: 10 },
+  mailbox: { value: 800, color: 0x2e5fa8, r: 0.35, debris: 8 }, bollard: { value: 500, color: 0xf2c230, r: 0.2, debris: 6 }, bikerack: { value: 600, color: 0x8a8f9c, r: 1.0, debris: 8 },
+  busstop: { value: 3000, color: 0x9ec4d8, r: 1.4, debris: 22 }, sign: { value: 700, color: 0x2f7fd1, r: 0.15, debris: 8 }, crane: { value: 3500, color: 0xf2b01e, r: 1.0, debris: 18 }, tree: { value: 1100, color: 0x3f8f45, r: 0.55, debris: 16 }, pine: { value: 1000, color: 0x2f6f3a, r: 0.55, debris: 16 },
+};
 interface Placement { x: number; z: number; rot: number; scale: number }
 
 const VALUE: Record<PropType, number> = { hydrant: 2500, lamp: 3000, palm: 1800, bench: 1500, newsstand: 2200, trash: 1200 };
@@ -259,6 +267,8 @@ export interface Props {
   lampHeadMaterial: THREE.MeshStandardMaterial;
   /** Smash a prop: hides its instance, launches a tumbling copy, bursts debris, starts hydrant geysers. Returns damage value. */
   smash(ref: SmashRef, x: number, z: number, vx: number, vz: number): number;
+  /** Put a smashed prop back where it stood (the city's repair crew; palms are not replanted). */
+  restore(ref: SmashRef): void;
   update(dt: number): void;
   setVegetation(f: number): void;
   /** Autumn and winter tints for the leafy trees. */
@@ -398,8 +408,10 @@ export function buildProps(world: World, vfx: Vfx): Props {
   const treeMesh = instance(treeGeometry(false), mat, trees, true);
   const pineMesh = instance(treeGeometry(true), mat, pines, true);
   const veg = [treeMesh, pineMesh].map((m) => ({ m, orig: Float32Array.from(m.instanceMatrix.array as Float32Array) }));
-  for (const p of trees) world.circles.push({ x: p.x, z: p.z, r: 0.55 });
-  for (const p of pines) world.circles.push({ x: p.x, z: p.z, r: 0.55 });
+  const vegOrig0 = veg.map((v) => Float32Array.from(v.orig));
+  let vegF = 1;
+  trees.forEach((p, index) => world.circles.push({ x: p.x, z: p.z, r: 0.55, smash: { type: 'tree', index, value: 1100 } }));
+  pines.forEach((p, index) => world.circles.push({ x: p.x, z: p.z, r: 0.55, smash: { type: 'pine', index, value: 1000 } }));
   const lampHeadMaterial = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffe2a0, emissiveIntensity: 0.2, flatShading: true });
   const lampHeads = instance(lampHeadGeometry(), lampHeadMaterial, lists.lamp, false);
 
@@ -459,17 +471,20 @@ export function buildProps(world: World, vfx: Vfx): Props {
     if (decor[k].length) { decorMeshes.push(instance(dgeo[k], mat, decor[k], k !== 'bush' && k !== 'cone' && k !== 'flower' && k !== 'grass')); decorKinds.push(k); }
   }
   const dradius: Partial<Record<keyof typeof decor, number>> = { barrier: 1.0, dumpster: 1.3, crane: 1.0, planter: 0.7, mailbox: 0.35, bollard: 0.2, bikerack: 1.0, busstop: 1.4, sign: 0.15 };
-  for (const k of Object.keys(dradius) as (keyof typeof decor)[]) for (const p of decor[k]) world.circles.push({ x: p.x, z: p.z, r: dradius[k]! });
+  for (const k of Object.keys(dradius) as (keyof typeof decor)[]) decor[k].forEach((p, index) => world.circles.push({ x: p.x, z: p.z, r: dradius[k]!, smash: { type: k as DecorType, index, value: DECOR_SMASH[k as DecorType].value } }));
 
   // ---- distance culling: only the instances near the player are in the instanced meshes (the props are models with thousands of triangles, and a city has
   // hundreds of them: drawing a far one costs its vertices even when fog hides it). Everything else (smash, the lamp heads, the decor switches) keeps using the
   // instance's own index: the meshes' setMatrixAt writes to the full list and, when the instance is in the drawn set, to its slot too.
-  interface Cull { mesh: THREE.InstancedMesh; full: Float32Array; slotOf: Int32Array; n: number; far?: THREE.InstancedMesh; farSlot?: Int32Array }
+  interface Cull { mesh: THREE.InstancedMesh; full: Float32Array; slotOf: Int32Array; n: number; far?: THREE.InstancedMesh; farSlot?: Int32Array; drawN: number; shadowN: number }
   const culls: Cull[] = [];
   const cullable = (mesh: THREE.InstancedMesh): void => {
     const n = mesh.count, full = Float32Array.from(mesh.instanceMatrix.array as Float32Array), slotOf = new Int32Array(n);
     for (let i = 0; i < n; i++) slotOf[i] = i;
-    const c: Cull = { mesh, full, slotOf, n };
+    const c: Cull = { mesh, full, slotOf, n, drawN: n, shadowN: n };
+    // the shadow camera sees about 40 m around the player: the shadow pass draws only the instances sorted first (the near ones), then the count is put back
+    mesh.onBeforeShadow = () => { c.drawN = mesh.count; mesh.count = Math.min(c.shadowN, c.drawN); };
+    mesh.onAfterShadow = () => { mesh.count = c.drawN; };
     mesh.setMatrixAt = (i: number, m: THREE.Matrix4): THREE.InstancedMesh => {
       m.toArray(full, i * 16);
       const s = slotOf[i];
@@ -505,13 +520,17 @@ export function buildProps(world: World, vfx: Vfx): Props {
       const farArr = c.far ? (c.far.instanceMatrix.array as Float32Array) : null;
       let n = 0, nf = 0;
       c.slotOf.fill(-1); if (c.farSlot) c.farSlot.fill(-1);
-      for (let i = 0; i < c.n; i++) {
+      const SH2 = (h > 12 ? 100 : 48) ** 2;   // (the near ones go first in the list: those are the ones the shadow pass draws)
+      for (let pass = 0; pass < 2; pass++) {
+       if (pass === 1) c.shadowN = n;
+       for (let i = 0; i < c.n; i++) {
         const o = i * 16;
         if (full[o + 5] === 0) continue;                                  // smashed
         const dx = full[o + 12] - fx, dz = full[o + 14] - fz, d2 = dx * dx + dz * dz;
         if (d2 > R2) continue;
-        // behind the camera (more than ~100 degrees off its direction) and not close: not drawn (they are not in the picture; the near ones still cast their shadows)
-        if (d2 > 3600 && dx * dx0 + dz * dz0 < -0.15 * Math.sqrt(d2)) continue;
+        if ((d2 <= SH2) !== (pass === 0)) continue;
+        // off to the side or behind the camera and not close: not drawn (they are not in the picture; the near ones still cast their shadows)
+        if (d2 > 3600 && dx * dx0 + dz * dz0 < 0.2 * Math.sqrt(d2)) continue;   // (more than ~78 degrees off the view direction: the widest picture is about 60 each way, and the list is rebuilt when the view turns 16 degrees)
         if (d2 <= nR2 || !farArr) {
           for (let k = 0; k < 16; k++) arr[n * 16 + k] = full[o + k];
           c.slotOf[i] = n++;
@@ -519,6 +538,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
           for (let k = 0; k < 16; k++) farArr[nf * 16 + k] = full[o + k];
           c.farSlot![i] = nf++;
         }
+       }
       }
       c.mesh.count = n;
       c.mesh.instanceMatrix.needsUpdate = true;
@@ -598,15 +618,117 @@ export function buildProps(world: World, vfx: Vfx): Props {
   }
 
 
+  const brokenBench = new Set<number>();
+  function restore(ref: SmashRef): void {
+    if (ref.type === 'tree' || ref.type === 'pine') {
+      const vi = ref.type === 'tree' ? 0 : 1, o = ref.index * 16, q = (vi ? pines : trees)[ref.index];
+      for (let k = 0; k < 16; k++) veg[vi].orig[o + k] = vegOrig0[vi][o + k];
+      sweep(q.x, q.z);
+      setVegetation(vegF);
+      return;
+    }
+    { const q = ref.type in DECOR_SMASH ? decor[ref.type as DecorType][ref.index] : lists[ref.type as PropType][ref.index]; if (q) sweep(q.x, q.z); }
+    if (ref.type in DECOR_SMASH) {
+      const k = ref.type as DecorType, mi = decorKinds.indexOf(k), p = decor[k][ref.index];
+      if (mi < 0 || !p) return;
+      dummy.position.set(p.x, SLAB, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.scale); dummy.updateMatrix();
+      decorMeshes[mi].setMatrixAt(ref.index, dummy.matrix); decorMeshes[mi].instanceMatrix.needsUpdate = true;
+      lastFx = 1e9;
+      return;
+    }
+    if (ref.type === 'palm') return;
+    const ref0 = ref as { type: PropType; index: number };
+    const p = lists[ref0.type][ref0.index];
+    dummy.position.set(p.x, SLAB, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.scale); dummy.updateMatrix();
+    meshes[ref0.type].setMatrixAt(ref0.index, dummy.matrix); meshes[ref0.type].instanceMatrix.needsUpdate = true;
+    if (ref0.type === 'lamp') { lampHeads.setMatrixAt(ref0.index, dummy.matrix); lampHeads.instanceMatrix.needsUpdate = true; }
+    if (ref0.type === 'bench') brokenBench.delete(ref0.index);
+    lastFx = 1e9;   // (the lists of what is drawn are rebuilt at once)
+  }
+  // ---- rubble: the broken pieces stay on the pavement until the city crew (or time) clears them
+  const RUBBLE = 480;
+  const rubbleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.09, 0.32), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), RUBBLE);
+  rubbleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rubbleMesh.frustumCulled = false; rubbleMesh.castShadow = false; rubbleMesh.receiveShadow = true;
+  const rubbleLife = new Float32Array(RUBBLE); let rubbleNext = 0, rubbleClock = 0, rubbleLive = 0;
+  { const zero4 = new THREE.Matrix4().makeScale(0, 0, 0); const c0 = new THREE.Color(1, 1, 1); for (let i = 0; i < RUBBLE; i++) { rubbleMesh.setMatrixAt(i, zero4); rubbleMesh.setColorAt(i, c0); } }
+  group.add(rubbleMesh);
+  const rubbleCol = new THREE.Color();
+  function addRubble(x: number, z: number, color: number, n: number): void {
+    for (let k = 0; k < n; k++) {
+      const i = rubbleNext; rubbleNext = (rubbleNext + 1) % RUBBLE;
+      const a = Math.random() * Math.PI * 2, r = 0.2 + Math.random() * 0.9, s = 0.6 + Math.random() * 1.1;
+      dummy.position.set(x + Math.cos(a) * r, SLAB + 0.03 + Math.random() * 0.03, z + Math.sin(a) * r); dummy.rotation.set(0, Math.random() * 6.28, 0); dummy.scale.set(s, 1, s); dummy.updateMatrix();
+      rubbleMesh.setMatrixAt(i, dummy.matrix);
+      rubbleCol.setHex(k % 4 === 0 ? 0x555555 : color).multiplyScalar(0.75 + Math.random() * 0.4);
+      rubbleMesh.setColorAt(i, rubbleCol);
+      rubbleLife[i] = rubbleClock + 150 + Math.random() * 90;
+    }
+    rubbleLive = Math.min(RUBBLE, rubbleLive + n);
+    rubbleMesh.instanceMatrix.needsUpdate = true; if (rubbleMesh.instanceColor) rubbleMesh.instanceColor.needsUpdate = true;
+  }
+  /** Clears the pieces near a spot (the crew has come to mend it). */
+  function sweep(x: number, z: number): void {
+    const m = new THREE.Matrix4(), zero4 = new THREE.Matrix4().makeScale(0, 0, 0), v = new THREE.Vector3();
+    let any = false;
+    for (let i = 0; i < RUBBLE; i++) {
+      if (rubbleLife[i] <= rubbleClock) continue;
+      rubbleMesh.getMatrixAt(i, m); v.setFromMatrixPosition(m);
+      if (Math.abs(v.x - x) < 1.4 && Math.abs(v.z - z) < 1.4) { rubbleMesh.setMatrixAt(i, zero4); rubbleLife[i] = 0; any = true; }
+    }
+    if (any) rubbleMesh.instanceMatrix.needsUpdate = true;
+  }
+  const decorFlyers = new Map<DecorType, Flyer[]>();
+  const treeFlyers: Flyer[][] = [[], []];
+  /** Smashing a piece of street furniture: it vanishes from its place and a pooled copy of it tumbles away in a shower of pieces. */
+  function smashDecor(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
+    if (ref.type === 'tree' || ref.type === 'pine') {
+      const vi = ref.type === 'tree' ? 0 : 1, o = ref.index * 16, p = (vi ? pines : trees)[ref.index];
+      for (let k = 0; k < 16; k++) veg[vi].orig[o + k] = 0;
+      setVegetation(vegF);
+      const pool = treeFlyers[vi];
+      if (!pool.length) for (let i = 0; i < 3; i++) { const mesh = new THREE.Mesh(veg[vi].m.geometry, veg[vi].m.material); mesh.castShadow = true; mesh.visible = false; group.add(mesh); pool.push({ mesh, vx: 0, vy: 0, vz: 0, ax: 0, az: 0, ttl: 0 }); }
+      const f = pool.find((q) => q.ttl <= 0);
+      if (f) {
+        f.mesh.geometry = veg[vi].m.geometry; f.mesh.visible = true; f.mesh.position.set(x, SLAB, z); f.mesh.rotation.set(0, p.rot, 0); f.mesh.scale.setScalar(p.scale);
+        f.vx = vx * 0.5 + (Math.random() - 0.5) * 1.5; f.vz = vz * 0.5 + (Math.random() - 0.5) * 1.5; f.vy = 3 + Math.random() * 2;
+        f.ax = (Math.random() - 0.5) * 2 + (vz > 0 ? 1.4 : -1.4); f.az = (Math.random() - 0.5) * 2 - (vx > 0 ? 1.4 : -1.4); f.ttl = 3;
+      }
+      vfx.emitDebris(x, 1.4, z, vx, vz, DECOR_SMASH[ref.type].color, 16); vfx.emitDebris(x, 2.4, z, vx, vz, 0x7bd070, 10);
+      addRubble(x, z, 0x3f8f45, 6);
+      return ref.value;
+    }
+    const k = ref.type as DecorType, mi = decorKinds.indexOf(k), info = DECOR_SMASH[k], p = decor[k][ref.index];
+    if (mi >= 0 && p) {
+      decorMeshes[mi].setMatrixAt(ref.index, zero); decorMeshes[mi].instanceMatrix.needsUpdate = true;
+      let pool = decorFlyers.get(k);
+      if (!pool) { pool = []; decorFlyers.set(k, pool); for (let i = 0; i < 3; i++) { const mesh = new THREE.Mesh(decorMeshes[mi].geometry, decorMeshes[mi].material); mesh.castShadow = true; mesh.visible = false; group.add(mesh); pool.push({ mesh, vx: 0, vy: 0, vz: 0, ax: 0, az: 0, ttl: 0 }); } }
+      const f = pool.find((q) => q.ttl <= 0);
+      if (f) {
+        f.mesh.geometry = decorMeshes[mi].geometry; f.mesh.visible = true; f.mesh.position.set(x, SLAB, z); f.mesh.rotation.set(0, p.rot, 0); f.mesh.scale.setScalar(p.scale);
+        f.vx = vx * 0.9 + (Math.random() - 0.5) * 2; f.vz = vz * 0.9 + (Math.random() - 0.5) * 2; f.vy = 4 + Math.random() * 4;
+        f.ax = (Math.random() - 0.5) * 6 + (vz > 0 ? 3 : -3); f.az = (Math.random() - 0.5) * 6 - (vx > 0 ? 3 : -3); f.ttl = 3;
+      }
+    }
+    vfx.emitDebris(x, 0.7, z, vx, vz, info.color, info.debris);
+    addRubble(x, z, info.color, Math.round(info.debris * 0.5));
+    if (k === 'busstop') vfx.emitDebris(x, 1.6, z, vx, vz, 0xdff3ff, 10);
+    if (k === 'mailbox') vfx.emitDebris(x, 1.0, z, vx, vz, 0xffffff, 8);
+    if (k === 'sign' || k === 'bikerack' || k === 'crane') vfx.emitSparks(x, 1.5, z, 6);
+    lastFx = 1e9;
+    return ref.value;
+  }
   function smash(ref: SmashRef, x: number, z: number, vx: number, vz: number): number {
-    const p = lists[ref.type][ref.index];
-    meshes[ref.type].setMatrixAt(ref.index, zero);
-    meshes[ref.type].instanceMatrix.needsUpdate = true;
-    if (ref.type === 'lamp') {
+    if (ref.type in DECOR_SMASH) return smashDecor(ref, x, z, vx, vz);
+    const rt = ref.type as PropType;
+    const p = lists[rt][ref.index];
+    if (rt === 'bench') brokenBench.add(ref.index);
+    meshes[rt].setMatrixAt(ref.index, zero);
+    meshes[rt].instanceMatrix.needsUpdate = true;
+    if (rt === 'lamp') {
       lampHeads.setMatrixAt(ref.index, zero);
       lampHeads.instanceMatrix.needsUpdate = true;
     }
-    const f = flyers[ref.type].find((q) => q.ttl <= 0);
+    const f = flyers[rt].find((q) => q.ttl <= 0);
     if (f) {
       f.mesh.visible = true;
       f.mesh.position.set(x, SLAB, z);
@@ -619,19 +741,29 @@ export function buildProps(world: World, vfx: Vfx): Props {
       f.az = (Math.random() - 0.5) * 6 - (vx > 0 ? 3 : -3);
       f.ttl = 3;
     }
-    vfx.emitDebris(x, 0.6, z, vx, vz, DEBRIS_COLOR[ref.type], ref.type === 'palm' ? 6 : 10);
-    if (ref.type === 'lamp') vfx.emitSparks(x, 3, z, 10);
-    if (ref.type === 'hydrant') geysers.push({ x, z, t: 5, acc: 0 });
-    if (ref.type === 'newsstand') vfx.emitDebris(x, 1, z, vx, vz, 0xffffff, 10); // scattered paper sheets
-    if (ref.type === 'trash') vfx.emitDebris(x, 0.9, z, vx, vz, 0xb9b39a, 8);
+    // (the big props throw more pieces: planks of a bench, the panes of a news stand, the pole of a lamp)
+    addRubble(x, z, DEBRIS_COLOR[rt], rt === 'palm' ? 3 : rt === 'bench' || rt === 'newsstand' ? 9 : 5);
+    vfx.emitDebris(x, 0.6, z, vx, vz, DEBRIS_COLOR[rt], rt === 'palm' ? 6 : rt === 'bench' ? 20 : rt === 'newsstand' ? 22 : rt === 'lamp' ? 14 : 10);
+    if (rt === 'bench' || rt === 'newsstand') vfx.emitDebris(x, 1.0, z, vx * 1.3, vz * 1.3, 0xd9c9a0, 8);
+    if (rt === 'lamp') vfx.emitSparks(x, 3, z, 10);
+    if (rt === 'hydrant') geysers.push({ x, z, t: 5, acc: 0 });
+    if (rt === 'newsstand') vfx.emitDebris(x, 1, z, vx, vz, 0xffffff, 10); // scattered paper sheets
+    if (rt === 'trash') vfx.emitDebris(x, 0.9, z, vx, vz, 0xb9b39a, 8);
     return ref.value;
   }
 
   function update(dt: number): void {
+    rubbleClock += dt;
+    if (rubbleLive > 0 && ((rubbleClock * 4) | 0) !== (((rubbleClock - dt) * 4) | 0)) {
+      const zero4 = new THREE.Matrix4().makeScale(0, 0, 0); let any = false;
+      for (let i = 0; i < RUBBLE; i++) if (rubbleLife[i] > 0 && rubbleLife[i] <= rubbleClock) { rubbleMesh.setMatrixAt(i, zero4); rubbleLife[i] = 0; any = true; }
+      if (any) rubbleMesh.instanceMatrix.needsUpdate = true;
+    }
     cullT -= dt;
-    if (cullT <= 0 || Math.hypot(fx - lastFx, fz - lastFz) > 10 || dx0 * lastDx + dz0 * lastDz < 0.94) { cullT = 0.5; refreshCull(); }
-    for (const k of Object.keys(flyers) as PropType[]) {
-      for (const f of flyers[k]) {
+    if (cullT <= 0 || Math.hypot(fx - lastFx, fz - lastFz) > 10 || dx0 * lastDx + dz0 * lastDz < 0.96) { cullT = 0.5; refreshCull(); }
+    const allFlyers: Flyer[][] = [...(Object.keys(flyers) as PropType[]).map((k) => flyers[k]), ...decorFlyers.values(), ...treeFlyers];
+    for (const list of allFlyers) {
+      for (const f of list) {
         if (f.ttl <= 0) continue;
         f.ttl -= dt;
         if (f.ttl <= 0) { f.mesh.visible = false; continue; }
@@ -667,6 +799,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
 
   /** Thins out trees and pines for slower devices: `f` is the share kept (1 = all). Spread evenly, not cut off district by district. */
   function setVegetation(f: number): void {
+    vegF = f;
     for (const { m, orig } of veg) {
       const total = orig.length / 16;
       const arr = m.instanceMatrix.array as Float32Array;
@@ -682,5 +815,5 @@ export function buildProps(world: World, vfx: Vfx): Props {
     }
   }
 
-  return { group, lampHeadMaterial, smash, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, setFocus: (x: number, z: number, dirX = 0, dirZ = 1) => { fx = x; fz = z; const l = Math.hypot(dirX, dirZ) || 1; dx0 = dirX / l; dz0 = dirZ / l; }, setDrawRadius: (r: number) => { drawRadius = r; lastFx = 1e9; }, benches: () => lists.bench.map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
+  return { group, lampHeadMaterial, smash, restore, update, setVegetation, setSeason, setNight: (n: number) => { pools.visible = n > 0.05; poolMat.opacity = Math.min(0.75, n * 0.8); }, busStops: () => decor.busstop.map((p) => ({ x: p.x, z: p.z })), setModels, setFocus: (x: number, z: number, dirX = 0, dirZ = 1) => { fx = x; fz = z; const l = Math.hypot(dirX, dirZ) || 1; dx0 = dirX / l; dz0 = dirZ / l; }, setDrawRadius: (r: number) => { drawRadius = r; lastFx = 1e9; }, benches: () => lists.bench.filter((_, i) => !brokenBench.has(i)).map((p) => ({ x: p.x, z: p.z, rot: p.rot })), setDecor: (level: number) => { decorMeshes.forEach((m, i) => { m.visible = decorKinds[i] === 'flower' || decorKinds[i] === 'grass' ? level >= 2 : level >= 1; }); } };
 }

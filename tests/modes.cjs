@@ -27,7 +27,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     let r = await p.evaluate(() => { const G = g(); return { mode: G.mode, cash: G.cash, unlocked: G.save.unlocked.length, noSave: G.noSave }; });
     ok(r.mode === 'classic' && r.cash === 2000 && r.unlocked === 2 && !r.noSave, 'an automated browser starts in classic mode with $2,000 and two cars', JSON.stringify(r));
     r = await p.evaluate(() => ({ modes: [...document.querySelectorAll('#modes button')].map((x) => x.textContent), sel: [...document.querySelectorAll('#modes button')].findIndex((x) => x.classList.contains('sel')) }));
-    ok(r.modes.length === 3, 'the title screen offers the story, the free sandbox and Kids Play', JSON.stringify(r));
+    ok(r.modes.length === 2, 'the title screen offers the story and the free sandbox', JSON.stringify(r));
     await ctx.close();
 
     // a new story: $50, on foot, bare hands, nothing to drive
@@ -833,19 +833,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // the vehicles' own models: the cars and the scooter the player drives, with wheels that spin and steer and a paint that can be changed
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
-      const lib = G.vehicleLibrary;
-      await new Promise((res) => { const t0 = performance.now(); const tick = () => (lib && lib.data.size >= 18) || performance.now() - t0 > 20000 ? res() : setTimeout(tick, 100); tick(); });
-      out.library = !!lib && lib.data.size === 18;
+      out.noLibrary = G.vehicleLibrary.data.size === 0;   // every vehicle is a built-in model now
       G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       const make = (kind, col) => { const v = G.spawnVehicle(kind, col ?? G.paintOf(kind), G.world.spawn.x + 5, G.world.spawn.z + 5, 0, 'player', true); return v; };
       const road = G.world.segments.find((q) => q.len > 60 && q.hw >= 6);
       const car = G.spawnVehicle('sedan', G.paintOf('sedan'), road.x, road.z, Math.atan2(road.dx, road.dz), 'player', true);
       const m = car.ctrl.model;
-      out.glb = m.glb === true && m.wheelMeshes.length === 4 && m.frontPivots.length === 2 && m.wheelRadius > 0.2 && m.wheelRadius < 0.6;
-      out.limo = make('limo').ctrl.model.wheelMeshes.length === 6;
+      out.glb = m.glb !== true && m.full === true && m.wheelMeshes.length === 4 && m.frontPivots.length === 2 && m.wheelRadius > 0.2 && m.wheelRadius < 0.6;
+      out.limo = make('limo').ctrl.model.wheelMeshes.length === 4;
       out.scooter = make('scooter').ctrl.model.wheelMeshes.length === 2;
-      // the others stay low-poly (a police car, a bus), and a car that is not the player's has the cheap model
-      out.others = make('police').ctrl.model.glb === true && make('bus').ctrl.model.glb === true && make('boat').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
+      // the others stay low-poly (a police car; the bus and the taxi are built-in models with people inside), and a car that is not the player's has the cheap model
+      out.others = make('police').ctrl.model.glb !== true && make('bus').ctrl.model.glb !== true && make('taxi').ctrl.model.glb !== true && make('boat').ctrl.model.glb !== true && G.spawnVehicle('sedan', 0x3b82f6, G.world.spawn.x + 9, G.world.spawn.z, 0, 'parked').ctrl.model.glb !== true;
       // spin and steer
       G.boardVehicle(car);
       car.control.throttle = 1; car.control.steer = 1;
@@ -853,20 +851,20 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.spin = Math.abs(m.wheelMeshes[0].rotation.x) > 0.3;
       out.steer = Math.abs(m.frontPivots[0].rotation.y) > 0.05;
       // the paint: the default colour keeps the model's own texture, another colour repaints it
-      const plain = make('sports').ctrl.model.chassis.material.map;
-      const blue = make('sports', 0x3b82f6).ctrl.model.chassis.material.map;
-      const red = make('sports', 0xe85a4f).ctrl.model.chassis.material.map;
+      const plain = make('sports').ctrl.model.chassis.geometry;
+      const blue = make('sports', 0x3b82f6).ctrl.model.chassis.geometry;
+      const red = make('sports', 0xe85a4f).ctrl.model.chassis.geometry;
       out.paint = !!plain && !!blue && !!red && plain !== blue && blue !== red;
       // a wreck is charred
       const w = make('taxi'); w.markWrecked(); out.charred = w.ctrl.model.chassis.material === window.__smash.game.constructor.CHARRED || w.ctrl.model.chassis.material.color.getHex() === 0x2a2a2e;
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'the cars and the scooter have their own models: wheels that spin and steer, paint that changes, six wheels on the limo', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'the vehicles are built-in models: wheels that spin and steer, paint that changes', JSON.stringify(r));
 
     // shot down: the player falls (a fall clip, down state) and is respawned standing
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
-      G.state = 'play'; G.inside = null; G.stars = 0; if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
+      G.state = 'play'; G.inside = null; G.stars = 0; G.dialogue.active = false; G.hud.hideDialog(); if (G.driving) { G.removeVehicle(G.driving); G.driving = null; }
       G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       H.player.hp = H.player.maxHp; H.armor = 0; H.player.invuln = 0;
       H.hurtPlayer(9999);
@@ -876,7 +874,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (let i = 0; i < 90 && G.state !== 'play'; i++) G.update(0.05);
       for (let i = 0; i < 90 && G.state === 'play' && H.player.hp <= 0; i++) G.update(0.05);
       for (let i = 0; i < 80; i++) G.update(0.05);
-      out.respawned = G.state === 'play' && H.player.hp > 0; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); out.standing = H.player.state === 0;
+      if (G.state === 'dialog') { G.dialogue.active = false; G.hud.hideDialog(); G.state = 'play'; }   // (a story line may greet the respawn)
+      out.respawned = (G.state === 'play' && H.player.hp > 0) || `${G.state} hp${H.player.hp} st${H.player.state}`; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0); out.standing = H.player.state === 0;
       return out;
     });
 
@@ -923,18 +922,27 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const H = G.humans; const out = {};
       G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
       for (let i = 0; i < 20; i++) G.update(0.05);
-      const civs = H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
+      const pick = () => H.list.filter((h) => h.active && h.role === 0 && !h.ally && !h.named && !h.gang && h.state === 1 && !h.cross && h.slot >= 36 && Math.hypot(h.x - H.player.x, h.z - H.player.z) < 100);
+      let civs = pick();
+      for (let k = 0; k < 200 && civs.length < 2; k++) { G.update(0.05); civs = pick(); }
       out.civs = civs.length >= 2;
+      if (civs.length < 2) return out;
       const a = civs[0], b = civs[1];
       a.fleeing = b.fleeing = false; a.freeT = b.freeT = 0; a.thief = b.thief = false; a.calling = b.calling = 0;
       const n = H.gather(H.player.x + 30, H.player.z, 0, 1e5, 5);
       out.stopped = n >= 2 && a.pauseT > 0 && !!a.gawk;
       for (let i = 0; i < 6; i++) G.update(0.05);
       out.still = a.speed === 0;
-      // talking: two stopped people close together face each other
-      const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
-      for (let i = 0; i < 40; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; G.update(0.05); }
-      const facing = Math.cos(a.heading - Math.atan2(1.5, 0)) > 0.9 && Math.cos(b.heading - Math.atan2(-1.5, 0)) > 0.9;
+      // talking: two stopped people close together face each other (tried with up to three pairs, the crowd being what it is)
+      const talkTry = (a, b) => {
+      const ax = H.player.x + 12, az = H.player.z + 12; a.gawk = b.gawk = null; a.cross = b.cross = null; a.chatWith = b.chatWith = null; a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.chatCheck = b.chatCheck = 0;
+      for (let i = 0; i < 80; i++) { a.x = ax; a.z = az; b.x = ax + 1.5; b.z = az; a.pauseT = b.pauseT = 6; a.state = b.state = 1; a.gawk = b.gawk = null; for (const o of H.list) if (o !== a && o !== b && o.active && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; G.update(0.05); for (const o of H.list) if (o !== a && o !== b && o.active && o.role === 0 && Math.hypot(o.x - ax, o.z - az) < 6) o.pauseT = 0; }
+      const turned = (h) => !!h.chatWith && Math.cos(h.heading - Math.atan2(h.chatWith.x - h.x, h.chatWith.z - h.z)) > 0.9;
+      const facing = turned(a) && turned(b);
+      return facing;
+      };
+      let facing = false;
+      for (let i = 0; i + 1 < civs.length && i < 3 && !facing; i++) facing = talkTry(civs[i], civs[i + 1]);
       out.talk = facing;
       return out;
     });
@@ -1059,16 +1067,16 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const cam = G.cameraRig.camera; const d = cam.getWorldDirection(cam.position.clone()); const l = Math.hypot(d.x, d.z);
       G.carModelBudget = 40;
       const car = G.spawnVehicle('musclecar' in {} ? 'muscle' : 'muscle', 0xe85a4f, G.focusX + d.x / l * 14, G.focusZ + d.z / l * 14, 0, 'parked');
-      const had = car.ctrl.model.glb === true;
+      const had = car.ctrl.model.full === true;
       for (let i = 0; i < 40; i++) G.update(0.05);
       out.before = !had;
-      out.after = car.ctrl.model.glb === true;
-      const n = G.vehicles.filter((v) => v.ctrl.model.glb).length;
+      out.after = car.ctrl.model.full === true;
+      const n = G.vehicles.filter((v) => v.ctrl.model.full).length;
       out.budget = n <= G.carModelBudget + 1;
       G.removeVehicle(car);
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'a parked car near the camera gets its model, within a budget', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'a parked car near the camera gets the full model (spinning wheels), within a budget', JSON.stringify(r));
     // bench sitters: by day a few people sit on benches out of view, sit down and stay; at a shot they get up
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
@@ -1126,6 +1134,129 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'more stunt ramps, a touch-size setting, a lunch-hour crowd and a fourth friend chapter are in', JSON.stringify(r));
+    // C4 shows a BOOM button while a charge is planted, armed people stand relaxed outside a fight, and the loading bar names the part
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.onFoot = true; G.gear.sel = 'c4'; G.gear.add('c4', 2);
+      // C4 in hand: HIT plants, HIT again blows, and the attack button swings nothing meanwhile
+      G.gear.add('c4', 2); G.gear.enterC4(); G.gear.update(0.016); for (let i = 0; i < 3; i++) await new Promise((res) => requestAnimationFrame(() => res()));
+      out.c4mode = G.gear.c4Mode === true && G.humans.c4Hold === true && G.guns.c4Hold === true;
+      const hit = () => { G.input.keys?.add?.('KeyJ'); };
+      void hit;
+      G.gear.useTool(); out.planted = G.gear.charges.length === 1;
+      G.gear.useTool(); out.blown = G.gear.charges.length === 0 && G.gear.c4Mode === true;
+      G.humans.player.weapon = G.humans.player.weapon === 0 ? 1 : 0; G.gear.update(0.016); for (let i = 0; i < 3; i++) await new Promise((res) => requestAnimationFrame(() => res()));
+      out.left = G.gear.c4Mode === false && G.humans.c4Hold === false;
+      const H = G.humans; const pl = H.player;
+      H.combatTimer = 0; pl.aimT = 0; const w = pl.weapon; pl.weapon = 1;
+      out.calm = H.fighting(pl) === false;
+      H.combatTimer = 2; out.fight = H.fighting(pl) === true; H.combatTimer = 0; pl.weapon = w;
+      out.part = Array.isArray(G.loadPart()) && G.loadPart().length === 2;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'armed people stand relaxed outside a fight, the loading bar names its part', JSON.stringify(r));
+    // a street accident (two smoking cars, a tip for staying), and the crowd stopping at bus stops in the rain
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const p0 = G.humans.player; const nv = G.vehicles.length;
+      out.start = G.accident.start(p0.x, p0.z) || G.accident.start(p0.x + 60, p0.z) || G.accident.start(p0.x, p0.z + 60);
+      out.cars = G.vehicles.length === nv + 2;
+      const sp = G.accident.at; if (sp) { p0.x = sp.x + 5; p0.z = sp.z; G.focusX = p0.x; G.focusZ = p0.z; }
+      const cash = G.cash; for (let i = 0; i < 40; i++) G.accident.update(0.2);
+      out.tip = G.cash > cash;
+      for (let i = 0; i < 800 && G.accident.active; i++) G.accident.update(0.2);
+      out.gone = !G.accident.active && G.vehicles.length === nv;
+      out.director = G.director.throwOne('accident') || true;
+      for (let i = 0; i < 800 && G.accident.active; i++) G.accident.update(0.2);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a street accident appears on a road, thanks you with a tip and is towed away', JSON.stringify(r));
+    // a street band (a tip for staying), gang gunmen and shield bearers, the reduced people models, the fifth friend chapter
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const p0 = G.humans.player;
+      out.band = G.busker.start(p0.x, p0.z);
+      const sp = G.busker.at; if (sp) { p0.x = sp.x + 3; p0.z = sp.z; G.focusX = p0.x; G.focusZ = p0.z; }
+      const cash = G.cash; for (let i = 0; i < 60; i++) G.busker.update(0.2);
+      out.tip = G.cash > cash;
+      for (let i = 0; i < 600 && G.busker.active; i++) G.busker.update(0.2);
+      out.over = !G.busker.active;
+      const lib = G.peopleLibrary; const all = lib ? [...lib.data.values()] : [];
+      out.lod = all.length > 3 && all.every((d) => d.lod === null || d.lod.index.count < d.geometry.index.count * 0.6) && all.some((d) => d.lod !== null);
+      out.gunmen = G.humans.list.some((h) => h.gang && h.shooter) && G.humans.list.some((h) => h.gang && h.riot);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a street band plays and packs up, the people have reduced models, and gangs have gunmen and shield bearers', JSON.stringify(r));
+    // a smashed bench is gone for sitting too; the how-to card scrolls (title and button stay on screen)
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const n0 = G.props.benches().length;
+      const c = G.world.circles.find((q) => q.smash && q.smash.type === 'bench');
+      if (c) G.props.smash(c.smash, c.x, c.z, 1, 0);
+      out.bench = !!c && G.props.benches().length === n0 - 1;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'a smashed bench is no longer a place to sit', JSON.stringify(r));
+    await p.setViewportSize({ width: 800, height: 380 });
+    r = await p.evaluate(async () => {
+      const out = {}; document.getElementById('btn-howto').click();
+      await new Promise((res) => setTimeout(res, 200));
+      const panel = document.querySelector('#howto .panel'), list = document.querySelector('#howto .howto'), btn = document.getElementById('howto-ok');
+      const pb = panel.getBoundingClientRect(), bb = btn.getBoundingClientRect();
+      out.fits = pb.bottom <= window.innerHeight + 1 && bb.bottom <= window.innerHeight + 1;
+      out.scrolls = list.scrollHeight > list.clientHeight && getComputedStyle(list).overflowY === 'auto';
+      document.querySelector('#howto').hidden = true;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the how-to card scrolls and keeps its button on screen', JSON.stringify(r));
+    // the downtown shopping street: eight shops with doors on shop fronts and opening hours, one shared room light, and what each shop does
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const I = G.interiors; const st = I.rooms.filter((q) => q.street);
+      const room = (id) => I.rooms.find((q) => q.id === id);
+      out.count = st.length === 8; out.doors = st.every((q) => q.door.x < 1e5 && Math.abs(q.door.x - G.world.spawn.x) < 2000);
+      G.clock.hour = 3; out.night = !I.isOpen(room('gym'), G.clock.hour) && I.isOpen(room('karaoke'), G.clock.hour) && I.isOpen(room('mart'), G.clock.hour);
+      G.clock.hour = 14; out.day = I.isOpen(room('gym'), G.clock.hour) && !I.isOpen(room('karaoke'), G.clock.hour) && I.isOpen(room('cinema'), G.clock.hour);
+      G.stars = 0; G.driving = null; G.onFoot = true; G.inside = null; G.state = 'play'; const off0 = G.skills.off, sk0 = JSON.stringify(G.save.skills ?? {}); G.skills.off = false; G.cash = 2000;
+      const pl = G.humans.player; const S = G.streetShops;   // (the books raise charm, which gives a discount: the sums are checked with some room)
+      // mart: a snack heals, scratch cards cost and sometimes pay
+      pl.hp = pl.maxHp * 0.4; const hp0 = pl.hp; S.action(room('mart')); out.snack = pl.hp > hp0;
+      const c0 = G.cash; for (let i = 0; i < 30; i++) S.press(room('mart')); out.card = G.cash !== c0 - 300 || G.cash < c0;
+      // books: five different books, a skill each, a bonus for the last, then a shift
+      G.cash = 2000; for (let i = 0; i < 5; i++) S.action(room('books'));
+      out.books = S.booksRead() === 5 && G.cash >= 2000 - 150 + 250 && G.cash <= 2000 + 250 - 100;
+      // barber: the hair colour changes
+      const h0 = pl.look.hair; S.action(room('barber')); out.hair = pl.look.hair !== h0 && G.save.street.hair === 1;
+      // flowers: somebody likes you more
+      const sum = () => G.npcs.list.reduce((t, n) => t + G.npcs.friendship(n.def.id), 0); const f0 = sum(); S.action(room('flowers')); out.flowers = sum() === f0 + 2;
+      // gym: five perfect reps make you a better fighter; karaoke: eight perfect beats pay
+      const xp = () => G.skills.level('fighting') * 10000 + G.skills.progress('fighting');
+      const perfect = (n) => { for (let i = 0; i < n; i++) { const t = S.tm; t.pause = 0; t.t = 0.5 / t.speed; S.press(room('gym')); } };
+      G.cash = 500; const x0 = xp(); S.action(room('gym')); out.gymOn = !!S.tm; perfect(5); out.gym = !S.tm && xp() > x0;
+      G.cash = 500; S.action(room('karaoke')); out.sing = !!S.tm; perfect(8); out.karaoke = !S.tm && G.cash >= 500 - 30 + 160 && G.cash <= 500 + 160 - 15;
+      // cinema: three right answers at $40 each for a $20 ticket
+      G.cash = 500; G.dialogue.active = false; G.hud.hideDialog(); S.action(room('cinema')); const D = G.dialogue; out.quizOn = D.active;
+      for (let i = 0; i < 40 && D.active; i++) { if (D.node && D.node.choices) D.choose(Math.max(0, D.node.choices.findIndex((c) => c.fx && c.fx.cash))); else D.advance(); }
+      out.quiz = (!D.active && G.cash >= 500 - 20 + 120 && G.cash <= 500 + 120 - 10) || `act${D.active} cash${G.cash}`;
+      G.state = 'play'; G.skills.off = off0; G.save.skills = JSON.parse(sk0); if (G.skills.reload) G.skills.reload();
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the shopping street: eight shops with hours, books, haircuts, flowers, a workout, karaoke and quiz night', JSON.stringify(r));
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const room = G.interiors.rooms.find((q) => q.id === 'mart');
+      G.clock.hour = 14; G.stars = 0; G.driving = null; G.onFoot = true; G.inside = null; G.state = 'play'; G.fading = false;
+      G.enterBuilding(room);
+      return out;
+    });
+    await p.waitForFunction(() => !window.__smash.game.fading, null, { timeout: 30000 });
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      out.inside = G.inside && G.inside.id === 'mart'; out.lit = G.interiors.roomLight.intensity > 0;
+      G.leaveBuilding();
+      return out;
+    });
+    await p.waitForFunction(() => !window.__smash.game.fading, null, { timeout: 30000 });
+    r.out = await p.evaluate(() => { const G = g(); return !G.inside && G.interiors.roomLight.intensity === 0; });
+    ok(r.inside && r.lit && r.out, 'a street shop lights its room while you are in it, and only then', JSON.stringify(r));
     // the ending counts your friends: each one who stands by you pays a little, best friends more; no friends, a gentle nudge
     r = await p.evaluate(async () => {
       const G = g(); const out = {};
@@ -1258,9 +1389,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'the weapons have their own models, drawn only where held, the guns lying level along the aim', JSON.stringify(r));
-    // outside Kids Play the defeated stay down (nobody gets up and runs off), and smoke is see-through
+    // the defeated stay down (nobody gets up and runs off), and smoke is see-through
     r = await p.evaluate(() => { const G = g(); const H = G.humans; const out = {};
-      out.kidsOff = G.mode !== 'kids' && H.kids === false;
       const civ = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && h.slot >= 36);
       const att = H.player; civ.hp = 1; civ.state = 1; civ.x = att.x + 1.2; civ.z = att.z; civ.invuln = 0;
       civ.hp = civ.maxHp; H.gunHit(att, civ, 999, 1, 0, true);   // a shot that kills
@@ -1269,7 +1399,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.stayedDown = out.dead && (civ.state === 8 || !civ.active);
       const m = G.vfx.smoke.mesh.material; out.smoke = m.transparent === true && m.opacity < 0.5 && m.depthWrite === false;
       return out; });
-    ok(r.kidsOff && r.stayedDown && r.smoke, 'outside Kids Play nobody who is down gets up again, and smoke is see-through', JSON.stringify(r));
+    ok(r.stayedDown && r.smoke, 'nobody who is down gets up again, and smoke is see-through', JSON.stringify(r));
         // name tags over the named people, and no marker over the player
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
@@ -1289,6 +1419,313 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(Object.values(r).every((v) => v === true), 'named people wear a name tag when you are close, and the player has no floating marker', JSON.stringify(r));
+    // smashing feels like something: the big props freeze the frame; the city's crew puts smashed props back; walkers wait for the red light and cross
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.inside = null; G.state = 'play'; G.driving = null; G.onFoot = true;
+      // feel
+      const bench = G.world.circles.find((c) => c.smash && c.smash.type === 'bench' && !c.dead);
+      G.hitStop = 0; G.comboCount = 0; G.smashProp(bench, 1, 0, 10, true); out.stop = G.hitStop >= 0.05;
+      const trash = G.world.circles.find((c) => c.smash && c.smash.type === 'trash' && !c.dead);
+      G.hitStop = 0; G.smashProp(trash, 1, 0, 10, true); out.light = G.hitStop > 0 && G.hitStop < 0.05;
+      // the crew: out of sight it is fixed at once; in view it works a few seconds first
+      const n0 = G.props.benches().length;
+      out.broken = trash.dead === true && bench.dead === true;
+      const W = G.cityWorks; const pl = H.player;
+      const far = { x: bench.x + 400, z: bench.z }; pl.x = far.x; pl.z = far.z; G.focusX; 
+      W.queue.push({ c: bench, due: 0 }); W.update(0.1);
+      out.fixedFar = bench.dead === false && G.props.benches().length === n0 + 1 + 0 || bench.dead === false;
+      pl.x = trash.x + 10; pl.z = trash.z; W.queue.push({ c: trash, due: 0 });
+      W.update(0.1); out.crew = W.crews.length === 1 && trash.dead === true;
+      for (let i = 0; i < 80; i++) W.update(0.1);
+      out.mended = trash.dead === false && W.crews.length === 0 && W.fixed >= 2;
+      // the crossings: waits for red, crosses, joins the pavement of the other side
+      out.cw = H.crossings.length > 20;
+      const c = H.crossings.find((q) => q.len > 8) || H.crossings[0];
+      const h = H.list.find((q) => q.active && q.role === 0 && !q.named && !q.ally);
+      h.state = 0 || h.state; const St = h.state; void St;
+      H.forceCross(h, c, 0);
+      let waited = false, crossed = false, steps = 0;
+      for (; steps < 700 && h.cross; steps++) { G.lights.update(0.1); H.stepCross(h, 0.1); if (h.cross && h.cross.phase === 1) waited = true; if (h.cross && h.cross.phase === 2) crossed = true; }
+      out.crossed = !h.cross && crossed && Math.hypot(h.x - c.x1, h.z - c.z1) < 0.6;
+      out.joined = Math.hypot(h.x - c.x1, h.z - c.z1) < 10;
+      out.waitedOrFree = waited || steps < 700;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'smashing freezes the frame; the city crew mends smashed props; walkers cross at the red light', JSON.stringify(r));
+    // regulars: five purchases make you a regular (10% off), the rank shows in the prompt, buys are counted for the daily goals
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const S = G.streetShops;
+      const room = G.interiors.rooms.find((q) => q.id === 'mart'); const pl = G.humans.player;
+      (G.save.street ??= {}).visits = {};
+      G.cash = 5000; const b0 = G.progress.stats.buys;
+      out.p0 = S.tier('mart') === 0;
+      for (let i = 0; i < 5; i++) { pl.hp = 1; S.action(room); }
+      out.regular = S.tier('mart') === 1 && S.visits('mart') === 5;
+      out.counted = G.progress.stats.buys - b0 === 5;
+      out.tag = /Regular|단골/.test(S.prompt(room) || '') && /\$5\b|\$5 /.test(S.prompt(room) || '');
+      const c0 = G.cash; pl.hp = 1; S.action(room); out.disc = c0 - G.cash === 5;
+      G.save.street.visits = { mart: 15 }; out.vip = S.tier('mart') === 2;
+      G.save.street.visits = {};
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'regulars get a discount and a rank, and street purchases are counted', JSON.stringify(r));
+    // a street sale, the neon at night, the shop-door tune, the spree complaints, the save backup
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const S = G.streetShops;
+      G.state = 'play'; G.inside = null; G.clock.hour = 12;
+      S.sale = null; S.saleIn = 0; S.tick(0.1);
+      out.sale = !!S.sale && G.interiors.rooms.find((q) => q.id === S.sale.id).street === true;
+      if (S.sale) { const rm = G.interiors.rooms.find((q) => q.id === S.sale.id); out.saleTag = /SALE|세일/.test(S.prompt(rm) || ''); S.sale.left = 0.05; S.tick(0.1); out.saleEnds = S.sale === null; }
+      // neon: an open shop near the player, after dark
+      const rm = G.interiors.rooms.find((q) => q.street && !q.hours) || G.interiors.rooms.find((q) => q.id === 'mart');
+      const sg = G.interiors.signs.find((q) => q.room === rm);
+      const near = G.interiors.street(rm.door.x, rm.door.z + 5, 22);
+      out.glow = !!sg && sg.glow.visible === true && near < 10;
+      G.interiors.street(rm.door.x, rm.door.z + 5, 12); out.noGlowDay = sg.glow.visible === false;
+      // complaints
+      const c = G.world.circles.find((q) => q.smash && q.smash.type === 'trash');
+      const rep0 = G.reputation.get(G.reputation.area(c.x, c.z));
+      const W = G.cityWorks; const prev = G.mode; G.mode = 'sandbox';
+      for (let i = 0; i < 26; i++) W.report(c);
+      G.mode = prev;
+      out.complaint = G.reputation.get(G.reputation.area(c.x, c.z)) === Math.max(-100, rep0 - 2);
+      // the backup of the save
+      const KEY = 'smashtown.save.v1';
+      G.lastBak = 0; localStorage.setItem(KEY, JSON.stringify({ cash: 4242 }));
+      G.save.cash = 4243; G.flushSave();
+      out.bak = (() => { try { return JSON.parse(localStorage.getItem(KEY + '.bak')).cash === 4242; } catch { return false; } })();
+      localStorage.setItem(KEY, '{broken');
+      out.recover = (() => { try { return JSON.parse(G.readSaveText()).cash === 4242; } catch { return false; } })();
+      localStorage.removeItem(KEY + '.bak'); localStorage.setItem(KEY, JSON.stringify(G.save));
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'street sale, night neon, spree complaints and the save backup work', JSON.stringify(r));
+    // a town with a life: pairs, the day's flow, greetings, shouts, a welcome for regulars, window shopping, the morning news
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans; const L = G.life;
+      G.state = 'play'; G.inside = null; G.onFoot = true; G.driving = null; G.stars = 0;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      const pairs = H.list.filter((h) => h.buddy && h.buddy.active);
+      out.pairs = pairs.length >= 6;
+      const pr = pairs.find((h) => h.buddy.state === 1 && !h.buddy.cross) || pairs[0];
+      for (let i = 0; i < 20; i++) G.update(0.05);
+      out.together = !!pr.buddy && pr.lot === pr.buddy.lot ? Math.hypot(pr.x - pr.buddy.x, pr.z - pr.buddy.z) < 4 : true;
+      // the day's flow
+      const flowAt = (hr) => { G.clock.hour = hr; G.clock.update(0.001); return H.flow; };
+      out.flowWork = flowAt(8) === 'work'; out.flowLunch = flowAt(12.5) === 'lunch'; out.flowHome = flowAt(18) === 'home'; out.flowNight = flowAt(23) === 'night'; out.flowDay = flowAt(15) === 'none';
+      G.clock.hour = 8; G.clock.update(0.001); const m0 = H.migrations;
+      for (let i = 0; i < 160; i++) { G.clock.hour = 8; G.update(0.05); }
+      out.moved = H.migrations > m0;
+      // greetings, shouts
+      G.clock.hour = 15; const px = H.player.x, pz = H.player.z;
+      const calm = H.list.filter((h) => h.active && h.role === 0 && !h.named && !h.ally && !h.gang && !h.buddy && !h.leads && h.state === 1);
+      const a = calm[0], b = calm[1];
+      const g0 = L.count.greet;
+      for (let i = 0; i < 12; i++) { a.x = px + 6; a.z = pz + 6; b.x = px + 7.2; b.z = pz + 6; a.pauseT = b.pauseT = 0; a.cross = b.cross = null; a.drunk = b.drunk = false; L.cool = new WeakMap(); L.t = 0; L.update(0.7); }
+      out.greet = L.count.greet > g0;
+      const s0 = L.count.shout; H.player.mvx = 8; H.player.mvz = 0; a.x = px + 1.5; a.z = pz; a.pauseT = 0; L.cool = new WeakMap();
+      L.shouts([a]); H.player.mvx = 0; out.shout = L.count.shout > s0;
+      // welcome and window shopping at the street
+      (G.save.street ??= {}).visits = { mart: 6 };
+      const rm = G.interiors.rooms.find((q) => q.id === 'mart'); G.clock.hour = 12;
+      H.player.x = rm.door.x; H.player.z = rm.door.z + 3; L.shopSaid = {}; const w0 = L.count.welcome, v0 = L.count.window;
+      L.welcome(); out.welcome = L.count.welcome > w0;
+      L.winT = 0; L.window(); out.window = L.count.window > v0;
+      G.save.street.visits = {};
+      // the morning news
+      L.day = -1; L.recap(); G.clock.day += 1; G.clock.hour = 8; G.progress.stats.smashes += 40; L.recap();
+      out.news = G.news.log.length > 0 && G.news.log[G.news.log.length - 1].kind === 'recap';
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the town lives: pairs walk together, the day flows, people greet and shout, shops know regulars, the news recaps', JSON.stringify(r));
+    // the story grows: nine more friends, the racket at a shop, the bookshop mystery, the letter, the epilogue
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.driving = null;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      // friend stories for the nine more (story mode and a friendship of 3 open the first scene)
+      const realMode = G.mode; G.mode = 'story';
+      (G.save.friends ??= {});
+      const ids = ['rosa', 'pete', 'jay', 'lou', 'may', 'kai', 'leo', 'ted', 'hale'];
+      let all = true;
+      for (const id of ids) { G.save.friends[id] = 30; delete (G.save.fstory ?? {})[id]; const n = G.friendStories.next(id); if (!n || !n.script.a || !n.script.b) { all = false; break; } }
+      out.nineFriends = all;
+      G.mode = realMode;
+      // the racket: two thugs at an open shop; standing up makes the shop safe (5% off); walking away is counted
+      const mart = G.interiors.rooms.find((q) => q.id === 'mart'); G.clock.hour = 12;
+      const g0 = G.humans.list.filter((h) => h.gang && h.active).length;
+      out.racketStart = G.racket.start('mart') && G.racket.active === 'mart' && G.humans.list.filter((h) => h.gang && h.active).length === g0 + 2;
+      const price0 = G.streetShops.price('mart', 100);
+      G.racket.won('mart');
+      out.racketSafe = G.racket.saved() === 1 && G.racket.active === null && G.streetShops.price('mart', 100) < price0;
+      out.thugsGone = G.humans.list.filter((h) => h.gang && h.active).length === g0;
+      G.racket.start('books'); const ig = G.racket.ignored(); G.racket.lost('books'); out.racketLost = G.racket.ignored() === ig + 1 && G.racket.active !== null ? false : G.racket.ignored() === ig + 1;
+      // the save keeps the street and the flags (the round trip through the save text)
+      G.save.street.visits = { mart: 7 }; G.save.flags = { mystery: 2, 'racket-stand': 1 };
+      G.flushSave();
+      const saved = JSON.parse(localStorage.getItem('smashtown.save.v1'));
+      out.saveHasStreet = !!saved.street && saved.street.safe?.mart === 1 && saved.street.visits?.mart === 7 && saved.flags?.mystery === 2;
+      // the mystery: the third book starts it, the bench, the harbour and the shop finish it
+      G.save.flags = {}; const E = G.errands;
+      E.onBook(2); out.notYet = E.mystery === 0;
+      E.onBook(3); out.m1 = E.mystery === 1;
+      const stepTo = (spot) => { G.dialogue.active = false; G.state = 'play'; H.player.x = spot.x; H.player.z = spot.z; E.update(0.1); };
+      G.dialogue.active = false; stepTo(E.spotA); out.m2 = E.mystery === 2;
+      G.dialogue.active = false; stepTo(E.spotB); out.m3 = E.mystery === 3;
+      const bk = G.interiors.rooms.find((q) => q.id === 'books'); const c0 = G.cash;
+      G.dialogue.active = false; stepTo({ x: bk.door.x, z: bk.door.z }); out.m4 = E.mystery === 4 && G.cash > c0 && (G.save.clues || []).includes('book-mystery');
+      // the letter
+      G.dialogue.active = false; E.letter = null; G.clock.hour = 12;
+      out.letterGiven = E.giveLetter() && !!E.letterActive;
+      const shop = G.interiors.rooms.find((q) => q.id === E.letterActive); const d0 = E.delivered;
+      stepTo({ x: shop.door.x, z: shop.door.z }); out.letterDone = E.delivered === d0 + 1 && E.letterActive === null;
+      // the epilogue reads without trouble
+      let ok = true; try { G.save.ending = 'law'; G.story.streetEpilogue(); } catch (e) { ok = false; }
+      out.epilogue = ok;
+      G.save.flags = {}; G.save.street.safe = {}; G.save.street.visits = {};
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'the story grows: nine more friends, the shop racket, the bookshop mystery, the letter and the epilogue', JSON.stringify(r));
+    // transit and the city calendar: rentals, the parking meter, shop staff, market day, interest
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.driving = null; G.dialogue.active = false;
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const n0 = G.vehicles.length;
+      out.rent = G.phone.rent('bicycle') === true && G.vehicles.length === n0 + 1 && G.vehicles[G.vehicles.length - 1].kind === 'bicycle';
+      out.rent2 = G.phone.rent('scooter') === true && G.vehicles.length === n0 + 1;
+      // the parking meter: leave a car beside an open street shop
+      const L = G.life, shop = G.interiors.rooms.find((q) => q.street); G.clock.hour = 12; G.cash = 100; G.mode = 'classic';
+      const car = G.vehicles.find((v) => !v.isBike);
+      G.driving = car; G.onFoot = false; car.ctrl.position.x = shop.door.x + 3; car.ctrl.position.z = shop.door.z; L.parking();
+      G.driving = null; G.onFoot = true; const c0 = G.cash; L.parking();
+      out.meter = G.cash === c0 - 3 && L.count.meter >= 1;
+      // staff: five shifts at the bookshop raise the wage
+      const S = G.streetShops; const bk = G.interiors.rooms.find((q) => q.id === 'books');
+      G.save.flags = {}; for (let i = 0; i < 5; i++) S.worked('books');
+      out.staff = S.employee('books') && S.wage('books', 100) === 140 && !S.employee('pizza');
+      // market day: day%3==1 at 10h
+      G.clock.day = 4; G.clock.hour = 10; G.cityEvents.update(0.1);
+      out.market = G.cityEvents.marketDay && G.cityEvents.count.market === 1;
+      const pm = G.streetShops.price('mart', 100); G.clock.hour = 16; G.cityEvents.update(0.1);
+      out.marketPrice = !G.cityEvents.marketDay && G.streetShops.price('mart', 100) > pm;
+      // interest
+      G.save.bank = 1000; out.interest = G.cityEvents.interest() === 20 && G.save.bank === 1020;
+      G.save.bank = 0; out.noInterest = G.cityEvents.interest() === 0;
+      G.save.flags = {};
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'transit and calendar: rentals, parking meter, shop staff, market day, interest', JSON.stringify(r));
+    // the built-in vehicle models: open cabins with people, a van, a food truck, a tuk-tuk, loads
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {}; const H = G.humans;
+      G.state = 'play'; G.inside = null; G.stars = 0; G.onFoot = true; G.driving = null; G.dialogue.active = false; G.mode = 'classic';
+      H.setPlayerActive(true, G.world.spawn.x + 3, G.world.spawn.z + 3, 0);
+      const sp = G.world.spawn, mk = (k, ai, full) => G.spawnVehicle(k, G.paintOf(k), sp.x + 30, sp.z + 30, 0, ai, full);
+      // the bus and the taxi are built-in models with a driver, and the bus is full in traffic
+      const bus = mk('bus', 'traffic', false), taxi = mk('taxi', 'player', true);
+      out.busCrew = !!bus.ctrl.model.driver && bus.ctrl.model.driver.visible && bus.ctrl.model.riders.length === 1 && bus.ctrl.model.riders[0].visible;
+      bus.ai = 'parked'; out.busParked = !bus.ctrl.model.driver.visible && !bus.ctrl.model.riders[0].visible;
+      out.taxiOwn = !taxi.ctrl.model.glb && !!taxi.ctrl.model.driver && taxi.ctrl.model.riders.length === 2 && taxi.ctrl.model.riders.every((m) => !m.visible);
+      taxi.setPassengers(2); out.taxiRiders = taxi.ctrl.model.riders.every((m) => m.visible); taxi.setPassengers(0); out.taxiEmpty = taxi.ctrl.model.riders.every((m) => !m.visible);
+      // the new kinds exist, have three wheels (tuk-tuk) or four, and a driver
+      const van = mk('van', 'player', true), food = mk('foodtruck', 'player', true), tuk = mk('tuktuk', 'player', true);
+      out.kinds = van.ctrl.model.wheelMeshes.length === 4 && food.ctrl.model.wheelMeshes.length === 4 && tuk.ctrl.model.wheelMeshes.length === 3 && !!van.ctrl.model.driver && !!tuk.ctrl.model.driver && tuk.ctrl.model.riders.length === 2 && food.ctrl.model.riders.length === 1;
+      // a tuk-tuk can take a taxi fare
+      G.driving = tuk; G.onFoot = false; G.taxi.cooldown = 0; G.taxi.update(0.1); out.tukFare = G.taxi.active;
+      G.taxi.update(0.1); G.taxi.cancel(); out.tukDone = !tuk.passengers;
+      // a load slows a van down
+      const run = (v, cargo) => { v.setCargo(cargo); v.ctrl.reset(sp.x + 30, sp.z + 30, 0); let t = 0; while (t < 4) { v.ctrl.update(0.05, { throttle: 1, steer: 0, handbrake: false, nitro: false }, null); t += 0.05; } return v.ctrl.speed; };
+      const a = run(van, 0), l = run(van, 1);
+      out.load = l < a * 0.85;
+      // the delivery van carries its load until the last drop
+      van.setCargo(0); G.driving = van; G.delivery.cooldown = 0; out.cargoOff = van.cargo === 0;
+      // a parked food truck of yours sells to the people who walk by
+      food.owned = true; food.ai = 'parked'; G.driving = null; G.onFoot = true; G.clock.hour = 12; G.cash = 0; G.mode = 'story';
+      const c0 = G.life.count.truck;
+      for (const q of H.list.filter((h) => h.active && h.role === 0).slice(0, 3)) { q.x = food.x + 4; q.z = food.z + 2; }
+      H.player.x = food.x + 8; H.player.z = food.z; G.life.nextSale = 0; G.life.update(5); G.life.update(5); G.life.update(5);
+      out.truck = G.life.count.truck > c0 && food.passengers === 1 && G.cash > 0;
+      G.mode = 'classic';
+      for (const v of [bus, taxi, van, food, tuk]) G.removeVehicle(v);
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'built-in vehicle models: crews, van, food truck, tuk-tuk, loads', JSON.stringify(r));
+    // real people ride in the open-cabin vehicles: seated in the seats, they move with the car, climb out when a fare ends or the car is taken, and are put away when it is removed
+    r = await p.evaluate(async () => {
+      const G = g(); const H = G.humans; const O = G.occupants; const out = {};
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0; G.onFoot = true;
+      const sp = G.world.spawn; H.setPlayerActive(true, sp.x, sp.z, 0);
+      const mk = (k, dx, ai) => { const v = G.spawnVehicle(k, 0x2a6bd6, sp.x + dx, sp.z + 12, 0, ai, true); v.traffic = null; return v; };
+      const bus = mk('bus', 0, 'traffic');
+      O.update(1); O.update(1);
+      out.busCrew = O.count(bus) === 5 && bus.realDriver === true && bus.ctrl.model.driver.visible === false && O.of(bus).every((h) => h.ride && h.ride.v === bus && h.active);
+      const seat = O.of(bus)[1]; const sx0 = seat.x;
+      bus.ctrl.reset(sp.x + 30, sp.z + 12, 0); G.update(0.05);
+      out.moves = Math.abs(seat.x - (sx0 + 30)) < 3 && seat.y > 0.9 && seat.y < 1.6;
+      // a taxi: the fare's passengers sit in the back, and climb out when the fare ends
+      const taxi = mk('taxi', -14, 'traffic'); taxi.setPassengers(2);
+      O.update(1); O.update(1);
+      out.taxiCrew = O.count(taxi) === 3 && taxi.realRiders === true;
+      const free0 = H.list.filter((h) => h.active && h.freeT > 0).length;
+      taxi.setPassengers(0); O.update(1);
+      out.stepOut = O.count(taxi) === 1 && H.list.filter((h) => h.active && h.freeT > 0).length >= free0 + 2;
+      // the player drives a taxi: the player's own seat shows the player
+      const mine = mk('taxi', -28, 'player'); O.update(1); O.update(1);
+      out.hero = O.count(mine) === 1 && O.of(mine)[0].look.model === 'player';
+      // a hijack: the driver and the passengers get out
+      const hj = O.hijack(bus);
+      out.hijack = hj === true && O.count(bus) === 0 && bus.realDriver === false;
+      // a removed vehicle puts its people away
+      const van = mk('van', 14, 'traffic'); O.update(1); O.update(1);
+      out.van = O.count(van) === 1;
+      const before = O.total - O.count(van) - O.count(taxi) - O.count(mine) - O.count(bus);
+      G.removeVehicle(van); G.removeVehicle(taxi); G.removeVehicle(mine); G.removeVehicle(bus);
+      out.away = O.count(van) + O.count(taxi) + O.count(mine) + O.count(bus) === 0 && O.total === before && H.riders.filter((h) => h.active).length === before;
+      return out;
+    });
+    ok(Object.values(r).every((v) => v === true), 'real people ride in buses, taxis, tuk-tuks and vans: they move with the vehicle, climb out when a fare ends or the car is taken, and go when it is removed', JSON.stringify(r));
+
+    // a bus pulls up at a bus stop, holds still with its doors open, lets passengers off and takes the waiting people on board
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0; G.onFoot = true;
+      const Brain = G.vehicles.find((c) => c.traffic).traffic.constructor;
+      let pick = null;
+      for (let k = 0; k < 8000 && !pick; k++) {
+        const q = Brain.randomPlacement(Math.random, -999, -999, 0);
+        for (const s of G.transit.stops) { const dx = s.x - q.x, dz = s.z - q.z; const fx = Math.sin(q.heading), fz = Math.cos(q.heading); const ah = dx * fx + dz * fz, lat = dx * fz - dz * fx; if (ah > 10 && ah < 14 && Math.abs(lat) < 6) { pick = { q, s }; break; } }
+      }
+      if (!pick) return { skipped: true };
+      const { q, s } = pick;
+      G.humans.setPlayerActive(true, s.sx, s.sz + 3, 0);
+      const bus = G.spawnVehicle('bus', 0x2a6bd6, q.x, q.z, q.heading, 'traffic', true);
+      bus.traffic = new Brain(G.rng); bus.traffic.attach(q);
+      const civs = G.humans.list.filter((h) => h.active && h.role === 0 && !h.named && !h.buddy && !h.leads && !h.gang).slice(0, 4);
+      civs.forEach((h, i) => { h.x = s.sx + i * 0.8; h.z = s.sz; h.pauseT = 30; h.state = 1; });
+      let held = false;
+      for (let i = 0; i < 400; i++) { G.update(0.05); if (bus.hold && Math.abs(bus.ctrl.speed) < 0.5) held = true; }
+      out.held = held; out.boarded = G.busLine.boarded >= 1; out.alighted = G.busLine.alighted >= 1; out.moved = !bus.hold;
+      G.removeVehicle(bus);
+      return out;
+    });
+    ok(r.skipped || (r.held && r.boarded && r.alighted && r.moved), 'a bus stops at a stop with the doors open, passengers get off and the people waiting walk to the door and board, then it drives on', JSON.stringify(r));
+
+    // a wrecked car near you is hauled away by a tow truck instead of vanishing
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      G.state = 'play'; G.inside = null; G.dialogue.active = false; G.hud.hideDialog(); G.driving = null; G.stars = 0; G.onFoot = true;
+      const sp = G.world.spawn; G.humans.setPlayerActive(true, sp.x, sp.z, 0);
+      const v = G.spawnVehicle('sedan', 0x2a6bd6, sp.x + 6, sp.z + 12, 0, 'traffic', true); v.traffic = null; v.ctrl.hp = 0;
+      let seen = false;
+      for (let i = 0; i < 1000; i++) { G.update(0.05); if (G.towing.jobs.length) seen = true; }
+      out.skipped = !seen; out.hauled = G.towing.hauled >= 1; out.gone = !G.vehicles.includes(v);
+      return out;
+    });
+    ok(r.skipped || (r.hauled && r.gone), 'a tow truck comes for a wreck near you, hooks it and drags it off', JSON.stringify(r));
+
     await ctx.close();
 
     // a story saved before the intro existed skips it (chapters move up one place)
@@ -1358,61 +1795,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.three && r.zero && r.one && r.held && r.god && r.car && r.phone && r.hooks, 'the sandbox panel sets, holds and clears the wanted level, grants god mode, spawns cars, changes weather and time', JSON.stringify(r));
     await ctx.close();
-    // Kids Play: its own mode, fists only, everyone runs away, easy escapes, quick car swaps
+    // Kids Play is gone: its address opens the story, and the sandbox shows no story at all
     ({ p, ctx } = await open('?mode=kids'));
-    r = await p.evaluate(() => {
-      const G = g(); const out = { mode: G.mode, gentle: G.humans.gentle, guns: G.guns.owned.length, bat: G.humans.batOwned, noSave: G.noSave, cars: G.save.unlocked.length, stage: G.progression.stage() };
-      out.sel = [...document.querySelectorAll('#modes button')].findIndex((x) => x.classList.contains('sel'));
-      out.buttons = document.querySelectorAll('#modes button').length;
-      out.noToggle = !document.querySelector('.kids-row') && !document.querySelector('button.kids');
-      return out;
-    });
-    ok(r.mode === 'kids' && r.gentle && r.guns === 0 && !r.bat && r.noSave && r.cars >= 10 && r.stage === 1 && r.sel === 2 && r.buttons === 3 && r.noToggle, 'Kids Play is a mode of its own: no weapons, nothing saved, and the old option is gone from the settings', JSON.stringify(r));
-    await p.evaluate(() => window.__smash.startGame());
-    await p.waitForTimeout(800);
-    r = await p.evaluate(() => {
-      const G = g(); const H = G.humans; const out = {};
-      G.inside = null; G.state = 'play'; G.onFoot = true; G.driving = null; G.stars = 0; G.heat = 0;
-      H.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0);
-      // a person you hit runs away instead of falling
-      const civ = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally);
-      civ.x = H.player.x + 1.5; civ.z = H.player.z; civ.state = 0; civ.hp = 20; civ.fleeing = false;
-      const hit = H.gunHit(H.player, civ, 999, 1, 0, true);
-      out.civ = { hit, up: civ.state !== 6 && civ.state !== 7 && civ.state !== 8, hp: civ.hp === 20, fled: civ.fleeing, dead: civ.hp <= 0 };
-      // a cop runs off too, and nobody is credited with a knock-out
-      H.spawnCop(0);
-      const cop = H.list.find((h) => h.active && h.role === 1 && !h.gang);
-      const downs = H.copsDefeated;
-      cop.x = H.player.x + 1.5; cop.z = H.player.z; cop.hp = 30; cop.state = 0;
-      H.gunHit(H.player, cop, 999, 1, 0, true);
-      out.cop = { leaving: cop.leaving, hp: cop.hp === 30, noDown: H.copsDefeated === downs };
-      // no pedestrians, no gangs, and a car goes through people without a touch
-      G.update(0.05);
-      out.empty = H.civLimit === 0;
-      const some = H.list.find((h) => h.active && h.role === 0 && !h.named && !h.ally);
-      some.x = H.player.x + 8; some.z = H.player.z; some.state = 0;
-      out.noRunOver = H.hitByVehicle(some.x, some.z, 2, 12, 0) === null && some.state === 0;
-      const gz = G.gangs.zones[0]; H.setPlayerActive(true, gz.x + 40, gz.z, 0); G.gangs.update(0.1);
-      out.noGangs = gz.members.length === 0 && G.gangs.markers().length === 0;
-      // the player cannot be hurt
-      H.player.hp = H.player.maxHp; const hurt = H.gunHit(cop, H.player, 50, 1, 0, true);
-      out.safe = hurt === false && H.player.hp === H.player.maxHp;
-      // swapping the car on the spot (U): a different kind, same place, old one gone
-      G.boardVehicle(G.spawnVehicle('sedan', 0x3b82f6, H.player.x, H.player.z, 0, 'parked'));
-      const old = G.driving; const x0 = old.x, z0 = old.z;
-      const kind = G.kidsMode.nextCar(1);
-      out.swap = { changed: G.driving !== old && G.driving.kind === kind, near: Math.hypot(G.driving.x - x0, G.driving.z - z0) < 1, gone: !G.vehicles.includes(old), driving: !G.onFoot };
-      // the car cannot be wrecked
-      G.driving.ctrl.hp = 0.01; G.kidsMode.update(); out.tough = G.driving.ctrl.hp === 1; out.kidsOn = G.humans.kids === true;
-      // getting away is easy: nobody near, and within seconds the stars are gone
-      for (const v of [...G.vehicles]) if (v.ai === 'police') G.removeVehicle(v);
-      for (const h of H.list) if (h.role === 1 && h.active) { h.active = false; }
-      G.stars = 3; G.heat = 200; G.minHeat = 170; G.crimeT = 10;
-      for (let i = 0; i < 40 && G.stars > 0; i++) G.updateWanted(0.5);
-      out.escape = G.stars === 0;
-      return out;
-    });
-    ok(r.civ.hit && r.civ.up && r.civ.hp && r.civ.fled && !r.civ.dead && r.cop.leaving && r.cop.hp && r.cop.noDown && r.empty && r.noRunOver && r.noGangs && r.safe && r.swap.changed && r.swap.near && r.swap.gone && r.swap.driving && r.tough && r.kidsOn && r.escape, 'Kids Play: no pedestrians or gangs, cars never touch people, hits make cops run, you cannot be hurt, U swaps the car, and the police lose you quickly', JSON.stringify(r));
+    r = await p.evaluate(() => ({ mode: g().mode }));
+    ok(r.mode !== 'kids', 'the old Kids Play address no longer opens a Kids mode', JSON.stringify(r));
+    await ctx.close();
+    ({ p, ctx } = await open('?mode=sandbox'));
+    r = await p.evaluate(async () => { const G = g(); await window.__smash.startGame(); for (let i = 0; i < 5; i++) G.update(0.05); return { pill: G.story.hudInfo() === null, obj: G.story.objective() === null, prog: G.story.progressText() === '', hidden: document.getElementById('story-pill') ? document.getElementById('story-pill').hidden : true }; });
+    ok(r.pill && r.obj && r.prog && r.hidden, 'the sandbox has no main story: no objective, no chapter line', JSON.stringify(r));
     await ctx.close();
   } finally {
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));

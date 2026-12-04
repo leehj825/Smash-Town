@@ -26,6 +26,12 @@ export function lightState(b: number, a: number, axisZ: boolean): LightState {
   return 'red';
 }
 
+/** Seconds of red still to come for the traffic along z (`axisZ`) or x at junction (b, a): 0 unless it is red right now (the walkers' time to cross). */
+export function redLeft(b: number, a: number, axisZ: boolean): number {
+  const t = (lightClock.t + ((b * 7 + a * 13) % CYCLE) + (axisZ ? 0 : CYCLE / 2)) % CYCLE;
+  return t < 7.5 ? 0 : CYCLE - t;
+}
+
 /** The poles and lamp heads. Each junction gets two poles on opposite corners, each carrying a head for both directions. */
 export class TrafficLights {
   readonly group = new THREE.Group();

@@ -30,6 +30,7 @@ export interface Settings {
   aimSens: number; // look multiplier while aiming (slower is steadier)
   fov: number; // degrees added to the camera field of view
   shake: number; // screen-shake multiplier (0 = off)
+  lines: number; // cartoon outline strength multiplier (0 = off)
   binds: Record<string, string>; // action id -> physical key code
   tutorialDone: boolean;
   /** Accessibility: bigger HUD text, and a colour-blind-safe palette (blue and orange instead of red and green). */
@@ -40,7 +41,7 @@ export interface Settings {
 }
 
 const KEY = 'smashtown.settings.v1';
-const DEFAULTS: Settings = { sens: 1, aimSens: 0.85, fov: 0, shake: 1, binds: {}, tutorialDone: false, bigUi: false, colorSafe: false, perfHud: false };
+const DEFAULTS: Settings = { sens: 1, aimSens: 0.85, fov: 0, shake: 1, lines: 1, binds: {}, tutorialDone: false, bigUi: false, colorSafe: false, perfHud: false };
 
 function load(): Settings {
   try {
@@ -54,6 +55,7 @@ function load(): Settings {
         aimSens: typeof s.aimSens === 'number' ? s.aimSens : 0.85,
         fov: typeof s.fov === 'number' ? s.fov : 0,
         shake: typeof s.shake === 'number' ? s.shake : 1,
+        lines: typeof s.lines === 'number' ? s.lines : 1,
         binds, tutorialDone: !!s.tutorialDone, bigUi: !!s.bigUi, colorSafe: !!s.colorSafe, perfHud: !!s.perfHud,
       };
     }

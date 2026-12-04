@@ -53,13 +53,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(after.state === 1 && after.active && Math.hypot(after.x - ko.x0, after.z - ko.z0) < 12, 'a knocked-out civilian gets up near where they fell', JSON.stringify({ ko, after }));
     // kill one: dead, murder wanted level, stays down
     const kill = await S(() => {
-      const G = g(); const H = G.humans; const c = window.__c; H.kids = false; const w = window.__a; w.state = 1; w.freeT = 0; w.x = c.x + 2; w.z = c.z + 2;
+      const G = g(); const H = G.humans; const c = window.__c; const w = window.__a; w.state = 1; w.freeT = 0; w.fleeing = false; w.pauseT = 0; w.x = c.x + 2; w.z = c.z + 2;
       H.gunHit(H.player, c, 999, 1, 0, true);
-      return { state: c.state, stars: G.stars, heat: G.heat };
+      const walkers = H.list.filter((q) => q.active && q.role === 0 && !q.ally && q.state === 1 && q.freeT <= 0 && Math.hypot(q.x - c.x, q.z - c.z) < 30).length;
+      return { state: c.state, stars: G.stars, heat: G.heat, calling: H.list.filter((q) => q.calling > 0).length, walkers };
     });
     ok(kill.state === 8 && kill.heat >= 20, 'killing a civilian leaves them dead and raises heat', JSON.stringify(kill));
     const wit = await S(() => {
       const G = g(); const H = G.humans; const a = window.__a;
+      for (let i = 0; i < 3; i++) G.update(0.05);   // (the crime is seen on the next frames)
       const calling = H.list.some((q) => q.calling > 0); void a;
       for (let i = 0; i < 160; i++) H.update(0.05, H.ctx);
       const left = H.list.filter((q) => q.calling > 0).map((q) => ({ c: q.calling, d: Math.round(Math.hypot(q.x - H.player.x, q.z - H.player.z)), st: q.state, act: q.active, ft: q.freeT, pa: H.ctx && H.ctx.playerActive })); return { calling, stars: G.stars, left, heat: G.heat, near: H.list.filter((q) => q.active && q.role === 0 && Math.hypot(q.x - H.player.x, q.z - H.player.z) < 40).length };
@@ -67,7 +69,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(wit.calling && wit.stars >= 1, 'a witness calls the police and the wanted level rises', JSON.stringify(wit));
     // an ambulance comes for the body and takes it away
     const amb = await S(() => {
-      const G = g(); const H = G.humans; H.kids = false;
+      const G = g(); const H = G.humans;
       const pl = H.player; const sp = G.world.spawn; H.setPlayerActive(true, sp.x, sp.z, 0);
       const civ = H.list.find((h) => h.active && h.maxHp === 30 && h.state === 1);
       civ.x = sp.x + 4; civ.z = sp.z + 4;

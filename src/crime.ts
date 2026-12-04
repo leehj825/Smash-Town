@@ -1,5 +1,5 @@
 import type { Game } from './game';
-import { bi, t } from './i18n';
+import { bi } from './i18n';
 
 /**
  * The consequences of crimes against civilians: heat, witnesses who phone the police, and the text above the victim. It only listens to the
@@ -14,7 +14,6 @@ export class Crime {
         G.addHeat(20);
         if (G.stars === 0 && G.humans.startWitnesses(e.x, e.z, 30, 3) === 0) G.popups.spawn(e.x, e.human.y + 3, e.z, bi('No witnesses', '목격자 없음'), '#9aa0ad');
       }
-      if (e.kids) G.popups.spawn(e.x, e.human.y + 2.2, e.z, t('pop.ko'), '#8a5cd6');
       else G.popups.spawn(e.x, e.human.y + 2.2, e.z, bi('Murder!', '살인!'), '#ff3b3b');
     });
     bus.on('civAssaulted', (e) => {

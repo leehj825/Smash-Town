@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { Beacon } from './beacon';
+import { bi } from './i18n';
 import { MeshBuilder, paletteMaterial } from './geo';
 import type { BoxCollider, World } from './world';
 
 // Enterable shops. Each room is a small set built far outside the city (a "hidden pocket"); stepping through a door fades out and
 // teleports the player there, so street traffic, police and cameras can never interfere. Walls are ordinary box colliders.
 
-export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe';
+export type StreetKind = 'mart' | 'books' | 'pizza' | 'barber' | 'flowers' | 'cinema' | 'gym' | 'karaoke';
+export const STREET_KINDS: StreetKind[] = ['mart', 'books', 'pizza', 'barber', 'flowers', 'cinema', 'gym', 'karaoke'];
+export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind;
 export interface Room {
   id: ShopKind;
   en: string; ko: string;
@@ -25,6 +28,9 @@ export interface Room {
   desk?: { x: number; z: number };
   light: THREE.PointLight;
   beacon: Beacon;
+  /** A shop on the downtown shopping street (see streetshops.ts), and the hours it keeps: [opens, closes] on the clock (closes before it opens: past midnight). */
+  street?: boolean;
+  hours?: [number, number];
   /** A room that only the story opens (the harbor warehouse, City Hall): its door works only while a story step asks for it. */
   story?: boolean;
   /** Things to examine with F (papers, crates): where they are in the room and what they are called. */
@@ -46,6 +52,15 @@ const DEFS: { id: ShopKind; en: string; ko: string; color: number; css: string; 
   { id: 'police', en: 'Police Station', ko: '경찰서', color: 0x4d7cff, css: '#4d7cff', floor: 0x6b7280, wall: 0x3b4a78, frac: 0.34 },
   { id: 'firehouse', en: 'Fire Station', ko: '소방서', color: 0xff7a3d, css: '#ff7a3d', floor: 0x8a8f99, wall: 0xb53a30, frac: 0.6 },
   { id: 'cafe', en: 'Corner Cafe', ko: '코너 카페', color: 0xc98f5a, css: '#c98f5a', floor: 0xe3cfae, wall: 0x8b5e3c, frac: 0.78 },
+  // the downtown shopping street (frac -6: the door goes on a downtown shop front near the plaza)
+  { id: 'mart', en: 'Lucky Mart', ko: '럭키 마트', color: 0x4dd36e, css: '#4dd36e', floor: 0xe8ecef, wall: 0x7fbf8f, frac: -6 },
+  { id: 'books', en: 'Page Turner Books', ko: '페이지 서점', color: 0xd9a066, css: '#d9a066', floor: 0xb08a5a, wall: 0x8b6a4a, frac: -6 },
+  { id: 'pizza', en: "Tony's Pizza", ko: '토니 피자', color: 0xff6b4a, css: '#ff6b4a', floor: 0xe3d3b8, wall: 0xc9503a, frac: -6 },
+  { id: 'barber', en: 'Sharp Cuts Barber', ko: '샤프 이발소', color: 0x5aa9ff, css: '#5aa9ff', floor: 0xdfe6ee, wall: 0x4b6a99, frac: -6 },
+  { id: 'flowers', en: 'Petal Flowers', ko: '꽃잎 꽃집', color: 0xff7fb0, css: '#ff7fb0', floor: 0xe9f2e0, wall: 0xf3c6d6, frac: -6 },
+  { id: 'cinema', en: 'Starlight Cinema', ko: '스타라이트 영화관', color: 0xb084ff, css: '#b084ff', floor: 0x2a2038, wall: 0x3d2c5c, frac: -6 },
+  { id: 'gym', en: 'Iron Gym', ko: '아이언 헬스장', color: 0xff9a3d, css: '#ff9a3d', floor: 0x3a3d46, wall: 0x59616f, frac: -6 },
+  { id: 'karaoke', en: 'Sing-Along Karaoke', ko: '노래방', color: 0x35e0ff, css: '#35e0ff', floor: 0x1f1b33, wall: 0x45306e, frac: -6 },
 ];
 
 /** What can be examined in the story rooms (offsets from the room centre). */
@@ -63,14 +78,21 @@ const INSPECTS: Partial<Record<ShopKind, { id: string; dx: number; dz: number; e
   ],
 };
 
+/** When the street shops are open (the clock's hour): [opens, closes]; closes before it opens means it stays open past midnight. */
+const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28] };
+
 export class Interiors {
   readonly group = new THREE.Group();
   readonly rooms: Room[] = [];
   /** Story rooms whose door is open right now (set by the story). */
   readonly open = new Set<ShopKind>();
 
+  /** The one light of every room: each PointLight in a scene is paid for by every lit pixel, so there is a single one, parked dark until somebody walks into a room (the light count never changes, so nothing is recompiled). */
+  readonly roomLight = new THREE.PointLight(0xffe2b8, 0, 22);
+
   constructor(world: World, scene: THREE.Scene) {
     scene.add(this.group);
+    this.group.add(this.roomLight);
     const mat = paletteMaterial();
     DEFS.forEach((d, k) => {
       const ox = 3000 + k * 80, oz = 3000;
@@ -86,8 +108,9 @@ export class Interiors {
       b.box(6, 1.1, 1.1, ox, 0.55, oz - 3.4, 0x8b5a2b);
       b.box(6.2, 0.12, 1.3, ox, 1.16, oz - 3.4, 0xe9d8b4);
       b.box(5, 0.9, 0.12, ox, 3.0, oz - D / 2 + 0.1, d.color);
-      // shelves along the side walls with coloured goods
-      for (const sx of [-1, 1]) {
+      // shelves along the side walls with coloured goods (not in the halls: the cinema, the gym and the karaoke bar)
+      const hall = d.id === 'cinema' || d.id === 'gym' || d.id === 'karaoke';
+      if (!hall) for (const sx of [-1, 1]) {
         b.box(0.6, 2.0, 7, ox + sx * (W / 2 - 0.5), 1.0, oz + 0.2, 0x6b4a2e);
         for (let i = 0; i < 7; i++) b.box(0.4, 0.4, 0.7, ox + sx * (W / 2 - 0.6), 1.25 + (i % 2) * 0.55, oz - 2.8 + i, [d.color, 0xffffff, 0xffd23a][i % 3]);
       }
@@ -172,11 +195,10 @@ export class Interiors {
         b.box(2.0, 0.5, 0.6, ox + 4.6, 1.4, oz - D / 2 + 0.35, 0x3b2a1c); for (let i = 0; i < 4; i++) b.cylinder(0.12, 0.12, 0.2, 8, ox + 4.0 + i * 0.4, 1.74, oz - D / 2 + 0.35, 0xf4f4f4);   // a shelf of cups
       }
       if (d.id === 'clothes') for (let i = 0; i < 4; i++) b.box(0.7, 1.8, 0.5, ox - 4.5 + i * 3, 0.9, oz + 2.8, [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b][i]);
+      this.streetDecor(b, d.id, d.color, ox, oz, W, D);
       const mesh = new THREE.Mesh(b.build(), mat);
       this.group.add(mesh);
-      const light = new THREE.PointLight(0xffe2b8, 1.4, 22);
-      light.position.set(ox, 3.2, oz);
-      this.group.add(light);
+      const light = this.roomLight;
       // wall colliders (in the shared list so ordinary movement code collides with them)
       const wall = (minX: number, maxX: number, minZ: number, maxZ: number): BoxCollider => { const c = { minX, maxX, minZ, maxZ }; world.boxes.push(c); return c; };
       wall(ox - W / 2 - T, ox + W / 2 + T, oz - D / 2 - T, oz - D / 2);
@@ -185,6 +207,7 @@ export class Interiors {
       wall(ox + W / 2, ox + W / 2 + T, oz - D / 2, oz + D / 2);
       wall(ox - 3, ox + 3, oz - 3.95, oz - 2.85); // counter
       if (ownable) wall(ox + 3.6, ox + 5.6, oz - 4.25, oz - 3.35); // desk
+      if (STREET_KINDS.includes(d.id as StreetKind)) wall(ox + 3.0, ox + 3.65, oz - 3.7, oz - 3.1); // the clerk
       const beacon = new Beacon(d.color, 3.2);
       this.group.add(beacon.group);
       this.rooms.push({
@@ -192,10 +215,195 @@ export class Interiors {
         vault: d.id === 'bank' ? { x: ox - 4.6, z: oz - D / 2 + 1.6 } : undefined,
         ox, oz, counter: { x: ox, z: oz - 3.4 }, exit: { x: ox, z: oz + D / 2 - 0.9 }, desk: ownable ? { x: ox + 4.6, z: oz - 2.6 } : undefined, light, beacon,
         story: d.frac === -4 || d.frac === -5,
+        street: d.frac === -6 || undefined, hours: HOURS[d.id],
         inspects: INSPECTS[d.id]?.map((q) => ({ id: q.id, x: ox + q.dx, z: oz + q.dz, en: q.en, ko: q.ko })),
       });
     });
     this.placeDoors(world);
+    this.placeStreet(world);
+  }
+
+  /** What makes each street shop look like itself (nothing here blocks the way). */
+  private streetDecor(b: MeshBuilder, id: ShopKind, color: number, ox: number, oz: number, W: number, D: number): void {
+    const pal = [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9];
+    // the shop's clerk stands at the end of the counter in an apron of the shop's colour
+    const hasClerk = (STREET_KINDS as string[]).includes(id) || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(id);
+    const skin = [0xf1c7a0, 0xd9a273, 0xa8744a, 0x7a4d2e][(ox / 80 | 0) % 4];
+    if (hasClerk) {
+    b.box(0.26, 0.8, 0.18, ox + 3.15, 0.4, oz - 3.4, 0x2a2f45); b.box(0.26, 0.8, 0.18, ox + 3.5, 0.4, oz - 3.4, 0x2a2f45);                // legs
+    b.box(0.7, 0.75, 0.3, ox + 3.33, 1.18, oz - 3.4, color); b.box(0.74, 0.12, 0.34, ox + 3.33, 1.5, oz - 3.4, 0xffffff);                  // apron and collar
+    b.box(0.2, 0.7, 0.2, ox + 2.9, 1.15, oz - 3.4, color); b.box(0.2, 0.7, 0.2, ox + 3.76, 1.15, oz - 3.4, color);                         // arms
+    b.box(0.34, 0.36, 0.32, ox + 3.33, 1.74, oz - 3.4, skin); b.box(0.38, 0.14, 0.36, ox + 3.33, 1.94, oz - 3.4, 0x2a1a10);               // head and hair
+    }
+    switch (id) {
+      case 'mart':
+        for (let i = 0; i < 3; i++) { b.box(1.8, 1.2, 0.9, ox - 3 + i * 3, 0.6, oz + 0.6, 0xdfe9f2); b.box(1.7, 0.08, 0.8, ox - 3 + i * 3, 1.24, oz + 0.6, 0x6bb6e8); }   // freezers
+        for (const sx of [-1, 1]) { b.box(3.2, 1.5, 0.5, ox + sx * 2.6, 0.75, oz + 2.2, 0xcfd6dd); for (let k = 0; k < 6; k++) b.box(0.4, 0.4, 0.4, ox + sx * 2.6 - 1.25 + k * 0.5, 1.7, oz + 2.2, pal[k % pal.length]); }   // an aisle
+        b.box(1.0, 0.1, 0.7, ox - 2.2, 1.22, oz - 3.4, 0xffd23a); b.box(0.5, 0.5, 0.4, ox + 2.2, 1.45, oz - 3.4, 0x3b3f55);   // a scanner and a till
+        break;
+      case 'books':
+        for (const sx of [-1, 1]) {
+          b.box(5.0, 2.2, 0.5, ox + sx * 2.8, 1.1, oz + 0.6, 0x6b4a2e);
+          for (let i = 0; i < 9; i++) b.box(0.36, 0.55 + (i % 3) * 0.2, 0.34, ox + sx * 2.8 - 2.0 + i * 0.5, 0.9 + (i % 2) * 0.9, oz + 0.9, pal[(i + (sx > 0 ? 2 : 0)) % pal.length]);
+        }
+        b.box(1.1, 0.5, 1.1, ox + 5.2, 0.3, oz + 2.6, 0x9b3d3d); b.box(1.1, 0.9, 0.2, ox + 5.2, 0.8, oz + 3.1, 0x9b3d3d); b.box(0.5, 1.4, 0.5, ox + 5.9, 0.7, oz + 2.0, 0x8b5a2b);   // a reading chair and a lamp stand
+        break;
+      case 'pizza':
+        b.box(2.2, 1.9, 1.3, ox - 4.6, 0.95, oz - 4.2, 0xa8523a); b.box(1.1, 0.7, 0.1, ox - 4.6, 0.7, oz - 3.52, 0x1a1210); b.box(2.4, 0.15, 1.5, ox - 4.6, 1.95, oz - 4.2, 0x6b3a2a);   // the oven
+        for (let i = 0; i < 3; i++) { const tx = ox - 4.6 + i * 3.4; b.cylinder(0.6, 0.6, 0.06, 14, tx, 0.78, oz + 1.8, 0xf2e2c4); b.cylinder(0.07, 0.07, 0.75, 8, tx, 0.4, oz + 1.8, 0x3b2a1c); for (const sx of [-1, 1]) b.cylinder(0.22, 0.22, 0.4, 8, tx + sx * 0.95, 0.2, oz + 1.8, 0xc9503a); }
+        for (let k = 0; k < 4; k++) b.box(0.9, 0.1, 0.9, ox + 2.0, 1.27 + k * 0.1, oz - 3.4, k % 2 ? 0xffffff : 0xe8c07a);   // boxes of pizza on the counter
+        break;
+      case 'barber':
+        for (let k = 0; k < 2; k++) {
+          const cx = ox - 3.4 + k * 6.8;
+          b.box(1.0, 0.5, 1.0, cx, 0.55, oz + 0.8, 0x2a2d35); b.box(1.0, 1.1, 0.22, cx, 1.25, oz + 0.32, 0x2a2d35); b.box(0.8, 0.12, 0.5, cx, 0.3, oz + 1.5, 0x9aa3b0); b.cylinder(0.12, 0.2, 0.3, 8, cx, 0.15, oz + 0.8, 0x9aa3b0);   // a chair
+          b.box(2.0, 1.5, 0.06, cx, 1.9, oz - D / 2 + 0.2, 0x9fd6ff);                                                                                                  // a mirror
+        }
+        b.cylinder(0.14, 0.14, 1.3, 10, ox + 5.8, 1.0, oz - 4.2, 0xffffff); for (let k = 0; k < 3; k++) b.cylinder(0.15, 0.15, 0.16, 10, ox + 5.8, 0.6 + k * 0.4, oz - 4.2, 0xd62d3a);   // the pole
+        break;
+      case 'flowers':
+        for (let i = 0; i < 6; i++) {
+          const bx = ox - 5.0 + i * 2.0;
+          b.cylinder(0.32, 0.26, 0.5, 10, bx, 0.25, oz + 0.9, 0xc7d3dd);
+          for (let k = 0; k < 3; k++) b.add(new THREE.IcosahedronGeometry(0.2, 0), pal[(i + k) % pal.length], new THREE.Matrix4().makeTranslation(bx + (k - 1) * 0.2, 0.7 + (k % 2) * 0.12, oz + 0.9));
+        }
+        b.cylinder(0.9, 0.9, 0.06, 16, ox, 0.9, oz + 2.4, 0xf2e2c4); b.cylinder(0.08, 0.08, 0.9, 8, ox, 0.45, oz + 2.4, 0x6b4a2e);   // a round table
+        for (let k = 0; k < 4; k++) b.add(new THREE.IcosahedronGeometry(0.18, 0), pal[k], new THREE.Matrix4().makeTranslation(ox - 0.4 + k * 0.28, 1.1, oz + 2.4));
+        break;
+      case 'cinema':
+        b.box(10.6, 4.6, 0.1, ox, 2.6, oz - D / 2 + 0.12, 0x15101f); b.box(10.0, 4.0, 0.12, ox, 2.6, oz - D / 2 + 0.2, 0xf3f1fa);   // the screen and its frame
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const sx = ox - 3.5 + i * 1.4, sz = oz - 1.2 + r * 1.5; b.box(0.9, 0.5, 0.8, sx, 0.35, sz, 0x8b1d2c); b.box(0.9, 0.8, 0.16, sx, 0.8, sz - 0.4, 0x8b1d2c); }
+        b.box(1.3, 1.9, 0.9, ox + 5.6, 0.95, oz - 3.7, 0xd62d3a); b.box(1.1, 0.8, 0.05, ox + 5.6, 1.4, oz - 3.22, 0xfff3c4);   // a popcorn machine
+        break;
+      case 'gym':
+        b.box(8.0, 2.3, 0.06, ox, 1.9, oz - D / 2 + 0.2, 0x9fd6ff);                                                                                                       // the mirror wall
+        for (let k = 0; k < 3; k++) { const tz = oz - 0.6 + k * 2.2; b.box(1.1, 0.25, 2.1, ox - 5.2, 0.15, tz, 0x2a2d35); b.box(0.9, 0.05, 1.8, ox - 5.2, 0.3, tz, 0x111114); b.box(1.0, 0.5, 0.12, ox - 5.2, 1.3, tz - 0.9, 0x23252b); b.box(0.08, 1.0, 0.08, ox - 5.65, 0.8, tz - 0.9, 0x8d95a3); b.box(0.08, 1.0, 0.08, ox - 4.75, 0.8, tz - 0.9, 0x8d95a3); }   // treadmills
+        b.box(0.7, 0.4, 1.8, ox + 4.6, 0.4, oz + 0.4, 0x2a2d35); b.box(2.2, 0.08, 0.08, ox + 4.6, 1.2, oz + 0.2, 0xb8bec8); for (const sz of [-1, 1]) b.cylinder(0.34, 0.34, 0.12, 14, ox + 4.6 + sz * 0.95, 1.2, oz + 0.2, 0x23252b, 0, 0, Math.PI / 2);   // a bench press
+        for (let k = 0; k < 5; k++) b.cylinder(0.14, 0.14, 0.4, 8, ox + 3.2 + k * 0.5, 0.8, oz + 2.9, [0xd62d3a, 0x3b82f6][k % 2], 0, 0, Math.PI / 2);   // dumbbells
+        b.box(3.0, 0.5, 0.5, ox + 4.4, 0.25, oz + 2.9, 0x3b3f55);
+        break;
+      case 'karaoke':
+        b.box(6.0, 0.3, 2.6, ox, 0.15, oz + 0.2, 0x3a2a55); for (const sx of [-1, 1]) b.box(0.9, 1.6, 0.8, ox + sx * 3.6, 0.8, oz + 0.2, 0x1b1b24);   // the stage and its speakers
+        b.cylinder(0.03, 0.03, 1.5, 6, ox, 1.05, oz + 0.2, 0x8d95a3); b.add(new THREE.IcosahedronGeometry(0.1, 0), 0x23252b, new THREE.Matrix4().makeTranslation(ox, 1.85, oz + 0.2));   // a mic stand
+        b.box(6.0, 2.4, 0.1, ox, 2.8, oz - D / 2 + 0.2, 0x0f1226); for (let k = 0; k < 4; k++) b.box(3.6 - k * 0.5, 0.14, 0.05, ox, 3.6 - k * 0.5, oz - D / 2 + 0.27, [0xff5db1, 0x35e0ff, 0xffd23a, 0x7dff6a][k]);   // the lyric screen
+        for (const sx of [-1, 1]) b.box(1.2, 0.5, 3.4, ox + sx * 6.0, 0.3, oz + 1.2, 0x7a2f6a);
+        b.add(new THREE.IcosahedronGeometry(0.4, 1), 0xdfe6ee, new THREE.Matrix4().makeTranslation(ox, 3.1, oz + 1.2));   // a disco ball
+        break;
+      default: break;
+    }
+    void color; void W;
+  }
+
+  // ---- the downtown shopping street: the street shops' doors sit on the shop fronts of the towers nearest the plaza, each with a name board
+  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite; shutter?: THREE.Mesh; k: number; want: number; near: boolean }[] = [];
+
+  private placeStreet(world: World): void {
+    const street = this.rooms.filter((r) => r.street);
+    const plaza = world.lots.find((l) => l.district === 'plaza');
+    const cx = plaza ? (plaza.x0 + plaza.x1) / 2 : world.width / 2, cz = plaza ? (plaza.z0 + plaza.z1) / 2 : world.depth * 0.45;
+    const fronts = [...world.storefronts].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
+    const used: { x: number; z: number }[] = [];
+    const spots: { x: number; z: number; h: number; span: number }[] = [];
+    for (const f of fronts) {
+      const px = f.x + f.dirX * (f.w / 2 + 1.7), pz = f.z + f.dirZ * (f.d / 2 + 1.7);
+      if (used.some((u) => Math.hypot(u.x - px, u.z - pz) < 15)) continue;
+      if (this.rooms.some((r) => !r.street && !r.story && Math.hypot(r.door.x - px, r.door.z - pz) < 12)) continue;
+      used.push({ x: px, z: pz });
+      spots.push({ x: px, z: pz, h: Math.atan2(f.dirX, f.dirZ), span: f.dirZ !== 0 ? f.w : f.d });
+      if (spots.length >= street.length) break;
+    }
+    street.forEach((r, i) => {
+      const s = spots[i];
+      if (!s) return;
+      r.door = s; r.beacon.setPosition(s.x, s.z); r.beacon.visible = true;
+      const sprite = this.makeSign(r);
+      sprite.position.set(s.x + Math.sin(s.h) * 0.4, 4.6, s.z + Math.cos(s.h) * 0.4);
+      this.group.add(sprite);
+      // the neon halo behind the board: shown only while the shop is open after dark
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: Interiors.haloTexture(), color: new THREE.Color(r.css), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+      glow.scale.set(11, 5, 1); glow.position.copy(sprite.position); glow.position.x -= Math.sin(s.h) * 0.05; glow.position.z -= Math.cos(s.h) * 0.05; glow.visible = false;
+      this.group.add(glow);
+      // a roll-down shutter over the doors and windows while the shop is shut
+      const shutter = new THREE.Mesh(Interiors.shutterGeo(), Interiors.shutterMat());
+      shutter.scale.set(Math.min(s.span * 0.92, 13.5), 1, 1);
+      shutter.rotation.y = s.h;
+      shutter.position.set(s.x - Math.sin(s.h) * 1.55, 1.7, s.z - Math.cos(s.h) * 1.55);
+      shutter.visible = false;
+      this.group.add(shutter);
+      this.signs.push({ sprite, room: r, glow, shutter, k: 0, want: 0, near: false });
+    });
+  }
+
+  private static shGeo: THREE.BoxGeometry | null = null;
+  private static shMat: THREE.MeshStandardMaterial | null = null;
+  private static shutterGeo(): THREE.BoxGeometry { return Interiors.shGeo ??= new THREE.BoxGeometry(1, 3.4, 0.12); }
+  private static shutterMat(): THREE.MeshStandardMaterial {
+    if (Interiors.shMat) return Interiors.shMat;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    if (g) { g.fillStyle = '#8d939e'; g.fillRect(0, 0, 64, 128); for (let y = 0; y < 128; y += 8) { g.fillStyle = '#6f7580'; g.fillRect(0, y + 5, 64, 3); g.fillStyle = '#a8aeb8'; g.fillRect(0, y, 64, 2); } }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return (Interiors.shMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.4, flatShading: true }));
+  }
+  /** Every frame: the shutters of the shops roll up when a shop opens and down when it shuts. */
+  animateShutters(dt: number): void {
+    for (const s of this.signs) {
+      if (!s.shutter) continue;
+      if (s.k !== s.want) s.k += Math.sign(s.want - s.k) * Math.min(Math.abs(s.want - s.k), dt * 0.7);
+      const k = Math.max(0.001, s.k);
+      s.shutter.visible = s.near && s.k > 0.01;
+      s.shutter.scale.y = k; s.shutter.position.y = 3.4 - 1.7 * k;
+    }
+  }
+
+  private static halo: THREE.CanvasTexture | null = null;
+  private static haloTexture(): THREE.CanvasTexture {
+    if (Interiors.halo) return Interiors.halo;
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    if (g) { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+    return (Interiors.halo = new THREE.CanvasTexture(c));
+  }
+
+  private makeSign(r: Room): THREE.Sprite {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = 'rgba(16,20,32,0.92)'; g.fillRect(6, 6, 500, 116);
+      g.strokeStyle = r.css; g.lineWidth = 8; g.strokeRect(10, 10, 492, 108);
+      g.fillStyle = r.css; g.font = '700 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(bi(r.en, r.ko), 256, 66, 470);
+    }
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    sprite.scale.set(6.4, 1.6, 1);
+    sprite.visible = false;
+    return sprite;
+  }
+
+  /** Is this room open at this hour of the clock (0-24)? */
+  isOpen(room: Room, hour: number): boolean {
+    if (!room.hours) return true;
+    const [a, b] = room.hours;
+    return (hour >= a && hour < b) || (hour + 24 >= a && hour + 24 < b);
+  }
+
+  /** Outside, now and then: the name boards show within about 90 m (dimmed while the shop is shut) and the door markers only while it is open. */
+  street(fx: number, fz: number, hour: number): number {
+    let near = Infinity;
+    for (const s of this.signs) {
+      const r = s.room, d = Math.hypot(r.door.x - fx, r.door.z - fz), open = this.isOpen(r, hour);
+      s.sprite.visible = d < 90;
+      s.want = open ? 0 : 1; s.near = d < 110;
+      if (!s.near) s.k = s.want;   // (out of sight the shutter is simply where it should be)
+      (s.sprite.material as THREE.SpriteMaterial).opacity = open ? 1 : 0.45;
+      r.beacon.visible = open && d < 150;
+      if (open && d < near) near = d;
+      const night = hour >= 18 || hour < 6;
+      const lit = open && night && d < 90;
+      s.glow.visible = lit;
+      if (lit) (s.glow.material as THREE.SpriteMaterial).opacity = 0.55 + 0.1 * Math.sin(hour * 97 + s.room.ox);
+    }
+    return near;
   }
 
   /** A door spot on the pavement beside a road, outside every building, near the given point. */
@@ -228,6 +436,7 @@ export class Interiors {
       const d = DEFS[k];
       let spot: { x: number; z: number; h: number };
       if (d.frac === -3) { r.beacon.visible = false; return; }
+      if (d.frac === -6) { r.door = { x: 1e6, z: 1e6, h: 0 }; r.beacon.visible = false; return; }   // (the street shops get their doors in placeStreet)
       if (d.frac === -4 || d.frac === -5) { // story rooms: the door is at a story place, and only the story's own marker points at it
         r.door = this.sidewalk(world, d.frac === -4 ? st.gate.x : st.hall.x, d.frac === -4 ? st.gate.z : st.hall.z);
         r.beacon.visible = false;
@@ -244,6 +453,13 @@ export class Interiors {
       r.beacon.setPosition(spot.x, spot.z);
       r.beacon.visible = true;
     });
+  }
+
+  /** Light the room the player has just walked into (null: dark again). */
+  lightRoom(room: Room | null): void {
+    if (!room) { this.roomLight.intensity = 0; return; }
+    this.roomLight.position.set(room.ox, 3.2, room.oz);
+    this.roomLight.intensity = 1.4;
   }
 
   update(dt: number): void { for (const r of this.rooms) r.beacon.update(dt); }

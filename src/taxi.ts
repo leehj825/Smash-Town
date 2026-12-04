@@ -50,6 +50,7 @@ export class TaxiJob {
 
   private cancel(msg?: string): void {
     this.phase = 'idle';
+    for (const v of this.game.vehicles) if (v.passengers && (v.kind === 'taxi' || v.kind === 'tuktuk')) v.setPassengers(0);
     this.pick.visible = false; this.drop.visible = false;
     this.game.hud.showGig(false);
     this.cooldown = 8;
@@ -60,7 +61,7 @@ export class TaxiJob {
     const G = this.game;
     this.pick.update(dt); this.drop.update(dt);
     const d = G.driving;
-    const taxi = !!d && !G.onFoot && d.kind === 'taxi' && !G.inside && G.state === 'play';
+    const taxi = !!d && !G.onFoot && (d.kind === 'taxi' || d.kind === 'tuktuk') && !G.inside && G.state === 'play';
     if (!taxi) { if (this.phase !== 'idle') this.cancel(bi('Fare cancelled', '손님 호출이 취소됐어요')); return; }
     if (G.stars > 0 && this.phase !== 'idle') { this.cancel(bi('Fare cancelled - the police are after you', '경찰이 쫓아와서 손님이 내렸어요')); return; }
     if (this.phase === 'idle') {
@@ -88,6 +89,7 @@ export class TaxiJob {
         this.legs = this.kind === 'group' ? 2 : 1;
         this.hpAtStart = d!.ctrl.hp;
         this.phase = 'ride';
+        d!.setPassengers(this.kind === 'group' ? 2 : 1);
         this.pick.visible = false;
         this.drop.setPosition(dest.x, dest.z); this.drop.visible = true;
         G.audio.cash();
@@ -102,7 +104,7 @@ export class TaxiJob {
     if (left < 8 && sp < 8) {
       const damage = Math.max(0, this.hpAtStart - d!.ctrl.hp);
       const mult = (this.kind === 'vip' ? 2 : this.kind === 'rush' ? 1.5 : 1) * G.clock.workPay();   // (night and rush-hour work pays more)
-      const base = 120 + this.dist * 0.5;
+      const base = (120 + this.dist * 0.5) * (d!.kind === 'tuktuk' ? 0.85 : 1);
       const bonus = Math.max(0, this.time) * (this.kind === 'rush' ? 6 : 3);
       const fare = Math.max(40, Math.round((base + bonus) * mult - damage * 250));
       G.addCash(fare, 'gigs');

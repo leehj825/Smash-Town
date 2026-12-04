@@ -2,6 +2,7 @@ import { WEAPON_MODELS } from './weaponmodels';
 import * as THREE from 'three';
 import { MeshBuilder } from './geo';
 import { Avatar, type AvatarLibrary } from './avatars';
+import { styleFor, lookKey, type Style } from './peoplestyle';
 
 // ---------------------------------------------------------------------------------------------
 // Humanoid rig. Same 15 joints, parents-first order and Left = +x convention as the `model_check`
@@ -45,33 +46,152 @@ export const newPose = (): Pose => resetPose(new Float32Array(POSE_LEN));
 // ---------------------------------------------------------------------------------------------
 // Instanced renderer: one InstancedMesh per rigid joint group (so ~13 draw calls for every human).
 // ---------------------------------------------------------------------------------------------
-interface PartSpec { c: [number, number, number]; s: [number, number, number]; color?: number }
-interface MeshSpec { name: string; joints: number[]; parts: PartSpec[]; shared?: boolean }
+interface PartSpec { c: [number, number, number]; s: [number, number, number]; color?: number; t?: (p: THREE.BufferAttribute) => void; k?: 'sphere' | 'cyl'; bot?: number; r?: [number, number, number] }
+const cyl = (c: [number, number, number], s: [number, number, number], bot = 1, color?: number, r?: [number, number, number]): PartSpec => ({ c, s, k: 'cyl', bot, color, r });
+const ball = (c: [number, number, number], s: [number, number, number], color?: number): PartSpec => ({ c, s, k: 'sphere', color });
+/** Narrower at the bottom (a chest over a waist, a jaw under a head, a forearm to the wrist). */
+const narrowBelow = (kx: number, kz: number) => (p: THREE.BufferAttribute): void => { for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) { p.setX(i, p.getX(i) * kx); p.setZ(i, p.getZ(i) * kz); } };
+/** `on`: who wears it (the style); `col`: the colour of its instance (default white); `face`: a flat face with this expression instead of boxes. */
+interface MeshSpec { name: string; joints: number[]; parts: PartSpec[]; shared?: boolean; on?: (s: Style) => boolean; col?: (l: Look, s: Style, slot: number) => number; face?: number; shadow?: boolean }
+const longSleeve = (s: Style): boolean => s.outfit === 1 || s.outfit === 2 || s.outfit === 4 || s.outfit === 7;
+const jacketed = (s: Style): boolean => s.outfit === 2 || s.outfit === 4;
+const sleeveCol = (l: Look, s: Style): number => (jacketed(s) ? s.accent : l.shirt);
+const bare = (s: Style): boolean => s.outfit === 5 || s.outfit === 6;
 
+const SHORT_HAIR: PartSpec[] = [ball([0, 0.29, -0.01], [0.35, 0.27, 0.34]), ball([0, 0.2, -0.045], [0.34, 0.3, 0.26]), { c: [0, 0.325, 0.125], s: [0.27, 0.05, 0.03] }, { c: [-0.14, 0.2, 0.04], s: [0.03, 0.12, 0.08] }, { c: [0.14, 0.2, 0.04], s: [0.03, 0.12, 0.08] }];
+const hairOn = (n: number) => (s: Style): boolean => s.hair === n && s.hat !== 1;
+const hairCol = (l: Look): number => l.hair;
+const hatOn = (n: number) => (s: Style): boolean => s.hat === n;
 const MESHES: MeshSpec[] = [
-  { name: 'pelvis', joints: [J.hips], parts: [{ c: [0, -0.02, 0], s: [0.3, 0.2, 0.2] }] },
+  { name: 'pelvis', joints: [J.hips], parts: [cyl([0, -0.02, 0], [0.36, 0.2, 0.24], 0.96), { c: [0, 0.07, 0.102], s: [0.06, 0.05, 0.02], color: 0xe6d28a }], col: (l) => l.pants },
   { name: 'torso', joints: [J.torso], parts: [
-    { c: [0, -0.07, 0], s: [0.28, 0.14, 0.19] }, { c: [0, 0.25, 0], s: [0.4, 0.5, 0.23] }, { c: [0, 0.44, 0], s: [0.62, 0.12, 0.2] },
-    { c: [0, -0.1, 0], s: [0.31, 0.06, 0.21], color: 0x3a3a3a }, // utility belt
-  ] },
-  { name: 'head', joints: [J.head], parts: [{ c: [0, 0.03, 0], s: [0.09, 0.06, 0.09] }, { c: [0, 0.2, 0], s: [0.26, 0.28, 0.26] }] },
-  { name: 'hair', joints: [J.head], parts: [{ c: [0, 0.34, -0.01], s: [0.28, 0.1, 0.28] }, { c: [0, 0.22, -0.12], s: [0.28, 0.22, 0.06] }] },
+    cyl([0, -0.07, 0], [0.36, 0.14, 0.23], 1.0), cyl([0, 0.25, 0], [0.52, 0.5, 0.29], 0.78), cyl([0, 0.43, 0], [0.16, 0.5, 0.25], 1, undefined, [0, 0, Math.PI / 2]),
+    { c: [0, 0.505, 0.02], s: [0.18, 0.04, 0.18], color: 0xe4e4e4 }, { c: [0, 0.22, 0.143], s: [0.025, 0.42, 0.012], color: 0xc4c4c4 },
+    { c: [0.1, 0.34, 0.138], s: [0.09, 0.08, 0.012], color: 0xd2d2d2 }, cyl([0, 0.015, 0], [0.4, 0.03, 0.235], 1, 0xdadada),
+    cyl([0, -0.1, 0], [0.37, 0.06, 0.245], 1, 0x3a3a3a), // utility belt
+  ], col: (l, s) => (s.outfit === 4 ? 0xeeeeee : l.shirt) },
+  // the head: skull, jaw, ears and nose (the face itself is a flat texture on the front, see the face meshes)
+  { name: 'head', joints: [J.head], parts: [{ c: [0, 0.03, 0], s: [0.09, 0.06, 0.09] }, { c: [0, 0.2, 0], s: [0.26, 0.22, 0.26], t: narrowBelow(0.88, 0.94) },
+    { c: [0, 0.2, 0], s: [0.22, 0.27, 0.258], t: narrowBelow(0.9, 0.96) }, { c: [0, 0.2, 0], s: [0.258, 0.27, 0.22] }, { c: [0, 0.2, 0], s: [0.24, 0.255, 0.252] },
+    { c: [-0.135, 0.19, 0.01], s: [0.02, 0.06, 0.04] }, { c: [0.135, 0.19, 0.01], s: [0.02, 0.06, 0.04] }, { c: [0, 0.17, 0.14], s: [0.05, 0.06, 0.04] },
+  ], col: (l) => l.skin },
+  { name: 'face0', joints: [J.head], parts: [], face: 0, on: (s) => s.face === 0, col: (l) => l.skin },
+  { name: 'face1', joints: [J.head], parts: [], face: 1, on: (s) => s.face === 1, col: (l) => l.skin },
+  { name: 'face2', joints: [J.head], parts: [], face: 2, on: (s) => s.face === 2, col: (l) => l.skin },
+  // hair
+  { name: 'hair', joints: [J.head], parts: SHORT_HAIR, on: hairOn(1), col: hairCol, shadow: false },
+  { name: 'hairLong', joints: [J.head], parts: [...SHORT_HAIR, { c: [0, -0.02, -0.14], s: [0.3, 0.5, 0.07] }, { c: [-0.15, 0.06, -0.04], s: [0.04, 0.34, 0.16] }, { c: [0.15, 0.06, -0.04], s: [0.04, 0.34, 0.16] }], on: hairOn(2), col: hairCol, shadow: false },
+  { name: 'hairPony', joints: [J.head], parts: [...SHORT_HAIR, { c: [0, 0.27, -0.17], s: [0.07, 0.07, 0.07], color: 0xe85a8f }, { c: [0, 0.1, -0.2], s: [0.09, 0.3, 0.08] }], on: hairOn(3), col: hairCol, shadow: false },
+  { name: 'hairBob', joints: [J.head], parts: [...SHORT_HAIR, { c: [-0.155, 0.17, -0.02], s: [0.05, 0.28, 0.28] }, { c: [0.155, 0.17, -0.02], s: [0.05, 0.28, 0.28] }, { c: [0, 0.14, -0.145], s: [0.3, 0.3, 0.06] }], on: hairOn(4), col: hairCol, shadow: false },
+  { name: 'hairCurly', joints: [J.head], parts: [{ c: [0, 0.37, -0.005], s: [0.34, 0.14, 0.34] }, { c: [-0.17, 0.26, -0.01], s: [0.06, 0.22, 0.3] }, { c: [0.17, 0.26, -0.01], s: [0.06, 0.22, 0.3] }, { c: [0, 0.25, -0.155], s: [0.34, 0.28, 0.1] }, { c: [0, 0.335, 0.13], s: [0.3, 0.06, 0.04] }], on: hairOn(5), col: hairCol, shadow: false },
+  { name: 'hairBun', joints: [J.head], parts: [...SHORT_HAIR, { c: [0, 0.43, -0.08], s: [0.14, 0.12, 0.14] }, { c: [0, 0.36, -0.1], s: [0.08, 0.05, 0.08] }], on: hairOn(6), col: hairCol, shadow: false },
+  { name: 'hairQuiff', joints: [J.head], parts: [...SHORT_HAIR, ball([0, 0.4, 0.06], [0.26, 0.14, 0.2]), ball([0.03, 0.44, 0.02], [0.2, 0.1, 0.18]), { c: [-0.04, 0.33, 0.13], s: [0.15, 0.06, 0.03] }, ball([0, 0.1, -0.13], [0.2, 0.14, 0.14], 0x9a9a9a)], on: hairOn(8), col: hairCol, shadow: false },
+  { name: 'hairSpiky', joints: [J.head], parts: [{ c: [0, 0.33, -0.01], s: [0.28, 0.06, 0.28] }, { c: [0, 0.22, -0.12], s: [0.28, 0.22, 0.06] }, { c: [-0.137, 0.27, -0.01], s: [0.03, 0.16, 0.24] }, { c: [0.137, 0.27, -0.01], s: [0.03, 0.16, 0.24] },
+    { c: [-0.09, 0.42, 0.02], s: [0.07, 0.14, 0.07] }, { c: [0, 0.45, 0], s: [0.07, 0.2, 0.07] }, { c: [0.09, 0.42, 0.02], s: [0.07, 0.14, 0.07] }, { c: [-0.05, 0.4, -0.08], s: [0.07, 0.12, 0.07] }, { c: [0.05, 0.4, -0.08], s: [0.07, 0.12, 0.07] }], on: hairOn(7), col: hairCol, shadow: false },
+  // hats
+  { name: 'cap', joints: [J.head], parts: [{ c: [0, 0.35, 0], s: [0.3, 0.1, 0.3] }, { c: [0, 0.29, 0.17], s: [0.26, 0.025, 0.14], color: 0x2a2a2a }], on: hatOn(1), col: (l, s) => (l.cap ? 0x23386b : s.hatCol), shadow: false },
+  { name: 'beanie', joints: [J.head], parts: [{ c: [0, 0.345, 0], s: [0.3, 0.12, 0.3] }, { c: [0, 0.29, 0], s: [0.315, 0.04, 0.315], color: 0xcccccc }, { c: [0, 0.43, 0], s: [0.07, 0.06, 0.07], color: 0xeeeeee }], on: hatOn(2), col: (_l, s) => s.hatCol, shadow: false },
+  { name: 'straw', joints: [J.head], parts: [{ c: [0, 0.325, 0], s: [0.64, 0.025, 0.64], color: 0xd8b86a }, { c: [0, 0.375, 0], s: [0.3, 0.1, 0.3], color: 0xe0c27a }, { c: [0, 0.345, 0], s: [0.31, 0.03, 0.31], color: 0xa03a2a }], on: hatOn(3), shadow: false },
+  { name: 'hard', joints: [J.head], parts: [{ c: [0, 0.36, 0], s: [0.3, 0.1, 0.3] }, { c: [0, 0.32, 0.05], s: [0.32, 0.02, 0.38] }, { c: [0, 0.42, 0], s: [0.06, 0.03, 0.3], color: 0xdddddd }], on: hatOn(4), col: (_l, s) => s.hatCol, shadow: false },
+  { name: 'fedora', joints: [J.head], parts: [{ c: [0, 0.325, 0], s: [0.44, 0.02, 0.44] }, { c: [0, 0.385, 0], s: [0.26, 0.11, 0.26] }, { c: [0, 0.35, 0], s: [0.268, 0.03, 0.268], color: 0x666666 }], on: hatOn(5), col: (_l, s) => s.hatCol, shadow: false },
+  // glasses, beard
+  { name: 'glasses', joints: [J.head], parts: [
+    ...[-1, 1].flatMap((sx): PartSpec[] => [{ c: [sx * 0.07, 0.262, 0.14], s: [0.095, 0.012, 0.012] }, { c: [sx * 0.07, 0.208, 0.14], s: [0.095, 0.012, 0.012] }, { c: [sx * 0.115, 0.235, 0.14], s: [0.012, 0.06, 0.012] }, { c: [sx * 0.025, 0.235, 0.14], s: [0.012, 0.06, 0.012] }, { c: [sx * 0.135, 0.235, 0.07], s: [0.012, 0.012, 0.14] }]),
+    { c: [0, 0.24, 0.14], s: [0.04, 0.012, 0.012] }], on: (s) => s.glasses === 1, col: () => 0x23262f, shadow: false },
+  { name: 'shades', joints: [J.head], parts: [
+    ...[-1, 1].flatMap((sx): PartSpec[] => [{ c: [sx * 0.07, 0.235, 0.14], s: [0.1, 0.06, 0.014] }, { c: [sx * 0.135, 0.245, 0.07], s: [0.012, 0.02, 0.14] }]), { c: [0, 0.25, 0.14], s: [0.04, 0.014, 0.014] }], on: (s) => s.glasses === 2, col: () => 0x15151a, shadow: false },
+  { name: 'beard', joints: [J.head], parts: [{ c: [0, 0.085, 0.12], s: [0.2, 0.06, 0.06] }, { c: [-0.115, 0.14, 0.08], s: [0.04, 0.17, 0.1] }, { c: [0.115, 0.14, 0.08], s: [0.04, 0.17, 0.1] }, { c: [0, 0.155, 0.138], s: [0.13, 0.03, 0.025] }, { c: [-0.06, 0.1, 0.14], s: [0.05, 0.05, 0.03] }, { c: [0.06, 0.1, 0.14], s: [0.05, 0.05, 0.03] }], on: (s) => s.beard === 1, col: hairCol, shadow: false },
+  { name: 'stache', joints: [J.head], parts: [{ c: [0, 0.155, 0.138], s: [0.14, 0.03, 0.025] }, { c: [-0.07, 0.14, 0.136], s: [0.03, 0.03, 0.02] }, { c: [0.07, 0.14, 0.136], s: [0.03, 0.03, 0.02] }], on: (s) => s.beard === 2, col: hairCol, shadow: false },
+  { name: 'phones', joints: [J.head], parts: [{ c: [0, 0.345, 0], s: [0.3, 0.025, 0.05] }, { c: [-0.152, 0.2, 0], s: [0.05, 0.13, 0.11] }, { c: [0.152, 0.2, 0], s: [0.05, 0.13, 0.11] }, { c: [-0.152, 0.285, 0], s: [0.03, 0.1, 0.04] }, { c: [0.152, 0.285, 0], s: [0.03, 0.1, 0.04] }], on: (s) => s.phones, col: () => 0x1d1d22, shadow: false },
+  // clothes over the torso
+  { name: 'belly', joints: [J.torso], parts: [{ c: [0, 0.06, 0.04], s: [0.43, 0.28, 0.3], t: narrowBelow(0.9, 0.9) }], on: (s) => s.belly, col: (l, s) => (s.outfit === 4 ? s.accent : l.shirt), shadow: false },
+  { name: 'jacket', joints: [J.torso], parts: [
+    { c: [0, 0.25, -0.118], s: [0.43, 0.5, 0.03] }, { c: [-0.135, 0.25, 0.12], s: [0.16, 0.5, 0.03] }, { c: [0.135, 0.25, 0.12], s: [0.16, 0.5, 0.03] },
+    { c: [-0.21, 0.25, 0], s: [0.025, 0.5, 0.25] }, { c: [0.21, 0.25, 0], s: [0.025, 0.5, 0.25] }, { c: [0, 0.455, 0], s: [0.44, 0.04, 0.25] },
+    { c: [-0.085, 0.4, 0.125], s: [0.05, 0.14, 0.015], color: 0xeeeeee }, { c: [0.085, 0.4, 0.125], s: [0.05, 0.14, 0.015], color: 0xeeeeee },
+    { c: [0.14, 0.12, 0.138], s: [0.07, 0.05, 0.012], color: 0xcccccc },
+  ], on: jacketed, col: (_l, s) => s.accent, shadow: false },
+  { name: 'tie', joints: [J.torso], parts: [{ c: [0, 0.3, 0.128], s: [0.05, 0.32, 0.012] }, { c: [0, 0.46, 0.126], s: [0.065, 0.055, 0.02] }], on: (s) => s.outfit === 4, col: () => 0xa02a35, shadow: false },
+  { name: 'hood', joints: [J.torso], parts: [cyl([0, 0.53, -0.02], [0.36, 0.1, 0.28], 0.9), ball([0, 0.56, -0.14], [0.28, 0.2, 0.18]), { c: [0, 0.06, 0.128], s: [0.3, 0.13, 0.03] }, { c: [-0.04, 0.38, 0.125], s: [0.012, 0.16, 0.012], color: 0xdddddd }, { c: [0.04, 0.38, 0.125], s: [0.012, 0.16, 0.012], color: 0xdddddd }], on: (s) => s.outfit === 1, col: (l) => l.shirt, shadow: false },
+  { name: 'apron', joints: [J.torso], parts: [{ c: [0, 0.15, 0.127], s: [0.34, 0.42, 0.016] }, { c: [0, 0.04, 0.138], s: [0.2, 0.1, 0.014], color: 0xdddddd }, { c: [0, 0.46, 0.1], s: [0.04, 0.05, 0.14] }, { c: [0, -0.04, 0], s: [0.43, 0.04, 0.25] }], on: (s) => s.outfit === 3, col: (_l, s) => s.accent, shadow: false },
+  { name: 'skirt', joints: [J.hips], parts: [{ c: [0, -0.1, 0], s: [0.38, 0.36, 0.27], t: (p) => { for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) { p.setX(i, p.getX(i) * 1.12); p.setZ(i, p.getZ(i) * 1.12); } } }, { c: [0, 0.07, 0], s: [0.34, 0.03, 0.23], color: 0x222222 }], on: (s) => s.outfit === 5, col: (_l, s) => s.accent, shadow: false },
+  { name: 'scarf', joints: [J.torso], parts: [{ c: [0, 0.52, 0], s: [0.34, 0.09, 0.28] }, { c: [0.1, 0.4, 0.14], s: [0.08, 0.24, 0.03] }], on: (s) => s.scarf, col: (_l, s) => s.accent, shadow: false },
+  { name: 'pack', joints: [J.torso], parts: [{ c: [0, 0.25, -0.19], s: [0.3, 0.4, 0.14] }, { c: [0, 0.45, -0.19], s: [0.31, 0.04, 0.15], color: 0x999999 }, { c: [0, 0.15, -0.265], s: [0.2, 0.16, 0.03], color: 0xbbbbbb }, { c: [-0.14, 0.3, 0.0], s: [0.04, 0.3, 0.22], color: 0x555555 }, { c: [0.14, 0.3, 0.0], s: [0.04, 0.3, 0.22], color: 0x555555 }], on: (s) => s.bag === 1, col: (_l, s) => s.accent, shadow: false },
+  { name: 'shoulder', joints: [J.torso], parts: [{ c: [-0.25, -0.02, 0.04], s: [0.09, 0.22, 0.3] }, { c: [-0.19, 0.3, 0], s: [0.03, 0.4, 0.26], color: 0x444444 }, { c: [-0.25, 0.1, 0.04], s: [0.1, 0.03, 0.31], color: 0x888888 }], on: (s) => s.bag === 2, col: (_l, s) => s.accent, shadow: false },
+  // sleeves and hands, legs, feet
+  { name: 'armU', joints: [J.shL, J.shR], parts: [cyl([0, -0.15, 0], [0.16, 0.3, 0.16], 0.82), cyl([0, -0.285, 0], [0.14, 0.04, 0.14], 1, 0xe0e0e0), ball([0, 0, 0], [0.18, 0.18, 0.18])], col: sleeveCol },
+  { name: 'armF', joints: [J.elL, J.elR], parts: [cyl([0, -0.15, 0], [0.13, 0.3, 0.13], 0.78), ball([0, 0, 0], [0.14, 0.14, 0.14])], col: (l, s) => (longSleeve(s) ? sleeveCol(l, s) : l.skin) },
+  { name: 'cuff', joints: [J.elL, J.elR], parts: [cyl([0, -0.3, 0], [0.12, 0.045, 0.12], 1, 0xe6e6e6)], on: (s) => longSleeve(s), col: (l, s) => (s.outfit === 1 ? l.shirt : s.outfit === 2 ? s.accent : 0xffffff), shadow: false },
+  { name: 'hand', joints: [J.elL, J.elR], parts: [ball([0, -0.35, 0], [0.125, 0.135, 0.125]), { c: [0, -0.33, 0.065], s: [0.07, 0.07, 0.03] }, { c: [0.055, -0.3, 0.02], s: [0.03, 0.06, 0.05] }], col: (l) => l.skin },
+  { name: 'shopbag', joints: [J.elL], parts: [{ c: [0, -0.52, 0.02], s: [0.2, 0.26, 0.12], color: 0xcaa56b }, { c: [0, -0.37, 0.02], s: [0.14, 0.05, 0.012], color: 0x8a6a3a }, { c: [0, -0.49, 0.082], s: [0.1, 0.1, 0.01], color: 0xe85a4f }], on: (s) => s.bag === 3, shadow: false },
   { name: 'umbrella', joints: [J.torso], parts: [
     { c: [0.2, 0.55, 0.1], s: [0.025, 1.0, 0.025], color: 0x3a3a3a },
     { c: [0.2, 1.08, 0.1], s: [1.0, 0.04, 1.0] }, { c: [0.2, 1.13, 0.1], s: [0.76, 0.05, 0.76] }, { c: [0.2, 1.18, 0.1], s: [0.46, 0.05, 0.46] }, { c: [0.2, 1.22, 0.1], s: [0.1, 0.06, 0.1], color: 0x3a3a3a },
-  ] },
-  { name: 'cap', joints: [J.head], parts: [{ c: [0, 0.35, 0], s: [0.3, 0.1, 0.3] }, { c: [0, 0.29, 0.17], s: [0.26, 0.025, 0.14], color: 0x2a2a2a }] },
-  { name: 'armU', joints: [J.shL, J.shR], parts: [{ c: [0, -0.15, 0], s: [0.12, 0.3, 0.12] }] },
-  { name: 'armF', joints: [J.elL, J.elR], parts: [{ c: [0, -0.15, 0], s: [0.1, 0.3, 0.1] }, { c: [0, -0.34, 0], s: [0.11, 0.1, 0.11] }] },
-  { name: 'thigh', joints: [J.hipL, J.hipR], parts: [{ c: [0, -0.2, 0], s: [0.16, 0.4, 0.16] }] },
-  { name: 'shin', joints: [J.kneeL, J.kneeR], parts: [{ c: [0, -0.19, 0], s: [0.14, 0.38, 0.14] }] },
-  { name: 'foot', joints: [J.ankL, J.ankR], parts: [{ c: [0, -0.015, 0.06], s: [0.13, 0.07, 0.26] }] },
+  ], col: (_l, _s, slot) => [0xd62d3a, 0x2a6bd6, 0xffd23a, 0x2fb87a, 0x8e44ad, 0xff7aa8][slot % 6], shadow: false },
+  { name: 'thigh', joints: [J.hipL, J.hipR], parts: [cyl([0, -0.2, 0], [0.19, 0.4, 0.19], 0.8), ball([0, 0, 0], [0.19, 0.19, 0.19])], col: (l, s) => (s.outfit === 5 ? l.skin : l.pants) },
+  { name: 'shin', joints: [J.kneeL, J.kneeR], parts: [cyl([0, -0.19, 0], [0.16, 0.38, 0.16], 0.74), ball([0, 0, 0], [0.155, 0.155, 0.155]), cyl([0, -0.35, 0], [0.13, 0.05, 0.13], 1, 0xd0d0d0)], col: (l, s) => (bare(s) ? l.skin : l.pants) },
+  { name: 'foot', joints: [J.ankL, J.ankR], parts: [{ c: [0, -0.005, 0.06], s: [0.13, 0.06, 0.26] }, { c: [0, -0.045, 0.06], s: [0.14, 0.025, 0.28], color: 0x555555 }, { c: [0, 0.03, 0.04], s: [0.11, 0.02, 0.12], color: 0xeeeeee }], col: (l) => l.shoe },
 ];
 
+/** The faces: a flat picture of eyes, brows and a mouth per expression (the skin colour shows through the white), drawn once and shared. */
+function faceTexture(kind: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128);
+  const brow = '#4a3a2c', ink = '#2a1d16';
+  // cheeks
+  g.fillStyle = 'rgba(235,120,110,0.28)'; g.beginPath(); g.ellipse(26, 88, 14, 9, 0, 0, 7); g.ellipse(102, 88, 14, 9, 0, 0, 7); g.fill();
+  // eyes: a dark iris with a small light spot, bigger and rounder when the face smiles
+  for (const x of [38, 90]) {
+    g.fillStyle = ink; g.beginPath(); g.ellipse(x, 62, kind === 2 ? 8 : 9, kind === 1 ? 10 : kind === 2 ? 7 : 11, 0, 0, 7); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(x + 2, 56, 4, 4);
+  }
+  // brows
+  g.strokeStyle = brow; g.lineWidth = 6; g.lineCap = 'round';
+  g.beginPath();
+  if (kind === 2) { g.moveTo(24, 38); g.lineTo(52, 46); g.moveTo(104, 38); g.lineTo(76, 46); }
+  else if (kind === 1) { g.moveTo(26, 40); g.quadraticCurveTo(38, 32, 52, 38); g.moveTo(102, 40); g.quadraticCurveTo(90, 32, 76, 38); }
+  else { g.moveTo(26, 40); g.lineTo(52, 40); g.moveTo(102, 40); g.lineTo(76, 40); }
+  g.stroke();
+  // mouth
+  g.strokeStyle = '#8a3a34'; g.lineWidth = 5; g.beginPath();
+  if (kind === 1) { g.moveTo(44, 100); g.quadraticCurveTo(64, 120, 84, 100); }
+  else if (kind === 2) { g.moveTo(46, 108); g.quadraticCurveTo(64, 98, 82, 108); }
+  else { g.moveTo(50, 106); g.lineTo(78, 106); }
+  g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+/** A fine cloth grain, shared by every part of every person: nearly white, so it only breaks up the flat colours. */
+function clothGrain(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 32, 32);
+  let s = 11; const rnd = (): number => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < 160; i++) { const v = 205 + Math.floor(rnd() * 50); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(rnd() * 32, rnd() * 32, 1, 1 + rnd() * 2); }
+  g.fillStyle = 'rgba(150,150,150,0.07)'; for (let y = 0; y < 32; y += 4) g.fillRect(0, y, 32, 1);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function partGeometry(spec: MeshSpec): THREE.BufferGeometry {
+  if (spec.face !== undefined) return new THREE.PlaneGeometry(0.236, 0.236).translate(0, 0.2, 0.1318);
   const b = new MeshBuilder();
-  for (const p of spec.parts) b.box(p.s[0], p.s[1], p.s[2], p.c[0], p.c[1], p.c[2], p.color ?? 0xffffff);
-  return b.build();
+  for (const p of spec.parts) {
+    if (!p.k) { b.box(p.s[0], p.s[1], p.s[2], p.c[0], p.c[1], p.c[2], p.color ?? 0xffffff, p.t); continue; }
+    const geo = p.k === 'sphere' ? new THREE.SphereGeometry(0.5, 10, 8) : new THREE.CylinderGeometry(0.5, 0.5 * (p.bot ?? 1), 1, 10, 1);
+    geo.scale(p.s[0], p.s[1], p.s[2]);
+    if (p.r) geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p.r[0], p.r[1], p.r[2])));
+    geo.translate(p.c[0], p.c[1], p.c[2]);
+    b.add(geo, p.color ?? 0xffffff);
+  }
+  const g = b.build();
+  // a little shade towards the bottom of each part (where it meets the next one)
+  const pos = g.attributes.position, col = g.attributes.color as THREE.BufferAttribute;
+  const y0 = g.boundingBox!.min.y, span = Math.max(0.05, g.boundingBox!.max.y - y0);
+  for (let i = 0; i < pos.count; i++) { const f = 0.86 + 0.14 * (pos.getY(i) - y0) / span; col.setXYZ(i, col.getX(i) * f, col.getY(i) * f, col.getZ(i) * f); }
+  return g;
 }
 
 /** Weapons have the grip at the origin and their length along +y, like model_check's hand items. */
@@ -111,6 +231,12 @@ export class CharacterRenderer {
   library: AvatarLibrary | null = null;
   private av: (Avatar | null)[] = [];
   private looks: (Look | null)[] = [];
+  /** How each person is styled (hair, hat, clothes ...), worked out from their look when it changes. */
+  private styles: (Style | null)[] = [];
+  private styleKeys: number[] = [];
+  private wrote: number[] = MESHES.map(() => 0);
+  /** The style of a slot (for tests). */
+  styleOf(slot: number): Style | null { return this.styles[slot] ?? null; }
   /** Everybody who can be seen and is near enough wears a model (the box figure is only for people who have none, or are far or off screen). The most models at once and how near (metres): set by the quality. */
   budget = 30; radius = 70;
   /** The game's camera: a person outside the picture gets no model (it would not be seen). */
@@ -167,12 +293,13 @@ export class CharacterRenderer {
   );
 
   constructor(readonly count: number) {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: clothGrain() });
+    const faceMats = [0, 1, 2].map((k) => new THREE.MeshLambertMaterial({ map: faceTexture(k) }));
     for (const spec of MESHES) {
-      const mesh = new THREE.InstancedMesh(partGeometry(spec), mat, count * spec.joints.length);
+      const mesh = new THREE.InstancedMesh(partGeometry(spec), spec.face !== undefined ? faceMats[spec.face] : mat, count * spec.joints.length);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
-      mesh.castShadow = spec.name !== 'hair' && spec.name !== 'cap' && spec.name !== 'umbrella';
+      mesh.castShadow = spec.shadow !== false && spec.face === undefined;
       for (let i = 0; i < mesh.count; i++) { mesh.setMatrixAt(i, this.zero); mesh.setColorAt(i, this.white); }
       this.group.add(mesh);
       this.meshes.push(mesh);
@@ -302,6 +429,7 @@ export class CharacterRenderer {
       if (d2 > this.radius * this.radius || this.used >= this.budget || !this.inView(x, z)) { av.hide(); return null; }
       this.used++;
       av.shadow(d2 < 38 * 38);
+      av.detail(d2 > 34 * 34);   // (the ones beyond about 34 m wear the model of a third of the triangles)
     }
     return av;
   }
@@ -319,7 +447,7 @@ export class CharacterRenderer {
     return this.frustum.intersectsSphere(this.ball.set(this.p.set(x, 1, z), 1.6));
   }
 
-  private meshIndex(name: string): number {
+  meshIndex(name: string): number {
     return MESHES.findIndex((m) => m.name === name);
   }
 
@@ -330,14 +458,14 @@ export class CharacterRenderer {
       if (flash > 0) this.col.lerp(this.white, Math.min(1, flash * 7));
       return this.col;
     };
-    const set = (name: string, c: number) => {
-      const mi = this.meshIndex(name);
-      const mesh = this.meshes[mi];
-      const per = MESHES[mi].joints.length;
-      for (let k = 0; k < per; k++) mesh.setColorAt(slot * per + k, f(c));
-    };
-    set('pelvis', look.pants); set('torso', look.shirt); set('head', look.skin); set('hair', look.hair); set('cap', 0x23386b); set('umbrella', [0xd62d3a, 0x2a6bd6, 0xffd23a, 0x2fb87a, 0x8e44ad, 0xff7aa8][slot % 6]);
-    set('armU', look.shirt); set('armF', look.skin); set('thigh', look.pants); set('shin', look.pants); set('foot', look.shoe);
+    const key = lookKey(look);
+    if (!this.styles[slot] || this.styleKeys[slot] !== key) { this.styles[slot] = styleFor(look); this.styleKeys[slot] = key; }
+    const st = this.styles[slot]!;
+    for (let mi = 0; mi < MESHES.length; mi++) {
+      const spec = MESHES[mi], mesh = this.meshes[mi], per = spec.joints.length;
+      const col = f(spec.col ? spec.col(look, st, slot) : 0xffffff);
+      for (let k = 0; k < per; k++) mesh.setColorAt(slot * per + k, col);
+    }
     this.colorsDirty = true;
     this.looks[slot] = look;
     this.dress(slot, look, flash);
@@ -370,6 +498,7 @@ export class CharacterRenderer {
     const hipsY = hero ? hero.hipsY : HIPS_Y;
     // base transform: root position, facing, and a hips-pivoted lie rotation
     this.q.setFromEuler(this.e.set(0, heading, 0));
+    if (!hero) scale *= this.styles[slot]?.h ?? 1;
     this.base.compose(this.p.set(x, y - Math.abs(Math.sin(lie)) * 0.62 * scale, z), this.q, this.s.setScalar(scale));
     if (lie !== 0) {
       this.pivot.makeTranslation(0, hipsY, 0);
@@ -390,14 +519,18 @@ export class CharacterRenderer {
       this.world[i].copy(parent < 0 ? this.base : this.world[parent]).multiply(this.localM);
     }
     if (hero) hero.pose(this.base, pose, pose[HIPS_OFF_Y], pose[HIPS_OFF_Z]);
+    const st = this.styles[slot] ?? null;
     for (let mi = 0; mi < MESHES.length; mi++) {
       const spec = MESHES[mi];
       const mesh = this.meshes[mi];
       const per = spec.joints.length;
       if (hero && spec.name !== 'umbrella') { for (let k = 0; k < per; k++) mesh.setMatrixAt(slot * per + k, this.zero); continue; }   // the hero's own model replaces the box parts
-      if (spec.name === 'umbrella' && !umbrella) { mesh.setMatrixAt(slot, this.zero); continue; }
-      if (spec.name === 'cap' && !hasCap) { mesh.setMatrixAt(slot, this.zero); continue; }
-      if (spec.name === 'hair' && hasCap) { mesh.setMatrixAt(slot, this.zero); continue; }
+      let on = spec.on && st ? spec.on(st) : true;
+      if (spec.name === 'umbrella') on = umbrella;
+      else if (spec.name === 'cap' && hasCap) on = true;
+      else if (spec.name === 'hair' && hasCap) on = false;
+      if (!on) { for (let k = 0; k < per; k++) mesh.setMatrixAt(slot * per + k, this.zero); continue; }
+      this.wrote[mi]++;
       for (let k = 0; k < per; k++) mesh.setMatrixAt(slot * per + k, this.world[spec.joints[k]]);
     }
     if (shield) { this.tmp.copy(this.world[J.wrL]).multiply(this.shieldOff); this.shields.setMatrixAt(slot, this.tmp); }
@@ -423,7 +556,9 @@ export class CharacterRenderer {
 
   finish(): void {
     this.used = 0; this.viewStale = true;
-    for (const m of this.meshes) {
+    for (let mi = 0; mi < this.meshes.length; mi++) {
+      const m = this.meshes[mi];
+      m.visible = this.wrote[mi] > 0; this.wrote[mi] = 0;
       m.instanceMatrix.needsUpdate = true;
       if (this.colorsDirty && m.instanceColor) m.instanceColor.needsUpdate = true;
     }

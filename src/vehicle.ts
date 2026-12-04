@@ -2,10 +2,17 @@ import * as THREE from 'three';
 import { MeshBuilder, paletteMaterial } from './geo';
 import type { VehicleData, VehicleLibrary } from './vehiclemodels';
 import type { I18nKey } from './i18n';
+import { busBody, carCabin, vanBody, tukBody, type Crew, type Seat } from './vehicleinteriors';
+
+/** Per model: the height (part of the body's height), the sideways place (part of the width) and the size of the glow panels on the nose and the tail. */
+const LAMPS: Partial<Record<string, { y: number; x: number; s: number }>> = {
+  bus: { y: 0.24, x: 0.34, s: 0.55 }, ambulance: { y: 0.3, x: 0.37, s: 0.4 }, firetruck: { y: 0.3, x: 0.34, s: 0.5 }, swat: { y: 0.37, x: 0.34, s: 0.5 }, armored: { y: 0.37, x: 0.34, s: 0.5 },
+  pickup: { y: 0.4, x: 0.32, s: 0.8 }, monster: { y: 0.4, x: 0.32, s: 0.8 },
+};
 
 export type VehicleKind =
   | 'sports' | 'supercar' | 'muscle' | 'sedan' | 'taxi' | 'pickup' | 'limo' | 'monster'
-  | 'police' | 'interceptor' | 'swat' | 'armored' | 'ambulance' | 'firetruck' | 'motorbike' | 'scooter' | 'bicycle' | 'bus' | 'boat';
+  | 'police' | 'interceptor' | 'swat' | 'armored' | 'ambulance' | 'firetruck' | 'motorbike' | 'scooter' | 'bicycle' | 'bus' | 'boat' | 'van' | 'foodtruck' | 'tuktuk';
 
 export interface VehicleStats {
   maxSpeed: number; // m/s
@@ -39,11 +46,14 @@ export const STATS: Record<VehicleKind, VehicleStats> = {
   firetruck:   { maxSpeed: 27, accel: 18, grip: 7, dmg: 0.4, mass: 3.0, name: null, price: 0, color: 0xd62d2d },
   swat:        { maxSpeed: 33, accel: 24, grip: 7.5, dmg: 0.6, mass: 2.2, name: null, price: 0, color: 0x23262f },
   armored:     { maxSpeed: 30, accel: 20, grip: 7,   dmg: 0.35, mass: 3.2, name: null, price: 0, color: 0x3a4658 },
+  van:         { maxSpeed: 29, accel: 18, grip: 7.5, dmg: 0.6, mass: 2.0, name: 'veh.van', price: 4000, color: 0x3b82f6 },
+  foodtruck:   { maxSpeed: 24, accel: 14, grip: 6.5, dmg: 0.5, mass: 2.6, name: 'veh.foodtruck', price: 12000, color: 0xff6a3d },
+  tuktuk:      { maxSpeed: 17, accel: 12, grip: 9,   dmg: 0.5, mass: 0.6, name: 'veh.tuktuk', price: 1800, color: 0x2fb87a },
 };
 
-export const PLAYER_ROSTER: VehicleKind[] = ['sports', 'sedan', 'taxi', 'bicycle', 'scooter', 'motorbike', 'pickup', 'muscle', 'supercar', 'limo', 'monster'];
-export const CIVILIAN_KINDS: VehicleKind[] = ['sedan', 'sedan', 'taxi', 'pickup', 'muscle', 'bus'];
-export const CIVILIAN_COLORS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4, 0x8d99ae];
+export const PLAYER_ROSTER: VehicleKind[] = ['sports', 'sedan', 'taxi', 'bicycle', 'scooter', 'motorbike', 'pickup', 'muscle', 'supercar', 'limo', 'monster', 'van', 'foodtruck', 'tuktuk'];
+export const CIVILIAN_KINDS: VehicleKind[] = ['sedan', 'sedan', 'taxi', 'pickup', 'muscle', 'bus', 'van'];
+export const CIVILIAN_COLORS = [0xe85a4f, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9, 0x66d1c9, 0xeceff4, 0x8d99ae, 0x9b1d2f, 0x1f3a6b, 0x2b2f38, 0xc9ced8, 0xd8c7a1, 0x6b8e3a, 0xe8d23a, 0x0f6f6a, 0xb5651d, 0x7a1f6b, 0xf2f2f2];
 
 interface Spec {
   w: number; len: number; bodyH: number; clr: number;
@@ -51,16 +61,48 @@ interface Spec {
   cabinLen: number; cabinH: number; cabinZ: number; taper: number; cabinColor: number | null;
   wheelR: number; wheelX: number; wheelZ: number;
   spoiler?: boolean; louvers?: boolean; bed?: boolean; sign?: boolean; bar?: boolean;
-  police?: boolean; stripe?: number; plating?: boolean;
+  police?: boolean; stripe?: number; plating?: boolean; open?: boolean;
 }
 
 const DARK = 0x1a1a24;
+/** A darker (or lighter) shade of a colour, for the character line and the trim. */
+function shade(c: number, f: number): number {
+  const r = Math.min(255, Math.round(((c >> 16) & 255) * f)), g = Math.min(255, Math.round(((c >> 8) & 255) * f)), bl = Math.min(255, Math.round((c & 255) * f));
+  return (r << 16) | (g << 8) | bl;
+}
+const GLASS = 0x233a52;
+const hashOf = (n: number): number => { let h = (n ^ 0x9e3779b9) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
+/** Darker near the ground (road dirt and shadow) and lighter on the roof, baked into the vertex colours of a body. */
+function bakeGradient(g: THREE.BufferGeometry): void {
+  g.computeBoundingBox();
+  const top = Math.max(0.5, g.boundingBox!.max.y), pos = g.attributes.position, col = g.attributes.color as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const f = 0.7 + 0.3 * Math.min(1, Math.max(0, pos.getY(i) / top));
+    col.setXYZ(i, col.getX(i) * f, col.getY(i) * f, col.getZ(i) * f);
+  }
+  col.needsUpdate = true;
+}
+let grainTex: THREE.CanvasTexture | null = null;
+/** A small tiling grain (fine paint flecks and wear), shared by every body. Nearly white, so it only breaks up the flat colour. */
+function grain(): THREE.CanvasTexture {
+  if (!grainTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, 64, 64);
+    let s = 7; const rnd = (): number => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 520; i++) { const v = 200 + Math.floor(rnd() * 55); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(rnd() * 64, rnd() * 64, 1 + rnd() * 1.6, 1 + rnd() * 1.6); }
+    for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(120,120,120,0.35)'; g.fillRect(rnd() * 64, rnd() * 64, 1, 1 + rnd() * 3); }
+    grainTex = new THREE.CanvasTexture(c);
+    grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return grainTex;
+}
 const SPECS: Record<VehicleKind, Spec> = {
   sports:  { w: 1.9, len: 4.3, bodyH: 0.5, clr: 0.3, hoodLen: 1.6, wedge: true, trunkLen: 1.2, cabinLen: 1.9, cabinH: 0.55, cabinZ: -0.15, taper: 0.72, cabinColor: DARK, wheelR: 0.38, wheelX: 0.95, wheelZ: 1.35, spoiler: true, louvers: true },
   supercar:{ w: 2.0, len: 4.5, bodyH: 0.42, clr: 0.26, hoodLen: 1.9, wedge: true, trunkLen: 1.3, cabinLen: 1.8, cabinH: 0.5, cabinZ: -0.1, taper: 0.62, cabinColor: DARK, wheelR: 0.38, wheelX: 1.0, wheelZ: 1.4, spoiler: true, louvers: true, stripe: 0xffffff },
   muscle:  { w: 1.95, len: 4.8, bodyH: 0.62, clr: 0.3, hoodLen: 1.9, wedge: false, trunkLen: 1.3, cabinLen: 1.7, cabinH: 0.55, cabinZ: -0.25, taper: 0.78, cabinColor: DARK, wheelR: 0.4, wheelX: 0.98, wheelZ: 1.5, stripe: 0x1a1a24 },
   sedan:   { w: 1.85, len: 4.5, bodyH: 0.62, clr: 0.3, hoodLen: 1.3, wedge: false, trunkLen: 1.1, cabinLen: 2.2, cabinH: 0.62, cabinZ: -0.1, taper: 0.8, cabinColor: DARK, wheelR: 0.38, wheelX: 0.93, wheelZ: 1.4 },
-  taxi:    { w: 1.85, len: 4.5, bodyH: 0.62, clr: 0.3, hoodLen: 1.3, wedge: false, trunkLen: 1.1, cabinLen: 2.2, cabinH: 0.62, cabinZ: -0.1, taper: 0.8, cabinColor: DARK, wheelR: 0.38, wheelX: 0.93, wheelZ: 1.4, sign: true },
+  taxi:    { w: 1.85, len: 4.5, bodyH: 0.62, clr: 0.3, hoodLen: 1.3, wedge: false, trunkLen: 1.1, cabinLen: 2.2, cabinH: 0.8, cabinZ: -0.1, taper: 0.8, cabinColor: DARK, wheelR: 0.38, wheelX: 0.93, wheelZ: 1.4, sign: true, open: true },
   pickup:  { w: 2.0, len: 5.2, bodyH: 0.7, clr: 0.45, hoodLen: 1.4, wedge: false, trunkLen: 1.9, cabinLen: 1.7, cabinH: 0.65, cabinZ: 0.2, taper: 0.82, cabinColor: DARK, wheelR: 0.5, wheelX: 1.0, wheelZ: 1.6, bed: true },
   limo:    { w: 1.95, len: 6.6, bodyH: 0.66, clr: 0.3, hoodLen: 1.4, wedge: false, trunkLen: 1.3, cabinLen: 3.9, cabinH: 0.62, cabinZ: -0.2, taper: 0.82, cabinColor: DARK, wheelR: 0.4, wheelX: 0.97, wheelZ: 2.1, stripe: 0xc9ccd6 },
   monster: { w: 2.3, len: 5.4, bodyH: 0.85, clr: 1.0, hoodLen: 1.5, wedge: false, trunkLen: 1.8, cabinLen: 1.7, cabinH: 0.7, cabinZ: 0.2, taper: 0.82, cabinColor: DARK, wheelR: 0.95, wheelX: 1.25, wheelZ: 1.7, bed: true, stripe: 0x1a1a24 },
@@ -74,6 +116,9 @@ const SPECS: Record<VehicleKind, Spec> = {
   ambulance: { w: 2.3, len: 6.2, bodyH: 0.95, clr: 0.42, hoodLen: 1.2, wedge: false, trunkLen: 0.2, cabinLen: 4.0, cabinH: 0.8, cabinZ: -0.55, taper: 0.97, cabinColor: null, wheelR: 0.46, wheelX: 1.02, wheelZ: 1.7, bar: true },
   firetruck: { w: 2.9, len: 9.0, bodyH: 1.1, clr: 0.5, hoodLen: 1.4, wedge: false, trunkLen: 0.3, cabinLen: 3.0, cabinH: 0.8, cabinZ: 1.4, taper: 0.95, cabinColor: null, wheelR: 0.55, wheelX: 1.1, wheelZ: 2.4, bar: true },
   swat:    { w: 2.5, len: 6.0, bodyH: 0.95, clr: 0.45, hoodLen: 1.2, wedge: false, trunkLen: 0.2, cabinLen: 4.0, cabinH: 0.95, cabinZ: -0.55, taper: 0.97, cabinColor: null, wheelR: 0.5, wheelX: 1.05, wheelZ: 1.7, bar: true, plating: true },
+  van:       { w: 2.0, len: 5.4, bodyH: 0.75, clr: 0.35, hoodLen: 0.9, wedge: false, trunkLen: 0.2, cabinLen: 1.25, cabinH: 0.95, cabinZ: 1.1, taper: 0.95, cabinColor: null, wheelR: 0.42, wheelX: 0.95, wheelZ: 1.5 },
+  foodtruck: { w: 2.2, len: 6.4, bodyH: 0.75, clr: 0.35, hoodLen: 0.9, wedge: false, trunkLen: 0.2, cabinLen: 1.25, cabinH: 0.95, cabinZ: 1.6, taper: 0.95, cabinColor: null, wheelR: 0.42, wheelX: 1.05, wheelZ: 2.0 },
+  tuktuk:    { w: 1.3, len: 2.9, bodyH: 0.3, clr: 0.25, hoodLen: 0.6, wedge: false, trunkLen: 0.3, cabinLen: 1.5, cabinH: 1.0, cabinZ: -0.3, taper: 0.95, cabinColor: null, wheelR: 0.3, wheelX: 0.62, wheelZ: 0.8 },
   armored: { w: 2.5, len: 6.0, bodyH: 1.25, clr: 0.5, hoodLen: 1.5, wedge: false, trunkLen: 0.3, cabinLen: 3.6, cabinH: 0.6, cabinZ: -0.6, taper: 0.9, cabinColor: null, wheelR: 0.55, wheelX: 1.15, wheelZ: 1.9, bar: true, plating: true },
 };
 
@@ -108,6 +153,11 @@ export interface VehicleModel {
   headGlow: THREE.Mesh | null;
   blob: THREE.Mesh | null;
   full: boolean;
+  /** The people in an open cabin: the driver, and groups of passengers (hidden until `setPassengers`). */
+  driver?: THREE.Mesh | null;
+  riders?: THREE.Mesh[];
+  /** Where real people can sit (see occupants.ts), in the body's axes. */
+  seats?: Seat[];
   /** Made from a vehicle model (see vehiclemodels.ts) rather than the procedural low-poly parts. */
   glb?: boolean;
 }
@@ -153,6 +203,7 @@ interface Built {
   barBlue: THREE.BufferGeometry | null;
   /** Head + tail lights in one vertex-coloured geometry (used by AI cars). */
   lights: THREE.BufferGeometry;
+  crew?: Crew;
 }
 
 const taperTweak = (taper: number) => (p: THREE.BufferAttribute) => {
@@ -230,11 +281,14 @@ function buildLight(kind: 'bicycle' | 'scooter', color: number, bakeWheels: bool
     b.box(0.5, 0.04, 0.04, 0, 1.03, 0.62, dark);                         // bars
     b.box(0.14, 0.05, 0.3, 0, 1.12, -0.4, dark);                         // saddle
     b.box(0.18, 0.04, 0.1, 0.12, 0.3, 0.0, dark); b.box(0.18, 0.04, 0.1, -0.12, 0.3, 0.04, dark); // pedals
+    b.box(0.32, 0.03, 0.32, 0, 1.0, 0.88, metal); for (const sx of [-1, 1]) b.box(0.02, 0.2, 0.32, sx * 0.16, 1.1, 0.88, metal); b.box(0.32, 0.2, 0.02, 0, 1.1, 1.04, metal);   // a basket on the front
+    b.box(0.26, 0.03, 0.42, 0, 0.92, -0.62, metal); b.box(0.04, 0.2, 0.04, 0.1, 0.84, -0.62, metal); b.box(0.04, 0.2, 0.04, -0.1, 0.84, -0.62, metal);   // a rear rack
   } else {
     b.box(0.3, 0.08, 0.9, 0, 0.28, 0, color);                            // deck
     b.rotatedBox(0.06, 0.06, 0.95, 0, 0.7, 0.55, -1.15, 0, 0, metal);     // steering column
     b.box(0.5, 0.05, 0.05, 0, 1.12, 0.78, dark);                         // bars
     b.box(0.2, 0.06, 0.3, 0, 0.35, -0.5, dark);                          // rear fender
+    b.box(0.36, 0.3, 0.32, 0, 0.62, -0.62, color); b.box(0.38, 0.05, 0.34, 0, 0.78, -0.62, dark);   // a top case on the back
   }
   if (bakeWheels) for (const z of [s.wheelZ, -s.wheelZ]) {
     b.cylinder(s.wheelR, s.wheelR, 0.08, 10, 0, s.wheelR, z, 0x1a1a1f, 0, 0, Math.PI / 2);
@@ -270,17 +324,19 @@ function buildBoat(color: number): Built {
 
 function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): Built {
   if (kind === 'boat') return buildBoat(color);
+  if (kind === 'van' || kind === 'foodtruck') { const p = vanBody(color, kind === 'foodtruck', bakeWheels); return { chassis: p.chassis, head: p.head, tail: p.tail, barRed: null, barBlue: null, lights: p.lights, crew: p.crew }; }
+  if (kind === 'tuktuk') { const p = tukBody(color, bakeWheels); return { chassis: p.chassis, head: p.head, tail: p.tail, barRed: null, barBlue: null, lights: p.lights, crew: p.crew }; }
   if (kind === 'motorbike') return buildBike(color, bakeWheels);
   if (kind === 'bicycle' || kind === 'scooter') return buildLight(kind, color, bakeWheels);
   const s = SPECS[kind];
   const b = new MeshBuilder();
   const body = s.police ? DARK : kind === 'ambulance' ? 0xf4f4f4 : kind === 'firetruck' ? 0xd62d2d : kind === 'swat' ? 0x23262f : kind === 'armored' ? 0x3a4658 : color;
   const top = s.clr + s.bodyH;
-  b.box(s.w, s.bodyH, s.len, 0, s.clr + s.bodyH / 2, 0, body);
+  if (kind !== 'bus') b.box(s.w, s.bodyH, s.len, 0, s.clr + s.bodyH / 2, 0, body);
   // hood
-  b.box(s.w - 0.06, 0.3, s.hoodLen, 0, top + 0.15, s.len / 2 - s.hoodLen / 2, body, s.wedge
+  if (kind !== 'bus') b.box(s.w - 0.06, 0.3, s.hoodLen, 0, top + 0.15, s.len / 2 - s.hoodLen / 2, body, s.wedge
     ? (p) => { for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setY(i, p.getY(i) - 0.26); }
-    : undefined);
+    : (p) => { for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setY(i, p.getY(i) - 0.12); });
   // trunk / bed
   const tz = -s.len / 2 + s.trunkLen / 2;
   if (s.bed) {
@@ -294,8 +350,25 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   // cabin
   const cabinCol = s.cabinColor ?? body;
   const cabinTop = top + s.cabinH;
-  b.box(s.w * 0.86, s.cabinH, s.cabinLen, 0, top + s.cabinH / 2, s.cabinZ, cabinCol, taperTweak(s.taper));
-  b.box(s.w * 0.86 * s.taper * 0.9, 0.05, s.cabinLen * s.taper * 0.9, 0, cabinTop + 0.02, s.cabinZ, body);
+  let crew: Crew | undefined;
+  const lb = new MeshBuilder();
+  if (kind === 'bus') {
+    crew = busBody(b, color, s.w, s.len, lb);
+  } else if (s.open) {
+    crew = carCabin(b, { w: s.w, top, cabinH: s.cabinH, cabinZ: s.cabinZ, cabinLen: s.cabinLen, body });
+  } else {
+    const pillar = kind === 'sports' || kind === 'supercar' ? DARK : body;   // (a sports car has a black roof and pillars)
+    b.box(s.w * 0.86, s.cabinH, s.cabinLen, 0, top + s.cabinH / 2, s.cabinZ, pillar, taperTweak(s.taper));
+    const hv = hashOf(color), twoTone = (kind === 'sedan' || kind === 'muscle' || kind === 'pickup' || kind === 'limo') && hv % 3 === 0;
+    b.box(s.w * 0.86 * s.taper * 0.9, 0.05, s.cabinLen * s.taper * 0.9, 0, cabinTop + 0.02, s.cabinZ, cabinCol === DARK ? DARK : twoTone ? (hv % 2 ? 0xf0f0f0 : 0x23262f) : body);
+    // window panes that follow the slope of the cabin: side windows (more of them on a long car), the windscreen and the rear window
+    const hw2 = s.w * 0.43, mid = hw2 * (1 + s.taper) / 2, lean = Math.atan2(hw2 * (1 - s.taper), s.cabinH), hl = s.cabinLen / 2;
+    const nWin = Math.max(2, Math.round(s.cabinLen / 1.05)), span = s.cabinLen * 0.78, wl = span / nWin - 0.1;
+    for (const sx of [-1, 1]) for (let i = 0; i < nWin; i++) b.rotatedBox(0.02, s.cabinH * 0.7, wl, sx * (mid + 0.012), top + s.cabinH * 0.5, s.cabinZ - span / 2 + (i + 0.5) * span / nWin + 0.05, 0, 0, sx * lean, GLASS);
+    const slope = Math.atan2(hl * (1 - s.taper), s.cabinH), fz = s.cabinZ + hl * (1 + s.taper) / 2;
+    b.rotatedBox(s.w * 0.86 * (1 + s.taper) / 2 * 0.8, s.cabinH * 0.74, 0.02, 0, top + s.cabinH * 0.5, fz + 0.01, -slope, 0, 0, GLASS);
+    b.rotatedBox(s.w * 0.86 * (1 + s.taper) / 2 * 0.76, s.cabinH * 0.7, 0.02, 0, top + s.cabinH * 0.5, 2 * s.cabinZ - fz - 0.01, slope, 0, 0, GLASS);
+  }
   // small details that make a car read as a car close up: wing mirrors, door seams, a grille and number plates
   for (const sx of [-1, 1]) {
     b.box(0.1, 0.09, 0.2, sx * (s.w * 0.43 + 0.1), top + 0.2, s.cabinZ + s.cabinLen * 0.4, body);
@@ -330,15 +403,6 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
     for (let k = 0; k < 8; k++) b.box(1.0, 0.05, 0.06, 0, top + 0.2, -3.0 + k * 0.7, 0xcfd6df);  // ladder rungs
     b.box(0.5, 0.3, 0.5, 0, top + 0.35, -2.2, 0x4a505c);                                         // hose reel
   }
-  if (kind === 'bus') {
-    for (const sx of [-1, 1]) {
-      for (let k = 0; k < 7; k++) b.box(0.04, 0.55, 0.85, sx * (s.w / 2 + 0.02), s.clr + s.bodyH * 0.62, -3.3 + k * 1.15, 0x23323f);  // windows
-      b.box(0.04, 0.14, s.len * 0.9, sx * (s.w / 2 + 0.025), s.clr + 0.35, 0, 0xf2f2f2);                                                  // white stripe
-      b.box(0.04, 1.0, 1.0, sx * (s.w / 2 + 0.025), s.clr + s.bodyH * 0.5, 3.4, 0x23323f);                                                // front door
-    }
-    b.box(s.w - 0.2, 0.55, 0.05, 0, s.clr + s.bodyH * 0.7, s.len / 2 + 0.02, 0x23323f);                                                  // windscreen
-    b.box(0.9, 0.18, 0.05, 0, top + 0.1, s.len / 2 + 0.03, 0xffd23a);                                                                       // destination sign
-  }
   if (s.plating) {
     for (const sx of [-1, 1]) b.box(0.08, s.bodyH * 0.7, s.len * 0.7, sx * (s.w / 2 + 0.02), s.clr + s.bodyH * 0.55, -0.2, 0x5b6678);
     b.box(s.w - 0.2, 0.5, 0.2, 0, s.clr + 0.35, s.len / 2 + 0.1, 0x5b6678);
@@ -358,7 +422,7 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   }
   // wheel arches, door seams and handles, side mirrors, a grille and number plates
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) b.box(0.04, s.wheelR * 1.3, s.wheelR * 2.4, sx * (s.w / 2 + 0.012), s.clr + s.wheelR * 1.0, sz * s.wheelZ, 0x15151a);
+    b.box(0.02, 0.03, s.len * 0.74, sx * (s.w / 2 + 0.012), s.clr + s.bodyH * 0.66, 0, shade(body, 0.78));   // the character line
     const dx = sx * (s.w / 2 + 0.014);
     for (const k of [0.5, -0.02]) b.box(0.02, s.bodyH * 0.75, 0.03, dx, s.clr + s.bodyH * 0.5, s.cabinZ + s.cabinLen * k, 0x1c1c22);
     b.box(0.03, 0.04, 0.2, dx + sx * 0.01, s.clr + s.bodyH * 0.72, s.cabinZ + s.cabinLen * 0.42, 0xaeb4c0);
@@ -368,6 +432,67 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   b.box(s.w * 0.5, 0.14, 0.04, 0, s.clr + s.bodyH * 0.5, s.len / 2 + 0.01, 0x1a1a1f);
   for (let g = 0; g < 4; g++) b.box(s.w * 0.5, 0.012, 0.045, 0, s.clr + s.bodyH * 0.5 - 0.045 + g * 0.03, s.len / 2 + 0.012, 0x6b7280);
   for (const zz of [s.len / 2 + 0.14, -s.len / 2 - 0.14]) { b.box(0.52, 0.13, 0.03, 0, s.clr + 0.13, zz, 0xf2f2f2); b.box(0.38, 0.045, 0.035, 0, s.clr + 0.13, zz + Math.sign(zz) * 0.002, 0x2a2f45); }
+  // the character of each model
+  const chrome = 0xc9ced8;
+  if (kind === 'sports' || kind === 'supercar' || kind === 'muscle') {
+    // wide haunches over the rear wheels, side skirts, side intakes with slats, a front lip and a rear diffuser
+    for (const sx of [-1, 1]) {
+      b.box(0.16, s.bodyH * 0.78, s.wheelR * 2.7, sx * (s.w / 2 + 0.05), s.clr + s.bodyH * 0.42, -s.wheelZ, shade(body, 0.92));
+      b.box(0.06, 0.12, s.len * 0.42, sx * (s.w / 2 + 0.03), s.clr + 0.1, 0.1, DARK);
+      if (kind !== 'muscle') { b.box(0.05, s.bodyH * 0.5, 0.7, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.5, -s.wheelZ + s.wheelR * 2.1, DARK); for (let k = 0; k < 4; k++) b.box(0.06, s.bodyH * 0.44, 0.03, sx * (s.w / 2 + 0.035), s.clr + s.bodyH * 0.5, -s.wheelZ + s.wheelR * 2.1 - 0.24 + k * 0.16, shade(body, 0.7)); }
+    }
+    b.box(s.w * 0.92, 0.06, 0.34, 0, s.clr + 0.05, s.len / 2 + 0.12, DARK);
+    b.box(s.w * 0.7, 0.14, 0.3, 0, s.clr + 0.12, -s.len / 2 - 0.1, DARK);
+    for (let k = 0; k < 4; k++) b.box(0.03, 0.14, 0.3, (k - 1.5) * 0.2, s.clr + 0.12, -s.len / 2 - 0.12, shade(body, 0.6));
+    if (kind === 'muscle') { b.box(0.7, 0.1, 0.9, 0, top + 0.29, s.len / 2 - s.hoodLen * 0.55, DARK); for (let k = 0; k < 3; k++) b.box(0.62, 0.02, 0.05, 0, top + 0.35, s.len / 2 - s.hoodLen * 0.4 - k * 0.2, chrome); for (const sx of [-1, 1]) b.cylinder(0.05, 0.05, 1.6, 8, sx * (s.w / 2 + 0.03), s.clr + 0.06, 0.4, chrome, Math.PI / 2, 0, 0); }
+    if (kind === 'supercar') { for (const sx of [-1, 1]) b.box(0.28, 0.03, 0.5, sx * 0.4, top + 0.1, s.len / 2 - s.hoodLen * 0.5, DARK); b.box(0.1, 0.1, 0.6, 0, top + 0.12, -0.4, shade(body, 0.7)); }
+  }
+  if (kind === 'monster') {
+    // a lifted truck: axles, shocks and springs between the wheels, a roll cage over the bed, a bull bar, a roof light bar, mud flaps
+    for (const sz of [-1, 1]) {
+      b.box(s.wheelX * 2 - 0.3, 0.2, 0.22, 0, s.wheelR, sz * s.wheelZ, 0x3a3f4a);
+      b.box(0.34, 0.3, 0.4, 0, s.wheelR + 0.1, sz * s.wheelZ, 0x23262f);
+      for (const sx of [-1, 1]) {
+        b.cylinder(0.06, 0.06, s.clr - 0.1, 8, sx * (s.w / 2 - 0.45), s.clr * 0.55 + s.wheelR * 0.5, sz * s.wheelZ * 0.82, 0xffd23a, 0, 0, 0);
+        b.cylinder(0.1, 0.1, 0.22, 10, sx * (s.w / 2 - 0.45), s.wheelR + 0.15, sz * s.wheelZ * 0.82, 0x3a3f4a, 0, 0, 0);
+      }
+    }
+    for (const sx of [-1, 1]) { b.box(0.07, 0.7, 0.07, sx * (s.w / 2 - 0.2), top + 0.65, -s.len / 2 + 0.9, DARK); b.box(0.07, 0.7, 0.07, sx * (s.w / 2 - 0.2), top + 0.65, -s.len / 2 + 1.7, DARK); }
+    b.box(s.w - 0.3, 0.07, 0.07, 0, top + 1.0, -s.len / 2 + 0.9, DARK); b.box(s.w - 0.3, 0.07, 0.07, 0, top + 1.0, -s.len / 2 + 1.7, DARK);
+    for (const sx of [-1, 1]) b.box(0.07, 0.07, 0.85, sx * (s.w / 2 - 0.2), top + 1.0, -s.len / 2 + 1.3, DARK);
+    b.box(s.w - 0.2, 0.28, 0.14, 0, s.clr + 0.3, s.len / 2 + 0.3, DARK); for (const sx of [-1, 1]) b.box(0.08, 0.5, 0.08, sx * 0.5, s.clr + 0.5, s.len / 2 + 0.28, DARK);
+    b.box(1.5, 0.12, 0.2, 0, cabinTop + 0.15, s.cabinZ + 0.1, DARK); for (let k = 0; k < 4; k++) b.box(0.2, 0.1, 0.06, (k - 1.5) * 0.36, cabinTop + 0.15, s.cabinZ + 0.22, 0xfff3c4);
+  }
+  if (kind === 'pickup') {
+    b.box(s.w - 0.3, 0.07, 0.07, 0, top + 0.9, -s.len / 2 + 1.55, DARK); for (const sx of [-1, 1]) { b.box(0.07, 0.6, 0.07, sx * (s.w / 2 - 0.15), top + 0.6, -s.len / 2 + 1.55, DARK); b.box(0.06, 0.06, 1.0, sx * (s.w / 2 - 0.15), top + 0.62, -s.len / 2 + 1.0, chrome); }
+    b.box(s.w - 0.3, 0.2, 0.1, 0, s.clr + 0.28, s.len / 2 + 0.22, chrome); b.box(0.12, 0.12, 0.3, 0, s.clr + 0.08, -s.len / 2 - 0.2, 0x6b7280);
+    for (let k = 0; k < 5; k++) b.box(s.w - 0.3, 0.025, 0.04, 0, top + 0.11, -s.len / 2 + 0.3 + k * 0.28, 0x2a2d35);
+  }
+  if (kind === 'limo') {
+    b.box(0.02, 0.04, s.len * 0.86, -(s.w / 2 + 0.014), s.clr + s.bodyH * 0.55, 0, chrome); b.box(0.02, 0.04, s.len * 0.86, s.w / 2 + 0.014, s.clr + s.bodyH * 0.55, 0, chrome);
+    for (const sx of [-1, 1]) for (const k of [-0.32, 0.22]) b.box(0.02, s.bodyH * 0.75, 0.03, sx * (s.w / 2 + 0.014), s.clr + s.bodyH * 0.5, s.cabinZ + s.cabinLen * k, 0x1c1c22);
+    b.box(s.w * 0.4, 0.3, 0.06, 0, s.clr + 0.32, s.len / 2 + 0.03, chrome);
+    b.box(0.08, 0.14, 0.08, 0, s.clr + s.bodyH + 0.1, s.len / 2 - 0.2, chrome);
+  }
+  if (kind === 'sedan' || kind === 'taxi') {
+    b.box(0.02, 0.04, s.len * 0.8, -(s.w / 2 + 0.014), s.clr + s.bodyH * 0.35, 0, shade(body, 1.18)); b.box(0.02, 0.04, s.len * 0.8, s.w / 2 + 0.014, s.clr + s.bodyH * 0.35, 0, shade(body, 1.18));
+  }
+  // paint and decals: a checker band on the taxi, a pinstripe on some sedans, a race roundel on the sports cars, flames on the monster truck, a badge on the police cars
+  const hv2 = hashOf(color);
+  if (kind === 'taxi') for (const sx of [-1, 1]) for (let k = 0; k < 18; k++) b.box(0.025, 0.07, 0.2, sx * (s.w / 2 + 0.016), s.clr + s.bodyH * 0.42 + ((k % 2) ? 0.07 : 0), s.len * 0.38 - k * 0.2 - 0.0, (k % 2) ? 0x15151a : 0xf2f2f2);
+  if (kind === 'taxi') for (const sx of [-1, 1]) for (let k = 0; k < 18; k++) b.box(0.025, 0.07, 0.2, sx * (s.w / 2 + 0.017), s.clr + s.bodyH * 0.42 + ((k % 2) ? 0 : 0.07), s.len * 0.38 - k * 0.2, (k % 2) ? 0xf2f2f2 : 0x15151a);
+  if (kind === 'sedan' && hv2 % 4 === 1) for (const sx of [-1, 1]) b.box(0.025, 0.035, s.len * 0.9, sx * (s.w / 2 + 0.016), s.clr + s.bodyH * 0.5, 0, hv2 % 8 === 1 ? 0xf2f2f2 : 0x15151a);
+  if (kind === 'sports' || kind === 'supercar' || kind === 'muscle') for (const sx of [-1, 1]) {
+    b.cylinder(0.2, 0.2, 0.02, 14, sx * (s.w / 2 + 0.018), s.clr + s.bodyH * 0.5, s.cabinZ - 0.15, 0xf2f2f2, 0, 0, Math.PI / 2);
+    b.box(0.03, 0.2, 0.05, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.5, s.cabinZ - 0.15, 0x15151a); b.box(0.03, 0.05, 0.14, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.6, s.cabinZ - 0.19, 0x15151a);
+  }
+  if (kind === 'monster') for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) b.rotatedBox(0.03, 0.14 + 0.05 * (4 - k), 0.5 - k * 0.07, sx * (s.w / 2 + 0.018), s.clr + 0.32 + k * 0.03, s.len / 2 - 0.9 - k * 0.42, 0.5 - k * 0.12, 0, 0, k % 2 ? 0xffd23a : 0xff3b1a);
+  if (s.police) for (const sx of [-1, 1]) { b.box(0.03, 0.2, 0.2, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.55, s.cabinZ + 0.45, 0xffd23a); b.box(0.03, 0.34, 0.5, sx * (s.w / 2 + 0.03), s.clr + s.bodyH * 0.5, s.cabinZ - 0.4, 0x1e3a8a); }
+  // lamp housings with a chrome rim, a dark sill under the doors, an antenna
+  for (const sx of [-1, 1]) { b.box(0.7, 0.2, 0.05, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65, s.len / 2 + 0.105, 0x1a1a1f); b.box(0.72, 0.022, 0.052, sx * (s.w / 2 - 0.38), s.clr + s.bodyH * 0.65 + 0.1, s.len / 2 + 0.105, 0xc9ced8); }
+  b.box(s.w * 0.88, 0.16, 0.05, 0, s.clr + s.bodyH * 0.78, -s.len / 2 - 0.105, 0x2a1015);
+  b.box(s.w + 0.02, 0.07, s.len * 0.8, 0, s.clr + 0.03, 0, DARK);
+  if (!s.wedge && kind !== 'monster' && kind !== 'ambulance' && kind !== 'firetruck') b.cylinder(0.012, 0.012, 0.42, 5, -s.w * 0.3, cabinTop + 0.2, s.cabinZ - s.cabinLen * 0.45, 0x222228, 0, 0, 0);
   // bumpers / exhausts
   b.box(s.w + 0.05, 0.22, 0.25, 0, s.clr + 0.1, s.len / 2, DARK);
   b.box(s.w + 0.05, 0.22, 0.25, 0, s.clr + 0.1, -s.len / 2, DARK);
@@ -375,8 +500,8 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
   b.cylinder(0.09, 0.09, 0.3, 8, -s.w * 0.26, s.clr + 0.1, -s.len / 2 - 0.1, 0x9aa0ad, Math.PI / 2, 0, 0);
   if (bakeWheels) {
     for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-      b.cylinder(s.wheelR, s.wheelR, 0.32, 8, x * s.wheelX, s.wheelR, z * s.wheelZ, 0x1a1a1f, 0, 0, Math.PI / 2);
-      b.cylinder(s.wheelR * 0.55, s.wheelR * 0.55, 0.34, 6, x * s.wheelX, s.wheelR, z * s.wheelZ, 0xc9ccd6, 0, 0, Math.PI / 2);
+      b.cylinder(s.wheelR, s.wheelR, 0.32, 12, x * s.wheelX, s.wheelR, z * s.wheelZ, 0x1a1a1f, 0, 0, Math.PI / 2);
+      b.cylinder(s.wheelR * 0.55, s.wheelR * 0.55, 0.34, 10, x * s.wheelX, s.wheelR, z * s.wheelZ, 0xc9ccd6, 0, 0, Math.PI / 2);
       for (let k = 0; k < 5; k++) b.rotatedBox(0.36, s.wheelR * 0.12, s.wheelR * 1.0, x * s.wheelX + x * 0.01, s.wheelR, z * s.wheelZ, k * Math.PI / 5, 0, 0, 0x6b7280);
       b.cylinder(s.wheelR * 0.16, s.wheelR * 0.16, 0.37, 6, x * s.wheelX, s.wheelR, z * s.wheelZ, 0x2a2d35, 0, 0, Math.PI / 2);
     }
@@ -399,10 +524,9 @@ function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): B
     bb.box(s.w * 0.27, 0.16, 0.34, -s.w * 0.17, cabinTop + 0.2, s.cabinZ, 0xffffff);
     barBlue = bb.build();
   }
-  const lb = new MeshBuilder();
   for (const sx of [-1, 1]) lb.box(0.55, 0.13, 0.06, sx * (s.w / 2 - 0.38), hy, s.len / 2 + 0.14, 0xfff3c4);
   lb.box(s.w * 0.82, 0.1, 0.06, 0, s.clr + s.bodyH * 0.78, -s.len / 2 - 0.14, 0xff2a3a);
-  return { chassis: b.build(), head: hb.build(), tail: tb.build(), barRed, barBlue, lights: lb.build() };
+  return { chassis: b.build(), head: hb.build(), tail: tb.build(), barRed, barBlue, lights: lb.build(), crew };
 }
 
 const geoCache = new Map<string, Built>();
@@ -420,6 +544,14 @@ export class VehicleFactory {
   /** Unlit vertex-coloured material for the lights of AI cars (they stay bright at night). */
   private static lightsBasic = new THREE.MeshBasicMaterial({ vertexColors: true });
   private static paletteMat = paletteMaterial();
+  /** The paint of a body: a little metal and gloss, and the shared grain. */
+  private static bodyMat: THREE.MeshStandardMaterial | null = null;
+  private static paintMat(): THREE.MeshStandardMaterial {
+    if (!this.bodyMat) this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.46, metalness: 0.22, map: grain() });
+    return this.bodyMat;
+  }
+  /** Tinted window glass for the open cabins. */
+  private static glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.3, roughness: 0.15, metalness: 0.2, depthWrite: false });
   private static wheelGeo: THREE.BufferGeometry | null = null;
   private static glowTex: THREE.CanvasTexture | null = null;
   private static blobTex: THREE.CanvasTexture | null = null;
@@ -427,8 +559,8 @@ export class VehicleFactory {
   private static wheelGeometry(): THREE.BufferGeometry {
     if (!this.wheelGeo) {
       const b = new MeshBuilder();
-      b.cylinder(1, 1, 0.32, 10, 0, 0, 0, 0x1a1a1f, 0, 0, Math.PI / 2);
-      b.cylinder(0.58, 0.58, 0.34, 8, 0, 0, 0, 0xc9ccd6, 0, 0, Math.PI / 2);
+      b.cylinder(1, 1, 0.32, 14, 0, 0, 0, 0x1a1a1f, 0, 0, Math.PI / 2);
+      b.cylinder(0.58, 0.58, 0.34, 12, 0, 0, 0, 0xc9ccd6, 0, 0, Math.PI / 2);
       for (let k = 0; k < 5; k++) b.rotatedBox(0.36, 0.12, 1.0, 0, 0, 0, k * Math.PI / 5, 0, 0, 0x6b7280);
       b.cylinder(0.16, 0.16, 0.37, 6, 0, 0, 0, 0x2a2d35, 0, 0, Math.PI / 2);
       this.wheelGeo = b.build();
@@ -482,10 +614,14 @@ export class VehicleFactory {
     // the lights: small glowing panels on the nose and the tail (the textures carry the lamps themselves), not on a two-wheeler
     const head: THREE.Mesh[] = [], tail: THREE.Mesh[] = [];
     if (!sideways) {
-      const lamp = (x: number, z: number, h: number, w: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012)); m.position.set(x, d.height * 0.36, z); return m; };
+      // (where each model keeps its own lamps: y as a part of the height, x as a part of the width, and how big the glow is; cars have them at the bumper's top)
+      const L = LAMPS[kind] ?? { y: 0.44, x: 0.3, s: 1 };
+      const lamp = (x: number, z: number, h: number, w: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * L.s, h * L.s, 0.012)); m.position.set(x, d.height * L.y, z); return m; };
       for (const sx of [-1, 1]) {
-        const a = lamp(sx * d.width * 0.3, d.length / 2 - 0.004, 0.035, 0.07); head.push(a);
-        const b = lamp(sx * d.width * 0.3, -d.length / 2 + 0.004, 0.03, 0.08); b.rotation.y = Math.PI; tail.push(b);
+        // (kept inside the body's edges: the model's width counts the mirrors)
+        const inside = (w: number): number => Math.min(L.x * d.width, 0.36 * d.width - w * L.s / 2);
+        const a = lamp(sx * inside(0.07), d.length / 2 - 0.004, 0.035, 0.07); head.push(a);
+        const b = lamp(sx * inside(0.08), -d.length / 2 + 0.004, 0.03, 0.08); b.rotation.y = Math.PI; tail.push(b);
       }
     }
     return { body, chassis, frontPivots, wheelMeshes, wheelRadius: (d.wheels[0]?.radius ?? 0.08) * scale, head, tail };
@@ -500,13 +636,14 @@ export class VehicleFactory {
     let built = geoCache.get(key);
     if (!built) {
       built = buildGeometry(kind, col, !full);
+      bakeGradient(built.chassis);
       geoCache.set(key, built);
     }
     const root = new THREE.Group();
     const body = new THREE.Group();
     root.add(body);
 
-    const chassis = new THREE.Mesh(built.chassis, this.paletteMat);
+    const chassis = new THREE.Mesh(built.chassis, this.paintMat());
     chassis.castShadow = full;
     chassis.receiveShadow = full;
     body.add(chassis);
@@ -521,6 +658,14 @@ export class VehicleFactory {
     } else {
       body.add(new THREE.Mesh(built.lights, this.lightsBasic)); // one draw call for both lights
     }
+    let driver: THREE.Mesh | null = null;
+    const riders: THREE.Mesh[] = [];
+    const seats = built.crew ? built.crew.seats : [];
+    if (built.crew) {
+      if (built.crew.glass) body.add(new THREE.Mesh(built.crew.glass, this.glassMat));
+      if (built.crew.driver) { driver = new THREE.Mesh(built.crew.driver, this.paletteMat); body.add(driver); }
+      for (const g of built.crew.riders) { const m = new THREE.Mesh(g, this.paletteMat); m.visible = false; body.add(m); riders.push(m); }
+    }
     if (built.barRed) body.add(new THREE.Mesh(built.barRed, this.sirenRed));
     if (built.barBlue) body.add(new THREE.Mesh(built.barBlue, this.sirenBlue));
 
@@ -532,9 +677,12 @@ export class VehicleFactory {
     if (full) {
       const wg = this.wheelGeometry();
       const wm = this.paletteMat;
-      for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+      const trike = kind === 'tuktuk';
+      const two = kind === 'bicycle' || kind === 'scooter' || kind === 'motorbike';
+      const spots: readonly (readonly [number, number])[] = trike ? [[0, 1.25], [1, -1], [-1, -1]] : two ? [[0, 1], [0, -1]] : [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+      for (const [sx, sz] of spots) {
         const pivot = new THREE.Group();
-        pivot.position.set(sx * s.wheelX, s.wheelR, sz * s.wheelZ);
+        pivot.position.set(sx * s.wheelX, s.wheelR, trike ? (sz > 0 ? 1.0 : -0.8) : sz * s.wheelZ);
         const wheel = new THREE.Mesh(wg, wm);
         wheel.scale.setScalar(s.wheelR);
         wheel.castShadow = true;
@@ -565,7 +713,7 @@ export class VehicleFactory {
       blob.visible = false;
       root.add(blob);
     }
-    return { root, body, chassis, frontPivots, wheelMeshes, wheelRadius: s.wheelR, headMat, tailMat, headGlow, blob, full };
+    return { root, body, chassis, frontPivots, wheelMeshes, wheelRadius: s.wheelR, headMat, tailMat, headGlow, blob, full, driver, riders, seats };
   }
 
   private static createFromModel(kind: VehicleKind, d: VehicleData, color: number | undefined): VehicleModel {

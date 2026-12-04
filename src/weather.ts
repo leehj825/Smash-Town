@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MeshBuilder, paletteMaterial } from './geo';
 import type { AudioEngine } from './audio';
 import { CarController } from './carController';
 import type { Environment } from './environment';
@@ -37,6 +38,10 @@ export class Weather {
   /** How wet the ground is (rises in the rain, dries slowly): drives the puddles. */
   wet = 0;
   private puddles: THREE.Mesh | null = null;
+  /** How deep the snow lies (rises while it snows, melts slowly): drives the white patches and the snowmen. */
+  cover = 0;
+  private patches: THREE.InstancedMesh | null = null;
+  private snowmen: { mesh: THREE.InstancedMesh; spots: { x: number; z: number; r: number }[]; shown: number } | null = null;
 
   constructor(private env: Environment, private audio: AudioEngine) {
     this.pos = new Float32Array(N * 6);
@@ -89,6 +94,49 @@ export class Weather {
     this.group.add(mesh);
   }
 
+  /** White patches on the pavement of the lots and snowmen in the parks and the plaza: they grow while it snows and melt away after. */
+  addSnow(lots: { x0: number; x1: number; z0: number; z1: number; district: string }[]): void {
+    const pg = new THREE.CircleGeometry(1, 9); pg.rotateX(-Math.PI / 2);
+    const patchMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const patches: { x: number; z: number; s: number }[] = [];
+    const spots: { x: number; z: number; r: number }[] = [];
+    for (const l of lots) {
+      if (l.district === 'water' || l.district === 'forest') continue;
+      const w = l.x1 - l.x0, d = l.z1 - l.z0;
+      for (let k = 0; k < 7; k++) patches.push({ x: l.x0 + 3 + Math.random() * (w - 6), z: l.z0 + 3 + Math.random() * (d - 6), s: 1.4 + Math.random() * 2.4 });
+      if ((l.district === 'park' || l.district === 'plaza' || l.district === 'suburb') && spots.length < 24) { for (let k = 0; k < 2; k++) spots.push({ x: l.x0 + 6 + Math.random() * (w - 12), z: l.z0 + 6 + Math.random() * (d - 12), r: Math.random() * 6.28 }); }
+    }
+    this.patches = new THREE.InstancedMesh(pg, patchMat, patches.length);
+    const d = new THREE.Object3D();
+    patches.forEach((p, i) => { d.position.set(p.x, 0.17, p.z); d.rotation.set(0, Math.random() * 3, 0); d.scale.set(p.s, 1, p.s * 0.8); d.updateMatrix(); this.patches!.setMatrixAt(i, d.matrix); });
+    this.patches.frustumCulled = false; this.patches.visible = false;
+    this.group.add(this.patches);
+    // a snowman: three balls, a carrot nose and a dark hat (one merged model, one instanced mesh)
+    const b = new MeshBuilder();
+    const sph = (r: number, y: number) => { const g = new THREE.SphereGeometry(r, 8, 6); g.translate(0, y, 0); return g; };
+    b.add(sph(0.55, 0.55), 0xf4f8ff); b.add(sph(0.4, 1.3), 0xf4f8ff); b.add(sph(0.28, 1.88), 0xf4f8ff);
+    const nose = new THREE.ConeGeometry(0.06, 0.32, 5); nose.rotateX(Math.PI / 2); nose.translate(0, 1.9, 0.3); b.add(nose, 0xff8a2a);
+    const hat = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8); hat.translate(0, 2.28, 0); b.add(hat, 0x23262f);
+    const im = new THREE.InstancedMesh(b.build(), paletteMaterial(), Math.max(1, spots.length));
+    im.frustumCulled = false; im.visible = false; im.count = spots.length;
+    this.group.add(im);
+    this.snowmen = { mesh: im, spots, shown: -1 };
+  }
+
+  private updateSnow(): void {
+    const c = this.cover;
+    if (this.patches) { this.patches.visible = c > 0.03; (this.patches.material as THREE.MeshStandardMaterial).opacity = Math.min(0.85, c * 0.95); }
+    const sm = this.snowmen;
+    if (!sm) return;
+    const k = Math.max(0, Math.min(1, (c - 0.25) / 0.5));
+    if (Math.abs(k - sm.shown) < 0.03 && !(k === 0 && sm.shown !== 0)) return;
+    sm.shown = k;
+    const d = new THREE.Object3D();
+    sm.mesh.visible = k > 0.02;
+    sm.spots.forEach((s, i) => { d.position.set(s.x, 0.14, s.z); d.rotation.set(0, s.r, 0); d.scale.setScalar(Math.max(0.001, k)); d.updateMatrix(); sm.mesh.setMatrixAt(i, d.matrix); });
+    sm.mesh.instanceMatrix.needsUpdate = true;
+  }
+
   setMode(m: 'auto' | WeatherKind): void {
     this.mode = m;
     if (m !== 'auto') this.kind = m;
@@ -122,6 +170,8 @@ export class Weather {
     }
     if (this.thunderIn >= 0) { this.thunderIn -= dt; if (this.thunderIn < 0) this.audio.thunder(); }
 
+    this.cover = Math.max(0, Math.min(1, this.cover + (c.snow > 0.3 ? dt * 0.02 * c.snow : -dt * 0.004)));
+    this.updateSnow();
     this.wet = Math.max(0, Math.min(1, this.wet + (c.rain > 0.3 ? dt * 0.05 * c.rain : -dt * 0.012)));
     if (this.puddles) {
       this.puddles.visible = this.wet > 0.03;

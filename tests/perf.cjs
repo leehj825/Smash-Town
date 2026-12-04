@@ -41,7 +41,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     const worst = await measure();
     const nPolice = await S(() => g().vehicles.filter((v) => v.isPolice).length);
-    const people = await S(() => { const R = g().humans.renderer; return { models: R.avatarCount, budget: R.budget, vehicleModels: g().vehicles.filter((v) => v.ctrl.model.glb).length }; });
+    const people = await S(() => { const R = g().humans.renderer; return { models: R.avatarCount, budget: R.budget, vehicleModels: g().vehicles.filter((v) => v.ctrl.model.full).length }; });
     console.log('INFO  worst case (5 stars, storm, helicopter)', JSON.stringify({ ...worst, policeCars: nPolice, ...people }));
     // slower devices: Medium and Low draw fewer trees
     const tri = {};
