@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { STATS } from './vehicle';
 import type { Game } from './game';
 import type { GameVehicle } from './vehicles';
 import { bi } from './i18n';
@@ -15,6 +17,10 @@ export class Accident {
   private smokeT = 0;
   private gatherT = 0;
   count = 0;
+  /** Police and cones put up at the scene (a cruiser parked behind the wrecks, a line of cones). */
+  private scene: THREE.Group | null = null;
+  private cruiser: GameVehicle | null = null;
+  coneCount = 0;
 
   constructor(private game: Game) {}
 
@@ -39,6 +45,19 @@ export class Accident {
     const b = G.spawnVehicle(pick(), 0xb8412f, x + best.dx * 1.2 + best.dz * 2.0, z + best.dz * 1.2 - best.dx * 2.0, h + Math.PI / 2 + 0.3, 'parked', true);
     for (const v of [a, b]) { v.ctrl.hp = 0.22; v.ctrl.vx = 0; v.ctrl.vz = 0; }
     this.cars = [a, b];
+    // the police close off the lane: a cruiser a good way back, with a line of cones leading up to the wrecks
+    const grp = new THREE.Group();
+    const cg = new THREE.ConeGeometry(0.22, 0.7, 8), cm = new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.7 });
+    const bg = new THREE.CylinderGeometry(0.13, 0.17, 0.12, 8), bm = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    for (let k = 0; k < 6; k++) {
+      const back = 6 + k * 1.7, side = (k % 2 ? 1 : -1) * Math.max(0, 2.2 - k * 0.35);
+      const cx = x - best.dx * back + best.dz * side, cz = z - best.dz * back - best.dx * side;
+      const cone = new THREE.Mesh(cg, cm); cone.position.set(cx, 0.35, cz); grp.add(cone);
+      const band = new THREE.Mesh(bg, bm); band.position.set(cx, 0.4, cz); grp.add(band);
+    }
+    this.coneCount = 6;
+    G.scene.add(grp); this.scene = grp;
+    this.cruiser = G.spawnVehicle('police', STATS.police.color, x - best.dx * 14 + best.dz * 2.8, z - best.dz * 14 - best.dx * 2.8, h + 0.35, 'parked', true);
     this.spot = { x, z };
     this.left = 150; this.near = 0; this.paid = false; this.count++;
     G.hud.toast(bi('A car accident nearby! Go and see if anyone needs help.', '근처에서 교통사고가 났어요! 도와줄 일이 있는지 가 보세요.'), 3200);
@@ -70,6 +89,9 @@ export class Accident {
   private end(): void {
     const G = this.game;
     for (const c of this.cars) if (G.vehicles.includes(c) && c !== G.driving) G.removeVehicle(c);
+    if (this.scene) { G.scene.remove(this.scene); this.scene = null; }
+    if (this.cruiser && G.vehicles.includes(this.cruiser) && this.cruiser !== G.driving) G.removeVehicle(this.cruiser);
+    this.cruiser = null; this.coneCount = 0;
     this.cars = []; this.spot = null; this.left = 0;
   }
 }

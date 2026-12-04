@@ -1160,7 +1160,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const out = {};
       const p0 = G.humans.player; const nv = G.vehicles.length;
       out.start = G.accident.start(p0.x, p0.z) || G.accident.start(p0.x + 60, p0.z) || G.accident.start(p0.x, p0.z + 60);
-      out.cars = G.vehicles.length === nv + 2;
+      out.cars = G.vehicles.length === nv + 3;          // two wrecks and the police cruiser
+      out.cones = G.accident.coneCount >= 4;
       const sp = G.accident.at; if (sp) { p0.x = sp.x + 5; p0.z = sp.z; G.focusX = p0.x; G.focusZ = p0.z; }
       const cash = G.cash; for (let i = 0; i < 40; i++) G.accident.update(0.2);
       out.tip = G.cash > cash;
