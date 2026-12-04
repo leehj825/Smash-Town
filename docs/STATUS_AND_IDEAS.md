@@ -705,3 +705,11 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Outline ink follows the clock: navy by day, warm brown at dawn/dusk, deep blue at night (`outline.setHour`).
 - Auto outline: after 3 s of low frame rate the outlines are switched off first (before lowering the quality); back after 40 s of smooth play.
 - Test fix: the witness test stands the player and two bystanders by the victim and clears the wanted level first (the player had been 400 m away in the flaky runs).
+
+## 55. The Outskirts: tunnel to Pinewood Heights / 솔숲마을 (`outskirts.ts`)
+- A second town in the same world space, west of the city (x −880…−345), reached only through a rock-ridge tunnel at x −40…−300; invisible walls close every other side (`world.bounds.minX` widened).
+- Not a grid: a Catmull-Rom ring road (wobbling radius), an entry road, a shop street (hardware, café, corner shop…), church, green, pond, gas station, farm with barn and fences, scattered axis-aligned houses (door toward the nearest road, gable roofs), pines and utility poles.
+- Runtime `Outskirts`: zone = city / tunnel / valley by the focus x; welcome toast and `save.flags.outskirts` on first entry; its own `OutBrain` cars (not mixed into city traffic), 9 parked cars, strollers on 3 walking loops (`Humans.sendToLots/returnFromLots`), lamps glow at night, valley minimap in the HUD, police spawn on valley roads (`roadPoint`).
+- Limits: shops are decorative (no interiors), fences and props are not smashable, no missions/bus/taxi there yet, the big map shows only the city, tunnel interior is dark, real-device performance unchecked.
+- Tests: `tests/outskirts.cjs` (zones, own traffic, police, no page errors); full `npm test` passes.
+- Next ideas: outskirts missions and shops, then a countryside zone.

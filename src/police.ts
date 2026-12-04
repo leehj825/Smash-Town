@@ -55,6 +55,8 @@ export class Police {
   private spawnPoint(minDist: number, maxDist: number): { x: number; z: number; heading: number } {
     const G = this.G;
     const px = G.focusX, pz = G.focusZ;
+    // behind the tunnel the cars come along the valley's own roads
+    if (G.outskirts && G.outskirts.zone !== 'city') { const r = G.outskirts.roadPoint(px, pz, minDist, maxDist); if (r) return { x: r.x, z: r.z, heading: Math.atan2(px - r.x, pz - r.z) }; }
     let p = TrafficBrain.randomPlacement(G.rng, px, pz, minDist);
     for (let i = 0; i < 8 && Math.hypot(p.x - px, p.z - pz) > maxDist; i++) p = TrafficBrain.randomPlacement(G.rng, px, pz, minDist);
     return { x: p.x, z: p.z, heading: Math.atan2(px - p.x, pz - p.z) };

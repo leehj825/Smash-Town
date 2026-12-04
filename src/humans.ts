@@ -1294,6 +1294,29 @@ export class Humans {
     return shouters;
   }
 
+  /** Move walkers who are far from the player onto the given walking loops (up to `n` of them in all stay there; see outskirts.ts). */
+  sendToLots(lots: Lot[], n: number, minFromPlayer = 70): number {
+    let there = 0;
+    for (const h of this.list) if (h.active && h.role === Role.Civ && lots.includes(h.lot)) there++;
+    let moved = 0;
+    for (const h of this.list) {
+      if (there + moved >= n) break;
+      if (!h.active || h.role !== Role.Civ || h.named || h.ally || h.buddy || h.leads || h.gang || h.thief || h.state !== St.Walk || h.shelter || h.boarding || h.cross || h.calling > 0 || h.freeT > 0) continue;
+      if (lots.includes(h.lot)) continue;
+      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 < minFromPlayer * minFromPlayer) continue;
+      const lot = lots[Math.floor(this.rng() * lots.length)], p = this.perim(lot), s = this.rng() * p.P;
+      const [x, z] = this.pointOn(p, s);
+      h.lot = lot; h.s = s; h.dir = this.rng() < 0.5 ? 1 : -1; h.x = x; h.z = z; h.fleeing = false; h.pauseT = 0; h.buddy = null; h.chatWith = null; h.gawk = null;
+      moved++;
+    }
+    return moved;
+  }
+
+  /** The walkers moved by `sendToLots` go back to the city's lots. */
+  returnFromLots(lots: Lot[]): void {
+    for (const h of this.list) if (h.active && h.role === Role.Civ && lots.includes(h.lot) && !h.named) this.assign(h, this.player.x, this.player.z);
+  }
+
   /** Rain: strollers nearby run for the nearest shop awning (a few at a time). Returns how many started. */
   sendToShelter(spots: { x: number; z: number }[], max: number): number {
     let n = 0;

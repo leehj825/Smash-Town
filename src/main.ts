@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { applyDom, bi, getLang, onLangChange, setLang, t, type Lang } from './i18n';
 import { Input } from './input';
+import { buildOutskirts } from './outskirts';
 import { buildWorld } from './world';
 import { buildProps } from './props';
 import { Environment, type TimeOfDay } from './environment';
@@ -63,6 +64,7 @@ const camera = new THREE.PerspectiveCamera(60, 1, 1, 900);
 const env = new Environment(scene);
 
 const world = buildWorld();
+world.out = buildOutskirts(world);
 scene.add(world.group);
 const vfx = new Vfx();
 scene.add(vfx.group);

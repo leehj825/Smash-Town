@@ -9,6 +9,7 @@ import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
 import { NightBugs } from './nightbugs';
+import { Outskirts } from './outskirts';
 import { Negotiation } from './negotiate';
 import { SeasonDecor } from './seasondecor';
 import { Beacon } from './beacon';
@@ -205,6 +206,7 @@ export class Game {
   towing!: Towing;
   windowFolk!: WindowFolk;
   nightBugs!: NightBugs;
+  outskirts: Outskirts | null = null;
   negotiation!: Negotiation;
   seasonDecor!: SeasonDecor;
   errands!: Errands;
@@ -408,6 +410,7 @@ export class Game {
     this.towing = new Towing(this);
     this.windowFolk = new WindowFolk(this);
     this.nightBugs = new NightBugs(this);
+    if (d.world.out) this.outskirts = new Outskirts(this, d.world.out);
     this.negotiation = new Negotiation(this);
     this.seasonDecor = new SeasonDecor(this);
     this.errands = new Errands(this);
@@ -1362,6 +1365,7 @@ export class Game {
     this.towing.update(dt);
     this.windowFolk.update(dt);
     this.nightBugs.update(dt);
+    this.outskirts?.update(dt);
     this.seasonDecor.update(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
@@ -1893,7 +1897,8 @@ export class Game {
         }
       }
       // recycle faraway AI (police are removed instead of being moved back into the city)
-      if (v.ai === 'traffic' && !this.nearPlayer(v.x, v.z, 200)) {
+      if (v.ai === 'traffic' && this.outskirts?.isOurs(v)) { /* the valley's own cars are kept by outskirts.ts */ }
+      else if (v.ai === 'traffic' && !this.nearPlayer(v.x, v.z, 200)) {
         if (v.isPolice) { this.removeVehicle(v); continue; }
         this.relocate(v);
       }
@@ -1972,10 +1977,10 @@ export class Game {
 
   private maintainTraffic(): void {
     let n = 0;
-    for (const v of this.vehicles) if (v.ai === 'traffic' && !v.isPolice) n++; // only ordinary cars count toward the traffic quota
+    for (const v of this.vehicles) if (v.ai === 'traffic' && !v.isPolice && !this.outskirts?.isOurs(v)) n++; // only ordinary cars count toward the traffic quota
     if (n < this.trafficTarget) this.spawnTraffic(false);
     else if (n > this.trafficTarget + 2) {
-      const v = this.vehicles.find((q) => q.ai === 'traffic' && !q.isPolice && !this.nearPlayer(q.x, q.z, 60));
+      const v = this.vehicles.find((q) => q.ai === 'traffic' && !q.isPolice && !this.outskirts?.isOurs(q) && !this.nearPlayer(q.x, q.z, 60));
       if (v) this.removeVehicle(v);
     }
   }

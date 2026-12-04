@@ -368,7 +368,10 @@ export class Hud {
     const S = this.mini.width;
     const c = S / 2;
     const metersVisible = 150;
-    const { scale: MM, pad: PAD } = this.world.minimap;
+    const { scale: MM0, pad: PAD } = this.world.minimap;
+    // behind the tunnel the map of the valley is used instead of the city's
+    const vm = this.world.out && f.position.x < -150 ? this.world.out.mini : null;
+    const MM = vm ? vm.scale : MM0;
     const scale = S / metersVisible;
     const rot = -Math.PI / 2 - Math.atan2(Math.cos(f.heading), Math.sin(f.heading));
     g.clearRect(0, 0, S, S);
@@ -378,7 +381,8 @@ export class Hud {
     g.translate(c, c);
     g.rotate(rot);
     g.scale(scale / MM, scale / MM);
-    g.drawImage(this.world.minimap.canvas, -(f.position.x + PAD) * MM, -(f.position.z + PAD) * MM);
+    if (vm) g.drawImage(vm.canvas, -(f.position.x - vm.x0) * MM, -(f.position.z - vm.z0) * MM);
+    else g.drawImage(this.world.minimap.canvas, -(f.position.x + PAD) * MM, -(f.position.z + PAD) * MM);
     if (this.route && this.route.length > 1) {
       // route to the story goal, in the same rotated frame as the map image
       g.lineJoin = 'round'; g.lineCap = 'round';

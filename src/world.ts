@@ -69,6 +69,10 @@ export interface World {
   /** Show only the chunks within `r` metres of (x, z) (a chunk counts by its bounding sphere). */
   cullChunks(x: number, z: number, r: number): void;
   lots: Lot[];
+  /** Walking loops of the Outskirts (see outskirts.ts): people there stroll round these rectangles like the city's walkers do round the lots. */
+  outLots: Lot[];
+  /** The tunnel and the valley behind it (set after the city is built: see outskirts.ts). */
+  out?: import('./outskirts').OutData;
   /** The ground floors with a shop front that face a road in the downtown towers: where the street shops put their doors. dirX/dirZ point out of the front. */
   storefronts: { x: number; z: number; w: number; d: number; dirX: number; dirZ: number }[];
   boxes: BoxCollider[];
@@ -433,7 +437,10 @@ export function buildWorld(): World {
       const h = rand(55, 150);
       const r = h * rand(0.7, 1.1);
       const tone = pick([0x6f8f86, 0x7a9a8a, 0x83a08f, 0x6b8794, 0x8aa59a]);
-      mb.cylinder(0, r, h, 5, x, h / 2, z, tone, 0, rand(0, 3), 0);
+      const rot = rand(0, 3);
+      // (the tunnel ridge and the valley behind it are built by outskirts.ts: no random peaks there)
+      if ((x < -6 && x > -470 && Math.abs(z - 319) < 75) || (x < -300 && z > 40 && z < 600)) return;
+      mb.cylinder(0, r, h, 5, x, h / 2, z, tone, 0, rot, 0);
       if (h > 105) mb.cylinder(0, r * 0.28, h * 0.28, 5, x, h * 0.88, z, 0xf2f6f8, 0, 0, 0);
     };
     for (let n = 0; n < 34; n++) peak(rand(-420, W + 420), rand(-430, -170));       // north
@@ -1363,7 +1370,7 @@ export function buildWorld(): World {
         const s = g.boundingSphere!;
         m.visible = Math.hypot(s.center.x - x, s.center.z - z) < r + s.radius;
       }
-    }, homes, waterRects, lots, storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
+    }, homes, waterRects, lots, outLots: [], storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
     windowMaterial, signMaterial, spawn, minimap: { canvas: mm, scale: MM, pad: PAD },
   };
 }
