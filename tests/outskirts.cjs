@@ -282,7 +282,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const E = G.explore; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
-      out.counts = E.total === 14 && E.vistaTotal === 10;
+      out.counts = E.total === 14 && E.vistaTotal === 11;
       out.zones = E.chests.filter((c) => c.x > -880 && c.x < -345).length === 5 && E.chests.filter((c) => c.x < -2230).length === 3;
       G.cash = 0; const f0 = E.found;
       const c = E.chests[0]; go(c.x, c.z); for (let i = 0; i < 3; i++) G.update(0.05);
@@ -421,6 +421,30 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.n && r.meet && r.given && r.delivered, 'six named residents hand out parcels that you deliver to a neighbour for pay', JSON.stringify(r));
     ok(r.friends && r.discount && r.hint, 'friendship gives taxi discounts and a treasure hint', JSON.stringify(r));
+    // camping: tent sleep, campfire cooking, stargazing codex entry (night only)
+    r = await p.evaluate(async () => {
+      const G = g(); const C = G.camping; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      const cp = G.world.out.country.camp;
+      G.stars = 0; G.cash = 500; G.weatherKind = 'clear'; delete G.save.flags.vista;
+      // sleep
+      G.clock.hour = 23; G.humans.player.hp = 5; go(cp.x - 3, cp.z + 6); let h = C.near(); out.tent = !!h && h.id === 'sleep';
+      const d0 = G.clock.day; if (h) C.act(h); await new Promise((r) => setTimeout(r, 2500)); for (let i = 0; i < 5; i++) G.update(0.05);
+      out.slept = C.slept === 1 && G.clock.hour >= 7 && G.clock.hour < 8.5 && G.clock.day === d0 + 1 && G.humans.player.hp === G.humans.player.maxHp;
+      // cook
+      go(cp.x, cp.z + 0.5); G.humans.player.hp = 10; const c0 = G.cash; h = C.near(); out.fire = !!h && h.id === 'cook'; if (h) C.act(h);
+      for (let i = 0; i < 60; i++) G.update(0.05);
+      out.cooked = C.cooked === 1 && G.cash === c0 - 4 && G.humans.player.hp > 10;
+      // stars: not by day, yes on a clear night, once
+      const E = G.explore, si = E.vistas.findIndex((v) => v.id === 'stars'); const s0 = E.seen;
+      go(cp.x - 5, cp.z - 9); G.clock.hour = 13; h = C.near(); out.day = !!h && h.id === 'stars'; if (h) C.act(h); for (let i = 0; i < 100; i++) G.update(0.05); out.noDay = E.seen === s0;
+      G.clock.hour = 23; if (h) C.act(h); for (let i = 0; i < 100; i++) G.update(0.05); out.star = si >= 0 && E.seen === s0 + 1;
+      go(-5, 40);
+      return out;
+    });
+    ok(r.tent && r.slept, 'sleeping in the campsite tent skips to the morning and restores health', JSON.stringify(r));
+    ok(r.fire && r.cooked, 'the campfire grills a sausage for health', JSON.stringify(r));
+    ok(r.day && r.noDay && r.star, 'the Milky Way is a night-only scenery codex entry at the campsite', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

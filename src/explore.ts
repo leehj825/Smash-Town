@@ -19,6 +19,7 @@ const VISTAS: { id: string; en: string; ko: string; r: number }[] = [
   { id: 'slope', en: 'Frost Slope summit', ko: '서리 슬로프 정상', r: 8 },
   { id: 'ice', en: 'The frozen lake', ko: '얼어붙은 호수', r: 14 },
   { id: 'lodge', en: 'Frostpeak Lodge', ko: '서리봉 산장', r: 12 },
+  { id: 'stars', en: 'The Milky Way (clear night, at the campsite)', ko: '은하수 (맑은 밤, 캠핑장)', r: 0 },
 ];
 
 /**
@@ -80,7 +81,7 @@ export class Explore {
     const spots: Record<string, Spot> = {
       church: { x: hide.x - 8, z: hide.z + 4 }, pass: { x: -945, z: out.tz - 11 }, lookout: { x: c.lookout.x, z: c.lookout.z }, mill: { x: c.mill.x + 8, z: c.mill.z + 6 },
       green: { x: -1420, z: 262 }, lake: { x: lake.x + lake.r + 3, z: lake.z + 20 }, camp: { x: c.camp.x + 3, z: c.camp.z }, slope: { x: m.top.x, z: m.top.z },
-      ice: { x: -2540, z: 468 }, lodge: { x: -2680, z: 520 },
+      ice: { x: -2540, z: 468 }, lodge: { x: -2680, z: 520 }, stars: { x: c.camp.x, z: c.camp.z },
     };
     for (const v of VISTAS) this.vistas.push({ ...v, ...spots[v.id] });
   }
@@ -141,7 +142,16 @@ export class Explore {
     // scenery codex
     const vm = f.vista ?? 0;
     this.vistas.forEach((v, i) => {
-      if (vm & (1 << i) || Math.hypot(v.x - px, v.z - pz) > v.r) return;
+      if (v.r <= 0 || vm & (1 << i) || Math.hypot(v.x - px, v.z - pz) > v.r) return;
+      this.award(i);
+    });
+  }
+
+  /** Add one scenery-codex entry (also used by entries that need more than arriving, like the stars). Returns false if already seen. */
+  award(i: number): boolean {
+    const G = this.G, f = (G.save.flags ??= {}), v = this.vistas[i];
+    if (!v || (f.vista ?? 0) & (1 << i)) return false;
+    {
       f.vista = (f.vista ?? 0) | (1 << i); G.saveDirty = true;
       const cash = G.scaled(110, 0.5);
       G.addCash(cash, 'other');
@@ -149,7 +159,8 @@ export class Explore {
       G.hud.toast(bi(`Scenery codex ${this.seen}/${this.vistaTotal}: ${v.en}`, `풍경 도감 ${this.seen}/${this.vistaTotal}: ${v.ko}`), 3000);
       if (this.seen >= this.vistaTotal) { G.addCash(G.scaled(1500, 0.5), 'other'); G.hud.toast(bi('Scenery codex complete! A bonus for your travels.', '풍경 도감 완성! 여행 보너스!'), 4200); }
       G.flushSave();
-    });
+    }
+    return true;
   }
 
   /** Is the spot (in the region beyond the first tunnel) already uncovered? */

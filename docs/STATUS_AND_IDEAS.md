@@ -779,3 +779,8 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - 2+ deliveries: 25% off taxis (`Residents.discount` used by the phone's taxi services). 3+: talking to a neighbour whose parcel is delivered marks the nearest unfound chest on the minimap for 90 s.
 - Minimap blips: gold = a neighbour you have not met (in your zone), green = where to deliver.
 - Limits: neighbours stand still (box figures), and each quest is a single delivery.
+
+## 70. Camping (src/camping.ts)
+- At the Mirror Lake campsite: F at the blue tent sleeps until 7:00 (the day counter advances, health is restored, the game is saved; not while wanted); F at the campfire grills a sausage ($4, 2.5 s, +50% HP); F at the stargazing spot on a clear night (21-5h, 4 s) adds "The Milky Way" to the scenery codex.
+- The codex now has 11 entries (`Explore.award(i)` is shared; radius-0 entries are awarded by their own module).
+- Limits: the night sky itself is not changed for the milky way, and sleeping works anywhere at the tent (there is no tent rental).
