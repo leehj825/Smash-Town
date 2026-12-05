@@ -465,8 +465,15 @@ export function buildWorld(): World {
     for (let n = 0; n < 34; n++) peak(rand(-420, W + 420), rand(-430, -170));       // north
     for (let n = 0; n < 18; n++) peak(rand(-430, -170), rand(-150, D));            // west
     for (let n = 0; n < 18; n++) peak(rand(W + 170, W + 430), rand(-150, D));      // east
-    for (let n = 0; n < 30; n++) peak(rand(-200, 1100), rand(-1100, -850));         // far north, behind the desert
-    for (let n = 0; n < 16; n++) peak(rand(1560, 1850), rand(-200, 700));          // far east, behind the airfield
+    // far peaks behind the desert and the airfield: their own random stream, so the city that is built after this stays exactly as it was
+    const far = makeRng(9001), fr = (lo: number, hi: number) => lo + (hi - lo) * far();
+    const farPeak = (x: number, z: number) => {
+      const h = fr(55, 150), r = h * fr(0.7, 1.1), tone = [0x6f8f86, 0x7a9a8a, 0x83a08f, 0x6b8794, 0x8aa59a][Math.floor(far() * 5)];
+      mb.cylinder(0, r, h, 5, x, h / 2, z, tone, 0, fr(0, 3), 0);
+      if (h > 105) mb.cylinder(0, r * 0.28, h * 0.28, 5, x, h * 0.88, z, 0xf2f6f8, 0, 0, 0);
+    };
+    for (let n = 0; n < 30; n++) farPeak(fr(-200, 1100), fr(-1100, -850));         // far north, behind the desert
+    for (let n = 0; n < 16; n++) farPeak(fr(1560, 1850), fr(-200, 700));          // far east, behind the airfield
     const mm = new THREE.Mesh(mb.build(), paletteMaterial());
     group.add(mm);
   }

@@ -804,3 +804,4 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - **Timed runs** (`RegionJobs`): F at the start flag on foot, or drive through it (a boat for the boat race). Full pay with more than a third of the time left, otherwise half; best times are saved as `best_<id>`.
 - The sea south of the city had been hidden under the ground plane; the isles carry their own sea plane.
 - Limits: the three regions have no shops, residents or interiors yet; the old western regions are still handled by their x-based code; mountains behind the airfield and desert are a few far peaks; no cars of their own in the desert beyond traffic loops.
+- Note (§73): the far mountain peaks behind the desert and airfield use their own random stream (`makeRng(9001)`). Drawing them from the city's shared stream shifted the whole city layout (and broke the rain-awning test), so never add draws to that stream before the city is built.
