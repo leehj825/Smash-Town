@@ -343,6 +343,16 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   // ---------------------------------------------------------------- Lookout Hill: a real hill east of the windmill
   const HILL = { x: -1045, z: 268, r: 32, h: 8 };
   const hills = [HILL];
+  // four more green rises in empty farmland (walkable and drivable like Lookout Hill), each with a stone cairn on top
+  for (const H of [{ x: -1700, z: 125, r: 26, h: 10 }, { x: -1000, z: 500, r: 30, h: 9 }, { x: -1150, z: 130, r: 26, h: 7 }, { x: -1750, z: 500, r: 22, h: 8 }]) {
+    hills.push(H);
+    const g = new THREE.PlaneGeometry(H.r * 2, H.r * 2, 30, 30).rotateX(-Math.PI / 2);
+    const pa = g.attributes.position;
+    for (let k = 0; k < pa.count; k++) { const d = Math.hypot(pa.getX(k), pa.getZ(k)); pa.setY(k, 0.06 + (d < H.r ? H.h * 0.5 * (1 + Math.cos((Math.PI * d) / H.r)) : 0)); }
+    g.translate(H.x, 0, H.z);
+    groundB.add(g, 0x92d17c);
+    pal(1.6, 0.6, 1.6, H.x, H.h + 0.36, H.z, 0x9a9488); pal(1.0, 0.5, 1.0, H.x, H.h + 0.9, H.z, 0xa8a398); pal(0.5, 0.4, 0.5, H.x, H.h + 1.35, H.z, 0xb8b3a8);
+  }
   const lookout = { x: HILL.x, z: HILL.z, y: HILL.h };
   {
     const g = new THREE.PlaneGeometry(HILL.r * 2, HILL.r * 2, 36, 36).rotateX(-Math.PI / 2);

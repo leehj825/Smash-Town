@@ -243,7 +243,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const O = G.outskirts; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
       G.weatherKind = 'clear'; G.stars = 0;
-      out.minX = G.world.bounds.minX < -3000 && G.world.mountainLots.length === 3 && G.world.hills.length === 2;
+      out.minX = G.world.bounds.minX < -3000 && G.world.mountainLots.length === 3 && G.world.hills.length === 6;
       const pts = G.world.out.samples.filter((q) => q.z > 380 && q.x < -1700 && q.x > -2450).sort((a, b) => b.x - a.x);
       out.route = pts.length > 40;
       go(-1700, 395);
@@ -392,6 +392,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.moored && r.held, 'two rowing boats are moored on Mirror Lake and the shore keeps them on the water', JSON.stringify(r));
     ok(r.started && r.won, 'driving a boat to the start buoy begins a boat race that pays at the last buoy', JSON.stringify(r));
+    // more country hills: five rises, you stand on top of each
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const hs = G.world.hills; out.n = hs.length;
+      out.tops = hs.every((h) => { G.humans.setPlayerActive(true, h.x, h.z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = h.x; G.focusZ = h.z; for (let i = 0; i < 4; i++) G.update(0.05); return G.humans.player.y > h.h * 0.8; });
+      G.humans.setPlayerActive(true, -5, 40, 0); G.focusX = -5; G.focusZ = 40; for (let i = 0; i < 3; i++) G.update(0.05);
+      return out;
+    });
+    ok(r.n >= 5 && r.tops, 'five country hills lift you to their summits', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

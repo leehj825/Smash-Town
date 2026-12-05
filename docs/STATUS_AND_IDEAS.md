@@ -769,3 +769,7 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Two boats (white, blue) are moored on the lake's east side (`spawnBoats`, `isGigTarget`).
 - Boat race (`CountryEvents.startBoatRace`): during race hours (15-17h) driving a boat to the start buoy starts 8 buoys on a ring at 0.62 r, 110 s, pays $450 (fast) or $250.
 - Limits: the vehicle is the existing speedboat model, not a real rowboat; fishing from the boat and an island chest are not done.
+
+## 68. More country hills
+- Four more cosine rises in empty farmland (country.ts): (-1700,125) h10, (-1000,500) h9, (-1150,130) h7, (-1750,500) h8, each with a stone cairn on top. They join `world.hills`, so people and cars follow the height like on Lookout Hill. Total hills: 6 (with Frost Slope).
+- Limits: no roads cross them, and animals/trees are not placed on them yet.
