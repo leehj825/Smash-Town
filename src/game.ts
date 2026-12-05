@@ -7,6 +7,7 @@ import { CountryEvents } from './countryevents';
 import { Residents } from './residents';
 import { Camping } from './camping';
 import { MineWork } from './minework';
+import { RegionJobs } from './regionjobs';
 import { SnowRide } from './snowride';
 import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
@@ -228,6 +229,7 @@ export class Game {
   residents!: Residents;
   camping!: Camping;
   mineWork!: MineWork;
+  regionJobs!: RegionJobs;
   snow!: SnowRide;
   atmos!: CountryAtmos;
   cityWorks!: CityWorks;
@@ -442,6 +444,7 @@ export class Game {
     this.residents = new Residents(this);
     this.camping = new Camping(this);
     this.mineWork = new MineWork(this);
+    this.regionJobs = new RegionJobs(this);
     this.snow = new SnowRide(this);
     this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
@@ -990,6 +993,10 @@ export class Game {
       v.isGigTarget = true; // never cleaned up as an abandoned car
       this.boats.push(v);
     }
+    for (const reg of this.world.out?.regions ?? []) for (const dk of reg.docks) {   // boats moored at the isles' dock
+      const v = this.spawnVehicle('boat', this.boats.length % 2 ? 0x2f7fd6 : 0xf2f2f2, dk.x, dk.z, dk.heading, 'parked');
+      v.isGigTarget = true; this.boats.push(v);
+    }
     const lake = this.world.out?.waters.find((w) => w.r > 40);
     if (lake) for (const dz of [-7, 7]) {   // two rowing boats moored on Mirror Lake's east side
       const v = this.spawnVehicle('boat', dz < 0 ? 0xf2f2f2 : 0x2f7fd6, lake.x + lake.r - 6, lake.z + dz, -Math.PI / 2, 'parked');
@@ -1311,6 +1318,7 @@ export class Game {
         const rsh = this.residents.near();
         const cph = this.camping.near();
         const mnh = this.mineWork.near();
+        const jbh = this.regionJobs.near();
         if (rdh && this.snow.mode) this.snow.act(rdh);
         else
         if (this.animalPlay.mounted && ani) this.animalPlay.act(ani);
@@ -1319,6 +1327,7 @@ export class Game {
         else if (npc) this.npcs.talk(npc);
         else if (stop >= 0) this.transit.ride(stop);
         else if (ani && !lo && !door && !mach) this.animalPlay.act(ani);
+        else if (jbh && !lo && !door && !mach) this.regionJobs.act(jbh);
         else if (mnh && !lo && !door && !mach) this.mineWork.act(mnh);
         else if (cph && !lo && !door && !mach) this.camping.act(cph);
         else if (rsh && !lo && !door && !mach) this.residents.act(rsh);
@@ -1432,6 +1441,7 @@ export class Game {
     this.residents.update(dt);
     this.camping.update(dt);
     this.mineWork.update(dt);
+    this.regionJobs.update(dt);
     this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
@@ -2314,12 +2324,13 @@ export class Game {
         const bs = mach || hm >= 0 || nn ? -1 : this.transit.near();
         const an = mach || hm >= 0 || nn || bs >= 0 ? null : this.animalPlay.near();
         const mnd = mach || hm >= 0 || nn || bs >= 0 || an ? null : this.mineWork.near();
-        const cpd = mach || hm >= 0 || nn || bs >= 0 || an || mnd ? null : this.camping.near();
+        const jbd = mach || hm >= 0 || nn || bs >= 0 || an || mnd ? null : this.regionJobs.near();
+        const cpd = mach || hm >= 0 || nn || bs >= 0 || an || mnd || jbd ? null : this.camping.near();
         const rsd = mach || hm >= 0 || nn || bs >= 0 || an || cpd || mnd ? null : this.residents.near();
         const ev = mach || hm >= 0 || nn || bs >= 0 || an || rsd || cpd || mnd ? null : this.countryEvents.near();
         const rd = this.snow.mode ? this.snow.near() : mach || hm >= 0 || nn || bs >= 0 || an || ev || rsd || cpd ? null : this.snow.near();
         const fp = mach || hm >= 0 || bs >= 0 || an || ev || rsd || cpd || rd ? null : this.fishing.prompt();
-        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
+        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : jbd ? this.regionJobs.prompt(jbd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
       }
     }
     else if (this.garageNear()) this.hud.setPrompt(bi('[F] Drive into the garage (or just drive on)', '[F] 차고에 들어가기 (싫으면 그냥 가세요)'));
@@ -2396,6 +2407,7 @@ export class Game {
     for (const m of this.explore.markers()) this.pushBlip(m.x, m.z, m.color, true, 4.5);
     for (const m of this.countryEvents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.residents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.regionJobs.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
     for (let i = 0; i < this.collectibles.total; i++) {

@@ -794,3 +794,13 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - People riding in vehicles (or seated) no longer get a rain umbrella (it floated over the roof of the car).
 - The big map has zoom: mouse wheel, pinch, drag to pan, and buttons (+, -, centre on me, fit all).
 - Country, valley and Frostpeak trees keep 16 m (12 m on Frostpeak) from road centre lines, so trunks and canopies no longer hang over the lanes.
+
+## 73. Open world in every direction (regiondefs.ts, newregions.ts, regionjobs.ts)
+- **Region registry** (`regiondefs.ts`): each new region is a rectangle with a save flag and welcome text. `Outskirts.zoneAt(x, z)` looks regions up first, then the old x-based west zones. Group visibility, enter/leave (parked cars, villagers), traffic routes (open roads are run as out-and-back loops), place names and police road points all work per region. `OutData.regions` and `OutData.minis` hold the builders' output and the map pictures; the radar and the big map pick the right picture, and the big map is now a world map (scale 0.85, about 4000 x 1800 px).
+- **No tunnels needed**: the desert and the airfield open straight from the city's north ring (x 373) and east ring (z 364). The isles are reached over a causeway from the south ring. Invisible walls (`buildNewRegions`) close everything else.
+- **Redrock Desert (north, x -20..900, z -800..-12)**: Route 1 through a canyon of mesas, cacti, the Dusty Oasis rest stop, and the Canyon Time Trial (16-point dirt loop, 8 gates, 100 s, $520).
+- **Eastfield Airfield (east, x 617..1500, z 60..600)**: a 640 m runway, taxiway and apron, terminal, tower, three hangars, a helipad, a container yard with drivable aisles and an industrial strip (warehouses, silos, tanks). Jobs: Runway sprint (40 s, $300) and Air cargo run (95 s, $420).
+- **Coral Isles (south, x 140..900, z 620..1320)**: a causeway, three islands joined by plank bridges, a village with a lighthouse, a pier with two moored boats and a fishing spot, a wreck. Land only for people and cars (`landGuard` steps you back from the sea); boats sail the water rect. Jobs: Isles boat race (8 buoys, 135 s, $650).
+- **Timed runs** (`RegionJobs`): F at the start flag on foot, or drive through it (a boat for the boat race). Full pay with more than a third of the time left, otherwise half; best times are saved as `best_<id>`.
+- The sea south of the city had been hidden under the ground plane; the isles carry their own sea plane.
+- Limits: the three regions have no shops, residents or interiors yet; the old western regions are still handled by their x-based code; mountains behind the airfield and desert are a few far peaks; no cars of their own in the desert beyond traffic loops.

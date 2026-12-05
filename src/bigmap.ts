@@ -152,10 +152,12 @@ export class BigMap {
     // one map for everything: the city, the tunnel, the valley and the country side by side
     const reg = w.out?.mini ?? null;
     const city = w.minimap;
-    const MM = reg ? reg.scale : city.scale, PAD = city.pad;
-    const ox = reg ? reg.x0 : -PAD, oz = -PAD;
+    const minis = w.out?.minis ?? [];
+    const MM = reg ? Math.min(reg.scale, 0.85) : city.scale, PAD = city.pad;
+    const ox = reg ? reg.x0 : -PAD, oz = reg ? Math.min(-PAD, ...minis.map((m) => m.z0)) : -PAD;
     const cityW = city.canvas.width / city.scale, cityH = city.canvas.height / city.scale;
-    const wantW = reg ? Math.ceil((cityW - PAD - ox) * MM) : city.canvas.width, wantH = reg ? Math.ceil(cityH * MM) : city.canvas.height;
+    const xMax = reg ? Math.max(cityW - PAD, ...minis.map((m) => m.x0 + m.canvas.width / m.scale)) : 0, zMax = reg ? Math.max(cityH - PAD, ...minis.map((m) => m.z0 + m.canvas.height / m.scale)) : 0;
+    const wantW = reg ? Math.ceil((xMax - ox) * MM) : city.canvas.width, wantH = reg ? Math.ceil((zMax - oz) * MM) : city.canvas.height;
     if (this.canvas.width !== wantW || this.canvas.height !== wantH) { this.canvas.width = wantW; this.canvas.height = wantH; }
     const k = reg ? this.canvas.width / city.canvas.width : 1;
     const c = this.ctx;
@@ -163,7 +165,7 @@ export class BigMap {
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (reg) {
       c.fillStyle = '#4f8f4a'; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      c.drawImage(reg.canvas, X(reg.x0), Z(reg.z0));
+      for (const m of minis) c.drawImage(m.canvas, X(m.x0), Z(m.z0), m.canvas.width * MM / m.scale, m.canvas.height * MM / m.scale);
       // the road and the tunnel between the city and the valley
       c.strokeStyle = '#8c9096'; c.lineWidth = 13 * MM; c.lineCap = 'butt';
       c.beginPath(); c.moveTo(X(-PAD), Z(w.out!.tz)); c.lineTo(X(-300), Z(w.out!.tz)); c.stroke();
@@ -171,7 +173,7 @@ export class BigMap {
       c.drawImage(city.canvas, X(-PAD), Z(-PAD), city.canvas.width * MM / city.scale, city.canvas.height * MM / city.scale);
       g0.explore.drawFog(c, X, Z, MM);
       c.save(); c.textAlign = 'center'; c.lineWidth = 5 * k; c.strokeStyle = 'rgba(0,0,0,.4)'; c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `800 ${30 * k}px sans-serif`;
-      for (const [en, ko, x, z] of [['TUNNEL', '터널', -170, w.out!.tz - 22], ['PINEWOOD HEIGHTS', '솔숲마을', -610, 180], ['WILLOW COUNTRY', '버들 들판', -1450, 135], ['PINE PASS', '솔고개', -945, w.out!.tz - 40], ['MIRROR LAKE', '거울 호수', -1800, 330]] as [string, string, number, number][]) { c.strokeText(bi(en, ko), X(x), Z(z)); c.fillText(bi(en, ko), X(x), Z(z)); }
+      for (const [en, ko, x, z] of [['TUNNEL', '터널', -170, w.out!.tz - 22], ['PINEWOOD HEIGHTS', '솔숲마을', -610, 180], ['WILLOW COUNTRY', '버들 들판', -1450, 135], ['PINE PASS', '솔고개', -945, w.out!.tz - 40], ['MIRROR LAKE', '거울 호수', -1800, 330], ['REDROCK DESERT', '붉은바위 사막', 373, -400], ['EASTFIELD AIRFIELD', '이스트필드 공항', 1120, 330], ['CORAL ISLES', '산호 섬', 520, 900]] as [string, string, number, number][]) { c.strokeText(bi(en, ko), X(x), Z(z)); c.fillText(bi(en, ko), X(x), Z(z)); }
       c.restore();
     } else c.drawImage(city.canvas, 0, 0);
     const dot = (x: number, z: number, r: number, color: string) => {

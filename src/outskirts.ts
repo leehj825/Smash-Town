@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MeshBuilder, paletteMaterial, makeRng } from './geo';
 import { buildMountain, MTN } from './mountain';
+import { buildNewRegions, type RegionOut } from './newregions';
+import { REGIONS, regionAt, regionDist, type RegionId } from './regiondefs';
 import { buildCountry, COUNTRY, type Animal } from './country';
 import { ribbon, disc, sampleCurve, signTexture, glowTexture, type P } from './outhelp';
 import { bi } from './i18n';
@@ -49,6 +51,10 @@ export interface OutData {
     places: { x: number; z: number; r: number; en: string; ko: string }[]; top: P; bottom: P;
     mine: import('./mine').MineOut;
   };
+  /** The newer regions in every direction (desert, airfield, isles). */
+  regions: RegionOut[];
+  /** Every map picture: the western strip first, then one per new region. */
+  minis: { canvas: HTMLCanvasElement; scale: number; x0: number; z0: number }[];
   /** Every body of water you can fish in: the pond and the lake. */
   waters: { x: number; z: number; r: number; block: number }[];
 }
@@ -615,6 +621,8 @@ export function buildOutskirts(world: World): OutData {
   world.outLots.push(mkLot(x0m, x1m, tz - 9.7, tz + 9.7), mkLot(GREEN.x - 22, GREEN.x + 22, GREEN.z - 14, GREEN.z + 14), mkLot(PLAY.x - 16, PLAY.x + 16, PLAY.z - 12, PLAY.z + 12));
 
   // ------------------------------------------------------------------ a minimap of the valley (the city's map does not reach here)
+  const regions = buildNewRegions(world);
+  samples.push(...regions.flatMap((r) => r.samples));
   const MM = 1.6, mx0 = MTN.x0 - 20, mz0 = COUNTRY.z0 - 20, mw = VALLEY_X - mx0 + 60, md = Math.max(VALLEY.z1, COUNTRY.z1, MTN.z1) - mz0 + 20;
   const mc = document.createElement('canvas'); mc.width = Math.ceil(mw * MM); mc.height = Math.ceil(md * MM);
   const mg = mc.getContext('2d')!;
@@ -633,7 +641,7 @@ export function buildOutskirts(world: World): OutData {
   mg.beginPath(); mg.lineWidth = Math.max(3, HW * 2 * MM); mg.moveTo(X(VALLEY_X + 40), Z(tz)); mg.lineTo(X(C.x - ringR(Math.PI)), Z(tz)); mg.stroke();
 
   void bi;
-  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, fronts: realFronts, houseDoors, waters: [{ x: POND.x, z: POND.z, r: 17, block: 14 }, ...country.waters], country: { group: country.group, routes: country.routes, parking: country.parking, places: country.places, windmill: country.windmill, animals: country.animals, fronts: country.fronts, lookout: country.lookout, camp: country.camp, mill: country.mill }, mountain: { group: mountain.group, routes: mountain.routes, parking: mountain.parking, places: mountain.places, top: mountain.top, bottom: mountain.bottom, mine: mountain.mine }, pond: { x: POND.x, z: POND.z, r: 17 }, farm: { x: -420, z: 215 }, hideouts: [{ x: CHURCH.x + 12, z: CHURCH.z - 14 }, { x: POND.x + 10, z: POND.z + 19 }, { x: -420 - 12, z: 215 + 14 }, { x: GAS.x + 6, z: GAS.z - 10 }, { x: PLAY.x - 9, z: PLAY.z + 10 }], mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
+  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, fronts: realFronts, houseDoors, waters: [{ x: POND.x, z: POND.z, r: 17, block: 14 }, ...country.waters], regions, minis: [{ canvas: mc, scale: MM, x0: mx0, z0: mz0 }, ...regions.map((r) => r.mini)], country: { group: country.group, routes: country.routes, parking: country.parking, places: country.places, windmill: country.windmill, animals: country.animals, fronts: country.fronts, lookout: country.lookout, camp: country.camp, mill: country.mill }, mountain: { group: mountain.group, routes: mountain.routes, parking: mountain.parking, places: mountain.places, top: mountain.top, bottom: mountain.bottom, mine: mountain.mine }, pond: { x: POND.x, z: POND.z, r: 17 }, farm: { x: -420, z: 215 }, hideouts: [{ x: CHURCH.x + 12, z: CHURCH.z - 14 }, { x: POND.x + 10, z: POND.z + 19 }, { x: -420 - 12, z: 215 + 14 }, { x: GAS.x + 6, z: GAS.z - 10 }, { x: PLAY.x - 9, z: PLAY.z + 10 }], mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
 }
 
 const wrapA = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -689,7 +697,7 @@ export class OutBrain extends TrafficBrain {
 
 /** The valley and the country at run time: which zone you are in, the welcome banners, the traffic, parked cars and strollers, the animals and the windmill, the lamps at night, and where the police come from. */
 export class Outskirts {
-  zone: 'city' | 'tunnel' | 'valley' | 'country' | 'mountain' = 'city';
+  zone: 'city' | 'tunnel' | 'valley' | 'country' | 'mountain' | RegionId = 'city';
   /** Times you have gone up to Frostpeak. */
   mountainVisits = 0;
   /** Times you have driven or walked into the valley (for tests). */
@@ -709,7 +717,7 @@ export class Outskirts {
   /** Is this one of the valley's own cars (they stay out of the city's traffic bookkeeping)? */
   isOurs(v: GameVehicle): boolean { return v.traffic instanceof OutBrain; }
 
-  private zoneAt(x: number): 'city' | 'tunnel' | 'valley' | 'country' | 'mountain' { return x > -10 ? 'city' : x > VALLEY_X ? 'tunnel' : x > VALLEY.x0 - 30 ? 'valley' : x > MTN.exitX ? 'country' : 'mountain'; }
+  private zoneAt(x: number, z = 0): 'city' | 'tunnel' | 'valley' | 'country' | 'mountain' | RegionId { const rg = regionAt(x, z); if (rg) return rg.id; return x > -10 ? 'city' : x > VALLEY_X ? 'tunnel' : x > VALLEY.x0 - 30 ? 'valley' : x > MTN.exitX ? 'country' : 'mountain'; }
 
   update(dt: number): void {
     const G = this.game, d = this.data;
@@ -717,22 +725,35 @@ export class Outskirts {
     d.group.visible = x < 220;
     d.country.group.visible = x < -300;
     d.mountain.group.visible = x < -1900;
+    for (const r of d.regions) r.group.visible = regionDist(REGIONS.find((q) => q.id === r.id)!, x, G.focusZ) < 520;
     const night = G.env.night;
     d.lampMat.opacity = Math.min(0.95, night * 1.2);
     if (G.inside) return;
-    const z = this.zoneAt(x);
+    const z = this.zoneAt(x, G.focusZ);
     if (z !== this.zone) {
       const was = this.zone; this.zone = z;
       if (was === 'valley') this.leaveArea(G.world.outLots);
       if (was === 'country') this.leaveArea(G.world.countryLots);
       if (was === 'mountain') this.leaveArea(G.world.mountainLots);
+      const wasReg = d.regions.find((r) => r.id === was); if (wasReg) this.leaveArea(wasReg.lots);
       if (z === 'valley') { this.enterValley(); (G.save.flags ??= {}).reachedValley = 1; G.saveDirty = true; }
       if (z === 'mountain') { this.enterMountain(); (G.save.flags ??= {}).reachedMountain = 1; G.saveDirty = true; }
       if (z === 'country') { this.enterCountry(); (G.save.flags ??= {}).reachedCountry = 1; G.saveDirty = true; }
+      const nowReg = d.regions.find((r) => r.id === z);
+      if (nowReg) this.enterRegion(nowReg);
       if (z === 'tunnel' && was === 'city') G.hud.toast(bi('The tunnel through the mountain', '산을 뚫은 터널'), 2200);
       if (z === 'city' && was !== 'city') G.hud.toast(bi('Back in the city', '도시로 돌아왔어요'), 2200);
     }
-    if (z === 'valley' || z === 'country' || z === 'mountain') this.keepCars();
+    const reg = this.region;
+    if (z === 'valley' || z === 'country' || z === 'mountain' || reg) this.keepCars();
+    if (reg) {
+      this.placeT -= dt;
+      if (this.placeT <= 0) {
+        this.placeT = 1;
+        for (const p of reg.places) if (!this.seen.has(p.en) && Math.hypot(p.x - G.focusX, p.z - G.focusZ) < p.r) { this.seen.add(p.en); G.hud.toast(bi(p.en, p.ko), 2400); }
+      }
+      if (reg.land) this.landGuard(reg.land);
+    }
     if (z === 'mountain') {
       this.placeT -= dt;
       if (this.placeT <= 0) {
@@ -766,6 +787,33 @@ export class Outskirts {
       a.g.position.set(a.x, 0, a.z);
       const want = Math.atan2(dx, dz); a.g.rotation.y += wrapA(want - a.g.rotation.y) * Math.min(1, dt * 3);
     }
+  }
+
+  /** The region you are in now, if it is one of the newer ones. */
+  get region(): RegionOut | null { return this.data.regions.find((r) => r.id === this.zone) ?? null; }
+
+  private enterRegion(r: RegionOut): void {
+    const G = this.game, def = REGIONS.find((q) => q.id === r.id)!;
+    (G.save.flags ??= {})[def.flag] = 1; G.saveDirty = true;
+    this.visitsOf[r.id] = (this.visitsOf[r.id] ?? 0) + 1;
+    G.hud.toast(bi(def.welcome[0], def.welcome[1]), 3600);
+    this.keepCars();
+    this.parkCars(r.parking, 6);
+    G.humans.sendToLots(r.lots, 8);
+  }
+  /** Times each new region has been entered (tests). */
+  visitsOf: Partial<Record<RegionId, number>> = {};
+
+  private lastLand: { x: number; z: number } | null = null;
+  /** On the isles only land is walkable and drivable: step back onto it (boats are free to sail). */
+  private landGuard(land: (x: number, z: number) => boolean): void {
+    const G = this.game, v = G.driving;
+    if (v && !G.onFoot && v.ctrl.boat) { this.lastLand = null; return; }
+    const x = G.focusX, z = G.focusZ;
+    if (land(x, z)) { this.lastLand = { x, z }; return; }
+    if (!this.lastLand) return;
+    if (v && !G.onFoot) { v.ctrl.position.x = this.lastLand.x; v.ctrl.position.z = this.lastLand.z; v.ctrl.vx = 0; v.ctrl.vz = 0; }
+    else if (G.onFoot) { const p = G.humans.player; p.x = this.lastLand.x; p.z = this.lastLand.z; }
   }
 
   private enterValley(): void {
@@ -817,8 +865,9 @@ export class Outskirts {
 
   private keepCars(): void {
     const G = this.game;
-    const routes = this.zone === 'country' ? this.data.country.routes : this.zone === 'mountain' ? this.data.mountain.routes : [this.data.ring];
-    const want = this.zone === 'country' ? 8 : this.zone === 'mountain' ? 4 : 6;
+    const reg = this.region;
+    const routes = reg ? reg.routes : this.zone === 'country' ? this.data.country.routes : this.zone === 'mountain' ? this.data.mountain.routes : [this.data.ring];
+    const want = reg ? 5 : this.zone === 'country' ? 8 : this.zone === 'mountain' ? 4 : 6;
     this.cars = this.cars.filter((v) => G.vehicles.includes(v) && v.traffic instanceof OutBrain);
     for (let tries = 0; this.cars.length < want && tries < 40; tries++) {
       const route = routes[this.cars.length % routes.length];

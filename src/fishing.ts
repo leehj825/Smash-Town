@@ -24,6 +24,7 @@ export class Fishing {
     const G = this.game;
     const p = G.humans.player;
     for (const w of G.world.out?.waters ?? []) { const d = Math.hypot(p.x - w.x, p.z - w.z); if (d < w.r + 3.4 && d > w.block - 2) return true; }
+    for (const r of G.world.out?.regions ?? []) for (const f of r.fish) if (Math.hypot(p.x - f.x, p.z - f.z) < f.r) return true;
     for (const l of G.world.lots) {
       if (l.district !== 'water') continue;
       const r = l.rim ?? 0;

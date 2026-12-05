@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
+import { REGIONS } from './regiondefs';
 
 export type District = 'beach' | 'oldtown' | 'downtown' | 'harbor' | 'suburb' | 'park' | 'plaza' | 'water' | 'forest';
 
@@ -457,12 +458,15 @@ export function buildWorld(): World {
       const rot = rand(0, 3);
       // (the tunnel ridge and the valley behind it are built by outskirts.ts: no random peaks there)
       if ((x < -6 && x > -470 && Math.abs(z - 319) < 75) || (x < -300 && z > 40 && z < 600)) return;
+      if (REGIONS.some((r) => x > r.x0 - 60 && x < r.x1 + 60 && z > r.z0 - 60 && z < r.z1 + 60)) return;   // (the desert and the airfield are built by newregions.ts)
       mb.cylinder(0, r, h, 5, x, h / 2, z, tone, 0, rot, 0);
       if (h > 105) mb.cylinder(0, r * 0.28, h * 0.28, 5, x, h * 0.88, z, 0xf2f6f8, 0, 0, 0);
     };
     for (let n = 0; n < 34; n++) peak(rand(-420, W + 420), rand(-430, -170));       // north
     for (let n = 0; n < 18; n++) peak(rand(-430, -170), rand(-150, D));            // west
     for (let n = 0; n < 18; n++) peak(rand(W + 170, W + 430), rand(-150, D));      // east
+    for (let n = 0; n < 30; n++) peak(rand(-200, 1100), rand(-1100, -850));         // far north, behind the desert
+    for (let n = 0; n < 16; n++) peak(rand(1560, 1850), rand(-200, 700));          // far east, behind the airfield
     const mm = new THREE.Mesh(mb.build(), paletteMaterial());
     group.add(mm);
   }

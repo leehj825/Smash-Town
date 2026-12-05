@@ -143,7 +143,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const T = G.transit; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
       const wait = async () => { for (let k = 0; k < 40 && G.fading; k++) { G.update(0.05); await new Promise((r) => setTimeout(r, 100)); } for (let i = 0; i < 20; i++) G.update(0.05); };
-      out.stops = T.shuttle.length === 4;
+      out.stops = T.shuttle.length === 7;
       G.stars = 0; G.cash = 500; G.save.flags = G.save.flags || {};
       const s0 = T.shuttle[0]; go(s0.sx, s0.sz);
       out.near = T.near() === 2000; out.prompt = T.prompt(2000).length > 5;
@@ -270,7 +270,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       go(m.top.x, m.top.z); out.topHigh = G.humans.player.y > 20;
       go(m.bottom.x, m.bottom.z);
       out.slopeDone = !L.job && L.done >= 1;
-      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.bigmap = document.getElementById('bigmap-canvas').width > 5000; bm.close();
+      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.bigmap = document.getElementById('bigmap-canvas').width > 3000; bm.close();
       go(-1420, 330); for (let i = 0; i < 10; i++) G.update(0.05); out.back = O.zone === 'country';
       go(-5, 40);
       return out;
@@ -477,6 +477,68 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(r.start && r.zin && r.me && r.all, 'the big map has zoom in, zoom to me and fit buttons', JSON.stringify(r));
+    // the open world in every direction: desert (north), airfield (east), isles (south)
+    r = await p.evaluate(async () => {
+      const G = g(); const O = G.outskirts; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 3000; G.clock.hour = 13;
+      out.regions = O.data.regions.length === 3 && O.data.minis.length === 4;
+      go(373, -120); out.desert = O.zone === 'desert' && G.save.flags.reachedDesert === 1;
+      go(930, 440); out.air = O.zone === 'airfield' && G.save.flags.reachedAirfield === 1;
+      go(373, 880); out.isles = O.zone === 'isles' && G.save.flags.reachedIsles === 1;
+      go(300, 300); out.city = O.zone === 'city';
+      const blocked = (x, z) => G.world.boxes.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && (b.h ?? 99) > 2);
+      out.walls = blocked(1200, -300) && blocked(1200, 30) && blocked(-500, -300) && blocked(500, 628) && !blocked(373, 628) && !blocked(373, -50) && !blocked(650, 364);
+      out.bounds = G.world.bounds.minZ < -800 && G.world.bounds.maxX > 1500 && G.world.bounds.maxZ > 1300;
+      out.shuttle = G.transit.shuttle.length === 7;
+      // the big map and the radar draw over all of it
+      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); const cv = document.getElementById('bigmap-canvas'); out.map = cv.width * cv.height < 12e6 && cv.width > 3000; bm.close();
+      for (const [x, z] of [[373, -200], [900, 440], [373, 880]]) { go(x, z); G.update(0.05); }
+      out.radar = true;
+      go(300, 300);
+      return out;
+    });
+    ok(r.regions && r.desert && r.air && r.isles && r.city, 'the desert, airfield and isles are regions you enter and the city is a region too', JSON.stringify(r));
+    ok(r.walls && r.bounds && r.shuttle && r.map && r.radar, 'walls close the new world except at the roads, shuttle stops and the world map cover every region', JSON.stringify(r));
+    r = await p.evaluate(async () => {
+      const G = g(); const O = G.outskirts; const J = G.regionJobs; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0;
+      const run = (id) => { const reg = O.data.regions.find((q) => q.jobs.some((j) => j.id === id)); const job = reg.jobs.find((j) => j.id === id); go(job.start.x, job.start.z + 0.5); const h = J.near(); if (!h || h.job.id !== id) return false; J.act(h); if (!J.run) return false; let guard = 0; while (J.run && guard++ < 20) { const q = job.gates[J.run.i]; go(q.x, q.z); G.update(0.05); } return !J.run; };
+      out.canyon = run('canyon') && J.done.canyon === 1 && G.cash > 0;
+      const c1 = G.cash; out.runway = run('runway') && J.done.runway === 1 && G.cash > c1;
+      const c2 = G.cash; out.cargo = run('cargo') && J.done.cargo === 1 && G.cash > c2;
+      out.best = G.save.flags.best_canyon > 0;
+      go(300, 300);
+      return out;
+    });
+    ok(r.canyon && r.runway && r.cargo && r.best, 'the desert time trial, the runway sprint and the air cargo run pay and save a best time', JSON.stringify(r));
+    r = await p.evaluate(async () => {
+      const G = g(); const O = G.outskirts; const J = G.regionJobs; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0; G.clock.hour = 13;
+      const reg = O.data.regions.find((q) => q.id === 'isles'); const job = reg.jobs[0];
+      go(reg.fish[0].x, reg.fish[0].z);
+      const boats = G.boats.filter((b) => Math.hypot(b.ctrl.position.x - reg.docks[0].x, b.ctrl.position.z - reg.docks[0].z) < 25);
+      out.boats = boats.length >= 2;
+      out.fish = G.fishing.atWater();
+      // land only: standing in the sea puts you back on land
+      go(600, 780); G.humans.setPlayerActive(true, 700, 760, 0); G.focusX = 700; G.focusZ = 760; for (let i = 0; i < 4; i++) G.update(0.05);
+      out.landed = reg.land(G.humans.player.x, G.humans.player.z);
+      const b = boats[0]; if (b) {
+        G.boardVehicle(b); b.ctrl.position.x = job.start.x; b.ctrl.position.z = job.start.z; G.focusX = job.start.x; G.focusZ = job.start.z; for (let i = 0; i < 4; i++) G.update(0.05);
+        out.started = !!J.run && J.run.job.id === 'boatlap';
+        const c0 = G.cash; let guard = 0;
+        while (J.run && guard++ < 20) { const q = J.run.job.gates[J.run.i]; b.ctrl.position.x = q.x; b.ctrl.position.z = q.z; G.focusX = q.x; G.focusZ = q.z; G.update(0.05); }
+        out.won = !J.run && G.cash > c0;
+        b.ctrl.position.x = 800; b.ctrl.position.z = 1250; for (let i = 0; i < 3; i++) G.update(0.05);
+        out.sail = Math.hypot(b.ctrl.position.x - 800, b.ctrl.position.z - 1250) < 30 && O.zone === 'isles';
+      }
+      G.driving = null; G.onFoot = true; go(300, 300);
+      return out;
+    });
+    ok(r.boats && r.fish && r.landed, 'the isles have moored boats, a fishing pier and keep walkers on land', JSON.stringify(r));
+    ok(r.started && r.won && r.sail, 'driving a boat through the start buoy begins the isles boat race and it pays', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;
