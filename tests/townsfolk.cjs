@@ -62,6 +62,16 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.cash = 500;
       const near = T.near(); out.near = !!near;
       if (near) { T.talk(near); out.talking = G.dialogue.active; G.dialogue.choose(0); T.update(0.1); out.afterApology = T.bond(t2); out.paid = G.cash === 460; }
+      // a story chapter unlocks at bond 3
+      G.dialogue.advance(); G.state = 'play'; hh.x = pl.x + 6;
+      const sp = spare[2]; sp.active = true; sp.x = pl.x + 1.0; sp.z = pl.z; sp.state = 1; sp.fleeing = false; sp.pauseT = 0;
+      const cz = (id) => ({ id, name: ['T', 'T'], job: ['x', 'x'], pers: 'kind', shift: [0, 24], look: { shirt: 1, pants: 2, skin: 0xf1c27d, hair: 1, shoe: 0, cap: false, model: 'ped_male' }, scale: 1 });
+      T.bind(cz(0), sp); T.addBond(0, 3 - T.bond(0)); G.cash = 100;
+      out.ready = T.chapterReady(0);
+      const nr = T.near(); T.talk(nr); out.chapterNode = G.dialogue.node?.who[0] ?? '';
+      G.dialogue.choose(0); T.update(0.1);
+      out.chapter1 = T.chapterOf(0); out.bondAfterStory = T.bond(0); out.storyCash = G.cash;
+      out.notReady = !T.chapterReady(0);
       return out;
     });
     ok(r.bound > 0 && r.allTagged, 'passers-by are given citizen identities', JSON.stringify(r));
@@ -69,6 +79,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.clinic && r.bondAfterKo === -3 && r.hurtFlag === 1 && r.unbound, 'a knocked-out citizen goes to the clinic and remembers who did it', JSON.stringify(r));
     ok(r.home && r.bandaged && r.healed, 'they come home with a bandage, then recover', JSON.stringify(r));
     ok(r.near && r.talking && r.afterApology === 2 && r.paid, 'an apology costs $40 and mends the bond', JSON.stringify(r));
+    ok(r.ready && /Comedy/.test(r.chapterNode) && r.chapter1 === 1 && r.bondAfterStory === 5 && r.storyCash === 120 && r.notReady, 'a story chapter unlocks at bond 3, pays and moves the bond', JSON.stringify({ a: r.ready, b: r.chapterNode, c: r.chapter1, d: r.bondAfterStory, e: r.storyCash }));
   } finally {
     await b.close(); srv.kill();
   }

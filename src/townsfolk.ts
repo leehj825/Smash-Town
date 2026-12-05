@@ -4,6 +4,7 @@ import type { Game } from './game';
 import { Role, type Human } from './humans';
 import { St } from './combat';
 import type { DScript } from './dialogue';
+import { TOWN_STORIES, chapterScript } from './townstories';
 
 export type Pers = 'kind' | 'shy' | 'rowdy' | 'merchant' | 'curious';
 export interface Citizen {
@@ -224,7 +225,7 @@ export class Townsfolk {
   }
 
   prompt(n: { c: Citizen; h: Human }): string {
-    const mood = this.isEnemy(n.c.id) ? '😠' : this.bond(n.c.id) < 0 ? '😒' : this.bond(n.c.id) >= 3 ? '♥' : '';
+    const mood = this.isEnemy(n.c.id) ? '😠' : this.bond(n.c.id) < 0 ? '😒' : this.chapterReady(n.c.id) ? '📖' : this.bond(n.c.id) >= 3 ? '♥' : '';
     return bi(`[F] Talk to ${n.c.name[0]} (${n.c.job[0]}) ${mood}`, `[F] ${n.c.name[1]}(${n.c.job[1]})와 대화 ${mood}`);
   }
 
@@ -245,6 +246,15 @@ export class Townsfolk {
       say('start', s.hurt, { choices: [{ label: canPay(40) ? apology : ['Sorry... (not enough cash)', '미안해요... (돈이 부족해요)'], next: canPay(40) ? 'tf_apology' : 'tf_walk' }, { label: ['Walk away', '자리를 뜬다'], next: 'tf_walk' }] });
     } else if (b < 0) {
       say('start', s.angry, { choices: [{ label: canPay(40) ? apology : ['I\'m sorry. (not enough cash)', '미안해요. (돈이 부족해요)'], next: canPay(40) ? 'tf_apology' : 'tf_walk' }, { label: ['Leave', '떠난다'], next: 'tf_walk' }] });
+    } else if (this.chapterReady(id)) {
+      const k = this.chapterOf(id), ch = TOWN_STORIES[id][k];
+      this.flags['ts' + id] = k + 1; G.saveDirty = true;
+      const sc = chapterScript(who, ch);
+      this.chat = { id, script: sc, last: '' };
+      n.h.pauseT = 8; n.h.heading = Math.atan2(G.humans.player.x - n.h.x, G.humans.player.z - n.h.z);
+      G.hud.toast(bi(`${c.name[0]}'s story, chapter ${k + 1} of 3`, `${c.name[1]}의 이야기 ${k + 1}/3장`), 2200);
+      G.dialogue.start(sc, 'start', n.h, () => { this.chat = null; });
+      return;
     } else {
       const lines = b >= 3 ? s.friend : s.hi;
       say('start', this.pick(lines, id * 7 + Math.floor(this.clock / 60)), { choices: [{ label: ['Chat a while', '이야기 나누기'], next: 'tf_chat' }, { label: canPay(20) ? ['Give a small gift ($20)', '작은 선물 주기 ($20)'] : ['Say goodbye', '인사하고 가기'], next: canPay(20) ? 'tf_gift' : 'tf_walk' }] });
@@ -258,12 +268,17 @@ export class Townsfolk {
     G.dialogue.start(script, 'start', n.h, () => { this.chat = null; });
   }
 
+  /** How many chapters of this citizen's story you have heard, and whether the next one is unlocked (bond 3, 6, 9). */
+  chapterOf(id: number): number { return this.flags['ts' + id] ?? 0; }
+  chapterReady(id: number): boolean { const k = this.chapterOf(id); return !!TOWN_STORIES[id] && k < TOWN_STORIES[id].length && this.bond(id) >= 3 * (k + 1); }
   /** Apply what the conversation just did (the node on screen names the outcome). */
   private chatFx(): void {
     const c = this.chat, G = this.G, node = G.dialogue.node;
     if (!c || !node || node.id === c.last) return;
     c.last = node.id;
     const id = c.id, pers = CITIZENS[id].pers;
+    const rm = /^r[ab]([+-]\d+)$/.exec(node.id);
+    if (rm) { this.addBond(id, Number(rm[1])); G.audio.tink(); return; }
     if (node.id === 'tf_apology') {
       if (G.pay(40)) { this.addBond(id, 4); this.flags['th' + id] = 0; G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, bi('Forgiven', '용서받았어요'), '#7fe0a0'); }
     } else if (node.id === 'tf_gift') {
