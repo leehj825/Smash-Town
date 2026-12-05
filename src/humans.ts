@@ -10,7 +10,7 @@ import type { Input } from './input';
 import type { GameVehicle } from './vehicles';
 import type { Seat } from './vehicleinteriors';
 import type { CircleCollider, Lot, World } from './world';
-import { net } from './world';
+import { net, hillHeight } from './world';
 import { isJunction, redLeft } from './lights';
 
 /** A crosswalk on an arm of a junction: its two ends on the pavements, the junction it belongs to and the way the cars run on the road it crosses. */
@@ -1192,13 +1192,14 @@ export class Humans {
   private groundY(h: Human): number {
     const r = h.roof;
     if (r && h.x > r.minX && h.x < r.maxX && h.z > r.minZ && h.z < r.maxZ && h.y >= r.h - 0.35) return r.h;
-    return GROUND;
+    return GROUND + (this.world.hills.length ? hillHeight(this.world, h.x, h.z) : 0);
   }
 
   private integrate(h: Human, dt: number, collide: boolean): void {
     h.x += (h.mvx + h.vx) * dt;
     h.z += (h.mvz + h.vz) * dt;
     const gy = this.groundY(h);
+    if (h.grounded && h.y < gy && gy - h.y < 1.5) h.y = gy;   // walking uphill
     if (h.y > gy + 0.05) h.grounded = false;
     if (!h.grounded || h.y > gy + 0.001) {
       h.peak = Math.max(h.peak, h.y);

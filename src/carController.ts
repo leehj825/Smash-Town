@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ControlState } from './input';
 import { tunedStats, nitroEfficiency } from './upgrades';
 import { STATS, dimsOf, type VehicleKind, type VehicleModel, type VehicleStats } from './vehicle';
-import type { CircleCollider, World } from './world';
+import { hillHeight, type CircleCollider, type World } from './world';
 
 export interface CarEvents {
   onImpact: (strength: number) => void;
@@ -203,6 +203,7 @@ export class CarController {
         }
       }
     }
+    if (this.world.hills.length) ground = Math.max(ground, hillHeight(this.world, this.position.x, this.position.z));
     const y = this.position.y;
     if (this.airborne) {
       this.vy -= GRAVITY * Challenge.gravityMul * dt;

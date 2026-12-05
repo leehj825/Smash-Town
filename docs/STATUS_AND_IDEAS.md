@@ -740,3 +740,6 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 ## 59. Country shuttle and taxi
 - Three shuttle stops (City Gate, Pinewood Heights, Willow Creek; green signboards) in `Transit` (index offset `SHUTTLE` = 2000). F at a stop rides to the next stop you have already reached for $8 (city > valley > country > city). Not while wanted.
 - The phone lists "Taxi: <place>" for each reached place more than 120 m away (fare $15 + distance/30). "Reached" is stored in `save.flags.reachedValley/reachedCountry`, set when you first enter the zone.
+
+## 60. Real terrain: Lookout Hill
+- `world.hills` (cosine mounds) and `hillHeight(world,x,z)` in world.ts. Humans (`groundY`, walking uphill snap) and cars (`vertical`) follow the surface; the first hill is Lookout Hill (r 32, h 8) east of the windmill with a summit bench, coin telescope and flag. Only this one hill so far; the rest of the country (roads, fields, houses) stays flat on purpose, so everything built on it needs no height awareness.

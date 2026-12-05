@@ -52,6 +52,18 @@ export interface Landmarks {
   collectibles: Spot[];
 }
 
+export interface Hill { x: number; z: number; r: number; h: number }
+
+/** Ground height from the hills (0 away from every hill). */
+export function hillHeight(w: { hills: Hill[] }, x: number, z: number): number {
+  let y = 0;
+  for (const h of w.hills) {
+    const d = Math.hypot(x - h.x, z - h.z);
+    if (d < h.r) y = Math.max(y, h.h * 0.5 * (1 + Math.cos((Math.PI * d) / h.r)));
+  }
+  return y;
+}
+
 export interface World {
   /** The water surfaces boats can sail on (the sea, the harbour basin and the river). */
   waterRects: BoxCollider[];
@@ -73,6 +85,8 @@ export interface World {
   outLots: Lot[];
   /** The walking loops of Willow Country (the hamlet street, its green, the lake car park). */
   countryLots: Lot[];
+  /** Real hills you can walk and drive over (a smooth cosine mound). */
+  hills: Hill[];
   /** The tunnel and the valley behind it (set after the city is built: see outskirts.ts). */
   out?: import('./outskirts').OutData;
   /** The ground floors with a shop front that face a road in the downtown towers: where the street shops put their doors. dirX/dirZ point out of the front. */
@@ -1372,7 +1386,7 @@ export function buildWorld(): World {
         const s = g.boundingSphere!;
         m.visible = Math.hypot(s.center.x - x, s.center.z - z) < r + s.radius;
       }
-    }, homes, waterRects, lots, outLots: [], countryLots: [], storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
+    }, homes, waterRects, lots, outLots: [], countryLots: [], hills: [], storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
     windowMaterial, signMaterial, spawn, minimap: { canvas: mm, scale: MM, pad: PAD },
   };
 }

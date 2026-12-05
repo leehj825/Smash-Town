@@ -166,6 +166,29 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.stops && r.near && r.prompt && r.lockedNoRide, 'three shuttle stops exist, prompt and stay locked until the place is reached', JSON.stringify(r));
     ok(r.toValley && r.toCountry && r.toCity, 'the shuttle rides city > valley > country > city for $8', JSON.stringify(r));
     ok(r.taxiList && r.taxi, 'the phone offers taxis to visited places and the taxi arrives', JSON.stringify(r));
+    // real terrain: Lookout Hill can be walked and driven up
+    r = await p.evaluate(async () => {
+      const G = g(); const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      const L = G.world.out.country.lookout, H = G.world.hills[0];
+      out.hills = G.world.hills.length === 1 && H.h === L.y;
+      go(H.x - H.r - 3, H.z); const pl = G.humans.player; out.flat = pl.y < 0.5;
+      // walk east up the slope by stepping the position
+      let maxY = 0;
+      for (let x = H.x - H.r; x <= H.x; x += 0.5) { pl.x = x; pl.z = H.z; for (let i = 0; i < 2; i++) G.update(0.016); maxY = Math.max(maxY, pl.y); }
+      out.top = maxY > H.h - 1.5;
+      // and back down
+      for (let x = H.x; x >= H.x - H.r - 2; x -= 0.5) { pl.x = x; pl.z = H.z; for (let i = 0; i < 3; i++) G.update(0.016); }
+      for (let i = 0; i < 30; i++) G.update(0.05);
+      out.down = pl.y < 0.6;
+      // a car on the hill rides the surface
+      const v = G.vehicles.find((q) => q.ctrl && !q.ctrl.wrecked) || null;
+      if (v) { v.ctrl.position.x = H.x; v.ctrl.position.z = H.z; v.ctrl.vx = v.ctrl.vz = 0; v.ctrl.update(0.05, { throttle: 0, brake: 0, steer: 0, handbrake: false }, null); out.car = v.ctrl.position.y > H.h - 1; v.ctrl.position.x = H.x - 200; v.ctrl.update(0.05, { throttle: 0, brake: 0, steer: 0, handbrake: false }, null); out.carDown = v.ctrl.position.y < 0.3; } else out.car = out.carDown = true;
+      go(-5, 40);
+      return out;
+    });
+    ok(r.hills && r.flat && r.top && r.down, 'Lookout Hill exists, can be walked up and down', JSON.stringify(r));
+    ok(r.car && r.carDown, 'a car rides the hill surface', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

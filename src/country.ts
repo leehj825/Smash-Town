@@ -29,6 +29,9 @@ export interface CountryOut {
   waters: { x: number; z: number; r: number; block: number }[];
   windmill: THREE.Object3D;
   animals: Animal[];
+  /** Real hills (walkable, drivable) and the lookout on top of the first. */
+  hills: { x: number; z: number; r: number; h: number }[];
+  lookout: { x: number; z: number; y: number };
   /** Door spots of the five real hamlet shops (general store, diner, bait shop, bakery, feed & seed). */
   fronts: { x: number; z: number; h: number; span: number }[];
   /** Where the campfire stories are told, and the windmill's foot. */
@@ -161,7 +164,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   // ---------------------------------------------------------------- claimed places
   const SITES = { green: { x: HC.x, z: 258 }, orchard: { x: -1700, z: 190 }, sun: { x: -1600, z: 440 }, mill: { x: -1105, z: 262 }, camp: { x: -1835, z: 432 }, cabins: { x: -1985, z: 250 } };
   claim(SITES.green.x, SITES.green.z, 26, 18); claim(SITES.orchard.x, SITES.orchard.z, 38, 26); claim(SITES.sun.x, SITES.sun.z, 24, 16);
-  claim(SITES.mill.x, SITES.mill.z, 26, 22); claim(SITES.camp.x, SITES.camp.z, 28, 22); claim(LAKE.x, LAKE.z, LAKE.r + 14, LAKE.r + 14);
+  claim(SITES.mill.x, SITES.mill.z, 26, 22); claim(-1045, 268, 36, 36); claim(SITES.camp.x, SITES.camp.z, 28, 22); claim(LAKE.x, LAKE.z, LAKE.r + 14, LAKE.r + 14);
   claim(-1420, tz, 92, 22);                      // the hamlet street
   claim(-1815, tz, 28, 24);                      // the lakeside car park
   claim(SITES.cabins.x, SITES.cabins.z, 20, 24);
@@ -178,7 +181,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   const places: CountryOut['places'] = [
     { x: -945, z: tz, r: 45, en: 'Pine Pass', ko: '솔고개' }, { x: SITES.mill.x, z: SITES.mill.z, r: 60, en: 'Old Windmill', ko: '오래된 풍차' },
     { x: HC.x, z: tz, r: 90, en: 'Willow Creek', ko: '버들개울 마을' }, { x: SITES.orchard.x, z: SITES.orchard.z, r: 55, en: 'Apple Orchard', ko: '사과 과수원' },
-    { x: LAKE.x + 40, z: LAKE.z, r: 110, en: 'Mirror Lake', ko: '거울 호수' },
+    { x: -1045, z: 268, r: 34, en: 'Lookout Hill', ko: '전망 언덕' }, { x: LAKE.x + 40, z: LAKE.z, r: 110, en: 'Mirror Lake', ko: '거울 호수' },
   ];
   const fieldRects: { x: number; z: number; w: number; d: number; c: string }[] = [];
 
@@ -322,11 +325,31 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
     pal(3.4, 0.8, 3.4, -1445, 0.4, tz - 14.5, 0x9a9488); pal(2.4, 0.4, 2.4, -1445, 0.9, tz - 14.5, 0x4aa8d8); addCircle(-1445, tz - 14.5, 2.1);
   }
 
+  // ---------------------------------------------------------------- Lookout Hill: a real hill east of the windmill
+  const HILL = { x: -1045, z: 268, r: 32, h: 8 };
+  const hills = [HILL];
+  const lookout = { x: HILL.x, z: HILL.z, y: HILL.h };
+  {
+    const g = new THREE.PlaneGeometry(HILL.r * 2, HILL.r * 2, 36, 36).rotateX(-Math.PI / 2);
+    const pa = g.attributes.position;
+    for (let k = 0; k < pa.count; k++) {
+      const dx = pa.getX(k), dz = pa.getZ(k), d = Math.hypot(dx, dz);
+      pa.setY(k, 0.06 + (d < HILL.r ? HILL.h * 0.5 * (1 + Math.cos((Math.PI * d) / HILL.r)) : 0));
+    }
+    g.translate(HILL.x, 0, HILL.z);
+    groundB.add(g, 0x8fcf7a);
+    const top = HILL.h + 0.06;
+    // a little summit: a bench, a coin telescope and a flagpole (small, so the top stays open)
+    pal(2.2, 0.5, 0.7, HILL.x - 3, top + 0.4, HILL.z + 2, 0x9b6b3f); pal(0.2, 1.2, 0.2, HILL.x - 3.8, top + 0.6, HILL.z + 2, 0x6b4a2e);
+    pal(0.25, 1.5, 0.25, HILL.x + 2, top + 0.75, HILL.z - 2, 0x4a4e58); pal(0.4, 0.4, 1.2, HILL.x + 2, top + 1.6, HILL.z - 2, 0x2f7fd1);
+    pal(0.12, 6, 0.12, HILL.x, top + 3, HILL.z, 0xd8d8d8); pal(1.8, 1.0, 0.05, HILL.x + 0.95, top + 5.4, HILL.z, 0xe85a4f);
+    signs.push({ x: HILL.x - 25, y: 3.2, z: HILL.z + 20, ry: Math.PI / 2, w: 4.4, tex: signTexture(bi('Lookout Hill', '전망 언덕'), '#2f6b4a', '#fff7e0') });
+  }
+
   // ---------------------------------------------------------------- the windmill
   const windmill = new THREE.Group();
   {
     const m = SITES.mill;
-    rockB.cylinder(0, 38, 9, 7, m.x + 22, 4.5, m.z - 6, 0x8fbf7a, 0, 1, 0);                         // the hill beside it
     rockB.cylinder(2.4, 3.6, 12, 8, m.x, 6, m.z, 0xe8e0d0, 0, 0, 0); rockB.cylinder(0, 3.4, 3.2, 8, m.x, 13.6, m.z, 0x8c3b3b, 0, 0, 0);
     pal(1.4, 2.4, 0.3, m.x, 1.2, m.z + 3.5, 0x5a3a2a);
     addCircle(m.x, m.z, 3.8);
@@ -510,5 +533,5 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
     c.fillStyle = '#6b6f76'; c.beginPath(); c.arc(X(endW.x), Z(endW.z), 17 * MM, 0, Math.PI * 2); c.fill();
   };
 
-  return { group, samples, routes: [loop, out2], parking, lots, lamps, places, waters: [{ x: LAKE.x, z: LAKE.z, r: LAKE.r, block: LAKE.block }], windmill, animals, fronts, camp: SITES.camp, mill: SITES.mill, paintMini };
+  return { group, samples, routes: [loop, out2], parking, lots, lamps, places, waters: [{ x: LAKE.x, z: LAKE.z, r: LAKE.r, block: LAKE.block }], windmill, animals, hills, lookout, fronts, camp: SITES.camp, mill: SITES.mill, paintMini };
 }
