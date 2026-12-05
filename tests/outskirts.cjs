@@ -401,6 +401,26 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(r.n >= 5 && r.tops, 'five country hills lift you to their summits', JSON.stringify(r));
+    // named residents: parcels in a ring, friendship discounts taxis and gives treasure hints
+    r = await p.evaluate(async () => {
+      const G = g(); const R = G.residents; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      G.stars = 0; G.cash = 3000; G.flags = G.save.flags; for (let i = 0; i < 6; i++) delete G.save.flags['rs' + i]; delete G.save.flags.treasure;
+      out.n = R.spots.length === 6;
+      const taxi0 = () => { const t = G.phone.services().find((s) => s.id.startsWith('taxi-')); return t ? t.cost : 0; };
+      go(-150, 40); const c0 = taxi0();
+      go(R.spots[0].x, R.spots[0].z); let h = R.near(); out.meet = !!h && h.i === 0; if (h) R.act(h); out.given = R.state(0) === 1;
+      go(R.spots[2].x, R.spots[2].z); h = R.near(); const cash0 = G.cash; if (h) R.act(h); out.delivered = R.state(0) === 2 && G.cash > cash0 && R.friends === 1;
+      // chain the rest quickly: meet then deliver around the ring
+      for (const i of [1, 3, 2, 4, 5]) { go(R.spots[i].x, R.spots[i].z); h = R.near(); if (h) R.act(h); const to = [2, 3, 4, 5, 0, 1][i]; go(R.spots[to].x, R.spots[to].z); h = R.near(); if (h) R.act(h); }
+      out.friends = R.friends >= 3;
+      go(-150, 40); const c1 = taxi0(); out.discount = c0 > 0 && c1 < c0;
+      go(R.spots[0].x, R.spots[0].z); h = R.near(); if (h) R.act(h); out.hint = R.hinting;
+      go(-5, 40);
+      return out;
+    });
+    ok(r.n && r.meet && r.given && r.delivered, 'six named residents hand out parcels that you deliver to a neighbour for pay', JSON.stringify(r));
+    ok(r.friends && r.discount && r.hint, 'friendship gives taxi discounts and a treasure hint', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

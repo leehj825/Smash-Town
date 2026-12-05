@@ -773,3 +773,9 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 ## 68. More country hills
 - Four more cosine rises in empty farmland (country.ts): (-1700,125) h10, (-1000,500) h9, (-1150,130) h7, (-1750,500) h8, each with a stone cairn on top. They join `world.hills`, so people and cars follow the height like on Lookout Hill. Total hills: 6 (with Frost Slope).
 - Limits: no roads cross them, and animals/trees are not placed on them yet.
+
+## 69. Named residents (src/residents.ts)
+- Six neighbours: Hana and Old Gus (Pinewood Heights), Mira and Tom the Miller (Willow Creek), Ivar and Sofia (Frostpeak). Talk (F) to get a parcel for the next neighbour in a ring; hand it over for $110 (scaled). State saved as `rs0..rs5` (0 unmet, 1 carrying, 2 delivered).
+- 2+ deliveries: 25% off taxis (`Residents.discount` used by the phone's taxi services). 3+: talking to a neighbour whose parcel is delivered marks the nearest unfound chest on the minimap for 90 s.
+- Minimap blips: gold = a neighbour you have not met (in your zone), green = where to deliver.
+- Limits: neighbours stand still (box figures), and each quest is a single delivery.
