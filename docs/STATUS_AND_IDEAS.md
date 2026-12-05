@@ -757,3 +757,6 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 
 ## 64. Exploration (src/explore.ts)
 - 14 hidden treasure chests (valley 5, country 6, Frostpeak 3; walk or drive over them; a glint toast within 45 m and a gold minimap blip within 55 m; $180-$360 each, $2,500 bonus for all), a scenery codex of 10 viewpoints (arrive to add it, $110 each, $1,500 bonus), and a fog of war on the big map: the area beyond the first tunnel is dark until you have been within ~80 m (cells of 40 m, saved in `save.flags.fg*`). The big map's side panel shows treasure and scenery counts. The scenery "photos" are automatic on arrival (the photo mode is not required).
+
+## 65. Country events (src/countryevents.ts)
+- On the game clock: HARVEST FESTIVAL 12-18h on the village green (pie, cider, ring toss stalls); LIVESTOCK MARKET 8-12h east of the green (a $60 bid on a prize animal, 55% to win $110-$210); LAKE SHORE RACE 15-17h (a flag at the lake car park; six gates round the east shore in 80 s, any vehicle; $320 under 45 s, else $160); STORM CLEANUP (when a storm hits while you are in the country, four trees fall across the loop road and Route 9; F saws one clear in 2.5 s for $140; they also block traffic until cleared). Announcement toasts once per game day. The "boat race" is a shore race on land: the game has no rowable boats on the lake.

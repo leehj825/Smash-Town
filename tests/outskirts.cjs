@@ -304,6 +304,40 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.counts && r.zones, 'fourteen treasure chests and ten viewpoints are placed across the valley, country and Frostpeak', JSON.stringify(r));
     ok(r.chest && r.once && r.vista, 'a chest pays once and a viewpoint is added to the scenery codex', JSON.stringify(r));
     ok(r.dark && r.lit && r.saved && r.draw && r.all, 'the fog of war uncovers where you go, is saved, and finding every chest pays the bonus', JSON.stringify(r));
+    // country events: harvest festival, livestock market, lake shore race, storm cleanup
+    r = await p.evaluate(async () => {
+      const G = g(); const E = G.countryEvents; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 3000;
+      // festival
+      G.clock.hour = 8; go(-1420, 330); out.noFest = !E.festivalOn && E.near() === null;
+      G.clock.hour = 13; go(-1434, 262); const h = E.near(); out.pie = !!h && h.id === 'pie' && E.festivalOn;
+      G.humans.player.hp = 1; const c0 = G.cash; if (h) E.act(h); out.pieEat = G.cash === c0 - 8 && G.humans.player.hp > 10;
+      out.prompts = typeof E.prompt(h) === 'string' && E.prompt(h).length > 5;
+      // market
+      G.clock.hour = 9; go(-1388, 262); const a = E.near(); out.auction = !!a && a.id === 'auction' && E.auctionOn;
+      const c1 = G.cash; let wins = 0; for (let k = 0; k < 40; k++) E.act(a); out.bids = E.done.auction >= 40 && G.cash !== c1;
+      // race
+      G.clock.hour = 16; const lk = G.world.out.waters.find((w) => w.r > 40); go(lk.x + lk.r + 14, lk.z + 1);
+      const rf = E.near(); out.flag = !!rf && rf.id === 'race';
+      if (rf) E.act(rf); out.raceStart = !!E.race && E.race.pts.length === 6;
+      const cash2 = G.cash; let guard = 0; while (E.race && guard++ < 10) { const q = E.race.pts[E.race.i]; go(q.x, q.z); G.update(0.05); }
+      out.raceDone = !E.race && E.done.race === 1 && G.cash > cash2;
+      // storm cleanup
+      G.clock.hour = 10; go(-1420, 330); G.weatherKind = 'storm'; for (let i = 0; i < 5; i++) G.update(0.05);
+      out.trees = E.trees.length >= 3;
+      const nb = G.world.boxes.length; const n0 = E.trees.length;
+      const t = E.trees[0]; go(t.x - 3, t.z - 3); const th = E.near(); out.treeNear = !!th && th.id === 'tree';
+      const cash3 = G.cash; if (th) E.act(th); for (let i = 0; i < 70; i++) G.update(0.05);
+      out.sawed = E.trees.length === n0 - 1 && G.cash > cash3 && E.done.trees === 1 && G.world.boxes.length === nb - 1;
+      for (const q of [...E.trees]) { E.clearTree(0, false); }
+      G.weatherKind = 'clear'; go(-5, 40);
+      return out;
+    });
+    ok(r.noFest && r.pie && r.pieEat && r.prompts, 'the harvest festival stalls open in the afternoon and sell a pie', JSON.stringify(r));
+    ok(r.auction && r.bids, 'the livestock market opens in the morning and takes bids', JSON.stringify(r));
+    ok(r.flag && r.raceStart && r.raceDone, 'the lake shore race starts at the flag and pays at the last gate', JSON.stringify(r));
+    ok(r.trees && r.treeNear && r.sawed, 'a storm drops trees across the roads and sawing one clears the road for pay', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;
