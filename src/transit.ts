@@ -56,7 +56,7 @@ export class Transit {
     };
     const tz = out.tz;
     const defs: [number, number, [string, string], string | null][] = [
-      [8, tz + 9, ['City Gate', '도시 관문'], null], [-600, tz + 9, ['Pinewood Heights', '솔숲마을'], 'reachedValley'], [-1445, tz + 9, ['Willow Creek', '버들개울'], 'reachedCountry'],
+      [8, tz + 9, ['City Gate', '도시 관문'], null], [-600, tz + 9, ['Pinewood Heights', '솔숲마을'], 'reachedValley'], [-1445, tz + 9, ['Willow Creek', '버들개울'], 'reachedCountry'], [-2640, 540, ['Frostpeak', '서리봉'], 'reachedMountain'],
     ];
     const b = new MeshBuilder();
     for (const [x, z, name, flag] of defs) {

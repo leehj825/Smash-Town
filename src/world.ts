@@ -85,6 +85,7 @@ export interface World {
   outLots: Lot[];
   /** The walking loops of Willow Country (the hamlet street, its green, the lake car park). */
   countryLots: Lot[];
+  mountainLots: Lot[];
   /** Real hills you can walk and drive over (a smooth cosine mound). */
   hills: Hill[];
   /** The tunnel and the valley behind it (set after the city is built: see outskirts.ts). */
@@ -1386,7 +1387,7 @@ export function buildWorld(): World {
         const s = g.boundingSphere!;
         m.visible = Math.hypot(s.center.x - x, s.center.z - z) < r + s.radius;
       }
-    }, homes, waterRects, lots, outLots: [], countryLots: [], hills: [], storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
+    }, homes, waterRects, lots, outLots: [], countryLots: [], mountainLots: [], hills: [], storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
     windowMaterial, signMaterial, spawn, minimap: { canvas: mm, scale: MM, pad: PAD },
   };
 }

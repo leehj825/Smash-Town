@@ -749,3 +749,8 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 
 ## 62. Country night and weather (src/countryatmos.ts)
 - After dark (and not in rain/snow) fireflies drift around you in the country; a layered mist lies on Mirror Lake at night and at dawn (4-8h). In rain the country roads are muddy (`CarController.roadMul` 0.8); in snow the Pine Pass is slippery (0.5). The city and valley are unaffected. The sky's own stars already come out at night everywhere.
+
+## 63. Frostpeak Ski Resort (src/mountain.ts)
+- A fourth region, reached by Route 10 (a branch of Route 9 south of Mirror Lake) and a second tunnel under the ridge west of the country (x -2030..-2215, z 500; invisible walls close everything else). Zone `'mountain'` for x < -2215 in `Outskirts`; its own traffic loop, parked cars, walkers (`world.mountainLots`), place toasts, minimap and big map (the combined map now reaches x -3170).
+- Contents: Frostpeak Village (a lodge, 13 chalets, lamps, a loop road), a frozen lake, a chairlift line, a real hill "Frost Slope" (r 85, h 24) with a start flag and gates, snowy pines and a ring of peaks. The lodge is a sixth enterable hamlet-style shop (hot cocoa; H = SLOPE RUN, climb to the flag then race to the red gate). A fourth shuttle stop (Frostpeak) and a phone taxi appear once you have reached it (`save.flags.reachedMountain`).
+- Limits: no ski/sled vehicle yet; the slope is just a steep walkable/drivable hill.

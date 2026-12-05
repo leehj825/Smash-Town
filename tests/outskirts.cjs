@@ -95,6 +95,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const ids = ['general', 'diner', 'bait', 'bakery', 'feed'];
       const rooms = ids.map((i) => G.interiors.rooms.find((q) => q.id === i));
       out.doors = rooms.every((q) => q && q.country && q.door.x < -1380 && q.door.x > -1500);
+      const lodgeRoom = G.interiors.rooms.find((q) => q.id === 'lodge'); out.lodgeDoor = !!lodgeRoom && lodgeRoom.door.x < -2500 && lodgeRoom.door.x > -2900;
       G.clock.hour = 12;
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
       go(-1420, 330);
@@ -130,7 +131,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       L.cooldown = 0; go(-1420, 330); L.press(rooms[0]); go(-5, 40); out.cancel = !L.job;
       return out;
     });
-    ok(r.doors && r.zone === 'country', 'the five hamlet shops have doors on the hamlet street', JSON.stringify(r));
+    ok(r.doors && r.lodgeDoor && r.zone === 'country', 'the five hamlet shops have doors on the hamlet street', JSON.stringify(r));
     ok(r.sandwich && r.prompts, 'the general store sells a sandwich and every hamlet shop has a prompt', JSON.stringify(r));
     ok(r.millStart && r.millDone, 'the windmill repair can be finished', JSON.stringify(r));
     ok(r.lunchStart && r.lunchDone, 'the farm lunch round can be finished', JSON.stringify(r));
@@ -142,7 +143,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const T = G.transit; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
       const wait = async () => { for (let k = 0; k < 40 && G.fading; k++) { G.update(0.05); await new Promise((r) => setTimeout(r, 100)); } for (let i = 0; i < 20; i++) G.update(0.05); };
-      out.stops = T.shuttle.length === 3;
+      out.stops = T.shuttle.length === 4;
       G.stars = 0; G.cash = 500; G.save.flags = G.save.flags || {};
       const s0 = T.shuttle[0]; go(s0.sx, s0.sz);
       out.near = T.near() === 2000; out.prompt = T.prompt(2000).length > 5;
@@ -157,7 +158,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.toCity = G.outskirts.zone === 'city';
       // taxi from the phone
       const svc = G.phone.services().filter((q) => q.id.startsWith('taxi-'));
-      out.taxiList = svc.length === 2;
+      out.taxiList = svc.length >= 2;
       const tx = svc.find((q) => q.en.includes('Willow')); const c1 = G.cash; if (tx) { G.cash -= tx.cost; tx.run(); await wait(); }
       out.taxi = G.outskirts.zone === 'country';
       go(-5, 40);
@@ -171,7 +172,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
       const L = G.world.out.country.lookout, H = G.world.hills[0];
-      out.hills = G.world.hills.length === 1 && H.h === L.y;
+      out.hills = G.world.hills.length >= 1 && H.h === L.y;
       go(H.x - H.r - 3, H.z); const pl = G.humans.player; out.flat = pl.y < 0.5;
       // walk east up the slope by stepping the position
       let maxY = 0;
@@ -237,6 +238,46 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.dayNo && r.night && r.flies && r.mist, 'fireflies and lake mist come out at night, not by day', JSON.stringify(r));
     ok(r.mud && r.noFliesRain && r.pass && r.snowFarFromPass && r.cityDry, 'country roads are muddy in rain, the pass slippery in snow, the city unaffected', JSON.stringify(r));
+    // Frostpeak: drive Route 10 through the second tunnel, the lodge, the slope run, the minimap
+    r = await p.evaluate(async () => {
+      const G = g(); const O = G.outskirts; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0;
+      out.minX = G.world.bounds.minX < -3000 && G.world.mountainLots.length === 3 && G.world.hills.length === 2;
+      const pts = G.world.out.samples.filter((q) => q.z > 380 && q.x < -1700 && q.x > -2450).sort((a, b) => b.x - a.x);
+      out.route = pts.length > 40;
+      go(-1700, 395);
+      const v = G.spawnVehicle('sedan', 0x3366cc, -1705, 396, -Math.PI / 2, 'player');
+      G.boardVehicle(v);
+      for (let i = 0; i < 2600 && v.x > -2400; i++) {
+        const c = v.ctrl; const tx = v.x - 16;
+        let best = pts[0]; for (const q of pts) if (Math.abs(q.x - tx) < Math.abs(best.x - tx) && q.x < v.x) best = q;
+        const diff = Math.atan2(best.x - v.x, best.z - v.z) - c.heading, d2 = Math.atan2(Math.sin(diff), Math.cos(diff));
+        v.control.steer = Math.max(-1, Math.min(1, -d2 * 2)); v.control.throttle = c.speed < 14 ? 1 : 0; v.control.handbrake = false; v.control.nitro = false;
+        c.update(0.05, v.control, null); v.x = c.position.x; v.z = c.position.z; G.focusX = v.x; G.focusZ = v.z;
+        if (i % 20 === 0) { G.humans.player.x = v.x; G.humans.player.z = v.z; G.update(0.05); }
+      }
+      out.drove = v.x < -2400; out.vx = Math.round(v.x); out.vz = Math.round(v.z);
+      for (let i = 0; i < 10; i++) G.update(0.05);
+      out.zone = O.zone === 'mountain';
+      go(-2680, 560); for (let i = 0; i < 80; i++) G.update(0.05);
+      out.cars = G.vehicles.filter((q) => O.isOurs(q)).length > 0;
+      const L = G.countrylife; const lodge = G.interiors.rooms.find((q) => q.id === 'lodge');
+      G.clock.hour = 12; G.cash = 500; G.humans.player.hp = 1;
+      const c0 = G.cash; G.shops.action(lodge); out.cocoa = G.cash < c0 && G.humans.player.hp > 10;
+      L.cooldown = 0; L.press(lodge); out.slopeStart = !!L.job && L.job.kind === 'slope';
+      const m = G.world.out.mountain;
+      go(m.top.x, m.top.z); out.topHigh = G.humans.player.y > 20;
+      go(m.bottom.x, m.bottom.z);
+      out.slopeDone = !L.job && L.done >= 1;
+      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.bigmap = document.getElementById('bigmap-canvas').width > 5000; bm.close();
+      go(-1420, 330); for (let i = 0; i < 10; i++) G.update(0.05); out.back = O.zone === 'country';
+      go(-5, 40);
+      return out;
+    });
+    ok(r.minX && r.route && r.drove && r.zone, 'a car can drive Route 10 through the second tunnel into Frostpeak', JSON.stringify(r));
+    ok(r.cars && r.cocoa && r.slopeStart && r.topHigh && r.slopeDone, 'Frostpeak has traffic, a lodge with cocoa and a slope run, and a high slope', JSON.stringify(r));
+    ok(r.bigmap && r.back, 'the big map covers Frostpeak and you can return to the country', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

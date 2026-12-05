@@ -11,8 +11,8 @@ export type StreetKind = 'mart' | 'books' | 'pizza' | 'barber' | 'flowers' | 'ci
 export const STREET_KINDS: StreetKind[] = ['mart', 'books', 'pizza', 'barber', 'flowers', 'cinema', 'gym', 'karaoke'];
 export type ValleyKind = 'post' | 'tea' | 'noodles' | 'hardware' | 'farmstand';
 export const VALLEY_KINDS: ValleyKind[] = ['post', 'tea', 'noodles', 'hardware', 'farmstand'];
-export type CountryKind = 'general' | 'diner' | 'bait' | 'bakery' | 'feed';
-export const COUNTRY_KINDS: CountryKind[] = ['general', 'diner', 'bait', 'bakery', 'feed'];
+export type CountryKind = 'general' | 'diner' | 'bait' | 'bakery' | 'feed' | 'lodge';
+export const COUNTRY_KINDS: CountryKind[] = ['general', 'diner', 'bait', 'bakery', 'feed', 'lodge'];
 export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind | ValleyKind | CountryKind;
 export interface Room {
   id: ShopKind;
@@ -81,6 +81,7 @@ const DEFS: { id: ShopKind; en: string; ko: string; color: number; css: string; 
   { id: 'bait', en: 'Bait & Tackle', ko: '낚시 가게', color: 0x3a8f8f, css: '#3a8f8f', floor: 0xb8a888, wall: 0x3a6a6a, frac: -8 },
   { id: 'bakery', en: 'Creek Bakery', ko: '개울 빵집', color: 0xd6567a, css: '#d6567a', floor: 0xf2e3d0, wall: 0xd6a08a, frac: -8 },
   { id: 'feed', en: 'Feed & Seed', ko: '농자재 가게', color: 0x2fb87a, css: '#2fb87a', floor: 0xcdb98a, wall: 0x6a7a3a, frac: -8 },
+  { id: 'lodge', en: 'Frostpeak Lodge', ko: '서리봉 산장', color: 0xd62d3a, css: '#d62d3a', floor: 0x8b6a4a, wall: 0x7a4a2e, frac: -8 },
 ];
 
 /** What can be examined in the story rooms (offsets from the room centre). */
@@ -99,7 +100,7 @@ const INSPECTS: Partial<Record<ShopKind, { id: string; dx: number; dz: number; e
 };
 
 /** When the street shops are open (the clock's hour): [opens, closes]; closes before it opens means it stays open past midnight. */
-const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18], general: [7, 20], diner: [6, 21], bait: [5, 19], bakery: [6, 16], feed: [7, 17] };
+const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18], general: [7, 20], diner: [6, 21], bait: [5, 19], bakery: [6, 16], feed: [7, 17], lodge: [7, 23] };
 
 export class Interiors {
   readonly group = new THREE.Group();
@@ -353,6 +354,11 @@ export class Interiors {
       case 'bakery':
         for (let i = 0; i < 4; i++) { b.box(1.6, 1.0, 0.8, ox - 4.2 + i * 1.8, 0.5, oz + 1.2, 0xf4e4c8); for (let k = 0; k < 4; k++) b.cylinder(0.2, 0.2, 0.2, 8, ox - 4.7 + i * 1.8 + k * 0.32, 1.1, oz + 1.2, [0xd9a066, 0xf2c46a, 0xc9803a, 0xffe0a8][(i + k) % 4]); }   // loaves
         b.box(1.6, 1.6, 1.2, ox - 5.2, 0.8, oz - 3.6, 0x6b6e76);                                                                         // an oven
+        break;
+      case 'lodge':
+        b.box(3.2, 2.4, 0.8, ox - 5.2, 1.2, oz - 4.3, 0x6b6e76); b.box(1.6, 0.9, 0.2, ox - 5.2, 0.6, oz - 3.85, 0xff8a3d);
+        for (let k = 0; k < 4; k++) { b.box(2.0, 0.5, 0.7, ox - 3.4 + (k % 2) * 4.8, 0.3, oz + 1.8 + Math.floor(k / 2) * 1.8, 0x9b3d3d); b.box(2.0, 0.6, 0.2, ox - 3.4 + (k % 2) * 4.8, 0.7, oz + 2.1 + Math.floor(k / 2) * 1.8, 0x9b3d3d); }
+        for (let k = 0; k < 5; k++) b.box(0.12, 1.9, 0.5, ox + 5.4, 0.95, oz - 1.6 + k * 0.7, 0xd62d3a);
         break;
       case 'feed':
         for (let i = 0; i < 5; i++) for (let r = 0; r < 2; r++) b.box(1.0, 0.45, 0.6, ox - 4.6 + i * 1.1, 0.23 + r * 0.46, oz + 3.4, [0xe8d9a8, 0xc9b27a][(i + r) % 2]);   // feed sacks

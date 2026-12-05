@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MeshBuilder, makeRng } from './geo';
 import { bi } from './i18n';
 import { ribbon, disc, sampleCurve, signTexture, type P } from './outhelp';
+import { MTN } from './mountain';
 import type { BoxCollider, CircleCollider, Lot, World } from './world';
 
 /**
@@ -122,6 +123,10 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   const r9c: P[] = ([[e.mainX1, 0], [-830, 0], [-900, 0], [-960, 0], [-1010, 0], [-1100, 22], [-1200, -28], [-1290, -8], [-1380, 4], [-1460, 0], [-1550, 16], [-1650, -18], [-1740, 8], [-1810, 0]] as [number, number][]).map(([x, d]) => ({ x, z: tz + d }));
   const r9 = sampleCurve(r9c, false, 5);
   addRoad(r9, 5, false);
+  // Route 10: a branch south of Mirror Lake to the Frostpeak tunnel
+  const b0 = r9.find((p) => p.x <= -1700)!;
+  const r10 = sampleCurve([b0, { x: -1735, z: 400 }, { x: -1775, z: 462 }, { x: -1845, z: MTN.tz }, { x: -1940, z: MTN.tz + 4 }, { x: MTN.portalX, z: MTN.tz }], false, 5);
+  addRoad(r10, 5, false);
   const zOn = (x: number): number => { let bd = Infinity, bz = tz; for (const p of r9) { const d = Math.abs(p.x - x); if (d < bd) { bd = d; bz = p.z; } } return bz; };
   // the country loop round the hamlet
   const lc: P[] = [];
@@ -178,6 +183,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   const parking: CountryOut['parking'] = [];
   const fronts: CountryOut['fronts'] = [];
   const signs: { x: number; y: number; z: number; ry: number; w: number; tex: THREE.CanvasTexture }[] = [];
+  signs.push({ x: b0.x + 8, y: 3.4, z: b0.z + 9, ry: 0, w: 4.6, tex: signTexture(bi('Frostpeak Ski Resort', '서리봉 스키장'), '#2f6b9a', '#ffffff') });
   const places: CountryOut['places'] = [
     { x: -945, z: tz, r: 45, en: 'Pine Pass', ko: '솔고개' }, { x: SITES.mill.x, z: SITES.mill.z, r: 60, en: 'Old Windmill', ko: '오래된 풍차' },
     { x: HC.x, z: tz, r: 90, en: 'Willow Creek', ko: '버들개울 마을' }, { x: SITES.orchard.x, z: SITES.orchard.z, r: 55, en: 'Apple Orchard', ko: '사과 과수원' },
@@ -191,7 +197,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
     const addWall = (x0: number, x1: number, z0: number, z1: number) => boxes.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h: wallH });
     addWall(PASS.x0, PASS.x1, -14, tz - PASS.hz); addWall(PASS.x0, PASS.x1, tz + PASS.hz, 616);
     addWall(COUNTRY.x0 - 80, PASS.x0, -14, COUNTRY.z0); addWall(COUNTRY.x0 - 80, PASS.x0, COUNTRY.z1, 616);
-    addWall(COUNTRY.x0 - 80, COUNTRY.x0, -14, 616);
+    addWall(COUNTRY.x0 - 80, COUNTRY.x0, -14, MTN.tz - MTN.hole); addWall(COUNTRY.x0 - 80, COUNTRY.x0, MTN.tz + MTN.hole, 616);   // (the gap is the Frostpeak tunnel's mouth)
     for (let n = 0; n < 22; n++) {
       const side = n % 2 ? 1 : -1, r = rand(22, 46), h = rand(26, 64);
       const x = rand(PASS.x0 + 10, PASS.x1 - 6), z = tz + side * (PASS.hz + r * 0.85 + rand(2, 14));
@@ -481,7 +487,11 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   // ---------------------------------------------------------------- mountains and forest
   {
     const peak = (x: number, z: number, h: number, r: number, tone: number, snow: boolean) => {
-      rockB.cylinder(0, r, h, 5, x, h / 2, z, tone, 0, rand(0, 3), 0);
+      const rot = rand(0, 3);
+      // keep the cones off Route 10 and the tunnel mouth
+      const dxs = x < -2260 ? -2260 - x : x > -1700 ? x + 1700 : 0;
+      if (Math.hypot(dxs, z - MTN.tz) < r * 0.95 + 30) return;
+      rockB.cylinder(0, r, h, 5, x, h / 2, z, tone, 0, rot, 0);
       if (snow) rockB.cylinder(0, r * 0.28, h * 0.28, 5, x, h * 0.88, z, 0xf2f6f8, 0, 0, 0);
     };
     const tones = [0x6f8f86, 0x7a9a8a, 0x83a08f, 0x6b8794, 0x8aa59a];

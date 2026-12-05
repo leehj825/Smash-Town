@@ -14,7 +14,7 @@ const STORIES: [string, string][] = [
   ['"Every star you see tonight left home before the tunnel was dug."', '"오늘 밤 보이는 별은 전부 터널이 뚫리기 전에 길을 떠난 거예요."'],
 ];
 
-type JobKind = 'mill' | 'lunch' | 'contest' | 'milk' | 'camp';
+type JobKind = 'mill' | 'lunch' | 'contest' | 'milk' | 'camp' | 'slope';
 interface Job {
   kind: JobKind; left: number; total: number; stops: Spot[]; i: number; got: number; need: number;
   /** contest: catches at the start; camp: seconds spent at the fire. */
@@ -66,6 +66,7 @@ export class CountryLife {
       case 'diner': return (this.hurt() ? bi(`[F] A hot meal - $${p(14)} (+70% HP)`, `[F] 따끈한 식사 - $${p(14)} (체력 +70%)`) : bi('[F] Work a shift', '[F] 주방 일 돕기 (짧은 근무)')) + job('Farm lunch round (job)', '농장 도시락 배달 (일)');
       case 'bait': return bi(`[F] Lucky bait - $${p(18)} (rare fish for 3 min)`, `[F] 행운의 미끼 - $${p(18)} (3분간 희귀 물고기)`) + job('Lake fishing contest (job)', '호수 낚시 대회 (일)');
       case 'bakery': return bi(`[F] Fresh bread - $${p(8)} (+30% HP)`, `[F] 갓 구운 빵 - $${p(8)} (체력 +30%)`) + job('Milk round (job)', '우유 수거 (일)');
+      case 'lodge': return bi(`[F] Hot cocoa - $${p(10)} (+50% HP)`, `[F] 핫초코 - $${p(10)} (체력 +50%)`) + job('Slope run (job)', '슬로프 질주 (일)');
       case 'feed': return bi(`[F] Sunflower seeds - $${p(6)} (+20% HP)`, `[F] 해바라기씨 - $${p(6)} (체력 +20%)`) + job('Campfire story (job)', '모닥불 이야기 (일)');
     }
     return null;
@@ -82,6 +83,7 @@ export class CountryLife {
     switch (room.id as CountryKind) {
       case 'general': heal(9, 0.4, 'Sandwich! +40% HP', '샌드위치! 체력 +40%', '#c9503a'); break;
       case 'bakery': heal(8, 0.3, 'Fresh bread! +30% HP', '갓 구운 빵! 체력 +30%', '#d6567a'); break;
+      case 'lodge': heal(10, 0.5, 'Hot cocoa! +50% HP', '핫초코! 체력 +50%', '#d62d3a'); break;
       case 'feed': heal(6, 0.2, 'Seeds! +20% HP', '해바라기씨! 체력 +20%', '#e0a030'); break;
       case 'diner':
         if (!this.hurt()) { G.streetShops.worked('diner'); G.shops.shift('diner', G.streetShops.wage('diner', 40), ['Cook Wren', '렌 요리사'], ['"Three plates for the combine crew! Lend a hand: $#."', '"수확팀 접시 세 개요! 좀 도와줘요: #달러."'], ['Served the harvest crew', '수확팀 식사를 챙겼어요']); return; }
@@ -95,7 +97,7 @@ export class CountryLife {
   }
 
   press(room: Room): void {
-    const k: Record<CountryKind, JobKind> = { general: 'mill', diner: 'lunch', bait: 'contest', bakery: 'milk', feed: 'camp' };
+    const k: Record<CountryKind, JobKind> = { general: 'mill', diner: 'lunch', bait: 'contest', bakery: 'milk', feed: 'camp', lodge: 'slope' };
     this.start(k[room.id as CountryKind], room);
   }
 
@@ -144,6 +146,9 @@ export class CountryLife {
       for (const f of farms) { const s = this.near(f, 12, 32); job.stops.push(s); item(s, 0xf2e2c4); }
       job.need = farms.length; job.left = job.total = 230;
       G.hud.toast(bi('Baker: "Milk churns are waiting at four farms. Bring them back for tomorrow\'s cream buns!" (white markers)', '제빵사: "농장 네 곳에 우유통이 기다려요. 내일 크림빵을 위해 가져와 줘요!" (흰색 표시)'), 4600);
+    } else if (kind === 'slope') {
+      job.stops = [{ ...out.mountain.top }, { ...out.mountain.bottom }]; job.need = 2; job.left = job.total = 150;
+      G.hud.toast(bi('Ski patrol: "Climb to the flag on top of the slope, then race down to the red gate at the bottom!" (marker)', '스키 순찰대: "슬로프 꼭대기 깃발까지 올라갔다가 아래 빨간 문까지 질주해요!" (표시)'), 4600);
     } else {
       job.stops = [{ x: c.camp.x, z: c.camp.z }]; job.need = 15; job.left = job.total = 200;
       G.hud.toast(bi('Feed & Seed: "The campers want a story by the fire. Sit with them for a while." (marker at the campsite)', '농자재 가게: "캠핑하는 사람들이 모닥불 옆 이야기를 원해요. 잠시 같이 앉아 줘요." (캠핑장 표시)'), 4600);
@@ -178,6 +183,7 @@ export class CountryLife {
       case 'lunch': pay(230, 'driving', 6, 'Lunch delivered!', '도시락 배달 완료!', '#2f7fd1'); break;
       case 'contest': pay(330, 'charm', 8, 'Contest won!', '대회 우승!', '#3a8f8f'); break;
       case 'milk': pay(240, 'driving', 6, 'Milk round done!', '우유 수거 완료!', '#d6567a'); break;
+      case 'slope': pay(300, 'fighting', 6, 'Slope run!', '슬로프 질주 성공!', '#d62d3a'); break;
       case 'camp': pay(180, 'charm', 20, 'A good story!', '좋은 이야기였어요!', '#e0a030'); break;
     }
     G.flushSave();
@@ -203,7 +209,8 @@ export class CountryLife {
     if (!j || G.state !== 'play' || G.inside) return;
     const px = G.focusX, pz = G.focusZ;
     j.left -= dt;
-    if (G.outskirts?.zone !== 'country' && !(j.kind === 'milk' && j.got >= j.need)) { this.end(false, bi('You left the country: the job is off.', '시골을 떠나서 일이 취소됐어요.')); return; }
+    const zone = G.outskirts?.zone, wantZone = j.kind === 'slope' ? 'mountain' : 'country';
+    if (zone !== wantZone && !(j.kind === 'milk' && j.got >= j.need)) { this.end(false, bi('You left the country: the job is off.', '시골을 떠나서 일이 취소됐어요.')); return; }
     if (j.left <= 0) { this.end(false, bi('Out of time!', '시간이 다 됐어요!')); return; }
     const mk = this.markers()[0];
     this.beacon.visible = !!mk && j.kind !== 'mill' || (j.kind === 'mill' && j.got >= j.need);
@@ -243,6 +250,12 @@ export class CountryLife {
           const b = this.backSpot();
           if (b && Math.hypot(px - b.x, pz - b.z) < 4.5) this.end(true);
         }
+        break;
+      }
+      case 'slope': {
+        G.hud.showGig(true, bi('SLOPE RUN', '슬로프 질주'), j.i === 0 ? bi('Climb to the flag', '깃발까지 올라가요') : bi('Race to the red gate!', '빨간 문까지 질주!'), t);
+        const s = j.stops[j.i];
+        if (Math.hypot(px - s.x, pz - s.z) < (j.i === 0 ? 5 : 4.5)) { j.i++; G.audio.cash(); if (j.i >= 2) this.end(true); else G.popups.spawn(px, 3, pz, bi('Go go go!', '출발!'), '#d62d3a'); }
         break;
       }
       case 'camp': {

@@ -442,7 +442,7 @@ export class Humans {
     p.active = active;
     if (!active) { this.hide(p); return; }
     p.roof = null; p.peak = GROUND;
-    p.x = x; p.z = z; p.heading = heading; p.y = GROUND; p.vy = 0; p.vx = p.vz = p.mvx = p.mvz = 0;
+    p.x = x; p.z = z; p.heading = heading; p.y = GROUND + hillHeight(this.world, x, z); p.vy = 0; p.vx = p.vz = p.mvx = p.mvz = 0;
     p.state = St.Idle; p.attack = null; p.grounded = true; p.invuln = 0.4;
     if (p.hp <= 0) p.hp = p.maxHp * 0.5;
   }
