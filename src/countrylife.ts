@@ -67,6 +67,9 @@ export class CountryLife {
       case 'bait': return bi(`[F] Lucky bait - $${p(18)} (rare fish for 3 min)`, `[F] 행운의 미끼 - $${p(18)} (3분간 희귀 물고기)`) + job('Lake fishing contest (job)', '호수 낚시 대회 (일)');
       case 'bakery': return bi(`[F] Fresh bread - $${p(8)} (+30% HP)`, `[F] 갓 구운 빵 - $${p(8)} (체력 +30%)`) + job('Milk round (job)', '우유 수거 (일)');
       case 'lodge': return bi(`[F] Hot cocoa - $${p(10)} (+50% HP)`, `[F] 핫초코 - $${p(10)} (체력 +50%)`) + job('Slope run (job)', '슬로프 질주 (일)');
+      case 'oasis' as CountryKind: return bi(`[F] Ice-cold lemonade - $${p(7)} (+35% HP)`, `[F] 얼음 레모네이드 - $${p(7)} (체력 +35%)`);
+      case 'aircafe' as CountryKind: return bi(`[F] Pilot's coffee - $${p(12)} (+50% HP)`, `[F] 파일럿 커피 - $${p(12)} (체력 +50%)`);
+      case 'reefshop' as CountryKind: return bi(`[F] Coconut drink - $${p(9)} (+40% HP)`, `[F] 코코넛 음료 - $${p(9)} (체력 +40%)`);
       case 'feed': return bi(`[F] Sunflower seeds - $${p(6)} (+20% HP)`, `[F] 해바라기씨 - $${p(6)} (체력 +20%)`) + job('Campfire story (job)', '모닥불 이야기 (일)');
     }
     return null;
@@ -84,6 +87,9 @@ export class CountryLife {
       case 'general': heal(9, 0.4, 'Sandwich! +40% HP', '샌드위치! 체력 +40%', '#c9503a'); break;
       case 'bakery': heal(8, 0.3, 'Fresh bread! +30% HP', '갓 구운 빵! 체력 +30%', '#d6567a'); break;
       case 'lodge': heal(10, 0.5, 'Hot cocoa! +50% HP', '핫초코! 체력 +50%', '#d62d3a'); break;
+      case 'oasis' as CountryKind: heal(7, 0.35, 'Lemonade! +35% HP', '레모네이드! 체력 +35%', '#e0c030'); break;
+      case 'aircafe' as CountryKind: heal(12, 0.5, 'Pilot coffee! +50% HP', '파일럿 커피! 체력 +50%', '#4b6a99'); break;
+      case 'reefshop' as CountryKind: heal(9, 0.4, 'Coconut! +40% HP', '코코넛! 체력 +40%', '#1fb8a8'); break;
       case 'feed': heal(6, 0.2, 'Seeds! +20% HP', '해바라기씨! 체력 +20%', '#e0a030'); break;
       case 'diner':
         if (!this.hurt()) { G.streetShops.worked('diner'); G.shops.shift('diner', G.streetShops.wage('diner', 40), ['Cook Wren', '렌 요리사'], ['"Three plates for the combine crew! Lend a hand: $#."', '"수확팀 접시 세 개요! 좀 도와줘요: #달러."'], ['Served the harvest crew', '수확팀 식사를 챙겼어요']); return; }
@@ -97,6 +103,7 @@ export class CountryLife {
   }
 
   press(room: Room): void {
+    if (!(room.id in { general: 1, diner: 1, bait: 1, bakery: 1, feed: 1, lodge: 1 })) return;   // the regional shops have no side job
     const k: Record<CountryKind, JobKind> = { general: 'mill', diner: 'lunch', bait: 'contest', bakery: 'milk', feed: 'camp', lodge: 'slope' };
     this.start(k[room.id as CountryKind], room);
   }

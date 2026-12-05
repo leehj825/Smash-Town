@@ -5,9 +5,9 @@ import type { Game } from './game';
 type Spot = { x: number; z: number };
 export type ResidentHit = { i: number; x: number; z: number };
 
-interface Def { id: string; en: string; ko: string; area: 'valley' | 'country' | 'mountain'; coat: number; item: [string, string]; to: number; line: [string, string] }
+interface Def { id: string; en: string; ko: string; area: 'valley' | 'country' | 'mountain' | 'desert' | 'airfield' | 'isles'; coat: number; item: [string, string]; to: number; line: [string, string] }
 
-/** Six named neighbours beyond the tunnels; each hands you a parcel for the next one in the ring (0 -> 1 -> ... -> 5 -> 0). */
+/** Twelve named neighbours: six beyond the tunnels (ring 0 -> ... -> 5 -> 0) and six in the desert, airfield and isles (ring 6 -> ... -> 11 -> 6); each hands you a parcel for the next one in their ring. */
 const DEFS: Def[] = [
   { id: 'hana', en: 'Hana', ko: '하나', area: 'valley', coat: 0xd0587a, item: ['a jar of pine jam', '솔잎 잼 한 병'], to: 2, line: ['The pond is so calm today.', '오늘은 연못이 참 잔잔하네요.'] },
   { id: 'gus', en: 'Old Gus', ko: '구스 할아버지', area: 'valley', coat: 0x7a6a3a, item: ['a sharpened saw blade', '날 세운 톱날'], to: 3, line: ['Forty winters on this farm...', '이 농장에서 마흔 번의 겨울을 났지...'] },
@@ -15,6 +15,12 @@ const DEFS: Def[] = [
   { id: 'tom', en: 'Tom the Miller', ko: '방앗간 톰', area: 'country', coat: 0xc9c2a8, item: ['a sack of fresh flour', '갓 빻은 밀가루 한 자루'], to: 5, line: ['The sails turn, the flour flows.', '날개가 돌면 밀가루가 쏟아져요.'] },
   { id: 'ivar', en: 'Ivar', ko: '이바르', area: 'mountain', coat: 0x4a6fa8, item: ['a knitted scarf', '손뜨개 목도리'], to: 0, line: ['Snow again. I love it.', '또 눈이네요. 정말 좋아요.'] },
   { id: 'sofia', en: 'Sofia', ko: '소피아', area: 'mountain', coat: 0xa83a3a, item: ['a flask of hot cocoa', '뜨거운 코코아 보온병'], to: 1, line: ['The lodge fire never goes out.', '산장 불은 절대 꺼지지 않아요.'] },
+  { id: 'dusty', en: 'Dusty Dee', ko: '더스티 디', area: 'desert', coat: 0xb5603a, item: ['a canteen of spring water', '샘물이 든 물통'], to: 7, line: ['Three days without rain. Normal.', '사흘째 비가 안 와요. 평소처럼요.'] },
+  { id: 'rocco', en: 'Rocco the Racer', ko: '레이서 로코', area: 'desert', coat: 0xd62d3a, item: ['a spare racing tyre', '여분의 레이싱 타이어'], to: 8, line: ['The canyon loop is all about the third bend.', '협곡 코스는 세 번째 커브가 전부예요.'] },
+  { id: 'amelia', en: 'Amelia', ko: '아멜리아', area: 'airfield', coat: 0x4b6a99, item: ['a pilot logbook', '비행 일지'], to: 9, line: ['Clear skies, light wind. Perfect.', '맑은 하늘, 약한 바람. 완벽해요.'] },
+  { id: 'bolt', en: 'Foreman Bolt', ko: '볼트 반장', area: 'airfield', coat: 0xe0a030, item: ['a crate of rivets', '리벳 한 상자'], to: 10, line: ['Every crate counts at the cargo yard.', '화물 야적장에선 상자 하나도 소중해요.'] },
+  { id: 'kai', en: 'Kai the Boatman', ko: '뱃사공 카이', area: 'isles', coat: 0x1fb8a8, item: ['a coil of mooring rope', '밧줄 한 타래'], to: 11, line: ['The tide tells you everything.', '밀물 썰물이 다 알려 줘요.'] },
+  { id: 'coral', en: 'Coral', ko: '코랄', area: 'isles', coat: 0xff7fb0, item: ['a string of sea shells', '조개 목걸이'], to: 6, line: ['Wreck Cove hides pretty things.', '난파선 해변엔 예쁜 게 숨어 있어요.'] },
 ];
 
 /** Rewards: each delivery pays; 2+ friends give 25% off taxis, 3+ friends let a neighbour point out a hidden chest. */
@@ -42,6 +48,7 @@ export class Residents {
       { x: out.pond.x + 21, z: out.pond.z }, { x: out.farm.x - 9, z: out.farm.z + 7 },
       { x: -1420 + 7, z: 258 - 7 }, { x: out.country.mill.x + 6, z: out.country.mill.z + 6 },
       { x: -2680 + 6, z: 500 + 8 }, { x: out.mountain.top.x - 6, z: out.mountain.top.z + 20 },
+      { x: 364, z: -138 }, { x: 628, z: -372 }, { x: 896, z: 470 }, { x: 800, z: 366 }, { x: 392, z: 930 }, { x: 650, z: 1002 },
     ];
     DEFS.forEach((d, i) => {
       const s = free(anchors[i]); this.spots.push(s);
@@ -97,7 +104,7 @@ export class Residents {
       f[`rs${from}`] = 2; G.saveDirty = true;
       const cash = G.scaled(110, 0.5); G.addCash(cash, 'other'); G.audio.cash(); G.progress.add('quests');
       G.popups.spawn(h.x, 3, h.z, bi(`Delivered! +$${cash}`, `전달 완료! +$${cash}`), '#7fc46a');
-      G.hud.toast(bi(`${d.en}: "Thank you! Friends: ${this.friends}/6"`, `${d.ko}: "고마워요! 친구 ${this.friends}/6"`), 3000);
+      G.hud.toast(bi(`${d.en}: "Thank you! Friends: ${this.friends}/${DEFS.length}"`, `${d.ko}: "고마워요! 친구 ${this.friends}/${DEFS.length}"`), 3000);
       if (this.friends === 2) G.hud.toast(bi('Your neighbours now give you 25% off taxis!', '이웃들이 택시 요금을 25% 깎아 줘요!'), 3600);
       if (this.friends === 3) G.hud.toast(bi('Friends will now point out hidden treasure.', '이제 친구들이 숨은 보물을 알려 줘요.'), 3600);
       G.flushSave(); return;

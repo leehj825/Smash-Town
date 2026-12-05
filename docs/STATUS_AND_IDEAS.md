@@ -805,3 +805,8 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - The sea south of the city had been hidden under the ground plane; the isles carry their own sea plane.
 - Limits: the three regions have no shops, residents or interiors yet; the old western regions are still handled by their x-based code; mountains behind the airfield and desert are a few far peaks; no cars of their own in the desert beyond traffic loops.
 - Note (§73): the far mountain peaks behind the desert and airfield use their own random stream (`makeRng(9001)`). Drawing them from the city's shared stream shifted the whole city layout (and broke the rain-awning test), so never add draws to that stream before the city is built.
+
+## 74. Village life in the new regions (interiors.ts, countrylife.ts, residents.ts)
+- One enterable shop with a clerk in each new region (interior frac -9, doors from `RegionOut.fronts`): Dusty Oasis Store (lemonade, +35% HP), Skyline Cafe in the airfield terminal (coffee, +50%), Reef Shack on the isles (coconut, +40%). Same regular tiers and opening hours as the country shops; no side jobs.
+- `Residents` now has 12 neighbours: the old ring (0..5) plus a second ring (6..11: Dusty Dee, Rocco, Amelia, Foreman Bolt, Kai, Coral) in the desert, airfield and isles. Friends count out of 12; the 25% taxi discount (2 friends) and treasure hints (3 friends) work the same.
+- Limits: one shop per region, no shop jobs there, residents only give the parcel quest.

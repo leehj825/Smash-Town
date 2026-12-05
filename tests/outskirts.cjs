@@ -405,8 +405,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
-      G.stars = 0; G.cash = 3000; G.flags = G.save.flags; for (let i = 0; i < 6; i++) delete G.save.flags['rs' + i]; delete G.save.flags.treasure;
-      out.n = R.spots.length === 6;
+      G.stars = 0; G.cash = 3000; G.flags = G.save.flags; for (let i = 0; i < 12; i++) delete G.save.flags['rs' + i]; delete G.save.flags.treasure;
+      out.n = R.spots.length === 12;
       const taxi0 = () => { const t = G.phone.services().find((s) => s.id.startsWith('taxi-')); return t ? t.cost : 0; };
       go(-150, 40); const c0 = taxi0();
       go(R.spots[0].x, R.spots[0].z); let h = R.near(); out.meet = !!h && h.i === 0; if (h) R.act(h); out.given = R.state(0) === 1;
@@ -419,8 +419,40 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       go(-5, 40);
       return out;
     });
-    ok(r.n && r.meet && r.given && r.delivered, 'six named residents hand out parcels that you deliver to a neighbour for pay', JSON.stringify(r));
+    ok(r.n && r.meet && r.given && r.delivered, 'named residents hand out parcels that you deliver to a neighbour for pay', JSON.stringify(r));
     ok(r.friends && r.discount && r.hint, 'friendship gives taxi discounts and a treasure hint', JSON.stringify(r));
+    // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
+    r = await p.evaluate(async () => {
+      const G = g(); const R = G.residents; const L = G.countrylife; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      G.stars = 0; G.cash = 3000; G.weatherKind = 'clear'; G.clock.hour = 13;
+      for (let i = 6; i < 12; i++) delete G.save.flags['rs' + i];
+      out.n = R.spots.length === 12;
+      const shops = ['oasis', 'aircafe', 'reefshop'].map((k) => G.interiors.rooms.find((q) => q.id === k));
+      out.doors = shops.every((q) => q && q.door.x < 1e5 && q.country && q.hours);
+      out.fronts = G.world.out.regions.every((r) => r.fronts.length === 1);
+      let healed = 0;
+      for (const q of shops) {
+        go(q.door.x, q.door.z + 1);
+        G.humans.player.hp = 5; const c0 = G.cash;
+        const t = L.prompt(q); L.action(q);
+        if (t && G.cash < c0 && G.humans.player.hp > 5) healed++;
+        L.press(q);
+      }
+      out.shops = healed === 3;
+      // the second ring: 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 6
+      const to = { 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 6 };
+      let ok2 = true;
+      for (const i of [6, 7, 8, 9, 10, 11]) {
+        go(R.spots[i].x, R.spots[i].z); let h = R.near(); if (!h || h.i !== i) { ok2 = false; continue; } R.act(h);
+        go(R.spots[to[i]].x, R.spots[to[i]].z); h = R.near(); if (h) R.act(h);
+      }
+      out.ring = ok2 && [6, 7, 8, 9, 10, 11].every((i) => R.state(i) === 2);
+      go(300, 300);
+      return out;
+    });
+    ok(r.doors && r.fronts && r.shops, 'the desert, airfield and isles each have a shop with a clerk that heals for cash', JSON.stringify(r));
+    ok(r.n && r.ring, 'six more residents in the new regions hand parcels around their own ring', JSON.stringify(r));
     // camping: tent sleep, campfire cooking, stargazing codex entry (night only)
     r = await p.evaluate(async () => {
       const G = g(); const C = G.camping; const out = {};
