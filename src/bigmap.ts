@@ -87,24 +87,37 @@ export class BigMap {
     if (!this.isOpen) return;
     this.t += dt;
     const g = this.game, w = g.world;
-    // behind the tunnel the map shows the valley and the country instead of the city
-    const reg = w.out && g.focusX < -150 ? w.out.mini : null;
+    // one map for everything: the city, the tunnel, the valley and the country side by side
+    const reg = w.out?.mini ?? null;
     const city = w.minimap;
-    const { canvas: img, scale: MM, pad: PAD } = reg ? { canvas: reg.canvas, scale: reg.scale, pad: 0 } : city;
-    const k = reg ? 2.2 : 1;
-    const wantW = reg ? reg.canvas.width : city.canvas.width, wantH = reg ? reg.canvas.height : city.canvas.height;
+    const MM = reg ? reg.scale : city.scale, PAD = city.pad;
+    const ox = reg ? reg.x0 : -PAD, oz = -PAD;
+    const cityW = city.canvas.width / city.scale, cityH = city.canvas.height / city.scale;
+    const wantW = reg ? Math.ceil((cityW - PAD - ox) * MM) : city.canvas.width, wantH = reg ? Math.ceil(cityH * MM) : city.canvas.height;
     if (this.canvas.width !== wantW || this.canvas.height !== wantH) { this.canvas.width = wantW; this.canvas.height = wantH; }
+    const k = reg ? this.canvas.width / city.canvas.width : 1;
     const c = this.ctx;
-    const X = (x: number) => reg ? (x - reg.x0) * MM : (x + PAD) * MM, Z = (z: number) => reg ? (z - reg.z0) * MM : (z + PAD) * MM;
+    const X = (x: number) => (x - ox) * MM, Z = (z: number) => (z - oz) * MM;
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    c.drawImage(img, 0, 0);
+    if (reg) {
+      c.fillStyle = '#4f8f4a'; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      c.drawImage(reg.canvas, X(reg.x0), Z(reg.z0));
+      // the road and the tunnel between the city and the valley
+      c.strokeStyle = '#8c9096'; c.lineWidth = 13 * MM; c.lineCap = 'butt';
+      c.beginPath(); c.moveTo(X(-PAD), Z(w.out!.tz)); c.lineTo(X(-300), Z(w.out!.tz)); c.stroke();
+      c.strokeStyle = '#555a63'; c.lineWidth = 5 * MM; c.beginPath(); c.moveTo(X(-40), Z(w.out!.tz)); c.lineTo(X(-300), Z(w.out!.tz)); c.stroke();
+      c.drawImage(city.canvas, X(-PAD), Z(-PAD), city.canvas.width * MM / city.scale, city.canvas.height * MM / city.scale);
+      c.save(); c.textAlign = 'center'; c.lineWidth = 5 * k; c.strokeStyle = 'rgba(0,0,0,.4)'; c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `800 ${30 * k}px sans-serif`;
+      for (const [en, ko, x, z] of [['TUNNEL', '터널', -170, w.out!.tz - 22], ['PINEWOOD HEIGHTS', '솔숲마을', -610, 180], ['WILLOW COUNTRY', '버들 들판', -1450, 135], ['PINE PASS', '솔고개', -945, w.out!.tz - 40], ['MIRROR LAKE', '거울 호수', -1800, 330]] as [string, string, number, number][]) { c.strokeText(bi(en, ko), X(x), Z(z)); c.fillText(bi(en, ko), X(x), Z(z)); }
+      c.restore();
+    } else c.drawImage(city.canvas, 0, 0);
     const dot = (x: number, z: number, r: number, color: string) => {
       c.fillStyle = color; c.strokeStyle = '#000'; c.lineWidth = 3 * k;
       c.beginPath(); c.arc(X(x), Z(z), r * k, 0, Math.PI * 2); c.fill(); c.stroke();
     };
     c.save();
-    c.textAlign = 'center'; c.font = '800 30px sans-serif'; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.35)'; c.fillStyle = 'rgba(255,255,255,.6)';
-    if (!reg) for (const l of this.labels) { const text = bi(l.en, l.ko); c.strokeText(text, X(l.x), Z(l.z)); c.fillText(text, X(l.x), Z(l.z)); }
+    c.textAlign = 'center'; c.font = `800 ${30 * k}px sans-serif`; c.lineWidth = 5 * k; c.strokeStyle = 'rgba(0,0,0,.35)'; c.fillStyle = 'rgba(255,255,255,.6)';
+    for (const l of this.labels) { const text = bi(l.en, l.ko); c.strokeText(text, X(l.x), Z(l.z)); c.fillText(text, X(l.x), Z(l.z)); }
     c.restore();
     const R = 9;
     for (const s of w.garages) dot(s.x, s.z, R, '#3dff8a');
