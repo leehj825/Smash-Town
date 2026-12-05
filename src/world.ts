@@ -71,6 +71,8 @@ export interface World {
   lots: Lot[];
   /** Walking loops of the Outskirts (see outskirts.ts): people there stroll round these rectangles like the city's walkers do round the lots. */
   outLots: Lot[];
+  /** The walking loops of Willow Country (the hamlet street, its green, the lake car park). */
+  countryLots: Lot[];
   /** The tunnel and the valley behind it (set after the city is built: see outskirts.ts). */
   out?: import('./outskirts').OutData;
   /** The ground floors with a shop front that face a road in the downtown towers: where the street shops put their doors. dirX/dirZ point out of the front. */
@@ -1370,7 +1372,7 @@ export function buildWorld(): World {
         const s = g.boundingSphere!;
         m.visible = Math.hypot(s.center.x - x, s.center.z - z) < r + s.radius;
       }
-    }, homes, waterRects, lots, outLots: [], storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
+    }, homes, waterRects, lots, outLots: [], countryLots: [], storefronts, boxes, circles, ramps, garages, landmarks, roofs, segments, bounds, width: W, depth: D,
     windowMaterial, signMaterial, spawn, minimap: { canvas: mm, scale: MM, pad: PAD },
   };
 }

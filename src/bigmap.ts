@@ -87,23 +87,29 @@ export class BigMap {
     if (!this.isOpen) return;
     this.t += dt;
     const g = this.game, w = g.world;
-    const { canvas: img, scale: MM, pad: PAD } = w.minimap;
+    // behind the tunnel the map shows the valley and the country instead of the city
+    const reg = w.out && g.focusX < -150 ? w.out.mini : null;
+    const city = w.minimap;
+    const { canvas: img, scale: MM, pad: PAD } = reg ? { canvas: reg.canvas, scale: reg.scale, pad: 0 } : city;
+    const k = reg ? 2.2 : 1;
+    const wantW = reg ? reg.canvas.width : city.canvas.width, wantH = reg ? reg.canvas.height : city.canvas.height;
+    if (this.canvas.width !== wantW || this.canvas.height !== wantH) { this.canvas.width = wantW; this.canvas.height = wantH; }
     const c = this.ctx;
-    const X = (x: number) => (x + PAD) * MM, Z = (z: number) => (z + PAD) * MM;
+    const X = (x: number) => reg ? (x - reg.x0) * MM : (x + PAD) * MM, Z = (z: number) => reg ? (z - reg.z0) * MM : (z + PAD) * MM;
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     c.drawImage(img, 0, 0);
     const dot = (x: number, z: number, r: number, color: string) => {
-      c.fillStyle = color; c.strokeStyle = '#000'; c.lineWidth = 3;
-      c.beginPath(); c.arc(X(x), Z(z), r, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = color; c.strokeStyle = '#000'; c.lineWidth = 3 * k;
+      c.beginPath(); c.arc(X(x), Z(z), r * k, 0, Math.PI * 2); c.fill(); c.stroke();
     };
     c.save();
     c.textAlign = 'center'; c.font = '800 30px sans-serif'; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.35)'; c.fillStyle = 'rgba(255,255,255,.6)';
-    for (const l of this.labels) { const text = bi(l.en, l.ko); c.strokeText(text, X(l.x), Z(l.z)); c.fillText(text, X(l.x), Z(l.z)); }
+    if (!reg) for (const l of this.labels) { const text = bi(l.en, l.ko); c.strokeText(text, X(l.x), Z(l.z)); c.fillText(text, X(l.x), Z(l.z)); }
     c.restore();
     const R = 9;
     for (const s of w.garages) dot(s.x, s.z, R, '#3dff8a');
     for (const m of g.roofDash.markers()) dot(m.x, m.z, R, '#4dd2ff');
-    for (const r of g.interiors.rooms) { if (r.story) continue; dot(r.door.x, r.door.z, R - 1, r.css); c.fillStyle = '#fff'; c.font = '700 15px sans-serif'; c.textAlign = 'center'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(bi(r.en, r.ko), X(r.door.x), Z(r.door.z) - 12); c.fillText(bi(r.en, r.ko), X(r.door.x), Z(r.door.z) - 12); }
+    for (const r of g.interiors.rooms) { if (r.story) continue; dot(r.door.x, r.door.z, R - 1, r.css); c.fillStyle = '#fff'; c.font = `700 ${15 * k}px sans-serif`; c.textAlign = 'center'; c.strokeStyle = '#000'; c.lineWidth = 3 * k; c.strokeText(bi(r.en, r.ko), X(r.door.x), Z(r.door.z) - 12 * k); c.fillText(bi(r.en, r.ko), X(r.door.x), Z(r.door.z) - 12 * k); }
     for (const m of g.gigs.markers) if (m.cooldown <= 0) dot(m.x, m.z, R - 1, '#ff9a3d');
     g.pickups.forEach((type, x, z) => { if (type !== 'cash') dot(x, z, R - 4, Pickups.color(type)); });
     for (let i = 0; i < g.collectibles.total; i++) if (!g.collectibles.isCollected(i)) { const s = g.collectibles.spot(i); dot(s.x, s.z, R - 3, '#ffe27a'); }
@@ -111,8 +117,8 @@ export class BigMap {
     if (g.route && g.goal) {
       c.lineJoin = 'round'; c.lineCap = 'round';
       const trace = () => { c.beginPath(); g.route!.pts.forEach((p, k) => { if (k === 0) c.moveTo(X(p.x), Z(p.z)); else c.lineTo(X(p.x), Z(p.z)); }); c.stroke(); };
-      c.strokeStyle = 'rgba(20,20,30,.9)'; c.lineWidth = 11; trace();
-      c.strokeStyle = '#ffd23a'; c.lineWidth = 6; trace();
+      c.strokeStyle = 'rgba(20,20,30,.9)'; c.lineWidth = 11 * k; trace();
+      c.strokeStyle = '#ffd23a'; c.lineWidth = 6 * k; trace();
       const pulse = 1 + 0.25 * Math.sin(this.t * 6);
       c.strokeStyle = '#ffd23a'; c.lineWidth = 4;
       c.beginPath(); c.arc(X(g.goal.x), Z(g.goal.z), 22 * pulse, 0, Math.PI * 2); c.stroke();
@@ -126,10 +132,10 @@ export class BigMap {
     c.translate(X(g.focusX), Z(g.focusZ));
     c.rotate(th);
     c.fillStyle = '#fff'; c.strokeStyle = '#1a1a24'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(0, -20); c.lineTo(14, 16); c.lineTo(0, 8); c.lineTo(-14, 16); c.closePath(); c.fill(); c.stroke();
+    c.scale(k, k); c.beginPath(); c.moveTo(0, -20); c.lineTo(14, 16); c.lineTo(0, 8); c.lineTo(-14, 16); c.closePath(); c.fill(); c.stroke();
     c.restore();
-    c.fillStyle = '#fff'; c.font = '800 22px sans-serif'; c.textAlign = 'center';
-    c.strokeStyle = '#000'; c.lineWidth = 4;
-    c.strokeText(bi('YOU', '나'), X(g.focusX), Z(g.focusZ) - 28); c.fillText(bi('YOU', '나'), X(g.focusX), Z(g.focusZ) - 28);
+    c.fillStyle = '#fff'; c.font = `800 ${22 * k}px sans-serif`; c.textAlign = 'center';
+    c.strokeStyle = '#000'; c.lineWidth = 4 * k;
+    c.strokeText(bi('YOU', '나'), X(g.focusX), Z(g.focusZ) - 28 * k); c.fillText(bi('YOU', '나'), X(g.focusX), Z(g.focusZ) - 28 * k);
   }
 }

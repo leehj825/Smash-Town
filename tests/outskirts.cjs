@@ -89,6 +89,46 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.cratesStart && r.cratesDone, 'the crate roundup can be finished', JSON.stringify(r));
     ok(r.catStart && r.catFound && r.catDone, "Mrs. Sol's cat can be found and taken home", JSON.stringify(r));
     ok(r.cancel && r.fish && r.closed, 'leaving the valley cancels a job, the pond has fishing, the shops shut at night', JSON.stringify(r));
+    // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
+    r = await p.evaluate(async () => {
+      const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; for (let i = 0; i < 3; i++) G.update(0.05); };
+      out.minX = G.world.bounds.minX < -2000 && G.world.countryLots.length === 3;
+      // a car from the valley's village out through the pass and along Route 9
+      go(-780, tz);
+      const v = G.spawnVehicle('sedan', 0x3366cc, -790, tz - 2.7, -Math.PI / 2, 'player');
+      G.boardVehicle(v);
+      let minX = v.x; let z0 = O.zone;
+      for (let i = 0; i < 1600 && v.x > -1500; i++) {
+        const c = v.ctrl, rt = G.world.out.country.routes[1]; const tx = v.x - 16;
+        let best = rt[0]; for (const q of rt) if (Math.abs(q.x - tx) < Math.abs(best.x - tx) && q.x < v.x) best = q;
+        const diff = Math.atan2(best.x - v.x, best.z - v.z) - c.heading, d2 = Math.atan2(Math.sin(diff), Math.cos(diff));
+        v.control.steer = Math.max(-1, Math.min(1, -d2 * 2)); v.control.throttle = c.speed < 14 ? 1 : 0; v.control.handbrake = false; v.control.nitro = false;
+        c.update(0.05, v.control, null); v.x = c.position.x; v.z = c.position.z; G.focusX = v.x; G.focusZ = v.z;
+        if (i % 20 === 0) { G.humans.player.x = v.x; G.humans.player.z = v.z; G.update(0.05); }
+      }
+      out.drove = v.x < -1500; out.zoneCountry = O.zone === 'country'; out.vx = Math.round(v.x); out.vz = Math.round(v.z); out.sp = Math.round(v.ctrl.speed);
+      out.cars = G.vehicles.filter((q) => O.isOurs(q)).length;
+      go(-1250, 160); for (let i = 0; i < 60; i++) G.update(0.05);
+      out.animals = G.world.out.country.animals.length >= 20;
+      const a = G.world.out.country.animals[0]; const ax = a.x, az = a.z; go(a.x, a.z + 8); for (let i = 0; i < 400; i++) G.update(0.05); out.animalMoves = Math.hypot(a.x - ax, a.z - az) > 0.1 || G.world.out.country.animals.some((q) => q.wait > 0);
+      const wm = G.world.out.country.windmill; const rz = wm.children[0].rotation.z; go(-1105, 262); for (let i = 0; i < 40; i++) G.update(0.05); out.windmill = wm.children[0].rotation.z !== rz;
+      // the lake
+      const lk = G.world.out.waters[1]; go(lk.x + lk.r + 1, lk.z); out.lake = G.fishing.atWater() && O.zone === 'country';
+      // police come out here too
+      G.stars = 2; for (let i = 0; i < 120; i++) G.update(0.05);
+      out.police = G.vehicles.filter((q) => q.ai === 'police').length > 0; G.clearWanted();
+      // the big map and the minimap switch to the region
+      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.bigmap = document.getElementById('bigmap-canvas').width > 2000; bm.close();
+      // out of the country again: its cars and parked cars are removed
+      go(-5, 40); for (let i = 0; i < 10; i++) G.update(0.05);
+      out.cleaned = G.vehicles.filter((q) => O.isOurs(q)).length === 0;
+      return out;
+    });
+    ok(r.minX, 'the world reaches into the country and its walking loops exist', JSON.stringify(r));
+    ok(r.drove && r.zoneCountry, 'a car can drive from the village through the pass out onto Route 9', JSON.stringify(r));
+    ok(r.cars > 0 && r.animals && r.windmill, 'the country has traffic, farm animals and a turning windmill', JSON.stringify(r));
+    ok(r.lake && r.police && r.bigmap && r.cleaned, 'the lake can be fished, police come, the big map shows the region, leaving cleans up', JSON.stringify(r));
     await ctx.close();
   } finally {
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
