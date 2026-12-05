@@ -763,3 +763,9 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 
 ## 66. Skis and sled (src/snowride.ts)
 - Racks at the Frost Slope summit: a sled ($5) and skis ($12). Riding: gravity down `hillHeight`'s gradient, steer keys carve (skis faster and sharper), no walking, trees and walls crash you; F or stopping on the flat gets you off. Runs from the summit to the red gate are timed; `save.flags.sledBest` (tenths of a second) pays $120 the first time and $60 per later record. Also: no city district names or looks beyond x < -10 (districts.ts).
+
+## 67. Rowboats on Mirror Lake
+- `CarController.boatCollide` now also handles round lakes (`world.out.waters`, r>40): inside is free, outside is pulled back to the shore ring.
+- Two boats (white, blue) are moored on the lake's east side (`spawnBoats`, `isGigTarget`).
+- Boat race (`CountryEvents.startBoatRace`): during race hours (15-17h) driving a boat to the start buoy starts 8 buoys on a ring at 0.62 r, 110 s, pays $450 (fast) or $250.
+- Limits: the vehicle is the existing speedboat model, not a real rowboat; fishing from the boat and an island chest are not done.

@@ -281,6 +281,17 @@ export class CarController {
     const p = this.position;
     const m = 1.4;
     let best: { x: number; z: number } | null = null, bd = Infinity;
+    // round lakes (Mirror Lake): inside is free, outside is pulled back to the shore ring
+    const lakes = (this.world.out?.waters ?? []).filter((w) => w.r > 40);
+    if (lakes.length) {
+      let inside = false, cl = lakes[0], cd = Infinity;
+      for (const w of lakes) { const d = Math.hypot(p.x - w.x, p.z - w.z); if (d < w.r - m) inside = true; if (d < cd) { cd = d; cl = w; } }
+      if (!inside && cd < cl.r + 30) {
+        const a = Math.atan2(p.z - cl.z, p.x - cl.x), nx = cl.x + Math.cos(a) * (cl.r - m), nz = cl.z + Math.sin(a) * (cl.r - m);
+        const ax = nx - p.x, az = nz - p.z; p.x = nx; p.z = nz; this.bounce(Math.sign(ax), Math.sign(az)); return;
+      }
+      if (inside) return;
+    }
     for (const r of rects) {
       const nx = Math.max(r.minX + m, Math.min(p.x, r.maxX - m)), nz = Math.max(r.minZ + m, Math.min(p.z, r.maxZ - m));
       if (r.maxX - r.minX < m * 2 || r.maxZ - r.minZ < m * 2) continue;

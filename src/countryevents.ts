@@ -27,7 +27,8 @@ export class CountryEvents {
   private flag = new THREE.Group();
   private beacon = new Beacon(0xffd23a, 3.2);
   trees: { x: number; z: number; mesh: THREE.Object3D; box: { minX: number; maxX: number; minZ: number; maxZ: number; h?: number }; progress: number; age: number }[] = [];
-  race: { i: number; left: number; total: number; pts: Spot[] } | null = null;
+  race: { i: number; left: number; total: number; pts: Spot[]; boat?: boolean } | null = null;
+  private boatCool = 0;
   private stormCool = 0;
   private told = new Set<string>();
   private sawing: number | null = null;
@@ -140,6 +141,16 @@ export class CountryEvents {
     G.hud.toast(bi('Go! Hit every gate round the east shore in 80 seconds. Any vehicle works.', '출발! 80초 안에 동쪽 호숫가의 문을 모두 지나가요. 탈것도 가능해요.'), 3600);
   }
 
+  /** Boat race: drive a boat to the start buoy during race hours; 8 gates round the lake. */
+  startBoatRace(): void {
+    const G = this.G, l = this.lake;
+    if (!l) return;
+    const pts: Spot[] = [];
+    for (let k = 1; k <= 8; k++) { const a = -(k / 8) * Math.PI * 2; pts.push({ x: l.x + Math.cos(a) * l.r * 0.62, z: l.z + Math.sin(a) * l.r * 0.62 }); }
+    this.race = { i: 0, left: 110, total: 110, pts, boat: true };
+    G.hud.toast(bi('Boat race! Round all 8 buoys in 110 seconds.', '보트 경주! 110초 안에 부표 8개를 돌아요.'), 3600);
+  }
+
   // ---- storm cleanup
   private fell(): void {
     const G = this.G, c = G.world.out!.country;
@@ -206,6 +217,10 @@ export class CountryEvents {
       if (!t || !country || Math.hypot(t.x - G.humans.player.x, t.z - G.humans.player.z) > 9) this.sawing = null;
       else { t.progress += dt; if (t.progress >= 2.5) { const i = this.sawing; this.sawing = null; this.clearTree(i, true); } }
     }
+    // the boat race starts by itself when a boat reaches the start buoy
+    this.boatCool = Math.max(0, this.boatCool - dt);
+    if (!this.race && this.raceOn && this.lake && country && G.driving?.ctrl.boat && this.boatCool <= 0 && G.state === 'play'
+      && Math.hypot(G.driving.ctrl.position.x - (this.lake.x + this.lake.r - 10), G.driving.ctrl.position.z - this.lake.z) < 7) { this.boatCool = 20; this.startBoatRace(); }
     // the race
     const r = this.race;
     this.beacon.visible = !!r;
@@ -214,11 +229,11 @@ export class CountryEvents {
       r.left -= dt;
       const p = r.pts[r.i];
       this.beacon.setPosition(p.x, p.z);
-      G.hud.showGig(true, bi('LAKE SHORE RACE', '호숫가 경주'), bi(`Gate ${r.i + 1}/${r.pts.length}`, `${r.i + 1}/${r.pts.length}번째 문`), `${Math.max(0, Math.ceil(r.left))}s`);
+      G.hud.showGig(true, r.boat ? bi('BOAT RACE', '보트 경주') : bi('LAKE SHORE RACE', '호숫가 경주'), bi(`Gate ${r.i + 1}/${r.pts.length}`, `${r.i + 1}/${r.pts.length}번째 문`), `${Math.max(0, Math.ceil(r.left))}s`);
       if (Math.hypot(G.focusX - p.x, G.focusZ - p.z) < 9) {
         r.i++; G.audio.cash();
         if (r.i >= r.pts.length) {
-          const cash = G.scaled(r.left > 35 ? 320 : 160, 0.5); G.addCash(cash, 'other'); this.done.race++; G.progress.add('quests');
+          const cash = G.scaled(r.boat ? (r.left > 40 ? 450 : 250) : r.left > 35 ? 320 : 160, 0.5); G.addCash(cash, 'other'); this.done.race++; G.progress.add('quests');
           G.popups.spawn(G.focusX, 3.4, G.focusZ, bi(`Race won! +$${cash}`, `경주 완주! +$${cash}`), '#ffd23a');
           this.race = null; G.hud.showGig(false); this.beacon.visible = false; G.flushSave();
         }

@@ -367,6 +367,31 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.rack && r.prompt && r.mounted, 'a sled can be taken from the rack at the summit', JSON.stringify(r));
     ok(r.ran && r.down && r.best && r.off, 'the sled runs down the slope, the run is timed and the best saved', JSON.stringify(r));
     ok(r.ski && r.skiOn, 'skis can be put on too', JSON.stringify(r));
+    // rowboats on Mirror Lake: moored boats, the shore ring holds them in, and a boat race pays
+    r = await p.evaluate(async () => {
+      const G = g(); const E = G.countryEvents; const out = {};
+      const lk = G.world.out.waters.find((w) => w.r > 40);
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 3000; G.clock.hour = 16;
+      G.humans.setPlayerActive(true, lk.x + lk.r + 8, lk.z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = lk.x + lk.r + 8; G.focusZ = lk.z;
+      for (let i = 0; i < 5; i++) G.update(0.05);
+      const bs = G.boats.filter((b) => Math.hypot(b.ctrl.position.x - lk.x, b.ctrl.position.z - lk.z) < lk.r);
+      out.moored = bs.length >= 2;
+      const b = bs[0]; if (b) {
+        G.boardVehicle(b);
+        b.ctrl.position.x = lk.x + lk.r + 25; b.ctrl.position.z = lk.z; for (let i = 0; i < 3; i++) G.update(0.05);
+        out.held = Math.hypot(b.ctrl.position.x - lk.x, b.ctrl.position.z - lk.z) <= lk.r;
+        b.ctrl.position.x = lk.x + lk.r - 10; b.ctrl.position.z = lk.z; G.focusX = b.ctrl.position.x; G.focusZ = b.ctrl.position.z;
+        for (let i = 0; i < 4; i++) G.update(0.05);
+        out.started = !!E.race && E.race.boat === true && E.race.pts.length === 8;
+        const c0 = G.cash; let guard = 0;
+        while (E.race && guard++ < 12) { const q = E.race.pts[E.race.i]; b.ctrl.position.x = q.x; b.ctrl.position.z = q.z; G.focusX = q.x; G.focusZ = q.z; G.update(0.05); }
+        out.won = !E.race && G.cash > c0;
+      }
+      G.driving = null; G.onFoot = true; G.humans.setPlayerActive(true, -5, 40, 0); G.focusX = -5; G.focusZ = 40; for (let i = 0; i < 3; i++) G.update(0.05);
+      return out;
+    });
+    ok(r.moored && r.held, 'two rowing boats are moored on Mirror Lake and the shore keeps them on the water', JSON.stringify(r));
+    ok(r.started && r.won, 'driving a boat to the start buoy begins a boat race that pays at the last buoy', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;
