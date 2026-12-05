@@ -29,6 +29,11 @@ export interface CountryOut {
   waters: { x: number; z: number; r: number; block: number }[];
   windmill: THREE.Object3D;
   animals: Animal[];
+  /** Door spots of the five real hamlet shops (general store, diner, bait shop, bakery, feed & seed). */
+  fronts: { x: number; z: number; h: number; span: number }[];
+  /** Where the campfire stories are told, and the windmill's foot. */
+  camp: { x: number; z: number };
+  mill: { x: number; z: number };
   /** Paints the country onto the shared minimap canvas. */
   paintMini: (c: CanvasRenderingContext2D, X: (x: number) => number, Z: (z: number) => number, MM: number) => void;
 }
@@ -39,6 +44,8 @@ const HOUSE_COLORS = [0xf2e3c6, 0xe8c9b0, 0xc9dbe8, 0xd4e8c9, 0xf0d2d2, 0xf7e9a8
 const ROOF_COLORS = [0xb5543a, 0x7a5a45, 0x4a5a7a, 0x8c3b3b, 0x5d6b4a, 0x6b4a6b, 0x3f5f6b];
 const FACE: [number, number][] = [[0, 1], [0, -1], [1, 0], [-1, 0]];
 const HAMLET: [string, string][] = [['General Store', '잡화점'], ['Willow Diner', '버들 식당'], ['Feed & Seed', '농자재 가게'], ['Garage', '정비소'], ['Grange Hall', '마을회관'], ['Bakery', '빵집'], ['Post Box', '우체통'], ['Schoolhouse', '분교'], ['Bait & Tackle', '낚시 가게'], ['Hardware', '철물점']];
+/** Hamlet building numbers (0..9, see HAMLET) that are real shops: general, diner, bait, bakery, feed. */
+const REAL_HAMLET = [0, 1, 8, 5, 2];
 const HAMLET_COLORS = ['#c9503a', '#2f7fd1', '#2fb87a', '#8a5cd6', '#e0a030', '#d6567a', '#3a8f8f', '#7a5a3a'];
 
 export function buildCountry(world: World, e: CountryEnv): CountryOut {
@@ -166,6 +173,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   };
   const bldgs: { x: number; z: number; hx: number; hz: number }[] = [];
   const parking: CountryOut['parking'] = [];
+  const fronts: CountryOut['fronts'] = [];
   const signs: { x: number; y: number; z: number; ry: number; w: number; tex: THREE.CanvasTexture }[] = [];
   const places: CountryOut['places'] = [
     { x: -945, z: tz, r: 45, en: 'Pine Pass', ko: '솔고개' }, { x: SITES.mill.x, z: SITES.mill.z, r: 60, en: 'Old Windmill', ko: '오래된 풍차' },
@@ -295,7 +303,9 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
       for (let k = 0; k < 6; k++) pal(w * 0.9 / 6, 0.2, 2.02, cx - w * 0.45 + (k + 0.5) * w * 0.9 / 6, 3.32, zr + side * 9.6, k % 2 ? 0xffffff : ac);
       if (rng() < 0.6) { pal(0.9, 0.6, 0.7, cx - w * 0.35, 0.5, zr + side * 8.6, 0xb08968); pal(0.8, 0.3, 0.6, cx - w * 0.35, 0.95, zr + side * 8.6, pick([0xe85a4f, 0xffd23a, 0x6fae5c])); }
       const nm = HAMLET[no % HAMLET.length];
-      signs.push({ x: cx, y: 4.7, z: zr + side * 10.7, ry: side > 0 ? Math.PI : 0, w: 6, tex: signTexture(bi(nm[0], nm[1]), HAMLET_COLORS[no % HAMLET_COLORS.length], '#fff7e0') });
+      const real = REAL_HAMLET.indexOf(no);
+      if (real >= 0) fronts[real] = { x: cx + w * 0.3, z: zr + side * 8.6, h: side > 0 ? Math.PI : 0, span: w };
+      else signs.push({ x: cx, y: 4.7, z: zr + side * 10.7, ry: side > 0 ? Math.PI : 0, w: 6, tex: signTexture(bi(nm[0], nm[1]), HAMLET_COLORS[no % HAMLET_COLORS.length], '#fff7e0') });
       no++;
       addBoxCol(cx, zc, w, dpt, h); bldgs.push({ x: cx, z: zc, hx: w / 2, hz: dpt / 2 });
     }
@@ -500,5 +510,5 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
     c.fillStyle = '#6b6f76'; c.beginPath(); c.arc(X(endW.x), Z(endW.z), 17 * MM, 0, Math.PI * 2); c.fill();
   };
 
-  return { group, samples, routes: [loop, out2], parking, lots, lamps, places, waters: [{ x: LAKE.x, z: LAKE.z, r: LAKE.r, block: LAKE.block }], windmill, animals, paintMini };
+  return { group, samples, routes: [loop, out2], parking, lots, lamps, places, waters: [{ x: LAKE.x, z: LAKE.z, r: LAKE.r, block: LAKE.block }], windmill, animals, fronts, camp: SITES.camp, mill: SITES.mill, paintMini };
 }

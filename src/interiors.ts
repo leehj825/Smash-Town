@@ -11,7 +11,9 @@ export type StreetKind = 'mart' | 'books' | 'pizza' | 'barber' | 'flowers' | 'ci
 export const STREET_KINDS: StreetKind[] = ['mart', 'books', 'pizza', 'barber', 'flowers', 'cinema', 'gym', 'karaoke'];
 export type ValleyKind = 'post' | 'tea' | 'noodles' | 'hardware' | 'farmstand';
 export const VALLEY_KINDS: ValleyKind[] = ['post', 'tea', 'noodles', 'hardware', 'farmstand'];
-export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind | ValleyKind;
+export type CountryKind = 'general' | 'diner' | 'bait' | 'bakery' | 'feed';
+export const COUNTRY_KINDS: CountryKind[] = ['general', 'diner', 'bait', 'bakery', 'feed'];
+export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind | ValleyKind | CountryKind;
 export interface Room {
   id: ShopKind;
   en: string; ko: string;
@@ -34,6 +36,8 @@ export interface Room {
   street?: boolean;
   /** A shop of Pinewood Heights, behind the tunnel (see valleylife.ts). */
   valley?: boolean;
+  /** A shop of the hamlet of Willow Creek (see countrylife.ts). */
+  country?: boolean;
   hours?: [number, number];
   /** A room that only the story opens (the harbor warehouse, City Hall): its door works only while a story step asks for it. */
   story?: boolean;
@@ -71,6 +75,12 @@ const DEFS: { id: ShopKind; en: string; ko: string; color: number; css: string; 
   { id: 'noodles', en: 'Pine Needle Noodles', ko: '솔잎 국수집', color: 0xff8a4d, css: '#ff8a4d', floor: 0xe3d3b8, wall: 0xa8523a, frac: -7 },
   { id: 'hardware', en: 'Heights Hardware', ko: '하이츠 철물점', color: 0xff6a3d, css: '#ff6a3d', floor: 0x5a5d66, wall: 0x7a6a4a, frac: -7 },
   { id: 'farmstand', en: "Han's Farm Stand", ko: '한 씨 농장 직판장', color: 0xe85a4f, css: '#e85a4f', floor: 0xcdb98a, wall: 0x8b6a3a, frac: -7 },
+  // Willow Creek, the hamlet in the country (frac -8: the doors go on the hamlet street)
+  { id: 'general', en: 'Willow General Store', ko: '버들 잡화점', color: 0xc9503a, css: '#c9503a', floor: 0xcdb98a, wall: 0x9a5a3a, frac: -8 },
+  { id: 'diner', en: 'Willow Diner', ko: '버들 식당', color: 0x2f7fd1, css: '#2f7fd1', floor: 0xe3d3b8, wall: 0x3a6a9a, frac: -8 },
+  { id: 'bait', en: 'Bait & Tackle', ko: '낚시 가게', color: 0x3a8f8f, css: '#3a8f8f', floor: 0xb8a888, wall: 0x3a6a6a, frac: -8 },
+  { id: 'bakery', en: 'Creek Bakery', ko: '개울 빵집', color: 0xd6567a, css: '#d6567a', floor: 0xf2e3d0, wall: 0xd6a08a, frac: -8 },
+  { id: 'feed', en: 'Feed & Seed', ko: '농자재 가게', color: 0x2fb87a, css: '#2fb87a', floor: 0xcdb98a, wall: 0x6a7a3a, frac: -8 },
 ];
 
 /** What can be examined in the story rooms (offsets from the room centre). */
@@ -89,7 +99,7 @@ const INSPECTS: Partial<Record<ShopKind, { id: string; dx: number; dz: number; e
 };
 
 /** When the street shops are open (the clock's hour): [opens, closes]; closes before it opens means it stays open past midnight. */
-const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18] };
+const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18], general: [7, 20], diner: [6, 21], bait: [5, 19], bakery: [6, 16], feed: [7, 17] };
 
 export class Interiors {
   readonly group = new THREE.Group();
@@ -217,7 +227,7 @@ export class Interiors {
       wall(ox + W / 2, ox + W / 2 + T, oz - D / 2, oz + D / 2);
       wall(ox - 3, ox + 3, oz - 3.95, oz - 2.85); // counter
       if (ownable) wall(ox + 3.6, ox + 5.6, oz - 4.25, oz - 3.35); // desk
-      if (STREET_KINDS.includes(d.id as StreetKind) || VALLEY_KINDS.includes(d.id as ValleyKind)) wall(ox + 3.0, ox + 3.65, oz - 3.7, oz - 3.1); // the clerk
+      if (STREET_KINDS.includes(d.id as StreetKind) || VALLEY_KINDS.includes(d.id as ValleyKind) || COUNTRY_KINDS.includes(d.id as CountryKind)) wall(ox + 3.0, ox + 3.65, oz - 3.7, oz - 3.1); // the clerk
       const beacon = new Beacon(d.color, 3.2);
       this.group.add(beacon.group);
       this.rooms.push({
@@ -225,20 +235,21 @@ export class Interiors {
         vault: d.id === 'bank' ? { x: ox - 4.6, z: oz - D / 2 + 1.6 } : undefined,
         ox, oz, counter: { x: ox, z: oz - 3.4 }, exit: { x: ox, z: oz + D / 2 - 0.9 }, desk: ownable ? { x: ox + 4.6, z: oz - 2.6 } : undefined, light, beacon,
         story: d.frac === -4 || d.frac === -5,
-        street: d.frac === -6 || undefined, valley: d.frac === -7 || undefined, hours: HOURS[d.id],
+        street: d.frac === -6 || undefined, valley: d.frac === -7 || undefined, country: d.frac === -8 || undefined, hours: HOURS[d.id],
         inspects: INSPECTS[d.id]?.map((q) => ({ id: q.id, x: ox + q.dx, z: oz + q.dz, en: q.en, ko: q.ko })),
       });
     });
     this.placeDoors(world);
     this.placeStreet(world);
     this.placeValley(world);
+    this.placeCountry(world);
   }
 
   /** What makes each street shop look like itself (nothing here blocks the way). */
   private streetDecor(b: MeshBuilder, id: ShopKind, color: number, ox: number, oz: number, W: number, D: number): void {
     const pal = [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9];
     // the shop's clerk stands at the end of the counter in an apron of the shop's colour
-    const hasClerk = (STREET_KINDS as string[]).includes(id) || (VALLEY_KINDS as string[]).includes(id) || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(id);
+    const hasClerk = (STREET_KINDS as string[]).includes(id) || (VALLEY_KINDS as string[]).includes(id) || (COUNTRY_KINDS as string[]).includes(id) || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(id);
     const skin = [0xf1c7a0, 0xd9a273, 0xa8744a, 0x7a4d2e][(ox / 80 | 0) % 4];
     if (hasClerk) {
     b.box(0.26, 0.8, 0.18, ox + 3.15, 0.4, oz - 3.4, 0x2a2f45); b.box(0.26, 0.8, 0.18, ox + 3.5, 0.4, oz - 3.4, 0x2a2f45);                // legs
@@ -326,6 +337,27 @@ export class Interiors {
         for (let k = 0; k < 4; k++) b.cylinder(0.3, 0.3, 0.5, 8, ox + 5.6, 0.25 + k * 0.5, oz + 3.6, 0xf2e2c4);                                                             // milk churns
         b.box(2.4, 0.9, 0.9, ox - 5.2, 0.45, oz - 4.2, 0x8b5a2b); b.box(2.4, 0.5, 0.9, ox - 5.2, 1.15, oz - 4.2, 0xf0d98c);                                               // a hay-bale stack
         break;
+      case 'general':
+        for (const sx of [-1, 1]) { b.box(3.4, 1.7, 0.5, ox + sx * 2.6, 0.85, oz + 1.6, 0x8b6a4a); for (let k = 0; k < 7; k++) b.box(0.4, 0.4, 0.4, ox + sx * 2.6 - 1.4 + k * 0.46, 1.9, oz + 1.6, pal[k % pal.length]); }
+        for (let k = 0; k < 4; k++) b.cylinder(0.32, 0.32, 0.8, 8, ox - 5.4, 0.4, oz + 0.2 + k * 0.8, 0x8d6a3a);   // barrels
+        break;
+      case 'diner':
+        for (let i = 0; i < 5; i++) { b.cylinder(0.3, 0.3, 0.7, 8, ox - 3 + i * 1.5, 0.35, oz - 1.6, 0xd93636); b.cylinder(0.28, 0.28, 0.06, 8, ox - 3 + i * 1.5, 0.74, oz - 1.6, 0x2a2f45); }   // counter stools
+        for (const sx of [-1, 1]) { b.box(1.8, 0.1, 1.1, ox + sx * 4.4, 0.8, oz + 2.4, 0xf4f4f4); b.box(0.2, 0.8, 0.2, ox + sx * 4.4, 0.4, oz + 2.4, 0x6b6e76); }   // tables
+        break;
+      case 'bait':
+        for (let k = 0; k < 6; k++) b.box(0.06, 2.0, 0.06, ox - 5.4 + k * 0.5, 1.4, oz - 0.5, 0x8b6a3a);                            // a rack of rods
+        for (let k = 0; k < 4; k++) b.box(0.9, 0.5, 0.6, ox + 4.4, 0.25 + k * 0.5, oz + 3.2, [0x3a8f8f, 0xe0a030, 0x2f7fd1, 0xb8bec8][k]);   // tackle boxes
+        b.box(1.6, 0.8, 1.0, ox - 2, 0.4, oz + 3.4, 0x7ec8e8);                                                                          // a bait tank
+        break;
+      case 'bakery':
+        for (let i = 0; i < 4; i++) { b.box(1.6, 1.0, 0.8, ox - 4.2 + i * 1.8, 0.5, oz + 1.2, 0xf4e4c8); for (let k = 0; k < 4; k++) b.cylinder(0.2, 0.2, 0.2, 8, ox - 4.7 + i * 1.8 + k * 0.32, 1.1, oz + 1.2, [0xd9a066, 0xf2c46a, 0xc9803a, 0xffe0a8][(i + k) % 4]); }   // loaves
+        b.box(1.6, 1.6, 1.2, ox - 5.2, 0.8, oz - 3.6, 0x6b6e76);                                                                         // an oven
+        break;
+      case 'feed':
+        for (let i = 0; i < 5; i++) for (let r = 0; r < 2; r++) b.box(1.0, 0.45, 0.6, ox - 4.6 + i * 1.1, 0.23 + r * 0.46, oz + 3.4, [0xe8d9a8, 0xc9b27a][(i + r) % 2]);   // feed sacks
+        for (let k = 0; k < 6; k++) b.box(0.5, 0.35, 0.05, ox + 5.0, 0.8 + (k % 3) * 0.5, oz - 1.0 + Math.floor(k / 3) * 1.4, pal[k % pal.length]);   // seed packet wall
+        break;
       default: break;
     }
     void color; void W;
@@ -356,6 +388,13 @@ export class Interiors {
   private placeValley(world: World): void {
     const rooms = VALLEY_KINDS.map((k) => this.rooms.find((r) => r.id === k)!);
     const fronts = world.out?.fronts ?? [];
+    this.placeSpots(rooms, fronts.map((f) => ({ x: f.x, z: f.z, h: f.h, span: f.span })), -1.75, 4.1);
+  }
+
+  /** The five real shops of Willow Creek stand on the hamlet street's shop fronts. */
+  private placeCountry(world: World): void {
+    const rooms = COUNTRY_KINDS.map((k) => this.rooms.find((r) => r.id === k)!);
+    const fronts = world.out?.country.fronts ?? [];
     this.placeSpots(rooms, fronts.map((f) => ({ x: f.x, z: f.z, h: f.h, span: f.span })), -1.75, 4.1);
   }
 
@@ -492,7 +531,7 @@ export class Interiors {
       const d = DEFS[k];
       let spot: { x: number; z: number; h: number };
       if (d.frac === -3) { r.beacon.visible = false; return; }
-      if (d.frac === -6 || d.frac === -7) { r.door = { x: 1e6, z: 1e6, h: 0 }; r.beacon.visible = false; return; }   // (the street shops get their doors in placeStreet)
+      if (d.frac === -6 || d.frac === -7 || d.frac === -8) { r.door = { x: 1e6, z: 1e6, h: 0 }; r.beacon.visible = false; return; }   // (the street shops get their doors in placeStreet)
       if (d.frac === -4 || d.frac === -5) { // story rooms: the door is at a story place, and only the story's own marker points at it
         r.door = this.sidewalk(world, d.frac === -4 ? st.gate.x : st.hall.x, d.frac === -4 ? st.gate.z : st.hall.z);
         r.beacon.visible = false;

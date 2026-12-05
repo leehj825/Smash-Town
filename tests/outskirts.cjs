@@ -89,6 +89,54 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.cratesStart && r.cratesDone, 'the crate roundup can be finished', JSON.stringify(r));
     ok(r.catStart && r.catFound && r.catDone, "Mrs. Sol's cat can be found and taken home", JSON.stringify(r));
     ok(r.cancel && r.fish && r.closed, 'leaving the valley cancels a job, the pond has fishing, the shops shut at night', JSON.stringify(r));
+    // the shops and jobs of the hamlet of Willow Creek
+    r = await p.evaluate(async () => {
+      const G = g(); const L = G.countrylife; const out = {};
+      const ids = ['general', 'diner', 'bait', 'bakery', 'feed'];
+      const rooms = ids.map((i) => G.interiors.rooms.find((q) => q.id === i));
+      out.doors = rooms.every((q) => q && q.country && q.door.x < -1380 && q.door.x > -1500);
+      G.clock.hour = 12;
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      go(-1420, 330);
+      out.zone = G.outskirts.zone;
+      const pl = G.humans.player; G.cash = 2000; pl.hp = 1;
+      let c0 = G.cash; G.shops.action(rooms[0]); out.sandwich = G.cash < c0 && pl.hp > 5;
+      out.prompts = rooms.every((q) => typeof L.prompt(q) === 'string' && L.prompt(q).length > 5);
+      // windmill repair
+      L.press(rooms[0]); out.millStart = !!L.job && L.job.kind === 'mill' && L.items.length === 4;
+      let guard = 0; while (L.job && L.job.got < L.job.need && guard++ < 8) { const c = L.items.find((q) => !q.taken); go(c.x, c.z); }
+      const m = G.world.out.country.mill; if (L.job) go(m.x, m.z);
+      out.millDone = !L.job && L.done === 1;
+      // farm lunch
+      L.cooldown = 0; go(-1420, 330); L.press(rooms[1]); out.lunchStart = !!L.job && L.job.kind === 'lunch' && L.job.stops.length === 3;
+      guard = 0; while (L.job && guard++ < 8) { const s = L.job.stops[L.job.i]; go(s.x, s.z); }
+      out.lunchDone = !L.job && L.done === 2;
+      // fishing contest (catches counted from the fishing module)
+      L.cooldown = 0; go(-1420, 330); L.press(rooms[2]); out.contestStart = !!L.job && L.job.kind === 'contest';
+      const lk = G.world.out.waters.find((w) => w.r > 40); go(lk.x + lk.r + 1, lk.z);
+      if (L.job) { G.fishing.catches += 3; for (let i = 0; i < 3; i++) G.update(0.05); }
+      out.contestDone = !L.job && L.done === 3;
+      // milk round
+      L.cooldown = 0; go(-1420, 330); L.press(rooms[3]); out.milkStart = !!L.job && L.job.kind === 'milk' && L.items.length >= 3;
+      guard = 0; while (L.job && L.job.got < L.job.need && guard++ < 8) { const c = L.items.find((q) => !q.taken); go(c.x, c.z); }
+      if (L.job) go(rooms[3].door.x, rooms[3].door.z);
+      out.milkDone = !L.job && L.done === 4;
+      // campfire story
+      L.cooldown = 0; go(-1420, 330); L.press(rooms[4]); out.campStart = !!L.job && L.job.kind === 'camp';
+      const cp = G.world.out.country.camp; go(cp.x + 2, cp.z);
+      for (let i = 0; i < 400 && L.job; i++) G.update(0.05);
+      out.campDone = !L.job && L.done === 5;
+      // leaving the country cancels a job
+      L.cooldown = 0; go(-1420, 330); L.press(rooms[0]); go(-5, 40); out.cancel = !L.job;
+      return out;
+    });
+    ok(r.doors && r.zone === 'country', 'the five hamlet shops have doors on the hamlet street', JSON.stringify(r));
+    ok(r.sandwich && r.prompts, 'the general store sells a sandwich and every hamlet shop has a prompt', JSON.stringify(r));
+    ok(r.millStart && r.millDone, 'the windmill repair can be finished', JSON.stringify(r));
+    ok(r.lunchStart && r.lunchDone, 'the farm lunch round can be finished', JSON.stringify(r));
+    ok(r.contestStart && r.contestDone, 'the lake fishing contest counts catches', JSON.stringify(r));
+    ok(r.milkStart && r.milkDone, 'the milk round can be finished', JSON.stringify(r));
+    ok(r.campStart && r.campDone && r.cancel, 'the campfire story pays out and leaving the country cancels a job', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

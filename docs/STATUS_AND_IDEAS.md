@@ -730,3 +730,9 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Code moves: `outhelp.ts` holds the shared geometry helpers (`ribbon`, `disc`, `sampleCurve`, sign/glow textures).
 - Tests: `tests/outskirts.cjs` drives a car from the village through the pass onto Route 9, and checks zones, traffic, animals, windmill, lake fishing, police, the big map and the clean-up.
 - Limits: no shops or jobs in the country yet, farm animals are not smashable or rideable, no bus or taxi service out here, ground is flat (hills are scenery), the country's cars use only the two routes.
+
+
+## 58. Country shops and jobs (Willow Creek hamlet)
+- Five of the ten hamlet buildings are real, enterable shops (doors on the hamlet street): Willow General Store, Willow Diner, Bait & Tackle, Creek Bakery, Feed & Seed (`COUNTRY_KINDS`, frac -8 in interiors.ts; logic in `src/countrylife.ts`). F = shop, H = the shop's job. Regulars discount like the valley (`cc-<id>` flags).
+- Jobs: windmill repair (4 planks, then the mill), farm lunch round (3 farms), lake fishing contest (3 catches counted from `fishing.caught`), milk round (churns at 4 farms, back to the bakery), campfire story (sit by the campsite fire 15 s). Leaving the country cancels a job. Tests: tests/outskirts.cjs.
+- The combined big map (city, tunnel, valley, country in one map) is drawn by bigmap.ts from the shared minimap canvas.

@@ -141,6 +141,7 @@ export class Shops {
   action(room: Room): void {
     if (room.street) { this.G.streetShops.action(room); return; }
     if (room.valley) { this.G.valley.action(room); return; }
+    if (room.country) { this.G.countrylife.action(room); return; }
     const pl = this.G.humans.player;
     switch (room.id) {
       case 'donut':
@@ -281,6 +282,7 @@ export class Shops {
     if (Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4) {
       if (room.street) return this.G.streetShops.prompt(room);
       if (room.valley) return this.G.valley.prompt(room);
+      if (room.country) return this.G.countrylife.prompt(room);
       switch (room.id) {
         case 'donut': return this.G.mood.saved ? bi('[F] Buy a donut - $5 (hero discount!)', '[F] 도넛 구매 - $5 (영웅 할인!)') : bi('[F] Buy a donut - $10 (full HP)', '[F] 도넛 구매 - $10 (체력 회복)');
         case 'motel': return bi('[F] Rest and save - $40', '[F] 휴식 및 저장 - $40');
