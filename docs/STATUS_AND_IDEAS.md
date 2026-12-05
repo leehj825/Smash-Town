@@ -743,3 +743,6 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 
 ## 60. Real terrain: Lookout Hill
 - `world.hills` (cosine mounds) and `hillHeight(world,x,z)` in world.ts. Humans (`groundY`, walking uphill snap) and cars (`vertical`) follow the surface; the first hill is Lookout Hill (r 32, h 8) east of the windmill with a summit bench, coin telescope and flag. Only this one hill so far; the rest of the country (roads, fields, houses) stays flat on purpose, so everything built on it needs no height awareness.
+
+## 61. Animal play (src/farmplay.ts)
+- Farm animals now include chickens and horses (kinds 2 and 3). Cows, sheep and chickens scatter inside their paddock when you run at them (or drive past); F pets one (a heart, +2 HP, first pet of each animal counts toward `save.flags.petted`); F on a horse rides it (speed x2.1 via `humans.rideSpeed`, horse mesh follows you, F or entering a building/car/leaving the country gets you off). Horses live only in the country.

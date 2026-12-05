@@ -727,12 +727,14 @@ export class Outskirts {
     const d = this.data.country, px = this.game.focusX, pz = this.game.focusZ;
     d.windmill.children.forEach((c) => { if (c.type === 'Group') c.rotation.z += dt * 0.5; });
     for (const a of d.animals) {
+      if (a.mounted) continue;
       if ((a.x - px) ** 2 + (a.z - pz) ** 2 > 170 * 170) continue;
+      if (a.fleeT) a.fleeT = Math.max(0, a.fleeT - dt);
       a.wait -= dt;
       if (a.wait > 0) continue;
       const dx = a.tx - a.x, dz = a.tz - a.z, L = Math.hypot(dx, dz);
       if (L < 0.6) { a.wait = 2 + Math.random() * 7; a.tx = a.rect.x0 + 3 + Math.random() * (a.rect.x1 - a.rect.x0 - 6); a.tz = a.rect.z0 + 3 + Math.random() * (a.rect.z1 - a.rect.z0 - 6); continue; }
-      a.x += (dx / L) * a.speed * dt; a.z += (dz / L) * a.speed * dt;
+      const sp = a.speed * (a.fleeT ? 5.5 : 1); a.x += (dx / L) * sp * dt; a.z += (dz / L) * sp * dt;
       a.g.position.set(a.x, 0, a.z);
       const want = Math.atan2(dx, dz); a.g.rotation.y += wrapA(want - a.g.rotation.y) * Math.min(1, dt * 3);
     }

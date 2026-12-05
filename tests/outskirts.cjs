@@ -189,6 +189,32 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.hills && r.flat && r.top && r.down, 'Lookout Hill exists, can be walked up and down', JSON.stringify(r));
     ok(r.car && r.carDown, 'a car rides the hill surface', JSON.stringify(r));
+    // animal play: scatter, pet, ride a horse
+    r = await p.evaluate(async () => {
+      const G = g(); const AP = G.animalPlay; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      const an = G.world.out.country.animals;
+      out.kinds = [0, 1, 2, 3].every((k) => an.some((a) => a.kind === k));
+      const sheep = an.find((a) => a.kind === 1);
+      go(sheep.x + 4, sheep.z); const pl = G.humans.player; pl.mvx = 5;
+      const sx = sheep.x, sz = sheep.z;
+      for (let i = 0; i < 40; i++) { pl.mvx = 5; G.update(0.05); }
+      out.scared = AP.scared > 0 && Math.hypot(sheep.x - sx, sheep.z - sz) > 1;
+      // pet a cow
+      const cow = an.find((a) => a.kind === 0); go(cow.x + 1.5, cow.z); out.near = AP.near() !== null; const p0 = AP.petted; AP.act(AP.near()); out.petted = AP.petted === p0 + 1;
+      out.prompt = typeof AP.prompt(AP.near()) === 'string';
+      // horse
+      const horse = an.find((a) => a.kind === 3); go(horse.x + 1.5, horse.z);
+      const h = AP.near(); out.horse = h && h.kind === 3;
+      if (h) { AP.act(h); out.mounted = AP.mounted === h && G.humans.rideSpeed > 2; for (let i = 0; i < 10; i++) G.update(0.05); out.follows = Math.hypot(h.g.position.x - pl.x, h.g.position.z - pl.z) < 0.5; AP.act(h); out.off = !AP.mounted && G.humans.rideSpeed === 1; }
+      // leaving the country gets you off the horse
+      if (h) { AP.act(AP.near() || h); }
+      go(-5, 40); out.dis = !AP.mounted && G.humans.rideSpeed === 1;
+      return out;
+    });
+    ok(r.kinds && r.scared, 'cows, sheep, chickens and horses exist and scatter when you run at them', JSON.stringify(r));
+    ok(r.near && r.petted && r.prompt, 'an animal can be petted', JSON.stringify(r));
+    ok(r.horse && r.mounted && r.follows && r.off && r.dis, 'a horse can be ridden and dismounted', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

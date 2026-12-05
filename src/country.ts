@@ -16,7 +16,7 @@ export const PASS = { x0: -1010, x1: -880, hz: 26 };
 export const HC = { x: -1420, z: 330 };
 export const LAKE = { x: -1900, z: 330, r: 85, block: 78 };
 
-export interface Animal { g: THREE.Object3D; x: number; z: number; tx: number; tz: number; rect: { x0: number; x1: number; z0: number; z1: number }; speed: number; wait: number }
+export interface Animal { kind: number; mounted?: boolean; fleeT?: number; pets?: number; g: THREE.Object3D; x: number; z: number; tx: number; tz: number; rect: { x0: number; x1: number; z0: number; z1: number }; speed: number; wait: number }
 export interface CountryOut {
   group: THREE.Group;
   samples: { x: number; z: number; heading: number; ring: boolean }[];
@@ -245,6 +245,14 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
       part(g, c, 0.9, 0.9, 1.9, 0, 1.15, 0); part(g, c, 0.55, 0.55, 0.6, 0, 1.45, 1.1); part(g, dark, 0.5, 0.35, 0.3, 0, 1.3, 1.5);
       for (const sx of [-0.3, 0.3]) for (const sz of [-0.7, 0.7]) part(g, c, 0.2, 0.75, 0.2, sx, 0.4, sz);
       part(g, dark, 0.5, 0.4, 0.5, 0.2, 1.4, -0.2);
+    } else if (kind === 2) {        // a chicken
+      const w = new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.9 }), r = new THREE.MeshStandardMaterial({ color: 0xd62d3a, roughness: 0.9 }), y = new THREE.MeshStandardMaterial({ color: 0xf2a73b, roughness: 0.9 });
+      part(g, w, 0.35, 0.35, 0.5, 0, 0.45, 0); part(g, w, 0.22, 0.25, 0.22, 0, 0.75, 0.25); part(g, r, 0.06, 0.12, 0.14, 0, 0.92, 0.25); part(g, y, 0.08, 0.06, 0.12, 0, 0.72, 0.4); part(g, w, 0.3, 0.3, 0.12, 0, 0.62, -0.3);
+      for (const sx of [-0.08, 0.08]) part(g, y, 0.04, 0.3, 0.04, sx, 0.15, 0);
+    } else if (kind === 3) {        // a horse
+      const c = pick([0x6b4a2e, 0x3a2a20, 0xa8743a, 0xd8d0c0]); const hm = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }), mane = cowMat[1];
+      part(g, hm, 0.7, 0.8, 1.9, 0, 1.45, 0); part(g, hm, 0.35, 0.9, 0.5, 0, 2.0, 0.95); part(g, hm, 0.3, 0.35, 0.7, 0, 2.35, 1.35); part(g, mane, 0.12, 0.7, 0.9, 0, 2.05, 0.6); part(g, mane, 0.12, 0.6, 0.2, 0, 1.3, -1.05);
+      for (const sx of [-0.25, 0.25]) for (const sz of [-0.75, 0.75]) part(g, hm, 0.18, 1.1, 0.18, sx, 0.55, sz);
     } else {                        // a sheep
       part(g, cowMat[0], 0.8, 0.7, 1.1, 0, 0.85, 0); part(g, cowMat[1], 0.35, 0.35, 0.4, 0, 1.0, 0.7);
       for (const sx of [-0.25, 0.25]) for (const sz of [-0.35, 0.35]) part(g, cowMat[1], 0.12, 0.5, 0.12, sx, 0.25, sz);
@@ -255,10 +263,10 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
     for (let k = 0; k < n; k++) {
       const g = makeAnimal(kind), x = rand(rect.x0 + 3, rect.x1 - 3), z = rand(rect.z0 + 3, rect.z1 - 3);
       g.position.set(x, 0, z); g.rotation.y = rand(0, 6.28); group.add(g);
-      animals.push({ g, x, z, tx: x, tz: z, rect, speed: kind === 0 ? 0.7 : 0.9, wait: rand(0, 6) });
+      animals.push({ kind, g, x, z, tx: x, tz: z, rect, speed: kind === 0 ? 0.7 : kind === 3 ? 1.0 : kind === 2 ? 0.8 : 0.9, wait: rand(0, 6) });
     }
   };
-  const farm = (x: number, z: number, kind: number, tractor: boolean) => {
+  const farm = (x: number, z: number, kind: number, tractor: boolean, extra = -1) => {
     const rd = roadDist(x, z), dx = rd.p.x - x, dz = rd.p.z - z;
     const face = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 2 : 3) : (dz > 0 ? 0 : 1);
     const [fx, fz] = FACE[face], sx = -fz, sz = fx;                     // forward (to the road) and sideways
@@ -281,6 +289,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
     groundB.add(disc(pcx, pcz, Math.min(phx, phz) + 5, 0.04), 0xa6d584);
     claim(pcx, pcz, phx + 2, phz + 2); claim(x, z, 26, 26);
     populate({ x0: pcx - phx, x1: pcx + phx, z0: pcz - phz, z1: pcz + phz }, kind, 4);
+    if (extra >= 0) populate({ x0: pcx - phx, x1: pcx + phx, z0: pcz - phz, z1: pcz + phz }, extra, extra === 2 ? 6 : 2);
     if (tractor) {
       const tx = x + sx * 14 + fx * 14, tzp = z + sz * 14 + fz * 14;
       pal(1.6, 1.1, 3, tx, 1.0, tzp, 0xd62d3a); pal(1.4, 1.2, 1.4, tx, 2.0, tzp - 0.6, 0x2f7fd1);
@@ -289,7 +298,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
     }
     parking.push({ x: gate.x + sx * 4, z: gate.z + sz * 4, heading: Math.atan2(fx, fz) });
   };
-  for (const [fx0, fz0, kind, tr] of [[-1250, 135, 0, true], [-1600, 130, 1, false], [-1200, 520, 0, false], [-1560, 515, 1, true], [-1085, 430, 0, false], [-1090, 215, 1, false]] as [number, number, number, boolean][]) farm(fx0, fz0, kind, tr);
+  ([[-1250, 135, 0, true], [-1600, 130, 1, false], [-1200, 520, 0, false], [-1560, 515, 1, true], [-1085, 430, 0, false], [-1090, 215, 1, false]] as [number, number, number, boolean][]).forEach(([fx0, fz0, kind, tr], i) => farm(fx0, fz0, kind, tr, [3, 2, 2, 3, 2, 2][i]));
 
   // ---------------------------------------------------------------- the hamlet: a shop street along Route 9 (west of the creek)
   {

@@ -1,6 +1,7 @@
 import { Errands } from './errands';
 import { ValleyLife } from './valleylife';
 import { CountryLife } from './countrylife';
+import { AnimalPlay } from './farmplay';
 import { StreetRacket } from './racket';
 import { CityEvents } from './cityevents';
 import { Occupants } from './occupants';
@@ -214,6 +215,7 @@ export class Game {
   errands!: Errands;
   valley!: ValleyLife;
   countrylife!: CountryLife;
+  animalPlay!: AnimalPlay;
   cityWorks!: CityWorks;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
@@ -420,6 +422,7 @@ export class Game {
     this.errands = new Errands(this);
     this.valley = new ValleyLife(this);
     this.countrylife = new CountryLife(this);
+    this.animalPlay = new AnimalPlay(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
@@ -1276,10 +1279,13 @@ export class Game {
         const npc = this.onFoot && !lo && !door && !mach && home < 0 && !this.humans.player.roof ? this.npcs.nearest() : null;
         const stop = this.onFoot && !lo && !door && !mach && home < 0 && !npc && !this.humans.player.roof ? this.transit.near() : -1;
         const wit = this.onFoot && !this.humans.player.roof ? this.witnesses.near() : null;
-        if (wit) this.witnesses.act(wit);
+        const ani = this.animalPlay.near();
+        if (this.animalPlay.mounted && ani) this.animalPlay.act(ani);
+        else if (wit) this.witnesses.act(wit);
         else if (home >= 0) { if (this.hideouts.ownsHome(home)) this.enterBuilding(this.interiors.rooms.find((r) => r.id === 'home')!); else this.hideouts.buyHome(home); }
         else if (npc) this.npcs.talk(npc);
         else if (stop >= 0) this.transit.ride(stop);
+        else if (ani && !lo && !door && !mach) this.animalPlay.act(ani);
         else if (this.onFoot && !lo && !door && !mach && !this.humans.player.roof && (this.fishing.active || this.fishing.atWater()) && this.fishing.press()) { /* fishing */ }
         else if (lo) this.climber.start(lo);
         else if (door && !this.humans.player.roof) this.enterBuilding(door);
@@ -1382,6 +1388,7 @@ export class Game {
     this.errands.update(dt);
     this.valley.update(dt);
     this.countrylife.update(dt);
+    this.animalPlay.update();
     this.interiors.animateShutters(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
     this.updateWanted(dt);
@@ -2260,8 +2267,9 @@ export class Game {
         const hm = mach ? -1 : this.hideouts.homeNear();
         const nn = mach || hm >= 0 ? null : this.npcs.nearest();
         const bs = mach || hm >= 0 || nn ? -1 : this.transit.near();
-        const fp = mach || hm >= 0 || bs >= 0 ? null : this.fishing.prompt();
-        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
+        const an = mach || hm >= 0 || nn || bs >= 0 ? null : this.animalPlay.near();
+        const fp = mach || hm >= 0 || bs >= 0 || an ? null : this.fishing.prompt();
+        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
       }
     }
     else if (this.garageNear()) this.hud.setPrompt(bi('[F] Drive into the garage (or just drive on)', '[F] 차고에 들어가기 (싫으면 그냥 가세요)'));
