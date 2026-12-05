@@ -70,6 +70,7 @@ export class BigMap {
       <div id="bigmap-goal">${goal ? `➤ ${goal.label}` : g.story.done ? bi('Story complete!', '스토리 완료!') : bi('Follow the conversation', '대화를 따라가요')}</div>
       <div><h3>${bi('CHAPTERS', '챕터')}</h3><ul>${list.chapters.map((c) => li(c, c.title)).join('')}</ul></div>
       ${list.steps.length ? `<div><h3>${bi('THIS CHAPTER', '이번 챕터')}</h3><ul>${list.steps.map((s) => li(s, s.text)).join('')}</ul></div>` : ''}
+      <div id="bigmap-explore">${bi('Explorer', '탐험')}: ${bi('Treasure', '보물')} ${g.explore.found}/${g.explore.total} · ${bi('Scenery', '풍경')} ${g.explore.seen}/${g.explore.vistaTotal}</div>
       <div id="bigmap-legend">
         ${DOT('#ffd23a', bi('Story goal (gold line = road route)', '스토리 목표 (금색 선 = 길)'))}
         ${DOT('#3dff8a', bi('Garage', '차고'))}
@@ -86,7 +87,7 @@ export class BigMap {
   draw(dt: number): void {
     if (!this.isOpen) return;
     this.t += dt;
-    const g = this.game, w = g.world;
+    const g = this.game, w = g.world, g0 = g;
     // one map for everything: the city, the tunnel, the valley and the country side by side
     const reg = w.out?.mini ?? null;
     const city = w.minimap;
@@ -107,6 +108,7 @@ export class BigMap {
       c.beginPath(); c.moveTo(X(-PAD), Z(w.out!.tz)); c.lineTo(X(-300), Z(w.out!.tz)); c.stroke();
       c.strokeStyle = '#555a63'; c.lineWidth = 5 * MM; c.beginPath(); c.moveTo(X(-40), Z(w.out!.tz)); c.lineTo(X(-300), Z(w.out!.tz)); c.stroke();
       c.drawImage(city.canvas, X(-PAD), Z(-PAD), city.canvas.width * MM / city.scale, city.canvas.height * MM / city.scale);
+      g0.explore.drawFog(c, X, Z, MM);
       c.save(); c.textAlign = 'center'; c.lineWidth = 5 * k; c.strokeStyle = 'rgba(0,0,0,.4)'; c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `800 ${30 * k}px sans-serif`;
       for (const [en, ko, x, z] of [['TUNNEL', '터널', -170, w.out!.tz - 22], ['PINEWOOD HEIGHTS', '솔숲마을', -610, 180], ['WILLOW COUNTRY', '버들 들판', -1450, 135], ['PINE PASS', '솔고개', -945, w.out!.tz - 40], ['MIRROR LAKE', '거울 호수', -1800, 330]] as [string, string, number, number][]) { c.strokeText(bi(en, ko), X(x), Z(z)); c.fillText(bi(en, ko), X(x), Z(z)); }
       c.restore();

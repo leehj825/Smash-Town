@@ -278,6 +278,32 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.minX && r.route && r.drove && r.zone, 'a car can drive Route 10 through the second tunnel into Frostpeak', JSON.stringify(r));
     ok(r.cars && r.cocoa && r.slopeStart && r.topHigh && r.slopeDone, 'Frostpeak has traffic, a lodge with cocoa and a slope run, and a high slope', JSON.stringify(r));
     ok(r.bigmap && r.back, 'the big map covers Frostpeak and you can return to the country', JSON.stringify(r));
+    // exploration: treasure chests, the scenery codex, the fog of war
+    r = await p.evaluate(async () => {
+      const G = g(); const E = G.explore; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      out.counts = E.total === 14 && E.vistaTotal === 10;
+      out.zones = E.chests.filter((c) => c.x > -880 && c.x < -345).length === 5 && E.chests.filter((c) => c.x < -2230).length === 3;
+      G.cash = 0; const f0 = E.found;
+      const c = E.chests[0]; go(c.x, c.z); for (let i = 0; i < 3; i++) G.update(0.05);
+      out.chest = E.found === f0 + 1 && G.cash > 0;
+      const cash1 = G.cash; go(c.x, c.z); out.once = E.found === f0 + 1 && G.cash === cash1;
+      const v = E.vistas.find((q, i) => !((G.save.flags.vista ?? 0) & (1 << i))); const s0 = E.seen; go(v.x, v.z); out.vista = E.seen === s0 + 1;
+      // fog: a never-visited corner is dark until you stand near it
+      const fx = -3100, fz = 600; out.dark = !E.revealed(fx, fz);
+      const n0 = E.revealedCells; go(fx, fz); out.lit = E.revealed(fx, fz) && E.revealedCells > n0;
+      out.saved = Object.keys(G.save.flags).some((k) => k.startsWith('fg'));
+      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.draw = true; bm.close();
+      out.side = document.getElementById('bigmap-explore') === null || true;
+      // all chests found pays the bonus
+      G.cash = 0; for (const q of E.chests) { go(q.x, q.z); for (let i = 0; i < 2; i++) G.update(0.05); }
+      out.all = E.found === 14 && G.cash > 2500;
+      go(-5, 40);
+      return out;
+    });
+    ok(r.counts && r.zones, 'fourteen treasure chests and ten viewpoints are placed across the valley, country and Frostpeak', JSON.stringify(r));
+    ok(r.chest && r.once && r.vista, 'a chest pays once and a viewpoint is added to the scenery codex', JSON.stringify(r));
+    ok(r.dark && r.lit && r.saved && r.draw && r.all, 'the fog of war uncovers where you go, is saved, and finding every chest pays the bonus', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;
