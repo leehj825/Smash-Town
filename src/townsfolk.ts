@@ -279,6 +279,10 @@ export class Townsfolk {
     const id = c.id, pers = CITIZENS[id].pers;
     const rm = /^r[ab]([+-]\d+)$/.exec(node.id);
     if (rm) { this.addBond(id, Number(rm[1])); G.audio.tink(); return; }
+    if (node.id === 'tf_visit') {
+      if (G.pay(25)) { this.addBond(id, 4); this.flags['th' + id] = 0; G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, bi('Forgiven', '용서받았어요'), '#7fe0a0'); }
+      return;
+    }
     if (node.id === 'tf_apology') {
       if (G.pay(40)) { this.addBond(id, 4); this.flags['th' + id] = 0; G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, bi('Forgiven', '용서받았어요'), '#7fe0a0'); }
     } else if (node.id === 'tf_gift') {
@@ -302,9 +306,31 @@ export class Townsfolk {
     G.saveDirty = true;
   }
 
+  private wasInClinic = false;
+  /** Walking into the clinic while somebody you hurt is a patient: a bedside visit (flowers, $25) that mends things. */
+  private clinicVisit(): void {
+    const G = this.G, here = G.inside?.id === 'hospital';
+    const enter = here && !this.wasInClinic;
+    this.wasInClinic = here;
+    if (!enter || G.dialogue.active || this.chat) return;
+    const id = [...this.away.keys()].find((k) => this.flags['th' + k] === 1);
+    if (id === undefined) return;
+    const c = CITIZENS[id], who: [string, string] = [`${c.name[0]} · ${bi('Patient', '환자')}`, `${c.name[1]} · ${'환자'}`];
+    who[0] = `${c.name[0]} · Patient`;
+    const can = G.cash >= 25;
+    const script: DScript = {
+      start: { id: 'start', who, text: ['*lies in bed with a bandage* You... came?', '*붕대를 감고 침대에 누워 있다* 당신이... 왔어요?'], choices: [{ label: can ? ['Bring flowers ($25)', '꽃을 건넨다 ($25)'] : ['Say sorry (no money for flowers)', '사과한다 (꽃 살 돈이 없어요)'], next: can ? 'tf_visit' : 'tf_walk' }, { label: ['Leave quietly', '조용히 나간다'], next: 'tf_walk' }] },
+      tf_walk: { id: 'tf_walk', who, text: ['...Get well soon is all I can say.', '...어서 낫기만 바랄 뿐이에요.'] },
+      tf_visit: { id: 'tf_visit', who, text: ['Flowers... for me? Alright. I forgive you. Just be careful out there.', '꽃을... 저에게요? 좋아요. 용서할게요. 밖에서 조심해요.'] },
+    };
+    this.chat = { id, script, last: '' };
+    G.dialogue.start(script, 'start', null, () => { this.chat = null; });
+  }
+
   update(dt: number): void {
     const G = this.G, p = G.humans.player;
     this.clock += dt;
+    this.clinicVisit();
     // the clinic stays: patients get better by the game hour
     let dirty = false;
     for (const [id, a] of [...this.away]) {

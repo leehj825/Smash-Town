@@ -1,4 +1,5 @@
 import type { DScript } from './dialogue';
+import { TOWN_STORIES_2 } from './townstories2';
 
 type Pair = [string, string];
 /** One choice of a chapter: its label, the reply, how the bond changes and the cash gift. */
@@ -15,7 +16,7 @@ export const GENRE: Record<Chapter['genre'], Pair> = {
  * that moves the bond (the node ids `ra+2`, `rb-1`... carry the change; townsfolk.ts applies it). The stories overlap: Ari and Bo are siblings, Cleo and Dex
  * are rivals who like each other, Elsa's mystery ends with Finn. More characters follow in later batches.
  */
-export const TOWN_STORIES: Record<number, Chapter[]> = {
+const FIRST: Record<number, Chapter[]> = {
   0: [ // Ari, bus driver
     { genre: 'comedy', text: ['My bus has been arriving at the wrong stop all week. Passengers keep thanking me for "the scenic route". Do you think my map is upside down?', '우리 버스가 일주일째 엉뚱한 정류장에 서요. 승객들은 "경치 좋은 길"이라고 고맙다고 하고요. 제 지도가 거꾸로 된 걸까요?'],
       a: [['Turn the map around for him', '지도를 돌려 준다'], ['Ha! It WAS upside down. I will tell everyone sorry... and thank you!', '하! 진짜 거꾸로였네요. 다들한테 미안하다고... 그리고 고맙다고 해야겠어요!'], 2, 20],
@@ -83,6 +84,8 @@ export const TOWN_STORIES: Record<number, Chapter[]> = {
       b: [['A suit', '정장이요'], ['A suit? In a bakery? ...I will think about it.', '빵집에서 정장이요? ...생각해 볼게요.'], 1] },
   ],
 };
+
+export const TOWN_STORIES: Record<number, Chapter[]> = { ...FIRST, ...TOWN_STORIES_2 };
 
 /** The conversation for one chapter of a citizen's story. */
 export function chapterScript(who: Pair, ch: Chapter): DScript {

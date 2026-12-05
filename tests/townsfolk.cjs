@@ -80,6 +80,25 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.home && r.bandaged && r.healed, 'they come home with a bandage, then recover', JSON.stringify(r));
     ok(r.near && r.talking && r.afterApology === 2 && r.paid, 'an apology costs $40 and mends the bond', JSON.stringify(r));
     ok(r.ready && /Comedy/.test(r.chapterNode) && r.chapter1 === 1 && r.bondAfterStory === 5 && r.storyCash === 120 && r.notReady, 'a story chapter unlocks at bond 3, pays and moves the bond', JSON.stringify({ a: r.ready, b: r.chapterNode, c: r.chapter1, d: r.bondAfterStory, e: r.storyCash }));
+    const r2 = await p.evaluate(async () => {
+      const G = g(), T = G.townsfolk, out = {};
+      if (G.dialogue.active) { G.dialogue.advance(); }
+      G.state = 'play'; G.inside = null; T.update(0.1);
+      const id = 7; T.knockOut({ citizen: id }, true);
+      T.addBond(id, -T.bond(id)); G.cash = 100;
+      const keep = G.inside; G.inside = { id: 'hospital' }; T.update(0.1);
+      out.visit = G.dialogue.active; G.dialogue.choose(0); T.update(0.1);
+      out.mended = T.bond(id); out.paid = G.cash === 75; out.flag = G.save.flags['th' + id];
+      G.dialogue.advance(); G.inside = keep; G.state = 'play';
+      return out;
+    });
+    ok(r2.visit && r2.mended === 4 && r2.paid && r2.flag === 0, 'visiting the clinic with flowers mends a hurt citizen', JSON.stringify(r2));
+    const r3 = await p.evaluate(() => {
+      const T = g().townsfolk, f = g().save.flags; let all = 0, three = 0;
+      for (let id = 0; id < 40; id++) { f['ts' + id] = 0; T.addBond(id, 12 - T.bond(id)); if (T.chapterReady(id)) all++; f['ts' + id] = 2; if (T.chapterReady(id)) three++; f['ts' + id] = 3; if (T.chapterReady(id)) three += 100; f['ts' + id] = 0; T.addBond(id, -T.bond(id)); }
+      return { all, three };
+    });
+    ok(r3.all === 40 && r3.three === 40, 'all 40 citizens have a three-chapter story', JSON.stringify(r3));
   } finally {
     await b.close(); srv.kill();
   }
