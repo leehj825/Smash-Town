@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ControlState } from './input';
 import { tunedStats, nitroEfficiency } from './upgrades';
 import { STATS, dimsOf, type VehicleKind, type VehicleModel, type VehicleStats } from './vehicle';
-import type { CircleCollider, World } from './world';
+import { hillHeight, type CircleCollider, type World } from './world';
 
 export interface CarEvents {
   onImpact: (strength: number) => void;
@@ -45,6 +45,8 @@ export class CarController {
   stats: VehicleStats;
   /** Road grip multiplier set by the weather (1 = dry). */
   static gripMul = 1;
+  /** Extra grip multiplier for the country's mud and the snowy pass (see countryatmos.ts). */
+  static roadMul = 1;
   private radius: number;
   private offsets: number[];
   private steerVis = 0;
@@ -149,7 +151,7 @@ export class CarController {
       if (hb) vf *= Math.exp(-0.9 * dt);
 
       const hardTurn = Math.abs(steerIn) > 0.5 && speedAbs > st.maxSpeed * 0.63;
-      const grip = (hb ? 1.1 : hardTurn ? st.grip * 0.47 : st.grip) * CarController.gripMul * (1 - 0.12 * this.cargo);
+      const grip = (hb ? 1.1 : hardTurn ? st.grip * 0.47 : st.grip) * CarController.gripMul * CarController.roadMul * (1 - 0.12 * this.cargo);
       vl *= Math.exp(-grip * dt);
     }
 
@@ -203,6 +205,7 @@ export class CarController {
         }
       }
     }
+    if (this.world.hills.length) ground = Math.max(ground, hillHeight(this.world, this.position.x, this.position.z));
     const y = this.position.y;
     if (this.airborne) {
       this.vy -= GRAVITY * Challenge.gravityMul * dt;
@@ -278,6 +281,17 @@ export class CarController {
     const p = this.position;
     const m = 1.4;
     let best: { x: number; z: number } | null = null, bd = Infinity;
+    // round lakes (Mirror Lake): inside is free, outside is pulled back to the shore ring
+    const lakes = (this.world.out?.waters ?? []).filter((w) => w.r > 40);
+    if (lakes.length) {
+      let inside = false, cl = lakes[0], cd = Infinity;
+      for (const w of lakes) { const d = Math.hypot(p.x - w.x, p.z - w.z); if (d < w.r - m) inside = true; if (d < cd) { cd = d; cl = w; } }
+      if (!inside && cd < cl.r + 30) {
+        const a = Math.atan2(p.z - cl.z, p.x - cl.x), nx = cl.x + Math.cos(a) * (cl.r - m), nz = cl.z + Math.sin(a) * (cl.r - m);
+        const ax = nx - p.x, az = nz - p.z; p.x = nx; p.z = nz; this.bounce(Math.sign(ax), Math.sign(az)); return;
+      }
+      if (inside) return;
+    }
     for (const r of rects) {
       const nx = Math.max(r.minX + m, Math.min(p.x, r.maxX - m)), nz = Math.max(r.minZ + m, Math.min(p.z, r.maxZ - m));
       if (r.maxX - r.minX < m * 2 || r.maxZ - r.minZ < m * 2) continue;

@@ -85,6 +85,7 @@ export class Insides {
     if (playing && room.id === 'arcade' && (input.wasPressed('KeyH') || input.wasPressed('KeyJ'))) G.shops.startBowling();
     if (playing && room.street && (input.wasPressed('KeyH') || input.wasPressed('KeyJ'))) G.streetShops.press(room);
     if (playing && room.valley && (input.wasPressed('KeyH') || input.wasPressed('KeyJ'))) G.valley.press(room);
+    if (playing && room.country && (input.wasPressed('KeyH') || input.wasPressed('KeyJ'))) G.countrylife.press(room);
     G.streetShops.update(dt, room);
     G.shops.updateBowling(dt, room);
     G.input.gunOut = false; G.cameraRig.aimMode = 0; G.guns.aimPoint = null; G.hud.setCrosshair(false); G.hud.setLockOn(false); G.hud.setGunOut(false);

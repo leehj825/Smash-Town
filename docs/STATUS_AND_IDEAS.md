@@ -721,3 +721,86 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - The pond now has fishing (`Fishing.atWater` knows `OutData.pond`).
 - Tests: `tests/outskirts.cjs` plays all three jobs, the shops, the cancel rule, fishing and the opening hours.
 - Limits: the shops use the shared room layout, the cat and crates are simple props, jobs are not saved mid-way, still no valley bus or taxi.
+
+## 57. Willow Country: the open land behind the valley (`country.ts`)
+- The valley's west wall is gone. A short mountain pass (x −1010…−880, walls either side) leads out of Pinewood Heights onto **Route 9**, which winds 900 m west to Mirror Lake. The world now reaches x −2080 (`world.bounds.minX`); every other side is closed by walls and mountains.
+- Willow Country (x −2000…−1010, z 90…550) has its own builders and its own group (`OutData.country.group`, shown only west of x −300): a hamlet street (10 shop fronts, lamps, a well, a green with a gazebo), a creek with two bridges (rails, colliders everywhere except on the road), a country loop road round the hamlet, dirt lanes to six farms (farmhouse, barn, silo, hay, fenced paddock with 4 cows or sheep, a tractor at two), an apple orchard, a sunflower field, ~30 patchwork fields, scarecrows, ~26 scattered cottages, a windmill on a hill, Mirror Lake (dock, rowboat, car park, campsite with tents and a fire ring, two cabins), poles with wires, road boards, pine and round tree belts, mountains all round.
+- Runtime (`Outskirts`): a fourth zone `country` (x < −910). Entering it: banner, 10 parked cars, 12 villagers moved to `world.countryLots`, 8 own cars on two routes (the loop, and Route 9 out and back with turnarounds). Leaving cleans up. Place names toast the first time you come near (Pine Pass, Old Windmill, Willow Creek, Apple Orchard, Mirror Lake). The windmill turns and the farm animals wander (only those within 170 m).
+- Maps: the minimap canvas now covers valley + country (2744×800 px); the big map shows that region (labels scaled) whenever you are west of the tunnel. Fishing works at the pond and the lake (`OutData.waters`). Police spawn on country roads too.
+- Code moves: `outhelp.ts` holds the shared geometry helpers (`ribbon`, `disc`, `sampleCurve`, sign/glow textures).
+- Tests: `tests/outskirts.cjs` drives a car from the village through the pass onto Route 9, and checks zones, traffic, animals, windmill, lake fishing, police, the big map and the clean-up.
+- Limits: no shops or jobs in the country yet, farm animals are not smashable or rideable, no bus or taxi service out here, ground is flat (hills are scenery), the country's cars use only the two routes.
+
+
+## 58. Country shops and jobs (Willow Creek hamlet)
+- Five of the ten hamlet buildings are real, enterable shops (doors on the hamlet street): Willow General Store, Willow Diner, Bait & Tackle, Creek Bakery, Feed & Seed (`COUNTRY_KINDS`, frac -8 in interiors.ts; logic in `src/countrylife.ts`). F = shop, H = the shop's job. Regulars discount like the valley (`cc-<id>` flags).
+- Jobs: windmill repair (4 planks, then the mill), farm lunch round (3 farms), lake fishing contest (3 catches counted from `fishing.caught`), milk round (churns at 4 farms, back to the bakery), campfire story (sit by the campsite fire 15 s). Leaving the country cancels a job. Tests: tests/outskirts.cjs.
+- The combined big map (city, tunnel, valley, country in one map) is drawn by bigmap.ts from the shared minimap canvas.
+
+## 59. Country shuttle and taxi
+- Three shuttle stops (City Gate, Pinewood Heights, Willow Creek; green signboards) in `Transit` (index offset `SHUTTLE` = 2000). F at a stop rides to the next stop you have already reached for $8 (city > valley > country > city). Not while wanted.
+- The phone lists "Taxi: <place>" for each reached place more than 120 m away (fare $15 + distance/30). "Reached" is stored in `save.flags.reachedValley/reachedCountry`, set when you first enter the zone.
+
+## 60. Real terrain: Lookout Hill
+- `world.hills` (cosine mounds) and `hillHeight(world,x,z)` in world.ts. Humans (`groundY`, walking uphill snap) and cars (`vertical`) follow the surface; the first hill is Lookout Hill (r 32, h 8) east of the windmill with a summit bench, coin telescope and flag. Only this one hill so far; the rest of the country (roads, fields, houses) stays flat on purpose, so everything built on it needs no height awareness.
+
+## 61. Animal play (src/farmplay.ts)
+- Farm animals now include chickens and horses (kinds 2 and 3). Cows, sheep and chickens scatter inside their paddock when you run at them (or drive past); F pets one (a heart, +2 HP, first pet of each animal counts toward `save.flags.petted`); F on a horse rides it (speed x2.1 via `humans.rideSpeed`, horse mesh follows you, F or entering a building/car/leaving the country gets you off). Horses live only in the country.
+
+## 62. Country night and weather (src/countryatmos.ts)
+- After dark (and not in rain/snow) fireflies drift around you in the country; a layered mist lies on Mirror Lake at night and at dawn (4-8h). In rain the country roads are muddy (`CarController.roadMul` 0.8); in snow the Pine Pass is slippery (0.5). The city and valley are unaffected. The sky's own stars already come out at night everywhere.
+
+## 63. Frostpeak Ski Resort (src/mountain.ts)
+- A fourth region, reached by Route 10 (a branch of Route 9 south of Mirror Lake) and a second tunnel under the ridge west of the country (x -2030..-2215, z 500; invisible walls close everything else). Zone `'mountain'` for x < -2215 in `Outskirts`; its own traffic loop, parked cars, walkers (`world.mountainLots`), place toasts, minimap and big map (the combined map now reaches x -3170).
+- Contents: Frostpeak Village (a lodge, 13 chalets, lamps, a loop road), a frozen lake, a chairlift line, a real hill "Frost Slope" (r 85, h 24) with a start flag and gates, snowy pines and a ring of peaks. The lodge is a sixth enterable hamlet-style shop (hot cocoa; H = SLOPE RUN, climb to the flag then race to the red gate). A fourth shuttle stop (Frostpeak) and a phone taxi appear once you have reached it (`save.flags.reachedMountain`).
+- Limits: no ski/sled vehicle yet; the slope is just a steep walkable/drivable hill.
+
+## 64. Exploration (src/explore.ts)
+- 14 hidden treasure chests (valley 5, country 6, Frostpeak 3; walk or drive over them; a glint toast within 45 m and a gold minimap blip within 55 m; $180-$360 each, $2,500 bonus for all), a scenery codex of 10 viewpoints (arrive to add it, $110 each, $1,500 bonus), and a fog of war on the big map: the area beyond the first tunnel is dark until you have been within ~80 m (cells of 40 m, saved in `save.flags.fg*`). The big map's side panel shows treasure and scenery counts. The scenery "photos" are automatic on arrival (the photo mode is not required).
+
+## 65. Country events (src/countryevents.ts)
+- On the game clock: HARVEST FESTIVAL 12-18h on the village green (pie, cider, ring toss stalls); LIVESTOCK MARKET 8-12h east of the green (a $60 bid on a prize animal, 55% to win $110-$210); LAKE SHORE RACE 15-17h (a flag at the lake car park; six gates round the east shore in 80 s, any vehicle; $320 under 45 s, else $160); STORM CLEANUP (when a storm hits while you are in the country, four trees fall across the loop road and Route 9; F saws one clear in 2.5 s for $140; they also block traffic until cleared). Announcement toasts once per game day. The "boat race" is a shore race on land: the game has no rowable boats on the lake.
+
+## 66. Skis and sled (src/snowride.ts)
+- Racks at the Frost Slope summit: a sled ($5) and skis ($12). Riding: gravity down `hillHeight`'s gradient, steer keys carve (skis faster and sharper), no walking, trees and walls crash you; F or stopping on the flat gets you off. Runs from the summit to the red gate are timed; `save.flags.sledBest` (tenths of a second) pays $120 the first time and $60 per later record. Also: no city district names or looks beyond x < -10 (districts.ts).
+
+## 67. Rowboats on Mirror Lake
+- `CarController.boatCollide` now also handles round lakes (`world.out.waters`, r>40): inside is free, outside is pulled back to the shore ring.
+- Two boats (white, blue) are moored on the lake's east side (`spawnBoats`, `isGigTarget`).
+- Boat race (`CountryEvents.startBoatRace`): during race hours (15-17h) driving a boat to the start buoy starts 8 buoys on a ring at 0.62 r, 110 s, pays $450 (fast) or $250.
+- Limits: the vehicle is the existing speedboat model, not a real rowboat; fishing from the boat and an island chest are not done.
+
+## 68. More country hills
+- Four more cosine rises in empty farmland (country.ts): (-1700,125) h10, (-1000,500) h9, (-1150,130) h7, (-1750,500) h8, each with a stone cairn on top. They join `world.hills`, so people and cars follow the height like on Lookout Hill. Total hills: 6 (with Frost Slope).
+- Limits: no roads cross them, and animals/trees are not placed on them yet.
+
+## 69. Named residents (src/residents.ts)
+- Six neighbours: Hana and Old Gus (Pinewood Heights), Mira and Tom the Miller (Willow Creek), Ivar and Sofia (Frostpeak). Talk (F) to get a parcel for the next neighbour in a ring; hand it over for $110 (scaled). State saved as `rs0..rs5` (0 unmet, 1 carrying, 2 delivered).
+- 2+ deliveries: 25% off taxis (`Residents.discount` used by the phone's taxi services). 3+: talking to a neighbour whose parcel is delivered marks the nearest unfound chest on the minimap for 90 s.
+- Minimap blips: gold = a neighbour you have not met (in your zone), green = where to deliver.
+- Limits: neighbours stand still (box figures), and each quest is a single delivery.
+
+## 70. Camping (src/camping.ts)
+- At the Mirror Lake campsite: F at the blue tent sleeps until 7:00 (the day counter advances, health is restored, the game is saved; not while wanted); F at the campfire grills a sausage ($4, 2.5 s, +50% HP); F at the stargazing spot on a clear night (21-5h, 4 s) adds "The Milky Way" to the scenery codex.
+- The codex now has 11 entries (`Explore.award(i)` is shared; radius-0 entries are awarded by their own module).
+- Limits: the night sky itself is not changed for the milky way, and sleeping works anywhere at the tent (there is no tent rental).
+
+## 71. Silverhollow, the abandoned mine town (src/mine.ts, src/minework.ts)
+- A third tunnel opens in Frostpeak's west wall (arch + sign at x -3150, z 500) into a hall x -3740..-3240: ten boarded-up houses along a rail street, an old cart, dead lamps, and the Ore Office at the east end. World bounds now reach x -3754.
+- The hall and corridor are dark: a CSS flashlight vignette (`#mine-dark`) is shown while in the mine. F at a blue vein picks ore (2.2 s, bag of 8, veins regrow after 90 s); F at the Ore Office sells it ($48 each scaled, +$120 for a full bag). Ore carried is saved (`mineOre`); `reachedMine` is set on first entry.
+- Limits: the "flashlight" is a screen vignette, not a real light; no traffic or residents inside; the mine is not on the minimap or big map; it has no codex or chest entries yet.
+
+## 72. Fixes: rain umbrella in cars, big map zoom, trees by the road
+- People riding in vehicles (or seated) no longer get a rain umbrella (it floated over the roof of the car).
+- The big map has zoom: mouse wheel, pinch, drag to pan, and buttons (+, -, centre on me, fit all).
+- Country, valley and Frostpeak trees keep 16 m (12 m on Frostpeak) from road centre lines, so trunks and canopies no longer hang over the lanes.
+
+## 73. Open world in every direction (regiondefs.ts, newregions.ts, regionjobs.ts)
+- **Region registry** (`regiondefs.ts`): each new region is a rectangle with a save flag and welcome text. `Outskirts.zoneAt(x, z)` looks regions up first, then the old x-based west zones. Group visibility, enter/leave (parked cars, villagers), traffic routes (open roads are run as out-and-back loops), place names and police road points all work per region. `OutData.regions` and `OutData.minis` hold the builders' output and the map pictures; the radar and the big map pick the right picture, and the big map is now a world map (scale 0.85, about 4000 x 1800 px).
+- **No tunnels needed**: the desert and the airfield open straight from the city's north ring (x 373) and east ring (z 364). The isles are reached over a causeway from the south ring. Invisible walls (`buildNewRegions`) close everything else.
+- **Redrock Desert (north, x -20..900, z -800..-12)**: Route 1 through a canyon of mesas, cacti, the Dusty Oasis rest stop, and the Canyon Time Trial (16-point dirt loop, 8 gates, 100 s, $520).
+- **Eastfield Airfield (east, x 617..1500, z 60..600)**: a 640 m runway, taxiway and apron, terminal, tower, three hangars, a helipad, a container yard with drivable aisles and an industrial strip (warehouses, silos, tanks). Jobs: Runway sprint (40 s, $300) and Air cargo run (95 s, $420).
+- **Coral Isles (south, x 140..900, z 620..1320)**: a causeway, three islands joined by plank bridges, a village with a lighthouse, a pier with two moored boats and a fishing spot, a wreck. Land only for people and cars (`landGuard` steps you back from the sea); boats sail the water rect. Jobs: Isles boat race (8 buoys, 135 s, $650).
+- **Timed runs** (`RegionJobs`): F at the start flag on foot, or drive through it (a boat for the boat race). Full pay with more than a third of the time left, otherwise half; best times are saved as `best_<id>`.
+- The sea south of the city had been hidden under the ground plane; the isles carry their own sea plane.
+- Limits: the three regions have no shops, residents or interiors yet; the old western regions are still handled by their x-based code; mountains behind the airfield and desert are a few far peaks; no cars of their own in the desert beyond traffic loops.

@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { MeshBuilder, paletteMaterial, makeRng } from './geo';
+import { buildMountain, MTN } from './mountain';
+import { buildNewRegions, type RegionOut } from './newregions';
+import { REGIONS, regionAt, regionDist, type RegionId } from './regiondefs';
+import { buildCountry, COUNTRY, type Animal } from './country';
+import { ribbon, disc, sampleCurve, signTexture, glowTexture, type P } from './outhelp';
 import { bi } from './i18n';
 import { TrafficBrain } from './ai';
 import { CIVILIAN_COLORS, CIVILIAN_KINDS } from './vehicle';
@@ -34,74 +39,31 @@ export interface OutData {
   farm: { x: number; z: number };
   /** Places a lost cat can hide, and the tea house keeper's hints are about. */
   hideouts: P[];
+  /** Willow Country, the open land behind the mountain pass west of the valley. */
+  country: {
+    group: THREE.Group; routes: P[][]; parking: { x: number; z: number; heading: number }[];
+    places: { x: number; z: number; r: number; en: string; ko: string }[];
+    windmill: THREE.Object3D; animals: Animal[]; fronts: { x: number; z: number; h: number; span: number }[]; lookout: { x: number; z: number; y: number }; camp: { x: number; z: number }; mill: { x: number; z: number };
+  };
+  /** Frostpeak, the ski valley behind the second tunnel. */
+  mountain: {
+    group: THREE.Group; routes: P[][]; parking: { x: number; z: number; heading: number }[];
+    places: { x: number; z: number; r: number; en: string; ko: string }[]; top: P; bottom: P;
+    mine: import('./mine').MineOut;
+  };
+  /** The newer regions in every direction (desert, airfield, isles). */
+  regions: RegionOut[];
+  /** Every map picture: the western strip first, then one per new region. */
+  minis: { canvas: HTMLCanvasElement; scale: number; x0: number; z0: number }[];
+  /** Every body of water you can fish in: the pond and the lake. */
+  waters: { x: number; z: number; r: number; block: number }[];
 }
 
 export const PORTAL_X = -40, EXIT_X = -300, VALLEY_X = -345;
 export const VALLEY = { x0: -880, x1: VALLEY_X, z0: 150, z1: 490 };
 const C = { x: -650, z: 320 };
-type P = { x: number; z: number };
 
 const ringR = (t: number): number => 105 + 12 * Math.sin(3 * t + 0.7) + 8 * Math.sin(5 * t + 2);
-
-/** A flat strip along a polyline (the road surface, a verge, a dashed line): triangles facing up. */
-function ribbon(pts: P[], hw: number, y: number, closed: boolean, off = 0, keep?: (i: number) => boolean): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const n = pts.length;
-  const L = (i: number): [number, number, number, number] => {
-    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
-    let tx = b.x - a.x, tz = b.z - a.z;
-    const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-    const nx = -tz, nz = tx;
-    const p = pts[i];
-    return [p.x + nx * (off - hw), p.z + nz * (off - hw), p.x + nx * (off + hw), p.z + nz * (off + hw)];
-  };
-  const last = closed ? n : n - 1;
-  for (let i = 0; i < last; i++) {
-    if (keep && !keep(i)) continue;
-    const a = L(i), b = L((i + 1) % n);
-    const tri = (x0: number, z0: number, x1: number, z1: number, x2: number, z2: number) => {
-      const cy = (x1 - x0) * (z2 - z0) - (z1 - z0) * (x2 - x0);   // sign of the up component of the normal
-      if (cy > 0) pos.push(x0, y, z0, x2, y, z2, x1, y, z1); else pos.push(x0, y, z0, x1, y, z1, x2, y, z2);
-    };
-    tri(a[0], a[1], a[2], a[3], b[0], b[1]);
-    tri(a[2], a[3], b[2], b[3], b[0], b[1]);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
-  return g;
-}
-
-function disc(x: number, z: number, r: number, y: number): THREE.BufferGeometry {
-  const g = new THREE.CircleGeometry(r, 18); g.rotateX(-Math.PI / 2); g.translate(x, y, z); return g;
-}
-
-/** Evenly spaced points along a smooth curve through the given control points. */
-function sampleCurve(ctrl: P[], closed: boolean, step: number): P[] {
-  const c = new THREE.CatmullRomCurve3(ctrl.map((p) => new THREE.Vector3(p.x, 0, p.z)), closed, 'centripetal');
-  const n = Math.max(2, Math.round(c.getLength() / step));
-  const pts = c.getSpacedPoints(n).map((v) => ({ x: v.x, z: v.z }));
-  if (closed) pts.pop();
-  return pts;
-}
-
-function signTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = bg; g.fillRect(0, 0, 256, 64);
-  g.strokeStyle = fg; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56);
-  g.fillStyle = fg; g.font = '800 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 128, 34, 232);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-function glowTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.35, 'rgba(255,214,140,0.55)'); gr.addColorStop(1, 'rgba(255,200,120,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
 
 const HOUSE_COLORS = [0xf2e3c6, 0xe8c9b0, 0xc9dbe8, 0xd4e8c9, 0xf0d2d2, 0xf7e9a8, 0xe3b9a0, 0xb9d3c4, 0xd9c7e8, 0xf4cf9a];
 const ROOF_COLORS = [0xb5543a, 0x7a5a45, 0x4a5a7a, 0x8c3b3b, 0x5d6b4a, 0x6b4a6b, 0x3f5f6b];
@@ -269,8 +231,8 @@ export function buildOutskirts(world: World): OutData {
     addWall(VALLEY_X, -8, tz + HOLE, 616);
     addWall(VALLEY.x0 - 80, VALLEY_X, -14, VALLEY.z0);
     addWall(VALLEY.x0 - 80, VALLEY_X, VALLEY.z1, 616);
-    addWall(VALLEY.x0 - 80, VALLEY.x0, -14, 616);
-    world.bounds.minX = VALLEY.x0 - 80;
+    // (the west side is open: Route 9 leaves through the pass, which has its own walls, see country.ts)
+    world.bounds.minX = COUNTRY.x0 - 80;
   }
 
   // the ring of mountains round the valley and low hills nearer in
@@ -280,14 +242,16 @@ export function buildOutskirts(world: World): OutData {
       if (snow) rockB.cylinder(0, r * 0.28, h * 0.28, 5, x, h * 0.88, z, 0xf2f6f8, 0, 0, 0);
     };
     const tones = [0x6f8f86, 0x7a9a8a, 0x83a08f, 0x6b8794, 0x8aa59a];
-    for (let n = 0; n < 16; n++) { const h = rand(60, 130); peak(rand(VALLEY.x0 - 150, VALLEY.x0 - 40), rand(VALLEY.z0 - 80, VALLEY.z1 + 80), h, h * rand(0.8, 1.1), pick(tones), h > 100); }
+    for (let n = 0; n < 16; n++) { const h = rand(60, 130), px = rand(VALLEY.x0 - 150, VALLEY.x0 - 40), pz = rand(VALLEY.z0 - 80, VALLEY.z1 + 80), tn = pick(tones), sr = h * rand(0.8, 1.1); if (Math.abs(pz - tz) < sr + 35) continue; peak(px, pz, h, sr, tn, h > 100); }
     for (let n = 0; n < 22; n++) { const h = rand(50, 120); peak(rand(VALLEY.x0 - 60, VALLEY_X + 40), rand(VALLEY.z0 - 120, VALLEY.z0 - 30), h, h * rand(0.8, 1.1), pick(tones), h > 95); }
     for (let n = 0; n < 22; n++) { const h = rand(50, 120); peak(rand(VALLEY.x0 - 60, VALLEY_X + 40), rand(VALLEY.z1 + 30, VALLEY.z1 + 120), h, h * rand(0.8, 1.1), pick(tones), h > 95); }
     // green hills in front of the mountains
     for (let n = 0; n < 40; n++) {
       const side = n % 4, x = side === 0 ? rand(VALLEY.x0 - 10, VALLEY.x0 + 30) : rand(VALLEY.x0, VALLEY_X - 20), z = side === 1 ? rand(VALLEY.z0 - 40, VALLEY.z0 + 2) : side === 2 ? rand(VALLEY.z1 - 2, VALLEY.z1 + 40) : rand(VALLEY.z0, VALLEY.z1);
       if (side >= 3 && x > VALLEY.x0 + 40) continue;
-      const h = rand(8, 20); rockB.cylinder(0, h * rand(2.2, 3.2), h, 6, x, h / 2, z, pick([0x7fae6a, 0x8fbf7a, 0x6e9e5e]), 0, rand(0, 3), 0);
+      const h = rand(8, 20), hr = h * rand(2.2, 3.2), hc = pick([0x7fae6a, 0x8fbf7a, 0x6e9e5e]), hy = rand(0, 3);
+      if (Math.abs(z - tz) < hr + 30 && x < VALLEY.x0 + 90) continue;   // (the pass stays open)
+      rockB.cylinder(0, hr, h, 6, x, h / 2, z, hc, 0, hy, 0);
     }
   }
 
@@ -593,7 +557,7 @@ export function buildOutskirts(world: World): OutData {
       const x = rim ? (rng() < 0.5 ? rand(VALLEY.x0 + 2, VALLEY.x0 + 40) : rand(VALLEY.x0, VALLEY.x1)) : rand(VALLEY.x0 + 8, VALLEY.x1 - 8);
       const z = rim && rng() < 0.5 ? (rng() < 0.5 ? rand(VALLEY.z0 + 2, VALLEY.z0 + 34) : rand(VALLEY.z1 - 34, VALLEY.z1 - 2)) : rand(VALLEY.z0 + 4, VALLEY.z1 - 4);
       if (!freeRect(x, z, 1.2, 1.2, 2.5)) continue;
-      if (roadDist(x, z).d < 10) continue;
+      if (roadDist(x, z).d < 16) continue;
       if (Math.hypot(x - C.x, z - tz) < 14 && Math.abs(z - tz) < 24) continue;
       if (rng() < 0.55) pine(x, z, rand(0.9, 1.5)); else round(x, z, rand(0.9, 1.4));
       n++;
@@ -622,6 +586,20 @@ export function buildOutskirts(world: World): OutData {
     m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; group.add(m);
   }
 
+  // Willow Country, west of the valley behind the mountain pass
+  const country = buildCountry(world, { tz, HW, mainX1, winMat, palMat, rockMat });
+  samples.push(...country.samples);
+  lampPts.push(...country.lamps);
+  world.countryLots.push(...country.lots);
+  world.hills.push(...country.hills);
+  // Frostpeak, the ski valley behind the second tunnel at the far end of Route 10
+  const mountain = buildMountain(world);
+  samples.push(...mountain.samples);
+  lampPts.push(...mountain.lamps);
+  world.mountainLots.push(...mountain.lots);
+  world.hills.push(...mountain.hills);
+  country.fronts.push(...mountain.fronts);
+
   // street lamp glow (night) and tunnel lamps (always)
   const tex = glowTexture();
   const gpos = new Float32Array(lampPts.length * 3);
@@ -643,11 +621,15 @@ export function buildOutskirts(world: World): OutData {
   world.outLots.push(mkLot(x0m, x1m, tz - 9.7, tz + 9.7), mkLot(GREEN.x - 22, GREEN.x + 22, GREEN.z - 14, GREEN.z + 14), mkLot(PLAY.x - 16, PLAY.x + 16, PLAY.z - 12, PLAY.z + 12));
 
   // ------------------------------------------------------------------ a minimap of the valley (the city's map does not reach here)
-  const MM = 1.6, mx0 = VALLEY.x0 - 20, mz0 = VALLEY.z0 - 20, mw = VALLEY_X - VALLEY.x0 + 60, md = VALLEY.z1 - VALLEY.z0 + 40;
+  const regions = buildNewRegions(world);
+  samples.push(...regions.flatMap((r) => r.samples));
+  const MM = 1.6, mx0 = MTN.x0 - 20, mz0 = COUNTRY.z0 - 20, mw = VALLEY_X - mx0 + 60, md = Math.max(VALLEY.z1, COUNTRY.z1, MTN.z1) - mz0 + 20;
   const mc = document.createElement('canvas'); mc.width = Math.ceil(mw * MM); mc.height = Math.ceil(md * MM);
   const mg = mc.getContext('2d')!;
   mg.fillStyle = '#4f8f4a'; mg.fillRect(0, 0, mc.width, mc.height);
   const X = (x: number) => (x - mx0) * MM, Z = (z: number) => (z - mz0) * MM;
+  country.paintMini(mg, X, Z, MM);
+  mountain.paintMini(mg, X, Z, MM);
   mg.fillStyle = '#3aa0d0'; mg.beginPath(); mg.arc(X(POND.x), Z(POND.z), 16 * MM, 0, Math.PI * 2); mg.fill();
   mg.fillStyle = '#d9c57a'; for (const f of [[-470, 175, 70, 34], [-390, 455, 48, 34]]) mg.fillRect(X(f[0] - f[2] / 2), Z(f[1] - f[3] / 2), f[2] * MM, f[3] * MM);
   mg.fillStyle = '#7fb26a'; mg.fillRect(X(-400 - 28), Z(175 - 15), 56 * MM, 30 * MM);
@@ -659,7 +641,7 @@ export function buildOutskirts(world: World): OutData {
   mg.beginPath(); mg.lineWidth = Math.max(3, HW * 2 * MM); mg.moveTo(X(VALLEY_X + 40), Z(tz)); mg.lineTo(X(C.x - ringR(Math.PI)), Z(tz)); mg.stroke();
 
   void bi;
-  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, fronts: realFronts, houseDoors, pond: { x: POND.x, z: POND.z, r: 17 }, farm: { x: -420, z: 215 }, hideouts: [{ x: CHURCH.x + 12, z: CHURCH.z - 14 }, { x: POND.x + 10, z: POND.z + 19 }, { x: -420 - 12, z: 215 + 14 }, { x: GAS.x + 6, z: GAS.z - 10 }, { x: PLAY.x - 9, z: PLAY.z + 10 }], mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
+  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, fronts: realFronts, houseDoors, waters: [{ x: POND.x, z: POND.z, r: 17, block: 14 }, ...country.waters], regions, minis: [{ canvas: mc, scale: MM, x0: mx0, z0: mz0 }, ...regions.map((r) => r.mini)], country: { group: country.group, routes: country.routes, parking: country.parking, places: country.places, windmill: country.windmill, animals: country.animals, fronts: country.fronts, lookout: country.lookout, camp: country.camp, mill: country.mill }, mountain: { group: mountain.group, routes: mountain.routes, parking: mountain.parking, places: mountain.places, top: mountain.top, bottom: mountain.bottom, mine: mountain.mine }, pond: { x: POND.x, z: POND.z, r: 17 }, farm: { x: -420, z: 215 }, hideouts: [{ x: CHURCH.x + 12, z: CHURCH.z - 14 }, { x: POND.x + 10, z: POND.z + 19 }, { x: -420 - 12, z: 215 + 14 }, { x: GAS.x + 6, z: GAS.z - 10 }, { x: PLAY.x - 9, z: PLAY.z + 10 }], mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
 }
 
 const wrapA = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -713,39 +695,125 @@ export class OutBrain extends TrafficBrain {
   }
 }
 
-/** The valley at run time: which zone you are in, the welcome banner, its traffic, parked cars and strollers, the lamps at night, and where the police come from. */
+/** The valley and the country at run time: which zone you are in, the welcome banners, the traffic, parked cars and strollers, the animals and the windmill, the lamps at night, and where the police come from. */
 export class Outskirts {
-  zone: 'city' | 'tunnel' | 'valley' = 'city';
+  zone: 'city' | 'tunnel' | 'valley' | 'country' | 'mountain' | RegionId = 'city';
+  /** Times you have gone up to Frostpeak. */
+  mountainVisits = 0;
   /** Times you have driven or walked into the valley (for tests). */
   visits = 0;
+  /** Times you have gone out into the country. */
+  countryVisits = 0;
   private cars: GameVehicle[] = [];
   private parked: GameVehicle[] = [];
+  private seen = new Set<string>();
+  private placeT = 0;
 
   constructor(private game: Game, readonly data: OutData) {}
 
   get inValley(): boolean { return this.zone === 'valley'; }
+  get inCountry(): boolean { return this.zone === 'country'; }
+  get inMountain(): boolean { return this.zone === 'mountain'; }
   /** Is this one of the valley's own cars (they stay out of the city's traffic bookkeeping)? */
   isOurs(v: GameVehicle): boolean { return v.traffic instanceof OutBrain; }
 
-  private zoneAt(x: number): 'city' | 'tunnel' | 'valley' { return x > -10 ? 'city' : x > VALLEY_X ? 'tunnel' : 'valley'; }
+  private zoneAt(x: number, z = 0): 'city' | 'tunnel' | 'valley' | 'country' | 'mountain' | RegionId { const rg = regionAt(x, z); if (rg) return rg.id; return x > -10 ? 'city' : x > VALLEY_X ? 'tunnel' : x > VALLEY.x0 - 30 ? 'valley' : x > MTN.exitX ? 'country' : 'mountain'; }
 
   update(dt: number): void {
-    void dt;
     const G = this.game, d = this.data;
     const x = G.focusX;
     d.group.visible = x < 220;
+    d.country.group.visible = x < -300;
+    d.mountain.group.visible = x < -1900;
+    for (const r of d.regions) r.group.visible = regionDist(REGIONS.find((q) => q.id === r.id)!, x, G.focusZ) < 520;
     const night = G.env.night;
     d.lampMat.opacity = Math.min(0.95, night * 1.2);
     if (G.inside) return;
-    const z = this.zoneAt(x);
+    const z = this.zoneAt(x, G.focusZ);
     if (z !== this.zone) {
       const was = this.zone; this.zone = z;
-      if (z === 'valley') this.enterValley();
-      else if (was === 'valley') this.leaveValley();
+      if (was === 'valley') this.leaveArea(G.world.outLots);
+      if (was === 'country') this.leaveArea(G.world.countryLots);
+      if (was === 'mountain') this.leaveArea(G.world.mountainLots);
+      const wasReg = d.regions.find((r) => r.id === was); if (wasReg) this.leaveArea(wasReg.lots);
+      if (z === 'valley') { this.enterValley(); (G.save.flags ??= {}).reachedValley = 1; G.saveDirty = true; }
+      if (z === 'mountain') { this.enterMountain(); (G.save.flags ??= {}).reachedMountain = 1; G.saveDirty = true; }
+      if (z === 'country') { this.enterCountry(); (G.save.flags ??= {}).reachedCountry = 1; G.saveDirty = true; }
+      const nowReg = d.regions.find((r) => r.id === z);
+      if (nowReg) this.enterRegion(nowReg);
       if (z === 'tunnel' && was === 'city') G.hud.toast(bi('The tunnel through the mountain', '산을 뚫은 터널'), 2200);
       if (z === 'city' && was !== 'city') G.hud.toast(bi('Back in the city', '도시로 돌아왔어요'), 2200);
     }
-    if (z === 'valley') this.keepCars();
+    const reg = this.region;
+    if (z === 'valley' || z === 'country' || z === 'mountain' || reg) this.keepCars();
+    if (reg) {
+      this.placeT -= dt;
+      if (this.placeT <= 0) {
+        this.placeT = 1;
+        for (const p of reg.places) if (!this.seen.has(p.en) && Math.hypot(p.x - G.focusX, p.z - G.focusZ) < p.r) { this.seen.add(p.en); G.hud.toast(bi(p.en, p.ko), 2400); }
+      }
+      if (reg.land) this.landGuard(reg.land);
+    }
+    if (z === 'mountain') {
+      this.placeT -= dt;
+      if (this.placeT <= 0) {
+        this.placeT = 1;
+        for (const p of d.mountain.places) if (!this.seen.has(p.en) && Math.hypot(p.x - G.focusX, p.z - G.focusZ) < p.r) { this.seen.add(p.en); G.hud.toast(bi(p.en, p.ko), 2400); }
+      }
+    }
+    if (z === 'country') {
+      this.animate(dt);
+      this.placeT -= dt;
+      if (this.placeT <= 0) {
+        this.placeT = 1;
+        for (const p of d.country.places) if (!this.seen.has(p.en) && Math.hypot(p.x - G.focusX, p.z - G.focusZ) < p.r) { this.seen.add(p.en); G.hud.toast(bi(p.en, p.ko), 2400); }
+      }
+    }
+  }
+
+  /** The windmill turns and the farm animals wander about (only while you are in the country, and only the ones near you). */
+  private animate(dt: number): void {
+    const d = this.data.country, px = this.game.focusX, pz = this.game.focusZ;
+    d.windmill.children.forEach((c) => { if (c.type === 'Group') c.rotation.z += dt * 0.5; });
+    for (const a of d.animals) {
+      if (a.mounted) continue;
+      if ((a.x - px) ** 2 + (a.z - pz) ** 2 > 170 * 170) continue;
+      if (a.fleeT) a.fleeT = Math.max(0, a.fleeT - dt);
+      a.wait -= dt;
+      if (a.wait > 0) continue;
+      const dx = a.tx - a.x, dz = a.tz - a.z, L = Math.hypot(dx, dz);
+      if (L < 0.6) { a.wait = 2 + Math.random() * 7; a.tx = a.rect.x0 + 3 + Math.random() * (a.rect.x1 - a.rect.x0 - 6); a.tz = a.rect.z0 + 3 + Math.random() * (a.rect.z1 - a.rect.z0 - 6); continue; }
+      const sp = a.speed * (a.fleeT ? 5.5 : 1); a.x += (dx / L) * sp * dt; a.z += (dz / L) * sp * dt;
+      a.g.position.set(a.x, 0, a.z);
+      const want = Math.atan2(dx, dz); a.g.rotation.y += wrapA(want - a.g.rotation.y) * Math.min(1, dt * 3);
+    }
+  }
+
+  /** The region you are in now, if it is one of the newer ones. */
+  get region(): RegionOut | null { return this.data.regions.find((r) => r.id === this.zone) ?? null; }
+
+  private enterRegion(r: RegionOut): void {
+    const G = this.game, def = REGIONS.find((q) => q.id === r.id)!;
+    (G.save.flags ??= {})[def.flag] = 1; G.saveDirty = true;
+    this.visitsOf[r.id] = (this.visitsOf[r.id] ?? 0) + 1;
+    G.hud.toast(bi(def.welcome[0], def.welcome[1]), 3600);
+    this.keepCars();
+    this.parkCars(r.parking, 6);
+    G.humans.sendToLots(r.lots, 8);
+  }
+  /** Times each new region has been entered (tests). */
+  visitsOf: Partial<Record<RegionId, number>> = {};
+
+  private lastLand: { x: number; z: number } | null = null;
+  /** On the isles only land is walkable and drivable: step back onto it (boats are free to sail). */
+  private landGuard(land: (x: number, z: number) => boolean): void {
+    const G = this.game, v = G.driving;
+    if (v && !G.onFoot && v.ctrl.boat) { this.lastLand = null; return; }
+    const x = G.focusX, z = G.focusZ;
+    if (land(x, z)) { this.lastLand = { x, z }; return; }
+    if (!this.lastLand) return;
+    if (v && !G.onFoot) { v.ctrl.position.x = this.lastLand.x; v.ctrl.position.z = this.lastLand.z; v.ctrl.vx = 0; v.ctrl.vz = 0; }
+    else if (G.onFoot) { const p = G.humans.player; p.x = this.lastLand.x; p.z = this.lastLand.z; }
   }
 
   private enterValley(): void {
@@ -754,38 +822,64 @@ export class Outskirts {
     (G.save.flags ??= {}).outskirts = 1; G.saveDirty = true;
     G.hud.toast(bi('Pinewood Heights - a quiet town beyond the tunnel', '솔숲마을 - 터널 너머의 조용한 동네'), 3600);
     this.keepCars();
-    // parked cars along the street and the yards
-    const spots = [...this.data.parking].sort(() => G.rng() - 0.5).slice(0, 9);
-    for (const s of spots) {
+    this.parkCars(this.data.parking, 9);
+    // the villagers: some of the city's walkers are moved to the village's walking loops
+    G.humans.sendToLots(G.world.outLots, 16);
+  }
+
+  private enterCountry(): void {
+    const G = this.game;
+    this.countryVisits++;
+    (G.save.flags ??= {}).country = 1; G.saveDirty = true;
+    G.hud.toast(bi('Willow Country - farms, a creek and a lake along Route 9', '버들 들판 - 9번 국도를 따라 농장, 개울, 호수'), 3600);
+    this.keepCars();
+    this.parkCars(this.data.country.parking, 10);
+    G.humans.sendToLots(G.world.countryLots, 12);
+  }
+
+  private enterMountain(): void {
+    const G = this.game;
+    this.mountainVisits++;
+    G.hud.toast(bi('Frostpeak Ski Resort - a lodge, a slope and a frozen lake', '서리봉 스키장 - 산장, 슬로프, 얼어붙은 호수'), 3600);
+    this.keepCars();
+    this.parkCars(this.data.mountain.parking, 8);
+    G.humans.sendToLots(G.world.mountainLots, 8);
+  }
+
+  private parkCars(spots: OutData['parking'], n: number): void {
+    const G = this.game;
+    for (const s of [...spots].sort(() => G.rng() - 0.5).slice(0, n)) {
       const kind = CIVILIAN_KINDS[Math.floor(G.rng() * CIVILIAN_KINDS.length)];
       if (kind === 'bus') continue;
       const v = G.spawnVehicle(kind, CIVILIAN_COLORS[Math.floor(G.rng() * CIVILIAN_COLORS.length)], s.x, s.z, s.heading, 'parked');
       this.parked.push(v);
     }
-    // the villagers: some of the city's walkers are moved to the village's walking loops
-    G.humans.sendToLots(G.world.outLots, 16);
   }
 
-  private leaveValley(): void {
+  private leaveArea(lots: Lot[]): void {
     const G = this.game;
     for (const v of [...this.cars, ...this.parked]) if (G.vehicles.includes(v) && v !== G.driving) G.removeVehicle(v);
     this.cars = []; this.parked = [];
-    G.humans.returnFromLots(G.world.outLots);
+    G.humans.returnFromLots(lots);
   }
 
   private keepCars(): void {
-    const G = this.game, ring = this.data.ring;
+    const G = this.game;
+    const reg = this.region;
+    const routes = reg ? reg.routes : this.zone === 'country' ? this.data.country.routes : this.zone === 'mountain' ? this.data.mountain.routes : [this.data.ring];
+    const want = reg ? 5 : this.zone === 'country' ? 8 : this.zone === 'mountain' ? 4 : 6;
     this.cars = this.cars.filter((v) => G.vehicles.includes(v) && v.traffic instanceof OutBrain);
-    while (this.cars.length < 6) {
-      const k = Math.floor(G.rng() * ring.length), dir = G.rng() < 0.5 ? 1 : -1;
-      const p = ring[k], q = ring[(k + dir + ring.length) % ring.length];
-      if (Math.hypot(p.x - G.focusX, p.z - G.focusZ) < 40) { if (G.rng() < 0.9) continue; }
+    for (let tries = 0; this.cars.length < want && tries < 40; tries++) {
+      const route = routes[this.cars.length % routes.length];
+      const k = Math.floor(G.rng() * route.length), dir = this.zone === 'country' && routes.length > 1 && route === routes[1] ? 1 : G.rng() < 0.5 ? 1 : -1;
+      const p = route[k], q = route[(k + dir + route.length) % route.length];
+      if (Math.hypot(p.x - G.focusX, p.z - G.focusZ) < 40 || Math.hypot(p.x - G.focusX, p.z - G.focusZ) > 380) continue;
       const tx = q.x - p.x, tz = q.z - p.z, tl = Math.hypot(tx, tz) || 1;
       const x = p.x - (tz / tl) * 2.7, z = p.z + (tx / tl) * 2.7;
       if (G.vehicles.some((o) => Math.hypot(o.x - x, o.z - z) < 8)) continue;
       let kind = CIVILIAN_KINDS[Math.floor(G.rng() * CIVILIAN_KINDS.length)]; if (kind === 'bus') kind = 'sedan';
       const v = G.spawnVehicle(kind, CIVILIAN_COLORS[Math.floor(G.rng() * CIVILIAN_COLORS.length)], x, z, Math.atan2(tx, tz), 'traffic');
-      v.traffic = new OutBrain(G.rng, ring, k, dir);
+      v.traffic = new OutBrain(G.rng, route, k, dir);
       this.cars.push(v);
     }
   }

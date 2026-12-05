@@ -10,7 +10,7 @@ import type { Input } from './input';
 import type { GameVehicle } from './vehicles';
 import type { Seat } from './vehicleinteriors';
 import type { CircleCollider, Lot, World } from './world';
-import { net } from './world';
+import { net, hillHeight } from './world';
 import { isJunction, redLeft } from './lights';
 
 /** A crosswalk on an arm of a junction: its two ends on the pavements, the junction it belongs to and the way the cars run on the road it crosses. */
@@ -442,7 +442,7 @@ export class Humans {
     p.active = active;
     if (!active) { this.hide(p); return; }
     p.roof = null; p.peak = GROUND;
-    p.x = x; p.z = z; p.heading = heading; p.y = GROUND; p.vy = 0; p.vx = p.vz = p.mvx = p.mvz = 0;
+    p.x = x; p.z = z; p.heading = heading; p.y = GROUND + hillHeight(this.world, x, z); p.vy = 0; p.vx = p.vz = p.mvx = p.mvz = 0;
     p.state = St.Idle; p.attack = null; p.grounded = true; p.invuln = 0.4;
     if (p.hp <= 0) p.hp = p.maxHp * 0.5;
   }
@@ -454,6 +454,8 @@ export class Humans {
   /** Armor absorbs damage before health (0..50). */
   armor = 0;
   bodySpeed = 1;
+  /** Riding a horse (see animals.ts) multiplies the player's speed. */
+  rideSpeed = 1;
   /** The load's drag on the player's speed (set by the game from the gear: 1 = none). */
   loadSpeed = 1;
   setBody(health: number, power: number, speed: number): void {
@@ -583,7 +585,7 @@ export class Humans {
     // locomotion
     if (free || !h.grounded) {
       const sprint = inp.nitro && h.grounded;
-      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.loadSpeed : 1);
+      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.loadSpeed * this.rideSpeed : 1);
       const dvx = (mag > 0.05 ? (mx / Math.max(mag, 1e-4)) * max : 0) - h.mvx;
       const dvz = (mag > 0.05 ? (mz / Math.max(mag, 1e-4)) * max : 0) - h.mvz;
       const dl = Math.hypot(dvx, dvz);
@@ -1192,13 +1194,14 @@ export class Humans {
   private groundY(h: Human): number {
     const r = h.roof;
     if (r && h.x > r.minX && h.x < r.maxX && h.z > r.minZ && h.z < r.maxZ && h.y >= r.h - 0.35) return r.h;
-    return GROUND;
+    return GROUND + (this.world.hills.length ? hillHeight(this.world, h.x, h.z) : 0);
   }
 
   private integrate(h: Human, dt: number, collide: boolean): void {
     h.x += (h.mvx + h.vx) * dt;
     h.z += (h.mvz + h.vz) * dt;
     const gy = this.groundY(h);
+    if (h.grounded && h.y < gy && gy - h.y < 1.5) h.y = gy;   // walking uphill
     if (h.y > gy + 0.05) h.grounded = false;
     if (!h.grounded || h.y > gy + 0.001) {
       h.peak = Math.max(h.peak, h.y);
@@ -1754,7 +1757,7 @@ export class Humans {
     if (h.weapon !== h.prevWeapon) { h.prevWeapon = h.weapon; h.equipT = 0.15; }
     h.equipT = Math.max(0, h.equipT - dt);
     const pop = 1 + (h.equipT / 0.15) * 0.7;
-    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0, h.role === Role.Player ? (h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0) : h.state === St.Attack, h.role === Role.Player && h.weapon >= 3 && h.weapon !== 8 && h.aimT > 0 ? h.aimPitchS : NaN);
+    this.renderer.draw(h.slot, h.x, h.y, h.z, h.heading, h.scale, 0, h.anim.out, h.look.cap, h.weapon, pop, h.riot && h.role === Role.Cop, this.raining && h.role === Role.Civ && !h.ride && !h.seated && (h.state === St.Walk || h.state === St.Idle) && h.calling <= 0, h.role === Role.Player ? (h.state === St.Attack || h.state === St.Hit || this.combatTimer > 0) : h.state === St.Attack, h.role === Role.Player && h.weapon >= 3 && h.weapon !== 8 && h.aimT > 0 ? h.aimPitchS : NaN);
     h.rendered = true;
   }
 

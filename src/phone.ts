@@ -17,7 +17,7 @@ export class Phone {
 
   constructor(private game: Game) {}
 
-  private services(): Service[] {
+  services(): Service[] {
     const G = this.game;
     const sb = G.sandbox;
     const sandbox: Service[] = G.mode !== 'sandbox' ? [] : [
@@ -32,6 +32,7 @@ export class Phone {
       ...sandbox,
       { id: 'rent-bike', en: 'Rental: a bicycle to the nearest road', ko: '대여: 가까운 길에 자전거', cost: 4, run: () => this.rent('bicycle') },
       { id: 'rent-scooter', en: 'Rental: a scooter to the nearest road', ko: '대여: 가까운 길에 스쿠터', cost: 12, run: () => this.rent('scooter') },
+      ...this.taxis(),
       { id: 'dave', en: 'Mechanic Dave: bring my car', ko: '정비사 데이브: 내 차 가져다줘요', cost: 80, need: 'dave', run: () => this.bringCar() },
       { id: 'kane', en: 'Informant Kane: gang intel', ko: '정보원 케인: 갱단 정보', cost: 100, need: 'kane', run: () => {
         const z = G.gangs.weakest();
@@ -68,6 +69,19 @@ export class Phone {
 
   /** Put the player's last car (or a fresh one of the selected kind) on the nearest road a short way off, facing along it. */
   /** A rented bicycle or scooter waits on the nearest road (only one rental at a time; it is not yours to keep). */
+  /** Taxi fast travel to the places beyond the tunnel that you have been to (fare by distance). */
+  private taxis(): Service[] {
+    const G = this.game, tr = G.transit, f = G.save.flags ?? {};
+    const pl = G.humans.player;
+    return tr.shuttle.filter((s) => (!s.flag || f[s.flag]) && Math.hypot(s.sx - pl.x, s.sz - pl.z) > 120).map((s) => ({
+      id: 'taxi-' + s.name[0], en: `Taxi: ${s.name[0]}`, ko: `택시: ${s.name[1]}`, cost: Math.round((15 + Math.round(Math.hypot(s.sx - pl.x, s.sz - pl.z) / 30)) * G.residents.discount),
+      run: () => {
+        if (G.stars > 0) { G.hud.toast(bi('No taxi while the police are after you', '경찰에 쫓기는 동안은 택시를 탈 수 없어요'), 2200); return false; }
+        G.travelTo(s.sx, s.sz, s.heading, `${bi('Taxi:', '택시:')} ${bi(s.name[0], s.name[1])}`);
+      },
+    }));
+  }
+
   private rentalCar: import('./vehicles').GameVehicle | null = null;
   private rent(kind: 'bicycle' | 'scooter'): boolean {
     const G = this.game;

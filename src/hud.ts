@@ -370,7 +370,8 @@ export class Hud {
     const metersVisible = 150;
     const { scale: MM0, pad: PAD } = this.world.minimap;
     // behind the tunnel the map of the valley is used instead of the city's
-    const vm = this.world.out && f.position.x < -150 ? this.world.out.mini : null;
+    const px = f.position.x, pz = f.position.z;
+    const vm = this.world.out ? (px < -150 ? this.world.out.mini : this.world.out.minis.slice(1).find((m) => px >= m.x0 && px < m.x0 + m.canvas.width / m.scale && pz >= m.z0 && pz < m.z0 + m.canvas.height / m.scale) ?? null) : null;
     const MM = vm ? vm.scale : MM0;
     const scale = S / metersVisible;
     const rot = -Math.PI / 2 - Math.atan2(Math.cos(f.heading), Math.sin(f.heading));
