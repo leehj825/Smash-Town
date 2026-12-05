@@ -338,6 +338,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.auction && r.bids, 'the livestock market opens in the morning and takes bids', JSON.stringify(r));
     ok(r.flag && r.raceStart && r.raceDone, 'the lake shore race starts at the flag and pays at the last gate', JSON.stringify(r));
     ok(r.trees && r.treeNear && r.sawed, 'a storm drops trees across the roads and sawing one clears the road for pay', JSON.stringify(r));
+    // no city district names beyond the tunnels
+    r = await p.evaluate(async () => {
+      const G = g(); const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      go(-60, 40); for (let i = 0; i < 60; i++) G.update(0.05);
+      go(-2680, 560); for (let i = 0; i < 80; i++) G.update(0.05);
+      const out = { cur: G.districts.current }; go(-5, 40); return out;
+    });
+    ok(r.cur === null, 'no city district is announced in Frostpeak', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

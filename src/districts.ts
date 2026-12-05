@@ -51,8 +51,10 @@ export class Districts {
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer = 0.4;
-      const d = districtAt(G.world.lots, G.focusX, G.focusZ);
-      if (d !== this.current) {
+      // beyond the first tunnel (x < -10) the city's districts do not apply: no look and no name
+      const d = G.focusX < -10 ? null : districtAt(G.world.lots, G.focusX, G.focusZ);
+      if (d === null) { this.current = null; this.pending = null; }
+      else if (d !== this.current) {
         // a district counts when you have been in it for a moment (not for a step across a corner)
         if (d !== this.pending) { this.pending = d; this.pendingT = 0; }
       } else this.pending = null;
