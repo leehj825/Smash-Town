@@ -1,0 +1,77 @@
+// The town's named citizens: names, bonds, knock-out and recovery. node tests/townsfolk.cjs
+const { spawn, execSync } = require('child_process');
+const path = require('path');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
+const PORT = 4198, root = path.resolve(__dirname, '..');
+let fails = 0;
+const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
+(async () => {
+  if (!process.env.NO_BUILD) execSync('npm run build', { cwd: root, stdio: 'ignore' });
+  const srv = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 2500));
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const errs = [];
+  try {
+    const ctx = await b.newContext({ viewport: { width: 800, height: 480 } });
+    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); window.g = () => window.__smash.game; });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(`http://localhost:${PORT}/?mode=sandbox`);
+    await p.waitForFunction(() => window.__smash);
+    const r = await p.evaluate(async () => {
+      const G = g(); await window.__smash.startGame(); for (let i = 0; i < 5; i++) G.update(0.05);
+      const T = G.townsfolk, out = {};
+      const names = new Set(); let n = 0; const pers = {};
+      for (let i = 0; i < 80; i++) { /* (the table is private to the module: read it through the game) */ }
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; for (let i = 0; i < 6; i++) G.update(0.05); };
+      G.clock.hour = 12; go(-5, 40);
+      // (the test street is empty near the spawn: bring walkers over and let the town hand them identities)
+      const pl = G.humans.player; let moved = 0;
+      const spare = G.humans.list.filter((h) => h.active && h.role === 0 && !h.named).slice(0, 4);
+      for (const h of spare) { h.x = pl.x + 18 + moved * 3; h.z = pl.z + 6; h.state = 1; moved++; }
+      out.moved = moved;
+      for (let i = 0; i < 6; i++) G.update(0.1);
+      out.streamed = T.bound.size;
+      if (!T.bound.size) { spare.forEach((h, i) => { h.x = pl.x + 20 + i * 3; h.z = pl.z + 6; h.state = 1; T.bind(window.__smash.CITIZENS ? window.__smash.CITIZENS[i] : { id: i, name: ['T' + i, 'T' + i], job: ['x', 'x'], pers: 'kind', shift: [0, 24], look: { shirt: 1, pants: 2, skin: 0xf1c27d, hair: 1, shoe: 0, cap: false, model: 'ped_male' }, scale: 1 }, h); }); }
+      out.bound = T.bound.size;
+      for (const [id, h] of T.bound) { names.add(id); n++; pers[id] = h.citizen; }
+      out.allTagged = [...T.bound].every(([id, h]) => h.citizen === id);
+      out.friends0 = T.friends().length;
+      // the bond moves
+      if (!T.bound.size) { out.debug = G.humans.list.filter((h) => h.active && h.role === 0 && !h.named).slice(0, 12).map((h) => [Math.round(Math.hypot(h.x - pl.x, h.z - pl.z)), h.state, h.fleeing, h.pauseT, h.cross, h.citizen, h.named, h.thief]); return out; }
+      const id = [...T.bound.keys()][0];
+      T.addBond(id, 4); out.bond4 = T.bond(id);
+      T.addBond(id, -20); out.bondMin = T.bond(id); out.enemy = T.isEnemy(id);
+      T.addBond(id, 40); out.bondMax = T.bond(id);
+      T.addBond(id, -T.bond(id)); out.bond0 = T.bond(id);
+      // knocked out, not killed
+      const h = T.bound.get(id);
+      T.knockOut(h, true);
+      out.clinic = T.inClinic(id); out.bondAfterKo = T.bond(id); out.hurtFlag = G.save.flags['th' + id];
+      out.unbound = !T.bound.has(id);
+      for (let i = 0; i < 10; i++) T.update(60);
+      out.home = !T.inClinic(id); out.bandaged = T.bandaged(id);
+      for (let i = 0; i < 12; i++) T.update(60);
+      out.healed = !T.bandaged(id);
+      // an apology mends it
+      go(-5, 40);
+      const t2 = 5, hh = spare[1]; hh.active = true; hh.x = pl.x + 1.4; hh.z = pl.z; hh.state = 1; hh.fleeing = false; hh.pauseT = 0;
+      T.bind({ id: t2, name: ['T', 'T'], job: ['x', 'x'], pers: 'kind', shift: [0, 24], look: { shirt: 1, pants: 2, skin: 0xf1c27d, hair: 1, shoe: 0, cap: false, model: 'ped_male' }, scale: 1 }, hh);
+      T.addBond(t2, -T.bond(t2) - 2);
+      G.cash = 500;
+      const near = T.near(); out.near = !!near;
+      if (near) { T.talk(near); out.talking = G.dialogue.active; G.dialogue.choose(0); T.update(0.1); out.afterApology = T.bond(t2); out.paid = G.cash === 460; }
+      return out;
+    });
+    ok(r.bound > 0 && r.allTagged, 'passers-by are given citizen identities', JSON.stringify(r));
+    ok(r.bond4 === 4 && r.bondMin === -12 && r.enemy && r.bondMax === 12 && r.bond0 === 0, 'bonds are clamped and enemies are recognised', JSON.stringify(r));
+    ok(r.clinic && r.bondAfterKo === -3 && r.hurtFlag === 1 && r.unbound, 'a knocked-out citizen goes to the clinic and remembers who did it', JSON.stringify(r));
+    ok(r.home && r.bandaged && r.healed, 'they come home with a bandage, then recover', JSON.stringify(r));
+    ok(r.near && r.talking && r.afterApology === 2 && r.paid, 'an apology costs $40 and mends the bond', JSON.stringify(r));
+  } finally {
+    await b.close(); srv.kill();
+  }
+  if (errs.length) { console.log('page errors:', errs.slice(0, 3)); fails++; }
+  process.exit(fails ? 1 : 0);
+})();

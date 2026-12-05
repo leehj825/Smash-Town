@@ -845,3 +845,11 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - **Coral Isles**: tropical squalls (about 60 s every few minutes): to the game this is 'rain' (wet ground, umbrellas, slippery roads).
 - Events only start from a clear global sky and end at once when you leave the region.
 - Limits: the old western regions (valley, country, Frostpeak) keep their own weather code; no sandstorm damage or flight turbulence; the squall is rain without thunder.
+
+## §81 Townsfolk: 40 named citizens (stage 1: names, bonds, knock-out and recovery)
+- `src/townsfolk.ts`: 40 citizens with names (en/ko), jobs, one of five personalities (kind, shy, rowdy, merchant, curious) and a work shift. They are not fixed in place: as you walk, ordinary pedestrians in range get a citizen identity (own clothes, name tag) and hand it back when they leave. Only citizens "on shift" appear (everybody at lunch).
+- Bond -12..12 (saved as flags `tb<id>`): chats, small gifts ($20) and helping people raise it; hitting them or hurting people in front of them lowers it. 3+ friend (a personality perk on chat: heal / tip / lower heat / pocket money / hint), below 0 angry (an apology for $40 mends it), -8 enemy (shouts, calls the police; rowdy ones bring two friends).
+- A citizen who is "killed" is knocked out instead (`civKilled.ko`): "Knocked out!" popup, a "hurt" news headline, the ambulance takes them away, they are in the clinic for 8 game hours (`ta<id>`) and come back with a bandage mark above the name for 3 more hours (`tg<id>`). If you did it, `th<id>` makes them say so on return.
+- F near a citizen opens a conversation (choices via `Dialogue`; outcomes are applied from the node shown).
+- Not yet: the three-chapter stories (stage 4), hospital visits, and bigger friend perks (taxi discount, car delivery, fight help).
+- Tests: `tests/townsfolk.cjs`.

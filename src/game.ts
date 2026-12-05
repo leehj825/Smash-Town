@@ -91,6 +91,7 @@ import { SAVE_VERSION, migrateSave } from './saveMigrate';
 import { JOBS } from './jobs';
 import { Reputation, AREA_NAMES } from './reputation';
 import { Npcs } from './npcs';
+import { Townsfolk } from './townsfolk';
 import { Skills } from './skills';
 import { Buddy } from './buddy';
 import { Medics } from './medics';
@@ -300,6 +301,7 @@ export class Game {
   }
   reputation!: Reputation;
   npcs!: Npcs;
+  townsfolk!: Townsfolk;
   skills!: Skills;
   buddy!: Buddy;
   transit!: Transit;
@@ -498,6 +500,7 @@ export class Game {
     this.patrol = new EmergencyJob(this, JOBS.patrol);
     this.reputation = new Reputation(this);
     this.npcs = new Npcs(this);
+    this.townsfolk = new Townsfolk(this);
     this.skills = new Skills(this);
     this.buddy = new Buddy(this);
     this.transit = new Transit(this);
@@ -1331,7 +1334,8 @@ export class Game {
         const mach = this.onFoot && !lo && !door ? this.machines.nearest(this.humans.player.x, this.humans.player.z) : null;
         const home = this.onFoot && !lo && !door && !mach && !this.humans.player.roof ? this.hideouts.homeNear() : -1;
         const npc = this.onFoot && !lo && !door && !mach && home < 0 && !this.humans.player.roof ? this.npcs.nearest() : null;
-        const stop = this.onFoot && !lo && !door && !mach && home < 0 && !npc && !this.humans.player.roof ? this.transit.near() : -1;
+        const cit = this.onFoot && !lo && !door && !mach && home < 0 && !npc && !this.humans.player.roof ? this.townsfolk.near() : null;
+        const stop = this.onFoot && !lo && !door && !mach && home < 0 && !npc && !cit && !this.humans.player.roof ? this.transit.near() : -1;
         const wit = this.onFoot && !this.humans.player.roof ? this.witnesses.near() : null;
         const ani = this.animalPlay.near();
         const evh = this.countryEvents.near();
@@ -1348,6 +1352,7 @@ export class Game {
         else if (wit) this.witnesses.act(wit);
         else if (home >= 0) { if (this.hideouts.ownsHome(home)) this.enterBuilding(this.interiors.rooms.find((r) => r.id === 'home')!); else this.hideouts.buyHome(home); }
         else if (npc) this.npcs.talk(npc);
+        else if (cit) this.townsfolk.talk(cit);
         else if (stop >= 0) this.transit.ride(stop);
         else if (ani && !lo && !door && !mach) this.animalPlay.act(ani);
         else if (tdh && !lo && !door && !mach) this.trade.act(tdh);
@@ -1486,7 +1491,7 @@ export class Game {
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.negotiation.update(dt); this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
@@ -1822,7 +1827,7 @@ export class Game {
         if (att.role === Role.Player && this.assaultCooldown <= 0) {
           this.addHeat(tgt.gang ? 0 : tgt.role === Role.Cop ? 20 : 8);
           this.assaultCooldown = 0.8;
-          if (tgt.role === Role.Civ) this.bus.emit({ type: 'civAssaulted', x: tgt.x, z: tgt.z });
+          if (tgt.role === Role.Civ) { this.bus.emit({ type: 'civAssaulted', x: tgt.x, z: tgt.z }); this.townsfolk.hurt(tgt, att); }
         }
         void killed;
       },
@@ -1847,7 +1852,9 @@ export class Game {
         this.vfx.emitFire(h.x, 1, h.z, 4, 0.3);
       },
       onCivDown: (h, by) => {
-        this.bus.emit({ type: 'civKilled', x: h.x, z: h.z, human: h, byPlayer: !!by && by.role === Role.Player });
+        const ko = h.citizen >= 0;
+        if (ko) this.townsfolk.knockOut(h, !!by && by.role === Role.Player);
+        this.bus.emit({ type: 'civKilled', x: h.x, z: h.z, human: h, byPlayer: !!by && by.role === Role.Player, ko });
       },
       onWitnessStart: (h) => this.popups.spawn(h.x, h.y + 2.6, h.z, bi('📞 Calling the cops!', '📞 경찰에 신고 중!'), '#ffd23a'),
       onWitnessCall: (h) => {
@@ -2352,6 +2359,7 @@ export class Game {
         const mach = this.machines.nearest(this.humans.player.x, this.humans.player.z);
         const hm = mach ? -1 : this.hideouts.homeNear();
         const nn = mach || hm >= 0 ? null : this.npcs.nearest();
+        const ctn = mach || hm >= 0 || nn ? null : this.townsfolk.near();
         const bs = mach || hm >= 0 || nn ? -1 : this.transit.near();
         const an = mach || hm >= 0 || nn || bs >= 0 ? null : this.animalPlay.near();
         const mnd = mach || hm >= 0 || nn || bs >= 0 || an ? null : this.mineWork.near();
@@ -2363,7 +2371,7 @@ export class Game {
         const ev = mach || hm >= 0 || nn || bs >= 0 || an || rsd || cpd || mnd ? null : this.countryEvents.near();
         const rd = this.snow.mode ? this.snow.near() : mach || hm >= 0 || nn || bs >= 0 || an || ev || rsd || cpd ? null : this.snow.near();
         const fp = mach || hm >= 0 || bs >= 0 || an || ev || rsd || cpd || rd ? null : this.fishing.prompt();
-        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : tdd ? this.trade.prompt(tdd) : dvd ? this.isleAdventure.prompt(dvd) : jbd ? this.regionJobs.prompt(jbd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
+        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : ctn ? this.townsfolk.prompt(ctn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : tdd ? this.trade.prompt(tdd) : dvd ? this.isleAdventure.prompt(dvd) : jbd ? this.regionJobs.prompt(jbd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
       }
     }
     else if (this.garageNear()) this.hud.setPrompt(bi('[F] Drive into the garage (or just drive on)', '[F] 차고에 들어가기 (싫으면 그냥 가세요)'));

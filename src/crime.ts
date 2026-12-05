@@ -14,7 +14,7 @@ export class Crime {
         G.addHeat(20);
         if (G.stars === 0 && G.humans.startWitnesses(e.x, e.z, 30, 3) === 0) G.popups.spawn(e.x, e.human.y + 3, e.z, bi('No witnesses', '목격자 없음'), '#9aa0ad');
       }
-      else G.popups.spawn(e.x, e.human.y + 2.2, e.z, bi('Murder!', '살인!'), '#ff3b3b');
+      else G.popups.spawn(e.x, e.human.y + 2.2, e.z, e.ko ? bi('Knocked out!', '기절!') : bi('Murder!', '살인!'), '#ff3b3b');
     });
     bus.on('civAssaulted', (e) => {
       const G = this.game;

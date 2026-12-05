@@ -109,6 +109,8 @@ export class Human {
   gang = false;
   /** A named person of the city: stands at home, goes back there when knocked about. */
   named = false;
+  /** Which of the town's named citizens (townsfolk.ts) this pedestrian is right now, or -1 for an ordinary passer-by. */
+  citizen = -1;
   /** The hired bodyguard: follows the player and fights gang members. */
   ally = false;
   hostile = false;
@@ -411,7 +413,11 @@ export class Humans {
     this.assign(h, -9999, -9999);
   }
 
+  /** Give a pedestrian a particular look (a citizen of the town). */
+  dress(h: Human, look: Human['look'], scale: number): void { h.look = look; h.scale = scale; this.renderer.setLook(h.slot, h.look); }
+
   private assign(h: Human, avoidX: number, avoidZ: number): void {
+    h.citizen = -1;
     for (let tries = 0; tries < 12; tries++) {
       const lot = this.walkLots[Math.floor(this.rng() * this.walkLots.length)];
       const p = this.perim(lot);

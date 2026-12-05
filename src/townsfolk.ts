@@ -1,0 +1,384 @@
+import * as THREE from 'three';
+import { bi } from './i18n';
+import type { Game } from './game';
+import { Role, type Human } from './humans';
+import { St } from './combat';
+import type { DScript } from './dialogue';
+
+export type Pers = 'kind' | 'shy' | 'rowdy' | 'merchant' | 'curious';
+export interface Citizen {
+  id: number;
+  name: [string, string];
+  job: [string, string];
+  pers: Pers;
+  /** Hours of the day they are out and about: [from, to] (wraps past midnight). */
+  shift: [number, number];
+  look: { shirt: number; pants: number; skin: number; hair: number; shoe: number; cap: boolean; model: string };
+  scale: number;
+}
+
+const NAMES: [string, string][] = [
+  ['Ari', '아리'], ['Bo', '보'], ['Cleo', '클레오'], ['Dex', '덱스'], ['Elsa', '엘사'], ['Finn', '핀'], ['Gus', '거스'], ['Hana', '하나'], ['Ivy', '아이비'], ['Jun', '준'],
+  ['Kira', '키라'], ['Leo', '레오'], ['Mina', '미나'], ['Noah', '노아'], ['Olga', '올가'], ['Pablo', '파블로'], ['Quinn', '퀸'], ['Rosa', '로사'], ['Sam', '샘'], ['Tara', '타라'],
+  ['Uri', '우리'], ['Vera', '베라'], ['Walt', '월트'], ['Zena', '제나'], ['Yuri', '유리'], ['Zed', '제드'], ['Abby', '애비'], ['Boris', '보리스'], ['Chloe', '클로이'], ['Dino', '디노'],
+  ['Esme', '에스미'], ['Felix', '펠릭스'], ['Gina', '지나'], ['Hugo', '휴고'], ['Iris', '아이리스'], ['Jax', '잭스'], ['Kit', '킷'], ['Lena', '레나'], ['Milo', '마일로'], ['Nina', '니나'],
+];
+/** [en, ko, shift] */
+const JOBS: [string, string, [number, number]][] = [
+  ['Bus driver', '버스 기사', [5, 19]], ['Nurse', '간호사', [6, 22]], ['Barista', '바리스타', [6, 18]], ['Courier', '택배 기사', [8, 20]], ['Teacher', '선생님', [7, 18]], ['Baker', '제빵사', [4, 15]],
+  ['Street musician', '길거리 음악가', [10, 24]], ['Accountant', '회계사', [8, 19]], ['Student', '학생', [8, 22]], ['Taxi driver', '택시 기사', [14, 28]], ['Painter', '화가', [9, 21]], ['Night guard', '야간 경비원', [18, 30]],
+  ['Chef', '요리사', [9, 23]], ['Mail carrier', '집배원', [8, 17]], ['Florist', '꽃집 주인', [8, 19]], ['Barber', '이발사', [9, 19]], ['Librarian', '사서', [9, 18]], ['Plumber', '배관공', [7, 17]],
+  ['Photographer', '사진가', [8, 20]], ['Bartender', '바텐더', [17, 29]], ['Dog walker', '강아지 산책 도우미', [7, 20]], ['Tailor', '재단사', [9, 18]], ['Fisher', '낚시꾼', [4, 14]], ['Cashier', '계산원', [8, 21]],
+  ['Gardener', '정원사', [6, 16]], ['Window cleaner', '유리창 청소부', [8, 16]], ['Street cook', '길거리 요리사', [11, 24]], ['Mechanic apprentice', '정비 견습생', [8, 18]], ['Journalist', '기자', [9, 22]], ['Delivery cyclist', '자전거 배달원', [11, 23]],
+  ['Pharmacist', '약사', [9, 20]], ['Carpenter', '목수', [7, 17]], ['Dancer', '댄서', [12, 26]], ['Retired sailor', '은퇴한 선원', [6, 20]], ['Shop assistant', '가게 점원', [9, 21]], ['Vendor', '노점상', [7, 19]],
+  ['Clerk', '사무원', [8, 19]], ['Poet', '시인', [10, 24]], ['Hobbyist inventor', '발명가', [9, 23]], ['Baby-sitter', '베이비시터', [8, 21]],
+];
+const PERS: Pers[] = ['kind', 'shy', 'rowdy', 'merchant', 'curious'];
+const SHIRTS = [0xd94f4f, 0x4f8fd9, 0x59c27a, 0xe2b13c, 0x9a64d1, 0xef8a4b, 0x3fb7b0, 0xe96ea5, 0x8d939c, 0x6a7de0];
+const PANTS = [0x23262f, 0x3a3f58, 0x4a3b2a, 0x2f4f4f, 0x555a66, 0x1d1d28];
+const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
+const HAIRS = [0x1a1a1a, 0x3b2a1a, 0x7a4a22, 0xc9a04a, 0x9a9a9a, 0x7a2a2a];
+const MODELS = ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'ped_male'];
+const MAX_BOUND = 7;
+const BOND_MIN = -12, BOND_MAX = 12;
+const AWAY_HOURS = 8;       // game hours in hospital after being knocked out (a game hour is a real minute)
+const BANDAGE_HOURS = 3;    // game hours the bandage stays on after they come back
+export const ENEMY_AT = -8;
+
+const hash = (n: number): number => { let x = (n + 1) * 2654435761; x ^= x >>> 13; x = Math.imul(x, 1274126177); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+
+export const CITIZENS: Citizen[] = NAMES.map((name, i) => {
+  const job = JOBS[i % JOBS.length];
+  return {
+    id: i, name, job: [job[0], job[1]], pers: PERS[(i * 3 + Math.floor(i / 5)) % 5], shift: job[2],
+    look: { shirt: SHIRTS[Math.floor(hash(i) * SHIRTS.length)], pants: PANTS[Math.floor(hash(i + 50) * PANTS.length)], skin: SKINS[Math.floor(hash(i + 100) * SKINS.length)], hair: HAIRS[Math.floor(hash(i + 150) * HAIRS.length)], shoe: 0x2a2a30, cap: hash(i + 200) < 0.2, model: MODELS[i % MODELS.length] },
+    scale: 0.93 + hash(i + 250) * 0.14,
+  };
+});
+
+/** What each personality says (stranger / friend / angry / enemy / coming back from the clinic after a hit). */
+const SAY: Record<Pers, { hi: [string, string][]; friend: [string, string][]; angry: [string, string]; enemy: [string, string]; hurt: [string, string]; perk: [string, string] }> = {
+  kind: {
+    hi: [['Oh, hello! Lovely day for a walk, isn\'t it?', '어머, 안녕하세요! 산책하기 좋은 날이죠?'], ['Take care of yourself out there, okay?', '밖에서 몸조심하세요, 알겠죠?']],
+    friend: [['There you are! I saved you something for later.', '왔네요! 이따 먹으라고 챙겨 뒀어요.'], ['You always make my day better.', '당신 덕분에 늘 하루가 즐거워요.']],
+    angry: ['I thought you were nice... that really hurt.', '좋은 사람인 줄 알았는데... 정말 아팠어요.'], enemy: ['Stay away from me. I mean it.', '저한테 오지 마세요. 진심이에요.'],
+    hurt: ['I spent the night at the clinic because of you... but everyone gets one chance.', '당신 때문에 병원에서 밤을 보냈어요... 그래도 누구나 한 번은 기회가 있죠.'],
+    perk: ['Here, a little care package: you look worn out.', '자, 작은 선물이에요. 지쳐 보여서요.'],
+  },
+  shy: {
+    hi: [['Oh! Um... hi. Sorry, I\'m not great with people.', '어! 음... 안녕하세요. 죄송해요, 사람 만나는 게 서툴러서요.'], ['I like the quiet streets best.', '전 조용한 거리가 제일 좋아요.']],
+    friend: [['Y-you came to say hi? That makes me really happy.', '인, 인사하러 오셨어요? 정말 기뻐요.'], ['I wrote something for you. Don\'t read it in front of me!', '당신 얘기를 적어 봤어요. 제 앞에선 읽지 마세요!']],
+    angry: ['*looks away* ...I don\'t want to talk right now.', '*눈을 피한다* ...지금은 말하고 싶지 않아요.'], enemy: ['Please... just leave me alone!', '제발... 저 좀 내버려 둬요!'],
+    hurt: ['I was so scared in that bed... please don\'t do it again.', '병원 침대에서 너무 무서웠어요... 다시는 그러지 마세요.'],
+    perk: ['Here. I... noticed the police watching you. This should help.', '저기... 경찰이 당신을 지켜보는 걸 봤어요. 이게 도움이 될 거예요.'],
+  },
+  rowdy: {
+    hi: [['Hey! You want trouble or a drink? Ha, I\'m kidding!', '어이! 싸울래, 한잔할래? 하하, 농담이야!'], ['This town needs more fun. Got any plans?', '이 동네엔 재미가 부족해. 무슨 계획 있어?']],
+    friend: [['My buddy! Anyone bothers you, you tell me!', '내 친구! 누가 괴롭히면 나한테 말해!'], ['Come on, let\'s cause some good trouble!', '가자, 신나는 소동 한번 벌여 보자!']],
+    angry: ['You\'ve got a nerve showing your face here.', '여기 얼굴을 들이밀다니 간도 크네.'], enemy: ['You again?! I\'m done being nice!', '또 너야?! 이제 곱게 안 넘어가!'],
+    hurt: ['You put me in a hospital bed! ...Fine. I respect a good swing. Don\'t push it.', '날 병원에 눕혔잖아! ...좋아, 주먹은 인정해 주지. 선 넘지 마.'],
+    perk: ['Here, take some cash. Don\'t tell anyone I\'m a softie.', '자, 용돈이야. 내가 무르다고 소문내지 마.'],
+  },
+  merchant: {
+    hi: [['Business is business, friend. Need anything?', '장사는 장사죠. 필요한 거 있어요?'], ['I know a good deal when I see one. And you look like one.', '좋은 거래는 딱 보면 알죠. 당신이 그래 보여요.']],
+    friend: [['For you? Friend price. Always.', '당신한테요? 친구 가격이죠. 언제나.'], ['A word of advice: buy low, sell high. And be kind.', '조언 하나: 싸게 사서 비싸게 팔고, 친절하세요.']],
+    angry: ['You owe me an apology, and I don\'t do refunds.', '사과하셔야죠. 그리고 환불은 없어요.'], enemy: ['You\'re bad for business. Get out of my sight.', '당신은 장사에 해로워요. 눈앞에서 사라져요.'],
+    hurt: ['The clinic bill was not cheap. We will talk about compensation.', '병원비가 만만치 않았어요. 보상 얘기를 하죠.'],
+    perk: ['A small tip from one entrepreneur to another.', '사업가끼리 드리는 작은 팁이에요.'],
+  },
+  curious: {
+    hi: [['Have you noticed the little details of this town? So much to see!', '이 마을의 작은 부분들을 눈여겨봤어요? 볼 게 정말 많아요!'], ['I keep a notebook of everything strange. Want to hear one?', '이상한 일은 다 수첩에 적어요. 하나 들려줄까요?']],
+    friend: [['I found something new! Come, let me show you later.', '새로운 걸 발견했어요! 나중에 보여 줄게요.'], ['You are my favourite mystery in town.', '당신은 이 마을에서 제일 좋아하는 수수께끼예요.']],
+    angry: ['I\'m writing this in my notebook, you know.', '이거 수첩에 적어 둘 거예요, 알죠?'], enemy: ['I know what you did. I\'m telling everyone.', '당신이 한 일 다 알아요. 모두에게 말할 거예요.'],
+    hurt: ['I have a lot of time to think in a clinic. Let\'s start over, shall we?', '병원에선 생각할 시간이 많더라고요. 다시 시작해 볼까요?'],
+    perk: ['A rumour I overheard... it might be worth something to you.', '어디서 주워들은 소문인데... 당신에게 쓸모가 있을지도요.'],
+  },
+};
+
+type Away = { left: number };
+
+/**
+ * The town's named citizens: forty people with names, jobs, personalities and a shift they keep (they only turn up on the street while they are "at work"
+ * or out and about). They are not fixed in place: the nearest suitable ordinary pedestrians are given one of the identities as you walk by, with their own
+ * clothes and a name tag, and hand it back when they wander off. What they remember (how they feel about you, whether they are in hospital) is saved.
+ *
+ * Bond (-12..12): chatting, small gifts and helping people raise it; hitting them or hurting people in front of them lowers it. 3+ is a friend (small perk),
+ * below zero they are angry (an apology fixes it), -8 or lower an enemy (calls the police; the rowdy ones bring friends).
+ * A citizen who is "killed" is only knocked out: the ambulance takes them to the clinic and they are back about eight game hours later with a bandage.
+ */
+export class Townsfolk {
+  readonly bound = new Map<number, Human>();
+  private tags = new Map<number, THREE.Sprite>();
+  private away = new Map<number, Away>();
+  private bandage = new Map<number, number>();
+  private scan = 0;
+  private cd = new Map<string, number>();
+  private clock = 0;
+  private thugs: { h: Human; t: number }[] = [];
+  private chat: { id: number; script: DScript; last: string } | null = null;
+
+  constructor(private G: Game) {
+    const f = this.flags;
+    for (const c of CITIZENS) {
+      const a = f['ta' + c.id]; if (a > 0) this.away.set(c.id, { left: a });
+      const b = f['tg' + c.id]; if (b > 0) this.bandage.set(c.id, b);
+    }
+    const bus = G.bus;
+    bus.on('civAssaulted', (e) => this.witness(e.x, e.z, 14, -1, 'hit'));
+    bus.on('civKilled', (e) => { if (e.byPlayer && e.human.citizen < 0) this.witness(e.x, e.z, 18, -3, 'down'); });
+    bus.on('helped', (e) => this.witness(e.x, e.z, 14, 1, 'help'));
+  }
+
+  private get flags(): Record<string, number> { return (this.G.save.flags ??= {}); }
+  bond(id: number): number { return this.flags['tb' + id] ?? 0; }
+  private setBond(id: number, v: number): void { this.flags['tb' + id] = Math.max(BOND_MIN, Math.min(BOND_MAX, Math.round(v))); this.G.saveDirty = true; }
+  addBond(id: number, d: number): void {
+    const was = this.bond(id), c = CITIZENS[id];
+    this.setBond(id, was + d);
+    const now = this.bond(id);
+    const lv = (b: number): number => (b >= 9 ? 3 : b >= 6 ? 2 : b >= 3 ? 1 : 0);
+    if (lv(now) > lv(was)) this.G.hud.toast(bi(`${c.name[0]} thinks of you as ${lv(now) === 3 ? 'a best friend' : 'a friend'} now!`, `${c.name[1]}이(가) 이제 당신을 ${lv(now) === 3 ? '단짝' : '친구'}로 생각해요!`), 3200);
+    if (now <= ENEMY_AT && was > ENEMY_AT) this.G.hud.toast(bi(`${c.name[0]} has turned against you!`, `${c.name[1]}이(가) 당신에게 등을 돌렸어요!`), 3200);
+  }
+  isEnemy(id: number): boolean { return this.bond(id) <= ENEMY_AT; }
+  inClinic(id: number): boolean { return this.away.has(id); }
+  bandaged(id: number): boolean { return (this.bandage.get(id) ?? 0) > 0; }
+  /** The friends you have made (bond 3 or more), for lists and tests. */
+  friends(): Citizen[] { return CITIZENS.filter((c) => this.bond(c.id) >= 3); }
+  enemies(): Citizen[] { return CITIZENS.filter((c) => this.isEnemy(c.id)); }
+
+  private onShift(c: Citizen): boolean {
+    const h = this.G.clock.hour;
+    if (h >= 12 && h < 13) return true;                    // lunch: everybody is out
+    const [a, b] = c.shift, hh = h < a ? h + 24 : h;
+    return hh >= a && hh < b;
+  }
+  private cool(key: string, secs: number): boolean { const t = this.cd.get(key) ?? -1e9; if (this.clock - t < secs) return false; this.cd.set(key, this.clock); return true; }
+
+  /** Citizens near a spot react to what they see you do. */
+  private witness(x: number, z: number, r: number, d: number, kind: string): void {
+    for (const [id, h] of this.bound) {
+      if (!h.active || Math.hypot(h.x - x, h.z - z) > r) continue;
+      if (!this.cool(`w${kind}${id}`, 18)) continue;
+      this.addBond(id, d);
+      if (d < 0 && this.bond(id) < 0) this.G.popups.spawn(h.x, h.y + 3, h.z, CITIZENS[id].pers === 'rowdy' ? bi('Hey!', '야!') : bi('...!', '...!'), '#ff9f6e');
+      if (d > 0) this.G.popups.spawn(h.x, h.y + 3, h.z, bi('♥', '♥'), '#ff7fb0');
+    }
+  }
+
+  /** A citizen is hit by the player (called from the hit hook): the angry feeling grows a little. */
+  hurt(t: Human, att: Human): void {
+    if (t.citizen < 0 || att.role !== Role.Player) return;
+    if (this.cool(`hit${t.citizen}`, 3)) this.addBond(t.citizen, -1);
+    if (CITIZENS[t.citizen].pers === 'rowdy' && this.cool(`shout${t.citizen}`, 6)) this.G.popups.spawn(t.x, t.y + 3, t.z, bi('You\'ll pay for that!', '가만 안 둬!'), '#ff6e6e');
+  }
+
+  /** A citizen has been "killed": they are only knocked out. The ambulance takes them to the clinic; they come home about eight game hours later. */
+  knockOut(h: Human, byPlayer: boolean): void {
+    const id = h.citizen;
+    if (id < 0) return;
+    this.away.set(id, { left: AWAY_HOURS }); this.flags['ta' + id] = AWAY_HOURS;
+    this.bandage.set(id, BANDAGE_HOURS + AWAY_HOURS); this.flags['tg' + id] = BANDAGE_HOURS + AWAY_HOURS;
+    if (byPlayer) { this.addBond(id, -3); this.flags['th' + id] = 1; }
+    this.bound.delete(id); this.dropTag(id);
+    this.G.saveDirty = true;
+  }
+
+  private dropTag(id: number): void { const t = this.tags.get(id); if (t) t.visible = false; }
+
+  private eligible(h: Human): boolean {
+    return h.active && h.role === Role.Civ && h.citizen < 0 && !h.named && !h.ally && !h.gang && !h.thief && !h.fleeing && !h.cross && !h.buddy && h.state === St.Walk && h.pauseT <= 0 && h.calling <= 0 && h.freeT <= 0 && !h.seated && !h.shelter && !h.boarding && !h.leads;
+  }
+
+  /** Give this pedestrian the citizen's identity (also used by the tests). */
+  bind(c: Citizen, h: Human): void {
+    this.G.humans.dress(h, { ...c.look }, c.scale);
+    h.citizen = c.id; this.bound.set(c.id, h);
+  }
+
+  private makeTag(c: Citizen): THREE.Sprite {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+    const g = cv.getContext('2d')!;
+    g.font = '800 34px Montserrat, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = '#1a1a24'; g.strokeText(bi(c.name[0], c.name[1]), 128, 34);
+    g.fillStyle = '#ffffff'; g.fillText(bi(c.name[0], c.name[1]), 128, 34);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    sp.scale.set(1.8, 0.45, 1); sp.renderOrder = 10; sp.visible = false;
+    this.G.scene.add(sp);
+    return sp;
+  }
+
+  /** The citizen the player can talk to (close, on foot, not in the middle of something). */
+  near(): { c: Citizen; h: Human } | null {
+    const G = this.G;
+    if (G.inside || !G.onFoot || G.state !== 'play') return null;
+    const p = G.humans.player;
+    let best: { c: Citizen; h: Human } | null = null, bd = 3.2;
+    for (const [id, h] of this.bound) {
+      if (!h.active || h.state === St.Down || h.state === St.Dead || h.state === St.GetUp) continue;
+      const d = Math.hypot(h.x - p.x, h.z - p.z);
+      if (d < bd) { bd = d; best = { c: CITIZENS[id], h }; }
+    }
+    return best;
+  }
+
+  prompt(n: { c: Citizen; h: Human }): string {
+    const mood = this.isEnemy(n.c.id) ? '😠' : this.bond(n.c.id) < 0 ? '😒' : this.bond(n.c.id) >= 3 ? '♥' : '';
+    return bi(`[F] Talk to ${n.c.name[0]} (${n.c.job[0]}) ${mood}`, `[F] ${n.c.name[1]}(${n.c.job[1]})와 대화 ${mood}`);
+  }
+
+  private pick<T>(a: T[], seed: number): T { return a[Math.floor(hash(seed) * a.length) % a.length]; }
+
+  /** Start a chat: what they say and what you can do depends on how they feel about you. */
+  talk(n: { c: Citizen; h: Human }): void {
+    const G = this.G, c = n.c, id = c.id, s = SAY[c.pers], b = this.bond(id);
+    const who: [string, string] = [`${c.name[0]} · ${c.job[0]}`, `${c.name[1]} · ${c.job[1]}`];
+    const hurtByYou = this.flags['th' + id] === 1;
+    const canPay = (k: number): boolean => G.cash >= k;
+    const apology: [string, string] = [`Apologize ($40)`, `사과하기 ($40)`];
+    const script: DScript = {};
+    const say = (idn: string, line: [string, string], extra: Partial<DScript[string]> = {}): void => { script[idn] = { id: idn, who, text: line, ...extra }; };
+    if (b <= ENEMY_AT) {
+      say('start', s.enemy);
+    } else if (hurtByYou && this.bandaged(id)) {
+      say('start', s.hurt, { choices: [{ label: canPay(40) ? apology : ['Sorry... (not enough cash)', '미안해요... (돈이 부족해요)'], next: canPay(40) ? 'tf_apology' : 'tf_walk' }, { label: ['Walk away', '자리를 뜬다'], next: 'tf_walk' }] });
+    } else if (b < 0) {
+      say('start', s.angry, { choices: [{ label: canPay(40) ? apology : ['I\'m sorry. (not enough cash)', '미안해요. (돈이 부족해요)'], next: canPay(40) ? 'tf_apology' : 'tf_walk' }, { label: ['Leave', '떠난다'], next: 'tf_walk' }] });
+    } else {
+      const lines = b >= 3 ? s.friend : s.hi;
+      say('start', this.pick(lines, id * 7 + Math.floor(this.clock / 60)), { choices: [{ label: ['Chat a while', '이야기 나누기'], next: 'tf_chat' }, { label: canPay(20) ? ['Give a small gift ($20)', '작은 선물 주기 ($20)'] : ['Say goodbye', '인사하고 가기'], next: canPay(20) ? 'tf_gift' : 'tf_walk' }] });
+    }
+    say('tf_walk', ['Alright. See you around.', '그래요. 또 봐요.']);
+    say('tf_apology', ['...Thank you. I appreciate it. Let\'s put it behind us.', '...고마워요. 마음 써 줘서 고마워요. 이제 잊기로 해요.']);
+    say('tf_chat', b >= 3 && this.cool(`perk${id}`, 90) ? s.perk : ['It\'s nice to just talk. Come by again.', '이렇게 이야기하니 좋네요. 또 들러요.']);
+    say('tf_gift', ['For me? You really shouldn\'t have! Thank you.', '저한테요? 이러실 필요 없는데! 고마워요.']);
+    this.chat = { id, script, last: '' };
+    n.h.pauseT = 8; n.h.heading = Math.atan2(G.humans.player.x - n.h.x, G.humans.player.z - n.h.z);
+    G.dialogue.start(script, 'start', n.h, () => { this.chat = null; });
+  }
+
+  /** Apply what the conversation just did (the node on screen names the outcome). */
+  private chatFx(): void {
+    const c = this.chat, G = this.G, node = G.dialogue.node;
+    if (!c || !node || node.id === c.last) return;
+    c.last = node.id;
+    const id = c.id, pers = CITIZENS[id].pers;
+    if (node.id === 'tf_apology') {
+      if (G.pay(40)) { this.addBond(id, 4); this.flags['th' + id] = 0; G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, bi('Forgiven', '용서받았어요'), '#7fe0a0'); }
+    } else if (node.id === 'tf_gift') {
+      if (G.pay(20)) this.addBond(id, pers === 'merchant' ? 3 : 2);
+    } else if (node.id === 'tf_chat') {
+      if (this.cool(`chat${id}`, 40)) this.addBond(id, 1);
+      if (this.bond(id) >= 3 && node.text === SAY[pers].perk) this.perk(id);
+    }
+  }
+
+  /** A friend's little favour, by personality. */
+  private perk(id: number): void {
+    const G = this.G, pl = G.humans.player;
+    switch (CITIZENS[id].pers) {
+      case 'kind': pl.hp = pl.maxHp; G.hud.toast(bi('You feel better.', '기운이 났어요.'), 2400); break;
+      case 'merchant': { const v = G.scaled(45 + this.bond(id) * 8, 0.5); G.addCash(v, 'other'); G.hud.toast(bi(`A tip: +$${v}`, `팁 +$${v}`), 2400); break; }
+      case 'shy': G.addHeat(-40); G.hud.toast(bi('Your heat dropped a little.', '수배 열기가 조금 식었어요.'), 2400); break;
+      case 'rowdy': { const v = G.scaled(30 + this.bond(id) * 5, 0.5); G.addCash(v, 'other'); G.hud.toast(bi(`Pocket money: +$${v}`, `용돈 +$${v}`), 2400); break; }
+      case 'curious': G.hud.toast(bi('A hint: explore the corners of the districts - chests hide at the edges.', '힌트: 구역 구석을 뒤져 보세요 - 상자는 가장자리에 숨어 있어요.'), 3400); break;
+    }
+    G.saveDirty = true;
+  }
+
+  update(dt: number): void {
+    const G = this.G, p = G.humans.player;
+    this.clock += dt;
+    // the clinic stays: patients get better by the game hour
+    let dirty = false;
+    for (const [id, a] of [...this.away]) {
+      a.left -= dt / 60; this.flags['ta' + id] = Math.max(0, Math.ceil(a.left * 10) / 10);
+      if (a.left <= 0) {
+        this.away.delete(id); this.flags['ta' + id] = 0; dirty = true;
+        if (this.flags['th' + id] === 1) G.hud.toast(bi(`${CITIZENS[id].name[0]} is back from the clinic, with a bandage on.`, `${CITIZENS[id].name[1]}이(가) 붕대를 감고 병원에서 돌아왔어요.`), 2800);
+      }
+    }
+    for (const [id, left] of [...this.bandage]) {
+      if (this.away.has(id)) continue;
+      const n = left - dt / 60;
+      if (n <= 0) { this.bandage.delete(id); this.flags['tg' + id] = 0; dirty = true; } else { this.bandage.set(id, n); this.flags['tg' + id] = Math.ceil(n * 10) / 10; }
+    }
+    if (dirty) G.saveDirty = true;
+    // unbind the ones who left (or were re-used for somebody else)
+    for (const [id, h] of [...this.bound]) {
+      const gone = !h.active || h.citizen !== id || h.role !== Role.Civ || h.named;
+      const far = !gone && Math.hypot(h.x - p.x, h.z - p.z) > 130;
+      if (gone || far) { if (!gone && h.citizen === id) h.citizen = -1; this.bound.delete(id); this.dropTag(id); }
+    }
+    // hand identities to passers-by in range
+    this.scan -= dt;
+    if (this.scan <= 0 && this.bound.size < MAX_BOUND && G.state === 'play') {
+      this.scan = 0.6;
+      const pool = CITIZENS.filter((c) => !this.bound.has(c.id) && !this.away.has(c.id) && this.onShift(c));
+      if (pool.length) {
+        const c = pool[Math.floor(Math.random() * pool.length)];
+        let best: Human | null = null, bd = Infinity;
+        for (const h of G.humans.list) {
+          if (!this.eligible(h)) continue;
+          const d = Math.hypot(h.x - p.x, h.z - p.z);
+          if (d < 12 || d > 90 || d >= bd) continue;
+          bd = d; best = h;
+        }
+        if (best) this.bind(c, best);
+      }
+    }
+    // tags, bandages
+    for (const [id, h] of this.bound) {
+      let tag = this.tags.get(id);
+      const vis = !G.inside && h.active && (G.state === 'play' || G.state === 'dialog') && Math.hypot(h.x - p.x, h.z - p.z) < 16;
+      if (!vis) { if (tag) tag.visible = false; continue; }
+      if (!tag) { tag = this.makeTag(CITIZENS[id]); this.tags.set(id, tag); }
+      tag.visible = true; tag.position.set(h.x, h.y + 2.2, h.z);
+      const mat = tag.material as THREE.SpriteMaterial;
+      mat.color.set(this.isEnemy(id) ? 0xff8a8a : this.bond(id) >= 3 ? 0xc8ffd2 : this.bandaged(id) ? 0xffe9b0 : 0xffffff);
+    }
+    // bandage mark above the name
+    for (const [id, h] of this.bound) {
+      if (!this.bandaged(id) || !h.active) { const m = this.marks.get(id); if (m) m.visible = false; continue; }
+      let m = this.marks.get(id);
+      if (!m) { m = this.makeBandage(); this.marks.set(id, m); }
+      m.visible = !G.inside; m.position.set(h.x, h.y + 2.62, h.z);
+    }
+    for (const [id, m] of this.marks) if (!this.bound.has(id)) m.visible = false;
+    if (this.chat) { this.chatFx(); if (!G.dialogue.active) this.chat = null; }
+    this.enemies_(dt);
+    // friends of the thugs who are taken off after a while
+    for (const t of [...this.thugs]) { t.t -= dt; if (t.t <= 0 || !t.h.active) { if (t.h.active) G.humans.removeGangLater(t.h); this.thugs.splice(this.thugs.indexOf(t), 1); } }
+  }
+
+  private marks = new Map<number, THREE.Mesh>();
+  private makeBandage(): THREE.Mesh {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+    m.renderOrder = 10; m.rotation.z = 0.35;
+    this.G.scene.add(m);
+    return m;
+  }
+
+  /** Enemies who spot you shout, call the police, and (the rowdy ones) bring friends. */
+  private enemies_(dt: number): void {
+    void dt;
+    const G = this.G, p = G.humans.player;
+    if (G.state !== 'play' || G.inside) return;
+    for (const [id, h] of this.bound) {
+      if (!this.isEnemy(id) || !h.active || h.state === St.Down) continue;
+      if (Math.hypot(h.x - p.x, h.z - p.z) > 22) continue;
+      if (!this.cool(`foe${id}`, 150)) continue;
+      const c = CITIZENS[id];
+      G.popups.spawn(h.x, h.y + 3, h.z, bi('There they are!', '저기 있다!'), '#ff6e6e');
+      if (G.stars === 0) G.humans.startWitnesses(h.x, h.z, 4, 1);
+      if (c.pers === 'rowdy' && this.thugs.length < 2) {
+        for (let k = 0; k < 2; k++) {
+          const t = G.humans.spawnGang(h.x + (k ? 2.5 : -2.5), h.z + 1.5, 0x8a3b3b, false);
+          if (t) { t.hostile = true; this.thugs.push({ h: t, t: 35 }); }
+        }
+        G.hud.toast(bi(`${c.name[0]} brought some friends!`, `${c.name[1]}이(가) 친구들을 데려왔어요!`), 2800);
+      }
+    }
+  }
+}

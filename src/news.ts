@@ -1,8 +1,12 @@
 import type { Game } from './game';
 import { bi, getLang } from './i18n';
 
-type Kind = 'murder' | 'wanted3' | 'wanted5' | 'escaped' | 'heist' | 'police' | 'race' | 'bounty' | 'blackout' | 'festival' | 'explosion' | 'turf' | 'fire' | 'theft' | 'riot' | 'crossfire' | 'truck' | 'rumor' | 'recap';
+type Kind = 'murder' | 'hurt' | 'wanted3' | 'wanted5' | 'escaped' | 'heist' | 'police' | 'race' | 'bounty' | 'blackout' | 'festival' | 'explosion' | 'turf' | 'fire' | 'theft' | 'riot' | 'crossfire' | 'truck' | 'rumor' | 'recap';
 const HEADLINES: Record<Kind, [string, string][]> = {
+  hurt: [
+    ['A resident was knocked out in a street fight and taken to the clinic. They should be home soon.', '시민 한 명이 거리 싸움에 기절해 병원으로 옮겨졌어요. 곧 집에 돌아올 거예요.'],
+    ['An ambulance took a knocked-out pedestrian to Sunset Clinic. Doctors expect a quick recovery.', '기절한 보행자가 선셋 병원으로 이송됐어요. 의료진은 금방 회복할 거라고 해요.'],
+  ],
   murder: [
     ['A pedestrian was killed downtown. Police are looking for a suspect.', '시내에서 보행자가 숨졌습니다. 경찰이 용의자를 쫓고 있습니다.'],
     ['Panic on the streets: a violent attack leaves one dead.', '거리에 공포: 폭행 사건으로 한 명이 사망했습니다.'],
@@ -82,7 +86,7 @@ export class News {
   constructor(private game: Game) {
     this.el = document.getElementById('news')!;
     const bus = game.bus;
-    bus.on('civKilled', () => { this.report('murder'); });
+    bus.on('civKilled', (e) => { this.report(e.ko ? 'hurt' : 'murder'); });
     bus.on('wantedRaised', (e) => { if (e.stars >= 5) this.report('wanted5', true); else if (e.stars >= 3) this.report('wanted3'); });
     bus.on('wantedLost', () => this.report('escaped'));
     bus.on('copDown', (e) => { if (e.total % 6 === 0) this.report('police'); });
