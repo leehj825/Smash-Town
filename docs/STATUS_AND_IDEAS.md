@@ -736,3 +736,7 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Five of the ten hamlet buildings are real, enterable shops (doors on the hamlet street): Willow General Store, Willow Diner, Bait & Tackle, Creek Bakery, Feed & Seed (`COUNTRY_KINDS`, frac -8 in interiors.ts; logic in `src/countrylife.ts`). F = shop, H = the shop's job. Regulars discount like the valley (`cc-<id>` flags).
 - Jobs: windmill repair (4 planks, then the mill), farm lunch round (3 farms), lake fishing contest (3 catches counted from `fishing.caught`), milk round (churns at 4 farms, back to the bakery), campfire story (sit by the campsite fire 15 s). Leaving the country cancels a job. Tests: tests/outskirts.cjs.
 - The combined big map (city, tunnel, valley, country in one map) is drawn by bigmap.ts from the shared minimap canvas.
+
+## 59. Country shuttle and taxi
+- Three shuttle stops (City Gate, Pinewood Heights, Willow Creek; green signboards) in `Transit` (index offset `SHUTTLE` = 2000). F at a stop rides to the next stop you have already reached for $8 (city > valley > country > city). Not while wanted.
+- The phone lists "Taxi: <place>" for each reached place more than 120 m away (fare $15 + distance/30). "Reached" is stored in `save.flags.reachedValley/reachedCountry`, set when you first enter the zone.

@@ -705,8 +705,8 @@ export class Outskirts {
       const was = this.zone; this.zone = z;
       if (was === 'valley') this.leaveArea(G.world.outLots);
       if (was === 'country') this.leaveArea(G.world.countryLots);
-      if (z === 'valley') this.enterValley();
-      if (z === 'country') this.enterCountry();
+      if (z === 'valley') { this.enterValley(); (G.save.flags ??= {}).reachedValley = 1; G.saveDirty = true; }
+      if (z === 'country') { this.enterCountry(); (G.save.flags ??= {}).reachedCountry = 1; G.saveDirty = true; }
       if (z === 'tunnel' && was === 'city') G.hud.toast(bi('The tunnel through the mountain', '산을 뚫은 터널'), 2200);
       if (z === 'city' && was !== 'city') G.hud.toast(bi('Back in the city', '도시로 돌아왔어요'), 2200);
     }

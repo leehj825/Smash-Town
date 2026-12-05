@@ -9,6 +9,10 @@ interface Station extends Stop { name: [string, string] }
 
 /** Station indexes are offset by this in `near()` / `prompt()` / `ride()` so one number says which kind of stop you are at. */
 export const METRO = 1000;
+/** Shuttle stops (city gate, Pinewood Heights, Willow Creek) are offset by this. */
+export const SHUTTLE = 2000;
+
+interface ShuttleStop extends Stop { name: [string, string]; flag: string | null }
 
 /**
  * The city bus line: every bus shelter is a stop. Stand at one and press F to ride to the next stop on the line for $5; the line runs in a loop
@@ -20,6 +24,8 @@ export const METRO = 1000;
 export class Transit {
   readonly stops: Stop[] = [];
   readonly stations: Station[] = [];
+  /** The country shuttle: city gate > Pinewood Heights > Willow Creek > back. */
+  readonly shuttle: ShuttleStop[] = [];
 
   constructor(private game: Game) {
     const lots = game.world.lots;
@@ -34,6 +40,41 @@ export class Transit {
     // the line: west to east, wrapping round
     this.stops.sort((a, b) => a.x - b.x || a.z - b.z);
     this.buildMetro();
+    this.buildShuttle();
+  }
+
+  private buildShuttle(): void {
+    const G = this.game, out = G.world.out;
+    if (!out) return;
+    const free = (x: number, z: number): boolean => !G.world.boxes.some((b) => x > b.minX - 1.5 && x < b.maxX + 1.5 && z > b.minZ - 1.5 && z < b.maxZ + 1.5) && !G.world.circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.5);
+    const find = (x: number, z: number, h: number): Stop => {
+      for (let r = 0; r < 40; r += 1.5) for (let a = 0; a < 12; a++) {
+        const px = x + Math.cos(a * 0.52) * r, pz = z + Math.sin(a * 0.52) * r;
+        if (free(px, pz)) return { x: px, z: pz, sx: px, sz: pz, heading: h };
+      }
+      return { x, z, sx: x, sz: z, heading: h };
+    };
+    const tz = out.tz;
+    const defs: [number, number, [string, string], string | null][] = [
+      [8, tz + 9, ['City Gate', '도시 관문'], null], [-600, tz + 9, ['Pinewood Heights', '솔숲마을'], 'reachedValley'], [-1445, tz + 9, ['Willow Creek', '버들개울'], 'reachedCountry'],
+    ];
+    const b = new MeshBuilder();
+    for (const [x, z, name, flag] of defs) {
+      const st = find(x, z, 0);
+      this.shuttle.push({ ...st, name, flag });
+      b.box(0.2, 3.4, 0.2, st.x, 1.7, st.z - 1.2, 0x4a4e58); b.box(1.8, 0.9, 0.15, st.x, 3.3, st.z - 1.2, 0x2f6b4a); b.box(1.5, 0.5, 0.17, st.x, 3.3, st.z - 1.2, 0xfff7e0);
+      b.box(2.6, 0.12, 1.4, st.x, 2.5, st.z - 0.5, 0x2f6b4a); b.box(0.12, 2.4, 0.12, st.x - 1.2, 1.2, st.z + 0.1, 0x4a4e58); b.box(0.12, 2.4, 0.12, st.x + 1.2, 1.2, st.z + 0.1, 0x4a4e58);
+    }
+    const mesh = new THREE.Mesh(b.build(), paletteMaterial());
+    mesh.frustumCulled = false;
+    G.scene.add(mesh);
+  }
+
+  /** The shuttle stop after this one that you have already been to. */
+  private shuttleNext(i: number): ShuttleStop | null {
+    const f = this.game.save.flags ?? {};
+    for (let k = 1; k < this.shuttle.length; k++) { const s = this.shuttle[(i + k) % this.shuttle.length]; if (!s.flag || f[s.flag]) return s; }
+    return null;
   }
 
   private buildMetro(): void {
@@ -78,12 +119,17 @@ export class Transit {
   /** The stop you are standing at (within 3.5 m), or -1. */
   near(): number {
     const p = this.game.humans.player;
+    for (let i = 0; i < this.shuttle.length; i++) if (Math.hypot(this.shuttle[i].sx - p.x, this.shuttle[i].sz - p.z) < 3.5) return SHUTTLE + i;
     for (let i = 0; i < this.stations.length; i++) if (Math.hypot(this.stations[i].sx - p.x, this.stations[i].sz - p.z) < 3.2) return METRO + i;
     for (let i = 0; i < this.stops.length; i++) if (Math.hypot(this.stops[i].sx - p.x, this.stops[i].sz - p.z) < 3.5) return i;
     return -1;
   }
 
   prompt(i: number): string {
+    if (i >= SHUTTLE) {
+      const to = this.shuttleNext(i - SHUTTLE);
+      return this.game.stars > 0 ? bi('Shuttle stop - the police are watching you', '셔틀 정류장 - 경찰이 지켜보고 있어요') : to ? `${bi('[F] Country shuttle to', '[F] 시골 셔틀:')} ${bi(to.name[0], to.name[1])} - $8` : '';
+    }
     if (i >= METRO) {
       const to = this.stations[(i - METRO + 2) % this.stations.length];
       return this.watched()
@@ -98,6 +144,13 @@ export class Transit {
   /** Ride to the next stop on the line. Returns false if refused. */
   ride(i: number): boolean {
     const G = this.game;
+    if (i >= SHUTTLE) {
+      if (G.stars > 0) { G.hud.toast(bi('No shuttle while the police are after you', '경찰에 쫓기는 동안은 셔틀을 탈 수 없어요'), 2200); return false; }
+      const to = this.shuttleNext(i - SHUTTLE);
+      if (!to || !G.pay(8)) return false;
+      G.travelTo(to.sx, to.sz, to.heading, `${bi('Shuttle:', '셔틀:')} ${bi(to.name[0], to.name[1])}`);
+      return true;
+    }
     if (i >= METRO) {
       if (this.watched()) { G.hud.toast(bi('A cop is right on you - lose them first', '경찰이 바로 옆에 있어요 - 먼저 따돌리세요'), 2200); return false; }
       if (this.stations.length < 3 || !G.pay(12)) return false;

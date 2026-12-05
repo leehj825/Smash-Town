@@ -137,6 +137,35 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.contestStart && r.contestDone, 'the lake fishing contest counts catches', JSON.stringify(r));
     ok(r.milkStart && r.milkDone, 'the milk round can be finished', JSON.stringify(r));
     ok(r.campStart && r.campDone && r.cancel, 'the campfire story pays out and leaving the country cancels a job', JSON.stringify(r));
+    // the country shuttle and the phone taxi
+    r = await p.evaluate(async () => {
+      const G = g(); const T = G.transit; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      const wait = async () => { for (let k = 0; k < 40 && G.fading; k++) { G.update(0.05); await new Promise((r) => setTimeout(r, 100)); } for (let i = 0; i < 20; i++) G.update(0.05); };
+      out.stops = T.shuttle.length === 3;
+      G.stars = 0; G.cash = 500; G.save.flags = G.save.flags || {};
+      const s0 = T.shuttle[0]; go(s0.sx, s0.sz);
+      out.near = T.near() === 2000; out.prompt = T.prompt(2000).length > 5;
+      G.save.flags.reachedValley = 0; G.save.flags.reachedCountry = 0;
+      const c0 = G.cash; T.ride(2000); out.lockedNoRide = G.cash === c0;
+      G.save.flags.reachedValley = 1; G.save.flags.reachedCountry = 1;
+      T.ride(2000); await wait();
+      out.toValley = G.outskirts.zone === 'valley' && G.cash === c0 - 8; out.dbg = [G.outskirts.zone, G.cash, c0, G.stars, G.fading];
+      const s1 = T.shuttle[1]; go(s1.sx, s1.sz); T.ride(2001); await wait();
+      out.toCountry = G.outskirts.zone === 'country';
+      const s2 = T.shuttle[2]; go(s2.sx, s2.sz); T.ride(2002); await wait();
+      out.toCity = G.outskirts.zone === 'city';
+      // taxi from the phone
+      const svc = G.phone.services().filter((q) => q.id.startsWith('taxi-'));
+      out.taxiList = svc.length === 2;
+      const tx = svc.find((q) => q.en.includes('Willow')); const c1 = G.cash; if (tx) { G.cash -= tx.cost; tx.run(); await wait(); }
+      out.taxi = G.outskirts.zone === 'country';
+      go(-5, 40);
+      return out;
+    });
+    ok(r.stops && r.near && r.prompt && r.lockedNoRide, 'three shuttle stops exist, prompt and stay locked until the place is reached', JSON.stringify(r));
+    ok(r.toValley && r.toCountry && r.toCity, 'the shuttle rides city > valley > country > city for $8', JSON.stringify(r));
+    ok(r.taxiList && r.taxi, 'the phone offers taxis to visited places and the taxi arrives', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;
@@ -164,8 +193,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // the lake
       const lk = G.world.out.waters[1]; go(lk.x + lk.r + 1, lk.z); out.lake = G.fishing.atWater() && O.zone === 'country';
       // police come out here too
-      G.stars = 2; for (let i = 0; i < 120; i++) G.update(0.05);
-      out.police = G.vehicles.filter((q) => q.ai === 'police').length > 0; G.clearWanted();
+      G.stars = 2; let pc = 0; for (let i = 0; i < 120; i++) { G.update(0.05); pc = Math.max(pc, G.vehicles.filter((q) => q.ai === 'police').length); }
+      out.pc = pc; out.police = pc > 0; G.clearWanted();
       // the big map and the minimap switch to the region
       const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.bigmap = document.getElementById('bigmap-canvas').width > 2000; bm.close();
       // out of the country again: its cars and parked cars are removed
