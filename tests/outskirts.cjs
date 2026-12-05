@@ -421,6 +421,48 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.n && r.meet && r.given && r.delivered, 'named residents hand out parcels that you deliver to a neighbour for pay', JSON.stringify(r));
     ok(r.friends && r.discount && r.hint, 'friendship gives taxi discounts and a treasure hint', JSON.stringify(r));
+    // sky vehicles: rent a plane or a helicopter, fly, land for a bonus
+    r = await p.evaluate(async () => {
+      const G = g(); const S = G.sky; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 3000; G.clock.hour = 13;
+      out.craft = S.craft.length === 2 && S.craft.some((v) => v.kind === 'plane') && S.craft.some((v) => v.kind === 'heli');
+      const plane = S.craft.find((v) => v.kind === 'plane'), heli = S.craft.find((v) => v.kind === 'heli');
+      const fly = (v, steps) => { for (const [n, ctl] of steps) for (let i = 0; i < n; i++) v.ctrl.update(0.05, ctl, null); };
+      const C = (t, s, h, n) => ({ throttle: t, steer: s, handbrake: h, nitro: n });
+      // the plane
+      go(plane.x + 2, plane.z); const c0 = G.cash;
+      out.fee = S.canBoard(plane) && G.cash < c0;
+      G.boardVehicle(plane); const y0 = plane.ctrl.position.y;
+      fly(plane, [[30, C(1, 0, false, false)]]);
+      out.roll = plane.ctrl.position.y < 0.5 && plane.ctrl.forwardSpeed > 15;
+      fly(plane, [[80, C(1, 0, false, true)]]);
+      out.climb = plane.ctrl.position.y > 25 && y0 === 0 && S.aloft(plane);
+      let guard = 0; const t0 = plane.ctrl.touchSeq; const c1 = G.cash;
+      while (plane.ctrl.position.y > 0 && guard++ < 400) fly(plane, [[1, C(-1, 0, true, false)]]);
+      out.landed = plane.ctrl.touchSeq === t0 + 1 && !S.aloft(plane); out.dbg = [plane.ctrl.touchSeq - t0, guard, plane.ctrl.touch, plane.ctrl.hp, plane.ctrl.position.y, plane.ctrl.forwardSpeed];
+      G.update(0.05);
+      out.bonus = G.cash >= c1 + 100;
+      G.driving = null; G.onFoot = true; plane.ai = 'parked';
+      // the helicopter
+      go(heli.x + 2, heli.z); const c2 = G.cash;
+      out.fee2 = S.canBoard(heli) && G.cash < c2;
+      G.boardVehicle(heli);
+      fly(heli, [[110, C(0, 0, false, true)]]);
+      out.hover = heli.ctrl.position.y > 30;
+      fly(heli, [[40, C(0, 0, false, false)]]); const hy = heli.ctrl.position.y; fly(heli, [[20, C(0, 0, false, false)]]);
+      out.hold = Math.abs(heli.ctrl.position.y - hy) < 1;
+      fly(heli, [[30, C(1, 0, false, false)]]); out.fwd = heli.ctrl.forwardSpeed > 5;
+      guard = 0; const t1 = heli.ctrl.touchSeq;
+      fly(heli, [[10, C(-1, 0, false, false)]]);
+      while (heli.ctrl.position.y > 0 && guard++ < 600) fly(heli, [[1, C(0, 0, true, false)]]);
+      out.hland = heli.ctrl.touchSeq === t1 + 1; out.hdbg = [heli.ctrl.touchSeq - t1, guard, heli.ctrl.touch, heli.ctrl.hp];
+      G.driving = null; G.onFoot = true; heli.ai = 'parked';
+      go(300, 300);
+      return out;
+    });
+    ok(r.craft && r.fee && r.roll && r.climb && r.landed && r.bonus, 'a rented plane takes off above 100 km/h, climbs and a soft landing pays a bonus', JSON.stringify(r));
+    ok(r.fee2 && r.hover && r.hold && r.fwd && r.hland, 'a rented helicopter climbs, hovers, flies forward and lands softly', JSON.stringify(r));
     // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const L = G.countrylife; const out = {};

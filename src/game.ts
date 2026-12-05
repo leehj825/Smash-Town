@@ -8,6 +8,7 @@ import { Residents } from './residents';
 import { Camping } from './camping';
 import { MineWork } from './minework';
 import { RegionJobs } from './regionjobs';
+import { Sky } from './sky';
 import { SnowRide } from './snowride';
 import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
@@ -230,6 +231,7 @@ export class Game {
   camping!: Camping;
   mineWork!: MineWork;
   regionJobs!: RegionJobs;
+  sky!: Sky;
   snow!: SnowRide;
   atmos!: CountryAtmos;
   cityWorks!: CityWorks;
@@ -445,6 +447,7 @@ export class Game {
     this.camping = new Camping(this);
     this.mineWork = new MineWork(this);
     this.regionJobs = new RegionJobs(this);
+    this.sky = new Sky(this);
     this.snow = new SnowRide(this);
     this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
@@ -993,6 +996,7 @@ export class Game {
       v.isGigTarget = true; // never cleaned up as an abandoned car
       this.boats.push(v);
     }
+    this.sky.spawn();
     for (const reg of this.world.out?.regions ?? []) for (const dk of reg.docks) {   // boats moored at the isles' dock
       const v = this.spawnVehicle('boat', this.boats.length % 2 ? 0x2f7fd6 : 0xf2f2f2, dk.x, dk.z, dk.heading, 'parked');
       v.isGigTarget = true; this.boats.push(v);
@@ -1024,7 +1028,7 @@ export class Game {
     if (this.driving && !this.onFoot) {
       const v = this.driving;
       if (this.garageNear()) { this.hideouts.parkInGarage(); return; }
-      if (v.ctrl.speed > 9) return;
+      if (v.ctrl.speed > 9 || this.sky.aloft(v)) return;
       const h = v.ctrl.heading;
       this.humans.setPlayerActive(true, v.x + Math.cos(h) * 2.6, v.z - Math.sin(h) * 2.6, h);
       this.onFoot = true;
@@ -1035,6 +1039,7 @@ export class Game {
     } else {
       const v = this.nearestVehicle(3.2);
       if (!v) return;
+      if (!this.sky.canBoard(v)) return;
       // whoever was driving gets out: civilians run away, cops climb out too (also the empty roadblock cruisers)
       const hadDriver = v.ai === 'traffic' || v.ai === 'police' || (v.isPolice && v.ai === 'parked' && !v.owned);
       if (v.police || v.traffic || v.ai === 'police' || v.ai === 'traffic') {
@@ -1442,6 +1447,7 @@ export class Game {
     this.camping.update(dt);
     this.mineWork.update(dt);
     this.regionJobs.update(dt);
+    this.sky.update(dt);
     this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
@@ -2408,6 +2414,7 @@ export class Game {
     for (const m of this.countryEvents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.residents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.regionJobs.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.sky.markers()) this.pushBlip(m.x, m.z, m.color, false, 4);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
     for (let i = 0; i < this.collectibles.total; i++) {

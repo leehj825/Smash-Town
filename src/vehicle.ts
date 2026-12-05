@@ -12,7 +12,7 @@ const LAMPS: Partial<Record<string, { y: number; x: number; s: number }>> = {
 
 export type VehicleKind =
   | 'sports' | 'supercar' | 'muscle' | 'sedan' | 'taxi' | 'pickup' | 'limo' | 'monster'
-  | 'police' | 'interceptor' | 'swat' | 'armored' | 'ambulance' | 'firetruck' | 'motorbike' | 'scooter' | 'bicycle' | 'bus' | 'boat' | 'van' | 'foodtruck' | 'tuktuk';
+  | 'police' | 'interceptor' | 'swat' | 'armored' | 'ambulance' | 'firetruck' | 'motorbike' | 'scooter' | 'bicycle' | 'bus' | 'boat' | 'plane' | 'heli' | 'van' | 'foodtruck' | 'tuktuk';
 
 export interface VehicleStats {
   maxSpeed: number; // m/s
@@ -38,6 +38,8 @@ export const STATS: Record<VehicleKind, VehicleStats> = {
   police:      { maxSpeed: 36, accel: 28, grip: 9,   dmg: 0.9, mass: 1.2, name: null, price: 0, color: 0x1a1a24 },
   interceptor: { maxSpeed: 42, accel: 34, grip: 10,  dmg: 0.9, mass: 1.1, name: null, price: 0, color: 0x1a1a24 },
   boat:        { maxSpeed: 26, accel: 15, grip: 2.2, dmg: 0.5, mass: 1.6, name: null, price: 0, color: 0xf2f2f2 },
+  plane:       { maxSpeed: 62, accel: 17, grip: 3, dmg: 0.5, mass: 2, name: null, price: 0, color: 0xf4f4f4 },
+  heli:        { maxSpeed: 38, accel: 15, grip: 3, dmg: 0.5, mass: 2, name: null, price: 0, color: 0xd62d3a },
   bus:         { maxSpeed: 20, accel: 12, grip: 7, dmg: 0.3, mass: 3.5, name: null, price: 0, color: 0x2f78d6 },
   scooter:     { maxSpeed: 22, accel: 18, grip: 7, dmg: 0.3, mass: 0.35, name: 'veh.scooter', price: 600, color: 0x2fb87a },
   bicycle:     { maxSpeed: 11, accel: 9, grip: 8, dmg: 0.2, mass: 0.25, name: 'veh.bicycle', price: 150, color: 0xff7a1a },
@@ -109,6 +111,8 @@ const SPECS: Record<VehicleKind, Spec> = {
   police:  { w: 2.1, len: 5.0, bodyH: 0.62, clr: 0.3, hoodLen: 1.3, wedge: false, trunkLen: 1.1, cabinLen: 2.2, cabinH: 0.62, cabinZ: -0.1, taper: 0.8, cabinColor: DARK, wheelR: 0.39, wheelX: 0.95, wheelZ: 1.45, bar: true, police: true },
   interceptor: { w: 2.05, len: 4.8, bodyH: 0.5, clr: 0.28, hoodLen: 1.7, wedge: true, trunkLen: 1.2, cabinLen: 1.9, cabinH: 0.52, cabinZ: -0.15, taper: 0.7, cabinColor: DARK, wheelR: 0.39, wheelX: 0.98, wheelZ: 1.4, bar: true, police: true, spoiler: true },
   boat: { w: 2.3, len: 6.0, bodyH: 0.55, clr: 0.12, hoodLen: 1.2, wedge: false, trunkLen: 0.8, cabinLen: 1.6, cabinH: 0.7, cabinZ: -0.3, taper: 0.8, cabinColor: null, wheelR: 0.05, wheelX: 0.05, wheelZ: 0.05 },
+  plane: { w: 2.4, len: 7.0, bodyH: 0.8, clr: 0.3, hoodLen: 1.2, wedge: false, trunkLen: 0.8, cabinLen: 1.6, cabinH: 0.7, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.05, wheelX: 0.05, wheelZ: 0.05 },
+  heli: { w: 2.2, len: 6.0, bodyH: 0.8, clr: 0.3, hoodLen: 1.2, wedge: false, trunkLen: 0.8, cabinLen: 1.6, cabinH: 0.7, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.05, wheelX: 0.05, wheelZ: 0.05 },
   bus: { w: 2.7, len: 10.2, bodyH: 1.5, clr: 0.45, hoodLen: 0.3, wedge: false, trunkLen: 0.2, cabinLen: 8.2, cabinH: 0.95, cabinZ: -0.2, taper: 0.97, cabinColor: null, wheelR: 0.5, wheelX: 1.1, wheelZ: 3.0 },
   scooter: { w: 0.6, len: 1.6, bodyH: 0.3, clr: 0.2, hoodLen: 0.4, wedge: false, trunkLen: 0.3, cabinLen: 0.5, cabinH: 0.2, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.2, wheelX: 0.05, wheelZ: 0.6 },
   bicycle: { w: 0.6, len: 1.8, bodyH: 0.3, clr: 0.3, hoodLen: 0.4, wedge: false, trunkLen: 0.3, cabinLen: 0.5, cabinH: 0.2, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.36, wheelX: 0.04, wheelZ: 0.7 },
@@ -322,8 +326,47 @@ function buildBoat(color: number): Built {
   return { chassis: b.build(), head: hb.build(), tail: tb.build(), barRed: null, barBlue: null, lights: lb.build() };
 }
 
+/** A little single-prop plane (z is forward). The propeller is a separate spinning mesh added by the controller. */
+function buildPlane(color: number): Built {
+  const b = new MeshBuilder();
+  const white = 0xf4f4f4, dark = 0x23323f;
+  b.box(1.3, 1.3, 5.2, 0, 1.0, -0.2, white);                                       // fuselage
+  b.box(1.1, 1.0, 1.0, 0, 1.0, 2.9, color);                                        // nose cowl
+  b.box(1.32, 0.5, 5.0, 0, 0.8, -0.2, color);                                      // belly stripe
+  b.box(1.15, 0.5, 1.3, 0, 1.75, 0.5, dark);                                       // canopy
+  b.box(10.4, 0.16, 1.9, 0, 1.45, 0.5, color);                                     // wing
+  b.box(10.4, 0.18, 0.5, 0, 1.46, 0.5, white);
+  b.box(0.16, 1.5, 1.2, 0, 1.9, -2.7, color);                                      // tail fin
+  b.box(3.6, 0.14, 0.9, 0, 1.35, -2.7, white);                                     // tailplane
+  for (const sx of [-1, 1]) { b.box(0.14, 0.7, 0.14, sx * 0.9, 0.35, 0.9, 0x6d7280); b.box(0.34, 0.34, 0.3, sx * 0.9, 0.17, 0.9, 0x23262f); }   // main gear
+  b.box(0.12, 0.6, 0.12, 0, 0.3, 2.3, 0x6d7280); b.box(0.28, 0.28, 0.26, 0, 0.14, 2.3, 0x23262f);                                              // nose gear
+  const hb = new MeshBuilder(); hb.box(0.3, 0.16, 0.06, 0, 1.1, 3.45, 0xffffff);
+  const tb = new MeshBuilder(); tb.box(0.3, 0.12, 0.06, 0, 1.3, -3.3, 0xffffff);
+  const lb = new MeshBuilder(); lb.box(0.3, 0.16, 0.06, 0, 1.1, 3.45, 0xfff3c4); lb.box(0.3, 0.12, 0.06, 0, 1.3, -3.3, 0xff2a3a);
+  return { chassis: b.build(), head: hb.build(), tail: tb.build(), barRed: null, barBlue: null, lights: lb.build() };
+}
+
+/** A small helicopter; the rotor is a separate spinning mesh added by the controller. */
+function buildHeli(color: number): Built {
+  const b = new MeshBuilder();
+  const dark = 0x23323f;
+  b.box(1.9, 1.5, 3.0, 0, 1.45, 0.4, color);                                       // cabin
+  b.box(1.7, 0.9, 0.9, 0, 1.6, 1.9, dark);                                         // canopy glass
+  b.box(0.5, 0.5, 3.4, 0, 1.7, -2.4, color);                                       // tail boom
+  b.box(0.14, 1.2, 0.8, 0, 2.2, -4.0, 0xf4f4f4);                                   // tail fin
+  b.box(0.14, 0.9, 0.14, 0, 1.9, -4.0, 0xf4f4f4);
+  b.box(0.3, 0.5, 0.3, 0, 2.4, 0.3, 0x6d7280);                                     // rotor mast
+  for (const sx of [-1, 1]) { b.box(0.12, 0.12, 3.2, sx * 0.95, 0.15, 0.4, 0x6d7280); for (const z of [-0.5, 1.4]) b.box(0.1, 0.7, 0.1, sx * 0.9, 0.55, z, 0x6d7280); }   // skids
+  const hb = new MeshBuilder(); hb.box(0.3, 0.16, 0.06, 0, 1.2, 2.4, 0xffffff);
+  const tb = new MeshBuilder(); tb.box(0.2, 0.12, 0.06, 0, 2.3, -4.1, 0xffffff);
+  const lb = new MeshBuilder(); lb.box(0.3, 0.16, 0.06, 0, 1.2, 2.4, 0xfff3c4); lb.box(0.2, 0.12, 0.06, 0, 2.3, -4.1, 0xff2a3a);
+  return { chassis: b.build(), head: hb.build(), tail: tb.build(), barRed: null, barBlue: null, lights: lb.build() };
+}
+
 function buildGeometry(kind: VehicleKind, color: number, bakeWheels: boolean): Built {
   if (kind === 'boat') return buildBoat(color);
+  if (kind === 'plane') return buildPlane(color);
+  if (kind === 'heli') return buildHeli(color);
   if (kind === 'van' || kind === 'foodtruck') { const p = vanBody(color, kind === 'foodtruck', bakeWheels); return { chassis: p.chassis, head: p.head, tail: p.tail, barRed: null, barBlue: null, lights: p.lights, crew: p.crew }; }
   if (kind === 'tuktuk') { const p = tukBody(color, bakeWheels); return { chassis: p.chassis, head: p.head, tail: p.tail, barRed: null, barBlue: null, lights: p.lights, crew: p.crew }; }
   if (kind === 'motorbike') return buildBike(color, bakeWheels);

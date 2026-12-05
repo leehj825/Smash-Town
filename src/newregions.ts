@@ -22,6 +22,8 @@ export interface RegionOut {
   samples: { x: number; z: number; heading: number; ring: boolean }[];
   /** Spots where a fishing line can be cast (the end of a pier). */
   fish: { x: number; z: number; r: number }[];
+  /** Aircraft parked for rent (airfield). */
+  sky?: { kind: 'plane' | 'heli'; x: number; z: number; heading: number }[];
   /** Where boats are moored (isles). */
   docks: { x: number; z: number; heading: number }[];
   /** Can people and cars stand here? (isles: land only). Absent = everywhere. */
@@ -226,7 +228,7 @@ function buildAirfield(world: World): RegionOut {
   });
   const mini = k.mini(R.x0, R.x1, R.z0, R.z1, '#b9b7a6');
   return {
-    id: 'airfield', group: k.group, fronts: [{ kind: 'aircafe', x: 930, z: 456.2, h: 0, span: 40 }], routes: [pingpong(park), pingpong(indus), pingpong(entry)], parking, lots: [mkLot(860, 1000, 468, 482), mkLot(1000, 1400, 420, 436)],
+    id: 'airfield', sky: [{ kind: 'plane', x: 850, z: 565, heading: Math.PI / 2 }, { kind: 'heli', x: 840, z: 330, heading: 0 }], group: k.group, fronts: [{ kind: 'aircafe', x: 930, z: 456.2, h: 0, span: 40 }], routes: [pingpong(park), pingpong(indus), pingpong(entry)], parking, lots: [mkLot(860, 1000, 468, 482), mkLot(1000, 1400, 420, 436)],
     places: [{ x: 930, z: 440, r: 90, en: R.en, ko: R.ko }, { x: 1120, z: 565, r: 330, en: 'The Runway', ko: '활주로' }, { x: 730, z: 170, r: 90, en: 'Cargo Yard', ko: '화물 야적장' }, { x: 1230, z: 200, r: 150, en: 'Eastfield Industrial', ko: '이스트필드 공업단지' }],
     jobs: [
       { id: 'cargo', en: 'Air cargo run', ko: '항공 화물 배송', start: { x: 790, z: 357 }, gates: [{ x: 1010, z: 240 }, { x: 1300, z: 235 }, { x: 1210, z: 410 }], time: 95, reward: 420 },

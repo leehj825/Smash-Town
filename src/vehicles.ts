@@ -95,7 +95,9 @@ export class GameVehicle {
     // Only the player's car climbs ramps by default; AI cars drive straight over.
     this.ctrl.useRamps = full;
     this.ctrl.boat = kind === 'boat';
-    this.ctrl.camBase = Math.max(0.85, Math.min(2.0, Math.pow(dimsOf(kind).len / 4.6, 0.8)));
+    this.ctrl.flight = kind === 'plane' ? 'plane' : kind === 'heli' ? 'heli' : null;
+    this.ctrl.useRamps = this.ctrl.flight ? false : this.ctrl.useRamps;
+    this.ctrl.camBase = this.ctrl.flight ? 2.3 : Math.max(0.85, Math.min(2.0, Math.pow(dimsOf(kind).len / 4.6, 0.8)));
     this.syncCrew();
   }
 

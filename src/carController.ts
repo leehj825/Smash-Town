@@ -106,6 +106,7 @@ export class CarController {
   }
 
   update(dt: number, ctl: ControlState, fx: CarFx | null): void {
+    if (this.flight) { this.flyUpdate(dt, ctl); return; }
     const st = this.stats;
     const wrecked = this.wrecked;
     const throttle = wrecked ? 0 : ctl.throttle;
@@ -248,9 +249,12 @@ export class CarController {
 
     const accel = dt > 0 ? (this.forwardSpeed - this.prevFwd) / dt : 0;
     this.prevFwd = this.forwardSpeed;
-    const targetRoll = THREE.MathUtils.clamp(-this.lateralSpeed * 0.012, -0.12, 0.12);
+    const targetRoll = this.flight && ctl && this.position.y > 1 ? ctl.steer * (this.flight === 'plane' ? 0.5 : 0.25) : THREE.MathUtils.clamp(-this.lateralSpeed * 0.012, -0.12, 0.12);
     let targetPitch = THREE.MathUtils.clamp(-accel * 0.002, -0.06, 0.06);
-    if (this.airborne) targetPitch = THREE.MathUtils.clamp(-this.vy * 0.03, -0.35, 0.35);
+    if (this.flight) {
+      this.ensureSpinner();
+      targetPitch = THREE.MathUtils.clamp(-this.vy * 0.035, -0.4, 0.4) + (this.flight === 'heli' ? THREE.MathUtils.clamp(this.forwardSpeed * 0.006, -0.1, 0.25) : 0);
+    } else if (this.airborne) targetPitch = THREE.MathUtils.clamp(-this.vy * 0.03, -0.35, 0.35);
     else if (this.position.y > 0.05) targetPitch = -0.3;
     const k = 1 - Math.exp(-dt * 8);
     this.roll += (targetRoll - this.roll) * k;
@@ -270,6 +274,76 @@ export class CarController {
 
   /** A car on a showroom stand (the garage turntable) ignores the world: the room is outside the city's bounds. */
   display = false;
+
+  /** 'plane' or 'heli': flies instead of driving (Shift climbs, Space descends; the plane needs speed to lift). */
+  flight: 'plane' | 'heli' | null = null;
+  /** Incremented on every touch-down from the air; `touch` describes the last one. */
+  touchSeq = 0;
+  touch = { sink: 0, speed: 0, peak: 0, x: 0, z: 0 };
+  private peakY = 0;
+  private spinner: THREE.Mesh | null = null;
+
+  private ensureSpinner(): void {
+    const body = this.model.body;
+    if (this.spinner && this.spinner.parent === body) return;
+    const plane = this.flight === 'plane';
+    const g = plane ? new THREE.BoxGeometry(0.16, 2.6, 0.08) : new THREE.BoxGeometry(9.0, 0.06, 0.4);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x1a1a22, transparent: true, opacity: 0.8 }));
+    if (!plane) { const cross = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 9.0), m.material); m.add(cross); }
+    m.position.set(0, plane ? 1.0 : 2.7, plane ? 3.5 : 0.3);
+    body.add(m); this.spinner = m;
+  }
+
+  /** Simple arcade flight: the plane lifts above 28 m/s, the helicopter climbs and hovers on demand. */
+  private flyUpdate(dt: number, ctl: ControlState): void {
+    const st = this.stats, plane = this.flight === 'plane', w = this.world;
+    const wrecked = this.wrecked;
+    const thr = wrecked ? 0 : ctl.throttle, steer = wrecked ? 0 : ctl.steer;
+    const up = !wrecked && ctl.nitro, down = wrecked || ctl.handbrake;
+    let ground = w.hills.length ? hillHeight(w, this.position.x, this.position.z) : 0;
+    const high = this.position.y > ground + 0.02;
+    let vf = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
+    const flying = plane ? vf >= 28 : true;
+    let tvy = 0;
+    if (plane) {
+      if (thr > 0) vf += st.accel * (1 - vf / (st.maxSpeed + 6)) * dt;
+      else if (thr < 0) vf = Math.max(0, vf - (high ? 10 : 30) * dt);
+      else vf *= Math.exp(-(high ? 0.04 : 0.35) * dt);
+      if (!high && down) vf *= Math.exp(-2 * dt);
+      vf = Math.max(0, vf);
+      this.heading -= steer * (high ? 0.75 : Math.min(1, vf / 8) * 0.9) * dt;
+      tvy = flying && up ? 12 : high && down ? -9 : high ? (flying ? 0 : -10) : 0;
+    } else {
+      if (high) { vf += thr * st.accel * dt; if (!thr) vf *= Math.exp(-0.7 * dt); } else vf *= Math.exp(-4 * dt);
+      vf = Math.max(-st.maxSpeed * 0.4, Math.min(st.maxSpeed, vf));
+      this.heading -= steer * 1.5 * dt;
+      tvy = up ? 9 : down ? -8 : 0;
+    }
+    if (tvy > 0 || high) this.vy += (tvy - this.vy) * Math.min(1, dt * (plane ? 2.4 : 3));
+    else this.vy = 0;
+    const fx_ = Math.sin(this.heading), fz_ = Math.cos(this.heading);
+    this.vx = fx_ * vf; this.vz = fz_ * vf;
+    this.position.x += this.vx * dt; this.position.z += this.vz * dt; this.position.y += this.vy * dt;
+    this.airborne = this.position.y > ground + 1.5;       // up here the houses and trees are below us
+    this.collide();
+    ground = w.hills.length ? hillHeight(w, this.position.x, this.position.z) : 0;
+    this.peakY = Math.max(this.peakY, this.position.y);
+    if (this.position.y <= ground) {
+      const sink = Math.max(0, -this.vy);
+      if (this.peakY > ground + 3) {
+        const hard = sink > (plane ? 13 : 9) || (plane && vf > 56);
+        this.touch = { sink, speed: vf, peak: this.peakY - ground, x: this.position.x, z: this.position.z };
+        if (hard) { this.damage(0.08 + sink * 0.02); this.events.onImpact(sink + 6); vf *= 0.5; }
+        else this.touchSeq++;
+        this.peakY = 0;
+      }
+      this.position.y = ground; this.vy = 0;
+      this.vx = fx_ * vf; this.vz = fz_ * vf;
+    }
+    this.forwardSpeed = vf; this.lateralSpeed = 0; this.drifting = false; this.nitroActive = false; this.nitro = 1;
+    this.syncModel(dt, ctl);
+    if (this.spinner) this.spinner.rotation[plane ? 'z' : 'y'] += dt * (plane ? 38 + vf * 0.5 : 34);
+  }
 
   /** A boat: sails on water only, ignores the roads and buildings, no skid marks. */
   boat = false;
