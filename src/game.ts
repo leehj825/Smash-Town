@@ -982,11 +982,6 @@ export class Game {
   private boatsTried = false;
   private spawnBoats(): void {
     this.boatsTried = true;
-    const lake = this.world.out?.waters.find((w) => w.r > 40);
-    if (lake) for (const dz of [-7, 7]) {   // two rowing boats moored on Mirror Lake's east side
-      const v = this.spawnVehicle('boat', dz < 0 ? 0xf2f2f2 : 0x2f7fd6, lake.x + lake.r - 6, lake.z + dz, -Math.PI / 2, 'parked');
-      v.isGigTarget = true; this.boats.push(v);
-    }
     for (const r of this.world.waterRects) {
       if (this.boats.length >= 5) break;
       const w = r.maxX - r.minX, d = r.maxZ - r.minZ;
@@ -994,6 +989,11 @@ export class Game {
       const v = this.spawnVehicle('boat', 0xd62d3a, r.minX + 4.5, (r.minZ + r.maxZ) / 2, d > w ? 0 : Math.PI / 2, 'parked');
       v.isGigTarget = true; // never cleaned up as an abandoned car
       this.boats.push(v);
+    }
+    const lake = this.world.out?.waters.find((w) => w.r > 40);
+    if (lake) for (const dz of [-7, 7]) {   // two rowing boats moored on Mirror Lake's east side
+      const v = this.spawnVehicle('boat', dz < 0 ? 0xf2f2f2 : 0x2f7fd6, lake.x + lake.r - 6, lake.z + dz, -Math.PI / 2, 'parked');
+      v.isGigTarget = true; this.boats.push(v);
     }
   }
 
