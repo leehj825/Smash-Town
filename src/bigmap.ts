@@ -11,6 +11,7 @@ export class BigMap {
   private ctx: CanvasRenderingContext2D;
   private side: HTMLElement;
   private t = 0;
+  private zs = 1; private zx = 0; private zy = 0;
   private labels: { en: string; ko: string; x: number; z: number }[] = [];
 
   constructor(private game: Game) {
@@ -18,7 +19,8 @@ export class BigMap {
     this.el.id = 'bigmap';
     this.el.hidden = true;
     this.el.innerHTML = `
-      <div id="bigmap-wrap"><canvas id="bigmap-canvas"></canvas></div>
+      <div id="bigmap-wrap"><canvas id="bigmap-canvas"></canvas>
+        <div id="bigmap-zoom"><button type="button" data-z="in">+</button><button type="button" data-z="out">&minus;</button><button type="button" data-z="me">&#9678;</button><button type="button" data-z="all">&#9635;</button></div></div>
       <div id="bigmap-side"></div>`;
     document.body.appendChild(this.el);
     this.canvas = this.el.querySelector('#bigmap-canvas')!;
@@ -28,6 +30,65 @@ export class BigMap {
     const mm = game.world.minimap.canvas;
     this.canvas.width = mm.width;
     this.canvas.height = mm.height;
+    this.bindZoom();
+  }
+
+  private applyZoom(): void {
+    this.zs = Math.max(1, Math.min(8, this.zs));
+    const wrap = this.canvas.parentElement!, W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    if (this.zs === 1) { this.zx = this.zy = 0; }
+    else { const lim = (n: number, d: number) => Math.max(-(d * this.zs - d) / 1, Math.min(0, n)); this.zx = lim(this.zx, W); this.zy = lim(this.zy, H); }
+    void wrap;
+    this.canvas.style.transformOrigin = '0 0';
+    this.canvas.style.transform = `translate(${this.zx}px, ${this.zy}px) scale(${this.zs})`;
+  }
+
+  /** Zoom by a factor about a point of the canvas box (css px from its top left, before the transform). */
+  private zoomAt(f: number, px: number, py: number): void {
+    const ns = Math.max(1, Math.min(8, this.zs * f)), r = ns / this.zs;
+    this.zx = px - (px - this.zx) * r; this.zy = py - (py - this.zy) * r; this.zs = ns;
+    this.applyZoom();
+  }
+
+  /** Mouse wheel, buttons (+ - me all), drag to pan and a two-finger pinch. */
+  private bindZoom(): void {
+    const c = this.canvas, wrap = c.parentElement!;
+    const box = () => { const r = wrap.getBoundingClientRect(), cr = c.getBoundingClientRect(); return { l: cr.left - this.zx, t: cr.top - this.zy, r, w: c.clientWidth, h: c.clientHeight }; };
+    wrap.addEventListener('wheel', (e) => { e.preventDefault(); const b = box(); this.zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - b.l, e.clientY - b.t); }, { passive: false });
+    this.el.querySelectorAll<HTMLButtonElement>('#bigmap-zoom button').forEach((btn) => btn.addEventListener('click', () => {
+      const b = box(), k = btn.dataset.z;
+      if (k === 'in') this.zoomAt(1.6, b.w / 2, b.h / 2);
+      else if (k === 'out') this.zoomAt(1 / 1.6, b.w / 2, b.h / 2);
+      else if (k === 'all') { this.zs = 1; this.applyZoom(); }
+      else this.centerOnMe(4);
+    }));
+    const pts = new Map<number, { x: number; y: number }>();
+    let last = 0;
+    wrap.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('#bigmap-zoom')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); wrap.setPointerCapture(e.pointerId); last = 0; });
+    wrap.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      if (pts.size === 2) {
+        const [a, b2] = [...pts.values()]; const d0 = Math.hypot(a.x - b2.x, a.y - b2.y);
+        p.x = e.clientX; p.y = e.clientY;
+        const [a1, b1] = [...pts.values()]; const d1 = Math.hypot(a1.x - b1.x, a1.y - b1.y);
+        if (d0 > 8 && d1 > 8) { const bx = box(); this.zoomAt(d1 / d0, (a1.x + b1.x) / 2 - bx.l, (a1.y + b1.y) / 2 - bx.t); }
+        return;
+      }
+      this.zx += e.clientX - p.x; this.zy += e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; last++;
+      this.applyZoom();
+    });
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); };
+    wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
+  }
+
+  /** Zoom in and put the player in the middle of the view. */
+  centerOnMe(z: number): void {
+    const g = this.game, w = g.world, reg = w.out?.mini ?? null, city = w.minimap;
+    const MM = reg ? reg.scale : city.scale, ox = reg ? reg.x0 : -city.pad, oz = -city.pad;
+    const cx = (g.focusX - ox) * MM / this.canvas.width * this.canvas.clientWidth, cy = (g.focusZ - oz) * MM / this.canvas.height * this.canvas.clientHeight;
+    this.zs = z;
+    this.zx = this.canvas.clientWidth / 2 - cx * z; this.zy = this.canvas.clientHeight / 2 - cy * z;
+    this.applyZoom();
   }
 
   /** One name per district, placed at the middle of its biggest cluster of lots. */
@@ -56,7 +117,7 @@ export class BigMap {
 
   get isOpen(): boolean { return !this.el.hidden; }
 
-  open(): void { this.el.hidden = false; this.buildSide(); this.draw(0); }
+  open(): void { this.el.hidden = false; this.zs = 1; this.applyZoom(); this.buildSide(); this.draw(0); }
   close(): void { this.el.hidden = true; }
 
   private buildSide(): void {

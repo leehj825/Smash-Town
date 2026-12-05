@@ -465,6 +465,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.open && r.bounds && r.veins, 'a third tunnel opens in the west wall of Frostpeak into the mine hall', JSON.stringify(r));
     ok(r.lit && r.dark && r.vein && r.picked && r.office && r.sold, 'the mine is dark, ore can be picked and the ore office buys it', JSON.stringify(r));
+    // the big map zooms and pans
+    r = await p.evaluate(async () => {
+      const bm = window.__smash.bigmap; const out = {};
+      bm.open(); bm.draw(0.1);
+      const c = document.getElementById('bigmap-canvas'); out.start = c.style.transform.includes('scale(1)');
+      document.querySelector('#bigmap-zoom [data-z=in]').click(); out.zin = /scale\(1\.6/.test(c.style.transform);
+      document.querySelector('#bigmap-zoom [data-z=me]').click(); out.me = /scale\(4\)/.test(c.style.transform);
+      document.querySelector('#bigmap-zoom [data-z=all]').click(); out.all = c.style.transform.includes('scale(1)');
+      bm.close();
+      return out;
+    });
+    ok(r.start && r.zin && r.me && r.all, 'the big map has zoom in, zoom to me and fit buttons', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

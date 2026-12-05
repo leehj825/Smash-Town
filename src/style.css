@@ -207,7 +207,9 @@ body.foot-mode #pad-hint .pad-drive { display: none; }
 /* big map */
 #bigmap { position: fixed; inset: 0; z-index: 30; background: rgba(8,12,20,.97); display: flex; align-items: stretch; justify-content: center; gap: 16px; padding: 18px; font-family: inherit; color: #fff; }
 #bigmap[hidden] { display: none; }
-#bigmap-wrap { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; }
+#bigmap-wrap { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; touch-action: none; }
+#bigmap-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+#bigmap-zoom button { width: 44px; height: 44px; border-radius: 10px; border: 2px solid rgba(255,255,255,.6); background: rgba(14,18,28,.85); color: #fff; font-size: 22px; font-weight: 800; cursor: pointer; }
 #bigmap-canvas { max-width: 100%; max-height: 100%; border-radius: 14px; border: 2px solid rgba(255,255,255,.35); background: #2d3b4a; }
 #bigmap-side { flex: 0 0 270px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
 #bigmap-side h2 { margin: 0; font-size: 18px; color: #ffd23a; letter-spacing: 1px; }

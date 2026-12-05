@@ -143,7 +143,7 @@ export function buildMountain(world: World): MountainOut {
 
   // ---------------------------------------------------------------- pines and peaks
   const nearRoad = (x: number, z: number, r: number): boolean => roads.some((rd) => rd.pts.some((p) => Math.hypot(p.x - x, p.z - z) < rd.hw + r));
-  const blocked = (x: number, z: number): boolean => keep.some((k) => x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1) || nearRoad(x, z, 6);
+  const blocked = (x: number, z: number): boolean => keep.some((k) => x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1) || nearRoad(x, z, 12);
   let n = 0;
   for (let tries = 0; tries < 5000 && n < 320; tries++) {
     const x = rand(MTN.x0 + 4, MTN.x1 - 4), z = rand(MTN.z0 + 4, MTN.z1 - 4);

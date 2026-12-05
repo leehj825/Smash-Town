@@ -522,7 +522,7 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
       const z = rim && rng() < 0.55 ? (rng() < 0.5 ? rand(COUNTRY.z0 + 2, COUNTRY.z0 + 50) : rand(COUNTRY.z1 - 50, COUNTRY.z1 - 2)) : rand(COUNTRY.z0 + 4, COUNTRY.z1 - 4);
       if (!freeRect(x, z, 1.2, 1.2, 2.5)) continue;
       const rd = roadDist(x, z).d;
-      if (rd < 9) continue;
+      if (rd < 16) continue;
       if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 8) continue;
       if (creek.some((c) => Math.abs(c.x - x) < 9 && Math.abs(c.z - z) < 9)) continue;
       treeAt(x, z, rng() < 0.6 ? 'pine' : 'round', rand(0.9, 1.5), rd < 60);

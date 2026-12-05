@@ -789,3 +789,8 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - A third tunnel opens in Frostpeak's west wall (arch + sign at x -3150, z 500) into a hall x -3740..-3240: ten boarded-up houses along a rail street, an old cart, dead lamps, and the Ore Office at the east end. World bounds now reach x -3754.
 - The hall and corridor are dark: a CSS flashlight vignette (`#mine-dark`) is shown while in the mine. F at a blue vein picks ore (2.2 s, bag of 8, veins regrow after 90 s); F at the Ore Office sells it ($48 each scaled, +$120 for a full bag). Ore carried is saved (`mineOre`); `reachedMine` is set on first entry.
 - Limits: the "flashlight" is a screen vignette, not a real light; no traffic or residents inside; the mine is not on the minimap or big map; it has no codex or chest entries yet.
+
+## 72. Fixes: rain umbrella in cars, big map zoom, trees by the road
+- People riding in vehicles (or seated) no longer get a rain umbrella (it floated over the roof of the car).
+- The big map has zoom: mouse wheel, pinch, drag to pan, and buttons (+, -, centre on me, fit all).
+- Country, valley and Frostpeak trees keep 16 m (12 m on Frostpeak) from road centre lines, so trunks and canopies no longer hang over the lanes.

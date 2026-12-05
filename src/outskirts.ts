@@ -551,7 +551,7 @@ export function buildOutskirts(world: World): OutData {
       const x = rim ? (rng() < 0.5 ? rand(VALLEY.x0 + 2, VALLEY.x0 + 40) : rand(VALLEY.x0, VALLEY.x1)) : rand(VALLEY.x0 + 8, VALLEY.x1 - 8);
       const z = rim && rng() < 0.5 ? (rng() < 0.5 ? rand(VALLEY.z0 + 2, VALLEY.z0 + 34) : rand(VALLEY.z1 - 34, VALLEY.z1 - 2)) : rand(VALLEY.z0 + 4, VALLEY.z1 - 4);
       if (!freeRect(x, z, 1.2, 1.2, 2.5)) continue;
-      if (roadDist(x, z).d < 10) continue;
+      if (roadDist(x, z).d < 16) continue;
       if (Math.hypot(x - C.x, z - tz) < 14 && Math.abs(z - tz) < 24) continue;
       if (rng() < 0.55) pine(x, z, rand(0.9, 1.5)); else round(x, z, rand(0.9, 1.4));
       n++;
