@@ -463,6 +463,40 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.craft && r.fee && r.roll && r.climb && r.landed && r.bonus, 'a rented plane takes off above 100 km/h, climbs and a soft landing pays a bonus', JSON.stringify(r));
     ok(r.fee2 && r.hover && r.hold && r.fwd && r.hland, 'a rented helicopter climbs, hovers, flies forward and lands softly', JSON.stringify(r));
+    // isles adventure: reef dives with corals and the wreck chest, fishing from a drifting boat
+    r = await p.evaluate(async () => {
+      const G = g(); const IA = G.isleAdventure; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0; G.clock.hour = 13; delete G.save.flags.wreckChest; delete G.save.flags.coral;
+      const reg = G.world.out.regions.find((q) => q.id === 'isles');
+      out.dives = reg.dives.length === 3 && reg.dives.every((d) => reg.land(d.x, d.z) && !reg.land(d.reef.x, d.reef.z) );
+      const swim = () => { const dv = IA.dive; for (const q of dv.pts) { G.humans.player.x = q.x; G.humans.player.z = q.z; G.update(0.05); } };
+      go(reg.dives[0].x, reg.dives[0].z); let h = IA.near(); out.near = !!h && h.i === 0; if (h) IA.act(h);
+      out.start = !!IA.dive && IA.dive.pts.length === 8;
+      const pl = G.humans.player; const sx = pl.x, sz = pl.z; for (let i = 0; i < 3; i++) G.update(0.05);
+      out.stay = Math.hypot(pl.x - sx, pl.z - sz) < 2 && !!IA.dive;
+      swim(); out.done = !IA.dive && G.cash >= 8 * 28 + 120 && G.save.flags.coral === 8;
+      out.back = Math.hypot(pl.x - reg.dives[0].x, pl.z - reg.dives[0].z) < 4;
+      // the wreck cove dive hides a chest worth 450 once
+      const c1 = G.cash; go(reg.dives[2].x, reg.dives[2].z); h = IA.near(); if (h) IA.act(h);
+      out.chest = !!IA.dive && IA.dive.pts.some((q) => q.chest);
+      swim(); out.paid = !IA.dive && G.cash >= c1 + 450 && G.save.flags.wreckChest === 1;
+      const c2 = G.cash; go(reg.dives[2].x, reg.dives[2].z); h = IA.near(); if (h) IA.act(h); swim(); out.again = G.cash > c2 && G.cash < c2 + 450 + 300;
+      // running out of air brings you back up
+      go(reg.dives[1].x, reg.dives[1].z); h = IA.near(); if (h) IA.act(h); IA.dive.left = 0.01; G.update(0.05);
+      out.air = !IA.dive;
+      // boat fishing: sit still and a line goes out, F reels in the bite
+      const dock = reg.docks[0]; const boat = G.boats.find((b) => Math.hypot(b.x - dock.x, b.z - dock.z) < 25);
+      go(dock.x - 6, dock.z); G.boardVehicle(boat);
+      const F = G.fishing; const n0 = F.caught; let reeled = false, guard = 0;
+      while (guard++ < 500 && !reeled) { G.update(0.05); if (F.boatBite()) { reeled = F.press(); } }
+      out.boatfish = reeled && F.caught === n0 + 1;
+      G.driving = null; G.onFoot = true; boat.ai = 'parked';
+      go(300, 300);
+      return out;
+    });
+    ok(r.dives && r.near && r.start && r.stay && r.done && r.back && r.air, 'reef dives collect eight corals, pay, bring you back to the beach and end when the air runs out', JSON.stringify(r));
+    ok(r.chest && r.paid && r.again && r.boatfish, 'the Wreck Cove dive hides the captain\'s chest and a drifting boat can fish', JSON.stringify(r));
     // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const L = G.countrylife; const out = {};

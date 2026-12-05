@@ -24,6 +24,8 @@ export interface RegionOut {
   fish: { x: number; z: number; r: number }[];
   /** Aircraft parked for rent (airfield). */
   sky?: { kind: 'plane' | 'heli'; x: number; z: number; heading: number }[];
+  /** Reef dives (isles): the beach flag, the reef disc offshore, and whether a sunken chest lies in it. */
+  dives?: { x: number; z: number; reef: { x: number; z: number; r: number }; chest?: boolean; en: string; ko: string }[];
   /** Where boats are moored (isles). */
   docks: { x: number; z: number; heading: number }[];
   /** Can people and cars stand here? (isles: land only). Absent = everywhere. */
@@ -310,7 +312,11 @@ function buildIsles(world: World): RegionOut {
   const land = (x: number, z: number): boolean =>
     z < 640 || isl.some((i) => Math.hypot(x - i.x, z - i.z) < i.r + 6) || (Math.abs(x - GATE.south) < 10 && z < 800) || bridgePts.some((b) => nearSeg(x, z, b, 5)) || (x > pier.x0 - 4 && x < pier.x1 + 3 && Math.abs(z - pier.z) < 5);
   return {
-    id: 'isles', group: k.group, fronts: [{ kind: 'reefshop', x: A.x, z: A.z + 43.6, h: 0, span: 12 }], routes: [ringA], parking: [-2, -1, 1, 2].map((i) => ({ x: A.x + i * 8, z: A.z + 100 - Math.abs(i) * 6, heading: 0 })).filter((p) => land(p.x, p.z)),
+    id: 'isles', dives: [
+      { x: A.x + Math.cos(-0.6) * 112, z: A.z + Math.sin(-0.6) * 112, reef: { x: A.x + Math.cos(-0.6) * 152, z: A.z + Math.sin(-0.6) * 152, r: 26 }, en: 'Palm Reef', ko: '야자 산호초' },
+      { x: A.x + Math.cos(2.3) * 112, z: A.z + Math.sin(2.3) * 112, reef: { x: A.x + Math.cos(2.3) * 152, z: A.z + Math.sin(2.3) * 152, r: 26 }, en: 'Lighthouse Reef', ko: '등대 산호초' },
+      { x: C.x + 68, z: C.z, reef: { x: C.x + 102, z: C.z, r: 26 }, chest: true, en: 'Wreck Cove (captain\'s chest)', ko: '난파선 해변 (선장의 보물상자)' },
+    ], group: k.group, fronts: [{ kind: 'reefshop', x: A.x, z: A.z + 43.6, h: 0, span: 12 }], routes: [ringA], parking: [-2, -1, 1, 2].map((i) => ({ x: A.x + i * 8, z: A.z + 100 - Math.abs(i) * 6, heading: 0 })).filter((p) => land(p.x, p.z)),
     lots: [mkLot(A.x - 40, A.x + 40, A.z - 10, A.z + 10), mkLot(GATE.south - 6, GATE.south + 6, 600, 770)],
     places: [{ x: GATE.south, z: 690, r: 80, en: 'The Causeway', ko: '둑길' }, { x: A.x, z: A.z, r: 140, en: R.en, ko: R.ko }, { x: B.x, z: B.z, r: 90, en: 'Camp Island', ko: '캠프 섬' }, { x: C.x, z: C.z, r: 80, en: 'Wreck Cove', ko: '난파선 해변' }],
     jobs: [{ id: 'boatlap', en: 'Isles boat race', ko: '섬 보트 경주', start: { x: 520, z: 780 }, gates: [{ x: 700, z: 860 }, { x: 800, z: 1000 }, { x: 700, z: 1130 }, { x: 500, z: 1150 }, { x: 330, z: 1130 }, { x: 190, z: 930 }, { x: 280, z: 760 }, { x: 520, z: 780 }], time: 135, reward: 650, boat: true, gateR: 13 }],

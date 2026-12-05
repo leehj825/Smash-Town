@@ -9,6 +9,7 @@ import { Camping } from './camping';
 import { MineWork } from './minework';
 import { RegionJobs } from './regionjobs';
 import { Sky } from './sky';
+import { IsleAdventure } from './isleadventure';
 import { SnowRide } from './snowride';
 import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
@@ -232,6 +233,7 @@ export class Game {
   mineWork!: MineWork;
   regionJobs!: RegionJobs;
   sky!: Sky;
+  isleAdventure!: IsleAdventure;
   snow!: SnowRide;
   atmos!: CountryAtmos;
   cityWorks!: CityWorks;
@@ -448,6 +450,7 @@ export class Game {
     this.mineWork = new MineWork(this);
     this.regionJobs = new RegionJobs(this);
     this.sky = new Sky(this);
+    this.isleAdventure = new IsleAdventure(this);
     this.snow = new SnowRide(this);
     this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
@@ -1324,6 +1327,7 @@ export class Game {
         const cph = this.camping.near();
         const mnh = this.mineWork.near();
         const jbh = this.regionJobs.near();
+        const dvh = this.isleAdventure.near();
         if (rdh && this.snow.mode) this.snow.act(rdh);
         else
         if (this.animalPlay.mounted && ani) this.animalPlay.act(ani);
@@ -1332,6 +1336,7 @@ export class Game {
         else if (npc) this.npcs.talk(npc);
         else if (stop >= 0) this.transit.ride(stop);
         else if (ani && !lo && !door && !mach) this.animalPlay.act(ani);
+        else if (dvh && !lo && !door && !mach) this.isleAdventure.act(dvh);
         else if (jbh && !lo && !door && !mach) this.regionJobs.act(jbh);
         else if (mnh && !lo && !door && !mach) this.mineWork.act(mnh);
         else if (cph && !lo && !door && !mach) this.camping.act(cph);
@@ -1339,6 +1344,7 @@ export class Game {
         else if (evh && !lo && !door && !mach) this.countryEvents.act(evh);
         else if (rdh && !lo && !door && !mach) this.snow.act(rdh);
         else if (this.onFoot && !lo && !door && !mach && !this.humans.player.roof && (this.fishing.active || this.fishing.atWater()) && this.fishing.press()) { /* fishing */ }
+        else if (this.driving && !this.onFoot && this.fishing.boatBite() && this.fishing.press()) { /* reeling in from the boat */ }
         else if (lo) this.climber.start(lo);
         else if (door && !this.humans.player.roof) this.enterBuilding(door);
         else if (mach) this.machines.use(mach);
@@ -1448,6 +1454,7 @@ export class Game {
     this.mineWork.update(dt);
     this.regionJobs.update(dt);
     this.sky.update(dt);
+    this.isleAdventure.update(dt);
     this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
@@ -2331,12 +2338,13 @@ export class Game {
         const an = mach || hm >= 0 || nn || bs >= 0 ? null : this.animalPlay.near();
         const mnd = mach || hm >= 0 || nn || bs >= 0 || an ? null : this.mineWork.near();
         const jbd = mach || hm >= 0 || nn || bs >= 0 || an || mnd ? null : this.regionJobs.near();
-        const cpd = mach || hm >= 0 || nn || bs >= 0 || an || mnd || jbd ? null : this.camping.near();
+        const dvd = mach || hm >= 0 || nn || bs >= 0 || an || mnd ? null : this.isleAdventure.near();
+        const cpd = mach || hm >= 0 || nn || bs >= 0 || an || mnd || jbd || dvd ? null : this.camping.near();
         const rsd = mach || hm >= 0 || nn || bs >= 0 || an || cpd || mnd ? null : this.residents.near();
         const ev = mach || hm >= 0 || nn || bs >= 0 || an || rsd || cpd || mnd ? null : this.countryEvents.near();
         const rd = this.snow.mode ? this.snow.near() : mach || hm >= 0 || nn || bs >= 0 || an || ev || rsd || cpd ? null : this.snow.near();
         const fp = mach || hm >= 0 || bs >= 0 || an || ev || rsd || cpd || rd ? null : this.fishing.prompt();
-        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : jbd ? this.regionJobs.prompt(jbd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
+        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : dvd ? this.isleAdventure.prompt(dvd) : jbd ? this.regionJobs.prompt(jbd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
       }
     }
     else if (this.garageNear()) this.hud.setPrompt(bi('[F] Drive into the garage (or just drive on)', '[F] 차고에 들어가기 (싫으면 그냥 가세요)'));
@@ -2414,6 +2422,7 @@ export class Game {
     for (const m of this.countryEvents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.residents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.regionJobs.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.isleAdventure.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.sky.markers()) this.pushBlip(m.x, m.z, m.color, false, 4);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);

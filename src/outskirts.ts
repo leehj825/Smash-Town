@@ -809,6 +809,7 @@ export class Outskirts {
   private landGuard(land: (x: number, z: number) => boolean): void {
     const G = this.game, v = G.driving;
     if (v && !G.onFoot && v.ctrl.boat) { this.lastLand = null; return; }
+    if (G.isleAdventure?.diving) return;   // swimming a reef
     const x = G.focusX, z = G.focusZ;
     if (land(x, z)) { this.lastLand = { x, z }; return; }
     if (!this.lastLand) return;
