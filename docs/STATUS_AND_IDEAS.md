@@ -831,3 +831,9 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - A trading post (crate stack with a "Trading Post" board, orange blip on the map) in each new region: Dusty Oasis (sells spice), Eastfield Airfield (sells machine parts), Coral Isles (sells shell crafts). Each post sells its own good cheap (~45% of base) and pays a premium (~125%) for the other two; prices wobble ±20% from day to day.
 - F at a post: if you carry goods the post buys, they are all sold; otherwise one crate of its own good is bought per press. You carry 8 crates on foot, **20 when a pickup, van or food truck is parked within 14 m**. Cargo and the profit total (`tradeProfit`) are saved (flags `gd_spice`, `gd_parts`, `gd_shells`).
 - Limits: three goods and three posts, no city market, no spoilage or theft, the cargo is not shown on the vehicle.
+
+## 79. Explore codex in the new regions (explore.ts)
+- 9 more treasure chests (desert 3, airfield 3, isles 3; payout $450 / $540 / $630) and 7 more scenery viewpoints (Redrock Canyon overlook, Dusty Oasis, Eastfield control tower, far end of the runway, Coral Isles lighthouse, Camp Island, Wreck Cove). Totals: 23 chests, 18 viewpoints (masks stay within 32 bits). Finding all chests / all viewpoints still pays the big bonuses.
+- Fog of war now covers the three new regions: each starts dark on the world map and clears in a 40 m grid as you travel (saved as flags `fr<region>_<word>`); `revealed(x, z)` knows them too.
+- The sunken captain's chest (§76) is a separate dive reward and is not counted in the 23.
+- Limits: the minimaps (HUD) do not use the fog; only the big map does.

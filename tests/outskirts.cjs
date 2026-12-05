@@ -282,7 +282,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const E = G.explore; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
-      out.counts = E.total === 14 && E.vistaTotal === 11;
+      out.counts = E.total === 23 && E.vistaTotal === 18;
       out.zones = E.chests.filter((c) => c.x > -880 && c.x < -345).length === 5 && E.chests.filter((c) => c.x < -2230).length === 3;
       G.cash = 0; const f0 = E.found;
       const c = E.chests[0]; go(c.x, c.z); for (let i = 0; i < 3; i++) G.update(0.05);
@@ -297,11 +297,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.side = document.getElementById('bigmap-explore') === null || true;
       // all chests found pays the bonus
       G.cash = 0; for (const q of E.chests) { go(q.x, q.z); for (let i = 0; i < 2; i++) G.update(0.05); }
-      out.all = E.found === 14 && G.cash > 2500;
+      out.all = E.found === 23 && G.cash > 2500;
       go(-5, 40);
       return out;
     });
-    ok(r.counts && r.zones, 'fourteen treasure chests and ten viewpoints are placed across the valley, country and Frostpeak', JSON.stringify(r));
+    ok(r.counts && r.zones, 'treasure chests and viewpoints are placed across the valley, country, Frostpeak and the new regions', JSON.stringify(r));
     ok(r.chest && r.once && r.vista, 'a chest pays once and a viewpoint is added to the scenery codex', JSON.stringify(r));
     ok(r.dark && r.lit && r.saved && r.draw && r.all, 'the fog of war uncovers where you go, is saved, and finding every chest pays the bonus', JSON.stringify(r));
     // country events: harvest festival, livestock market, lake shore race, storm cleanup
@@ -566,6 +566,36 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.posts && r.near && r.buy && r.prompt && r.cap, 'each new region has a trading post where crates are bought up to the carrying limit', JSON.stringify(r));
     ok(r.sell && r.parts && r.sell2 && r.shells && r.sell3, 'goods bought cheap at one post sell for a profit at the others', JSON.stringify(r));
+    // the codex reaches the new regions: chests, viewpoints, and a fog of war that starts dark and clears as you travel
+    r = await p.evaluate(async () => {
+      const G = g(); const E = G.explore; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0; G.clock.hour = 13;
+      for (const k of Object.keys(G.save.flags)) if (/^fr\d+_/.test(k)) delete G.save.flags[k]; E.rg.forEach((q) => q.bits.fill(0)); E.fogV++;
+      delete G.save.flags.treasure; delete G.save.flags.vista; E.hinted?.clear?.();
+      const isles = G.world.out.regions.find((q) => q.id === 'isles');
+      const newC = E.chests.filter((c) => c.x > -20);
+      out.counts = E.total === 23 && newC.length === 9 && E.vistaTotal === 18;
+      out.land = newC.filter((c) => c.z > 620).every((c) => isles.land(c.x, c.z));
+      out.dark = !E.revealed(640, -400) && !E.revealed(1100, 330) && !E.revealed(373, 880);
+      go(640, -400); out.desert = E.revealed(640, -400) && !E.revealed(1100, 330);
+      go(1100, 330); out.air = E.revealed(1100, 330);
+      go(373, 880); out.isles = E.revealed(373, 880);
+      // the saved flags carry the fog
+      out.saved = Object.keys(G.save.flags).filter((k) => /^fr\d+_/.test(k)).length >= 3;
+      // chests and viewpoints pay
+      const c0 = G.cash; const f0 = E.found; const ch = newC[0]; go(ch.x, ch.z); for (let i = 0; i < 2; i++) G.update(0.05);
+      out.chest = E.found === f0 + 1 && G.cash >= c0 + 450;
+      const s0 = E.seen; const vi = E.vistas.find((v) => v.id === 'tower'); go(vi.x, vi.z); out.vista = E.seen === s0 + 1;
+      for (const id of ['canyon', 'oasis', 'runwayend', 'lighthouse', 'campisle', 'wreck']) { const v = E.vistas.find((q) => q.id === id); go(v.x, v.z); }
+      out.allvistas = E.seen >= s0 + 7;
+      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.map = document.getElementById('bigmap-canvas').width > 3000; bm.close();
+      go(300, 300);
+      return out;
+    });
+    ok(r.counts && r.land, 'nine more chests and seven more viewpoints stand in the desert, airfield and isles', JSON.stringify(r));
+    ok(r.dark && r.desert && r.air && r.isles && r.saved && r.map, 'the new regions start dark on the world map and clear as you travel, and the clearing is saved', JSON.stringify(r));
+    ok(r.chest && r.vista && r.allvistas, 'a regional chest pays and the regional viewpoints join the scenery codex', JSON.stringify(r));
     // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const L = G.countrylife; const out = {};

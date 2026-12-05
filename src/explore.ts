@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bi } from './i18n';
 import type { Game } from './game';
 import { hillHeight } from './world';
+import { REGIONS } from './regiondefs';
 
 type Spot = { x: number; z: number };
 const CELL = 40;
@@ -20,7 +21,24 @@ const VISTAS: { id: string; en: string; ko: string; r: number }[] = [
   { id: 'ice', en: 'The frozen lake', ko: '얼어붙은 호수', r: 14 },
   { id: 'lodge', en: 'Frostpeak Lodge', ko: '서리봉 산장', r: 12 },
   { id: 'stars', en: 'The Milky Way (clear night, at the campsite)', ko: '은하수 (맑은 밤, 캠핑장)', r: 0 },
+  { id: 'canyon', en: 'Redrock Canyon overlook', ko: '붉은바위 협곡 전망', r: 14 },
+  { id: 'oasis', en: 'Dusty Oasis', ko: '더스티 오아시스', r: 12 },
+  { id: 'tower', en: 'Eastfield control tower', ko: '이스트필드 관제탑', r: 14 },
+  { id: 'runwayend', en: 'The far end of the runway', ko: '활주로 끝', r: 14 },
+  { id: 'lighthouse', en: 'Coral Isles lighthouse', ko: '산호 섬 등대', r: 12 },
+  { id: 'campisle', en: 'Camp Island', ko: '캠프 섬', r: 12 },
+  { id: 'wreck', en: 'Wreck Cove', ko: '난파선 해변', r: 14 },
 ];
+/** Spots in the newer regions (chests and viewpoints); the chests' `zone` index also scales the payout. */
+const REGION_CHESTS: [number, number, number][] = [
+  [545, -690, 3], [640, -400, 3], [120, -420, 3],
+  [700, 520, 4], [1100, 330, 4], [1380, 330, 4],
+  [660, 995, 5], [205, 1085, 5], [420, 780, 5],
+];
+const REGION_VISTAS: Record<string, [number, number]> = {
+  canyon: [520, -648], oasis: [345, -134], tower: [1010, 453], runwayend: [1425, 565], lighthouse: [352, 965], campisle: [640, 1010], wreck: [236, 1080],
+};
+const RF_CELL = 40;
 
 /**
  * Exploration beyond the tunnels:
@@ -40,6 +58,8 @@ export class Explore {
   private t = 0;
   private x0 = 0;
   private z0 = 0;
+  /** Fog grids of the newer regions (one bit per 40 m cell, saved as flags fr<region>_<word>). */
+  private rg = REGIONS.map((r, k) => { const cols = Math.ceil((r.x1 - r.x0) / RF_CELL), rows = Math.ceil((r.z1 - r.z0) / RF_CELL), wpr = Math.ceil(cols / 32); return { id: r.id as string, x0: r.x0, z0: r.z0, cols, rows, wpr, k, bits: new Uint32Array(rows * wpr) }; });
 
   constructor(private G: Game) {
     G.scene.add(this.group);
@@ -49,6 +69,7 @@ export class Explore {
     this.x0 = out.mini.x0; this.z0 = out.mini.z0;
     const f = G.save.flags ?? {};
     for (let i = 0; i < this.fog.length; i++) this.fog[i] = (f[`fg${i}`] ?? 0) >>> 0;
+    for (const g of this.rg) for (let i = 0; i < g.bits.length; i++) g.bits[i] = (f[`fr${g.k}_${i}`] ?? 0) >>> 0;
     const free = (s: Spot, near = 0): Spot => {
       const w = G.world;
       for (let r = near; r < 60; r += 2) for (let a = 0; a < 10; a++) {
@@ -65,6 +86,7 @@ export class Explore {
       [{ x: -1700, z: 190 }, 1], [{ x: -1600, z: 440 }, 1], [{ x: -1985, z: 250 }, 1],
       [{ x: m.top.x + 4, z: m.top.z - 3 }, 2], [{ x: -2540, z: 395 }, 2], [{ x: -2700, z: 420 }, 2],
     ];
+    for (const [x, z, zone] of REGION_CHESTS) anchors.push([{ x, z }, zone]);
     const mat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 }), gold = new THREE.MeshStandardMaterial({ color: 0xffd23a, roughness: 0.4, metalness: 0.6, emissive: 0x553300, emissiveIntensity: 0.6 });
     for (const [a, zone] of anchors) {
       const p = free(a);
@@ -83,6 +105,7 @@ export class Explore {
       green: { x: -1420, z: 262 }, lake: { x: lake.x + lake.r + 3, z: lake.z + 20 }, camp: { x: c.camp.x + 3, z: c.camp.z }, slope: { x: m.top.x, z: m.top.z },
       ice: { x: -2540, z: 468 }, lodge: { x: -2680, z: 520 }, stars: { x: c.camp.x, z: c.camp.z },
     };
+    for (const [id, [x, z]] of Object.entries(REGION_VISTAS)) spots[id] = { x, z };
     for (const v of VISTAS) this.vistas.push({ ...v, ...spots[v.id] });
   }
 
@@ -115,6 +138,16 @@ export class Explore {
       if (cx < 0 || cz < 0 || cz >= FOG_ROWS || cx >= FOG_W * 32) continue;
       const w = cz * FOG_W + (cx >> 5), bit = 1 << (cx & 31);
       if (!(this.fog[w] & bit)) { this.fog[w] = (this.fog[w] | bit) >>> 0; (G.save.flags ??= {})[`fg${w}`] = this.fog[w]; changed = true; }
+    }
+    const rg = this.rg.find((q) => q.id === zone);
+    if (rg) {
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+        if (dx * dx + dz * dz > 5) continue;
+        const cx = Math.floor((px - rg.x0) / RF_CELL) + dx, cz = Math.floor((pz - rg.z0) / RF_CELL) + dz;
+        if (cx < 0 || cz < 0 || cz >= rg.rows || cx >= rg.cols) continue;
+        const w = cz * rg.wpr + (cx >> 5), bit = 1 << (cx & 31);
+        if (!(rg.bits[w] & bit)) { rg.bits[w] = (rg.bits[w] | bit) >>> 0; (G.save.flags ??= {})[`fr${rg.k}_${w}`] = rg.bits[w]; changed = true; }
+      }
     }
     if (changed) { this.fogV++; G.saveDirty = true; }
     // chests
@@ -165,6 +198,11 @@ export class Explore {
 
   /** Is the spot (in the region beyond the first tunnel) already uncovered? */
   revealed(x: number, z: number): boolean {
+    for (const g of this.rg) {
+      if (x < g.x0 || z < g.z0 || x >= g.x0 + g.cols * RF_CELL || z >= g.z0 + g.rows * RF_CELL) continue;
+      const cx = Math.floor((x - g.x0) / RF_CELL), cz = Math.floor((z - g.z0) / RF_CELL);
+      return !!(g.bits[cz * g.wpr + (cx >> 5)] & (1 << (cx & 31)));
+    }
     const cx = Math.floor((x - this.x0) / CELL), cz = Math.floor((z - this.z0) / CELL);
     if (cx < 0 || cz < 0 || cz >= FOG_ROWS || cx >= FOG_W * 32) return true;
     return !!(this.fog[cz * FOG_W + (cx >> 5)] & (1 << (cx & 31)));
@@ -186,7 +224,15 @@ export class Explore {
       // dark over the region part only (x from the map's west edge up to the city's edge)
       g.fillStyle = 'rgba(14,20,28,0.9)';
       g.fillRect(X(reg.x0), Z(reg.z0), (-this.G.world.minimap.pad - reg.x0) * MM, reg.canvas.height);
+      for (const r of REGIONS) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * MM, (r.z1 - r.z0) * MM);   // the newer regions are dark until visited
       g.globalCompositeOperation = 'destination-out';
+      for (const rg of this.rg) for (let cz = 0; cz < rg.rows; cz++) for (let cx = 0; cx < rg.cols; cx++) {
+        if (!(rg.bits[cz * rg.wpr + (cx >> 5)] & (1 << (cx & 31)))) continue;
+        const x = rg.x0 + (cx + 0.5) * RF_CELL, z = rg.z0 + (cz + 0.5) * RF_CELL;
+        const gr = g.createRadialGradient(X(x), Z(z), RF_CELL * 0.35 * MM, X(x), Z(z), RF_CELL * 0.95 * MM);
+        gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(X(x), Z(z), RF_CELL * 0.95 * MM, 0, Math.PI * 2); g.fill();
+      }
       for (let cz = 0; cz < FOG_ROWS; cz++) for (let cx = 0; cx < FOG_W * 32; cx++) {
         if (!(this.fog[cz * FOG_W + (cx >> 5)] & (1 << (cx & 31)))) continue;
         const x = this.x0 + (cx + 0.5) * CELL, z = this.z0 + (cz + 0.5) * CELL;
