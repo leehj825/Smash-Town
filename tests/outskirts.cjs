@@ -445,6 +445,26 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.tent && r.slept, 'sleeping in the campsite tent skips to the morning and restores health', JSON.stringify(r));
     ok(r.fire && r.cooked, 'the campfire grills a sausage for health', JSON.stringify(r));
     ok(r.day && r.noDay && r.star, 'the Milky Way is a night-only scenery codex entry at the campsite', JSON.stringify(r));
+    // the third tunnel: the abandoned mine town Silverhollow (dark, ore veins, the ore office)
+    r = await p.evaluate(async () => {
+      const G = g(); const M = G.mineWork; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      const blocked = (x, z) => G.world.boxes.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && (b.h ?? 99) > 2);
+      out.open = [-3160, -3200, -3250, -3400, -3600, -3700].every((x) => !blocked(x, 500)) && blocked(-3200, 470) && blocked(-3200, 530);
+      out.bounds = G.world.bounds.minX < -3700;
+      out.veins = M.veinCount === 8;
+      G.stars = 0; G.cash = 0; M.ore = 0;
+      go(-2700, 520); out.lit = document.getElementById('mine-dark').style.display === 'none';
+      const v = G.world.out.mountain.mine.veins[0]; go(v.x, v.z); out.dark = document.getElementById('mine-dark').style.display === 'block' && M.inMine;
+      let h = M.near(); out.vein = !!h && h.id === 'vein'; if (h) M.act(h); for (let i = 0; i < 60; i++) G.update(0.05);
+      out.picked = M.ore === 1 && G.world.out.mountain.mine.veins[0].mesh.visible === false;
+      const of = G.world.out.mountain.mine.office; go(of.x, of.z + 5); h = M.near(); out.office = !!h && h.id === 'office'; if (h) M.act(h);
+      out.sold = M.ore === 0 && G.cash > 0 && M.sold === 1;
+      go(-5, 40);
+      return out;
+    });
+    ok(r.open && r.bounds && r.veins, 'a third tunnel opens in the west wall of Frostpeak into the mine hall', JSON.stringify(r));
+    ok(r.lit && r.dark && r.vein && r.picked && r.office && r.sold, 'the mine is dark, ore can be picked and the ore office buys it', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

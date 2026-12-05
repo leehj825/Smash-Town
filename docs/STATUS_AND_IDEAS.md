@@ -784,3 +784,8 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - At the Mirror Lake campsite: F at the blue tent sleeps until 7:00 (the day counter advances, health is restored, the game is saved; not while wanted); F at the campfire grills a sausage ($4, 2.5 s, +50% HP); F at the stargazing spot on a clear night (21-5h, 4 s) adds "The Milky Way" to the scenery codex.
 - The codex now has 11 entries (`Explore.award(i)` is shared; radius-0 entries are awarded by their own module).
 - Limits: the night sky itself is not changed for the milky way, and sleeping works anywhere at the tent (there is no tent rental).
+
+## 71. Silverhollow, the abandoned mine town (src/mine.ts, src/minework.ts)
+- A third tunnel opens in Frostpeak's west wall (arch + sign at x -3150, z 500) into a hall x -3740..-3240: ten boarded-up houses along a rail street, an old cart, dead lamps, and the Ore Office at the east end. World bounds now reach x -3754.
+- The hall and corridor are dark: a CSS flashlight vignette (`#mine-dark`) is shown while in the mine. F at a blue vein picks ore (2.2 s, bag of 8, veins regrow after 90 s); F at the Ore Office sells it ($48 each scaled, +$120 for a full bag). Ore carried is saved (`mineOre`); `reachedMine` is set on first entry.
+- Limits: the "flashlight" is a screen vignette, not a real light; no traffic or residents inside; the mine is not on the minimap or big map; it has no codex or chest entries yet.

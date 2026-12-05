@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import { bi } from './i18n';
 import { ribbon, disc, sampleCurve, signTexture, type P } from './outhelp';
+import { buildMine, type MineOut } from './mine';
 import type { Lot, World } from './world';
 
 /** Frostpeak: the ski valley beyond the second tunnel (west of Willow Country). */
@@ -21,6 +22,7 @@ export interface MountainOut {
   /** The lodge door spot, and the top and bottom of the slope run. */
   fronts: { x: number; z: number; h: number; span: number }[];
   top: P; bottom: P;
+  mine: MineOut;
   paintMini: (c: CanvasRenderingContext2D, X: (x: number) => number, Z: (z: number) => number, MM: number) => void;
 }
 
@@ -84,7 +86,7 @@ export function buildMountain(world: World): MountainOut {
   const wallH = 60, addWall = (x0: number, x1: number, z0: number, z1: number): void => { boxes.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h: wallH }); };
   addWall(MTN.exitX, MTN.portalX, -14, tz - HOLE); addWall(MTN.exitX, MTN.portalX, tz + HOLE, 760);
   addWall(MTN.x0 - 90, MTN.exitX, -14, MTN.z0); addWall(MTN.x0 - 90, MTN.exitX, MTN.z1, 760);
-  addWall(MTN.x0 - 90, MTN.x0, -14, 760);
+  addWall(MTN.x0 - 90, MTN.x0, -14, tz - HOLE); addWall(MTN.x0 - 90, MTN.x0, tz + HOLE, 760);   // (a gap for the third tunnel, to the mine)
   world.bounds.minX = MTN.x0 - 80; world.bounds.maxZ = Math.max(world.bounds.maxZ, 700);
 
   // ---------------------------------------------------------------- the village: lodge, chalets, a frozen lake, the lift
@@ -159,7 +161,7 @@ export function buildMountain(world: World): MountainOut {
   const ring = (cnt: number, xa: number, xb: number, za: number, zb: number): void => { for (let k = 0; k < cnt; k++) { const h = rand(70, 150); const px = rand(xa, xb), pz = rand(za, zb), r = h * rand(0.8, 1.1); if (px > MTN.exitX - 140 && Math.abs(pz - tz) < r * 0.9 + 60 && px > MTN.exitX - r) continue; peak(px, pz, h, r); } };
   ring(26, MTN.x0 - 120, MTN.exitX - 30, MTN.z0 - 210, MTN.z0 - 60);
   ring(26, MTN.x0 - 120, MTN.exitX - 30, MTN.z1 + 60, MTN.z1 + 210);
-  ring(18, MTN.x0 - 240, MTN.x0 - 80, MTN.z0 - 80, MTN.z1 + 80);
+  ring(9, MTN.x0 - 240, MTN.x0 - 80, MTN.z0 - 80, MTN.z0 + 30); ring(9, MTN.x0 - 240, MTN.x0 - 80, MTN.z1 - 40, MTN.z1 + 80);   // (the middle is the mine hall)
   // the ground sheet
   groundB.add(new THREE.PlaneGeometry(MTN.x1 - MTN.x0 + 300, MTN.z1 - MTN.z0 + 400).rotateX(-Math.PI / 2).translate((MTN.x0 - 150 + MTN.x1 + 150) / 2 - 10, 0.035, (MTN.z0 + MTN.z1) / 2), 0xe8f0f4);
 
@@ -180,6 +182,8 @@ export function buildMountain(world: World): MountainOut {
   const mkLot = (x0: number, x1: number, z0: number, z1: number): Lot => ({ i: -1, j: -1, x0, x1, z0, z1, district: 'suburb' });
   const lots = [mkLot(V.x - 110, V.x + 110, V.z - 55, V.z - 20), mkLot(V.x - 110, V.x + 110, V.z + 25, V.z + 55), mkLot(MTN.exitX - 120, MTN.exitX - 20, tz + 8, tz + 14)];
 
+  const mine = buildMine(world, group, MTN.x0);
+  places.push(...mine.places);
   world.group.add(group);
   const paintMini = (c: CanvasRenderingContext2D, X: (x: number) => number, Z: (z: number) => number, MM: number): void => {
     c.fillStyle = '#dbe6ec'; c.fillRect(X(MTN.x0 - 20), Z(MTN.z0 - 20), (MTN.x1 - MTN.x0 + 60) * MM, (MTN.z1 - MTN.z0 + 40) * MM);
@@ -190,5 +194,5 @@ export function buildMountain(world: World): MountainOut {
     for (const r of roads) { c.lineWidth = Math.max(3, r.hw * 2 * MM); c.beginPath(); r.pts.forEach((p, i) => { if (i === 0) c.moveTo(X(p.x), Z(p.z)); else c.lineTo(X(p.x), Z(p.z)); }); c.stroke(); }
   };
 
-  return { group, samples, routes: [loop], parking, lots, lamps, places, hills, fronts, top: { x: FROST_HILL.x, z: FROST_HILL.z }, bottom: { x: FROST_HILL.x + 70, z: FROST_HILL.z + 4 }, paintMini };
+  return { group, samples, routes: [loop], parking, lots, lamps, places, hills, fronts, top: { x: FROST_HILL.x, z: FROST_HILL.z }, bottom: { x: FROST_HILL.x + 70, z: FROST_HILL.z + 4 }, mine, paintMini };
 }

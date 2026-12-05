@@ -47,6 +47,7 @@ export interface OutData {
   mountain: {
     group: THREE.Group; routes: P[][]; parking: { x: number; z: number; heading: number }[];
     places: { x: number; z: number; r: number; en: string; ko: string }[]; top: P; bottom: P;
+    mine: import('./mine').MineOut;
   };
   /** Every body of water you can fish in: the pond and the lake. */
   waters: { x: number; z: number; r: number; block: number }[];
@@ -632,7 +633,7 @@ export function buildOutskirts(world: World): OutData {
   mg.beginPath(); mg.lineWidth = Math.max(3, HW * 2 * MM); mg.moveTo(X(VALLEY_X + 40), Z(tz)); mg.lineTo(X(C.x - ringR(Math.PI)), Z(tz)); mg.stroke();
 
   void bi;
-  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, fronts: realFronts, houseDoors, waters: [{ x: POND.x, z: POND.z, r: 17, block: 14 }, ...country.waters], country: { group: country.group, routes: country.routes, parking: country.parking, places: country.places, windmill: country.windmill, animals: country.animals, fronts: country.fronts, lookout: country.lookout, camp: country.camp, mill: country.mill }, mountain: { group: mountain.group, routes: mountain.routes, parking: mountain.parking, places: mountain.places, top: mountain.top, bottom: mountain.bottom }, pond: { x: POND.x, z: POND.z, r: 17 }, farm: { x: -420, z: 215 }, hideouts: [{ x: CHURCH.x + 12, z: CHURCH.z - 14 }, { x: POND.x + 10, z: POND.z + 19 }, { x: -420 - 12, z: 215 + 14 }, { x: GAS.x + 6, z: GAS.z - 10 }, { x: PLAY.x - 9, z: PLAY.z + 10 }], mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
+  return { samples, ring, tz, group, glow, lampMat, tunnelLamps, parking, fronts: realFronts, houseDoors, waters: [{ x: POND.x, z: POND.z, r: 17, block: 14 }, ...country.waters], country: { group: country.group, routes: country.routes, parking: country.parking, places: country.places, windmill: country.windmill, animals: country.animals, fronts: country.fronts, lookout: country.lookout, camp: country.camp, mill: country.mill }, mountain: { group: mountain.group, routes: mountain.routes, parking: mountain.parking, places: mountain.places, top: mountain.top, bottom: mountain.bottom, mine: mountain.mine }, pond: { x: POND.x, z: POND.z, r: 17 }, farm: { x: -420, z: 215 }, hideouts: [{ x: CHURCH.x + 12, z: CHURCH.z - 14 }, { x: POND.x + 10, z: POND.z + 19 }, { x: -420 - 12, z: 215 + 14 }, { x: GAS.x + 6, z: GAS.z - 10 }, { x: PLAY.x - 9, z: PLAY.z + 10 }], mini: { canvas: mc, scale: MM, x0: mx0, z0: mz0 } };
 }
 
 const wrapA = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
