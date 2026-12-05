@@ -535,6 +535,37 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.data && r.buggies && r.ramps && r.jump, 'the desert has free buggies, a 16-gate rally track and three jump ramps that launch a car', JSON.stringify(r));
     ok(r.count && r.run && r.rivals && r.drove && r.gate && r.paid && r.cleaned, 'the buggy rally lines up three rivals that really race the loop and first place pays', JSON.stringify(r));
+    // cargo trading between the new regions
+    r = await p.evaluate(async () => {
+      const G = g(); const T = G.trade; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 5000; G.clock.hour = 13;
+      for (const k of ['gd_spice', 'gd_parts', 'gd_shells', 'tradeProfit']) delete G.save.flags[k]; T.profit = 0;
+      const post = (id) => G.world.out.regions.flatMap((r) => r.markets ?? []).find((m) => m.id === id);
+      out.posts = G.world.out.regions.every((r) => (r.markets ?? []).length === 1);
+      const at = (id) => { const m = post(id); go(m.x + 3, m.z); const h = T.near(); return h; };
+      let h = at('oasis'); out.near = !!h;
+      const c0 = G.cash; for (let i = 0; i < 10; i++) { h = T.near(); if (h) T.act(h); }
+      out.buy = T.carried('spice') === 8 && G.cash < c0 && T.load === 8;
+      out.prompt = !!T.prompt(T.near());
+      // a pickup parked beside lifts the limit to 20
+      const pk = G.spawnVehicle('pickup', 0x2fb87a, G.humans.player.x + 4, G.humans.player.z + 4, 0, 'parked'); pk.isGigTarget = true; G.update(0.05);
+      out.cap = T.capacity === 20; G.removeVehicle(pk);
+      h = at('airfield'); const c1 = G.cash; if (h) T.act(h);
+      out.sell = T.carried('spice') === 0 && G.cash > c1 + 8 * 90 && T.profit > 0;
+      for (let i = 0; i < 4; i++) { h = T.near(); if (h) T.act(h); }
+      out.parts = T.carried('parts') === 4;
+      h = at('isles'); const c2 = G.cash; if (h) T.act(h);
+      out.sell2 = T.carried('parts') === 0 && G.cash > c2 + 4 * 100;
+      for (let i = 0; i < 3; i++) { h = T.near(); if (h) T.act(h); }
+      out.shells = T.carried('shells') === 3;
+      h = at('oasis'); const c3 = G.cash; if (h) T.act(h);
+      out.sell3 = T.carried('shells') === 0 && G.cash > c3 && G.save.flags.tradeProfit > 800;
+      go(300, 300);
+      return out;
+    });
+    ok(r.posts && r.near && r.buy && r.prompt && r.cap, 'each new region has a trading post where crates are bought up to the carrying limit', JSON.stringify(r));
+    ok(r.sell && r.parts && r.sell2 && r.shells && r.sell3, 'goods bought cheap at one post sell for a profit at the others', JSON.stringify(r));
     // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const L = G.countrylife; const out = {};
