@@ -83,6 +83,8 @@ export class Human {
   /** Seconds left of a pause in a stroll (looking at the phone, window shopping). */
   pauseT = 0;
   /** Walking to a bus door to get on (see busline.ts): where, and what to do on arrival. */
+  /** Running for cover from the rain: walks to (x, z) under a shop awning and waits there while it rains. */
+  shelter: { x: number; z: number; t: number } | null = null;
   boarding: { v: GameVehicle; done: () => void; t: number } | null = null;
   /** A walk across a street at a crosswalk: which one, from which end, and how far it has got (0 on the way to the curb, 1 waiting for the light, 2 crossing). */
   cross: { c: Crossing; from: 0 | 1; phase: 0 | 1 | 2; t: number } | null = null;
@@ -1292,6 +1294,44 @@ export class Humans {
     return shouters;
   }
 
+  /** Move walkers who are far from the player onto the given walking loops (up to `n` of them in all stay there; see outskirts.ts). */
+  sendToLots(lots: Lot[], n: number, minFromPlayer = 70): number {
+    let there = 0;
+    for (const h of this.list) if (h.active && h.role === Role.Civ && lots.includes(h.lot)) there++;
+    let moved = 0;
+    for (const h of this.list) {
+      if (there + moved >= n) break;
+      if (!h.active || h.role !== Role.Civ || h.named || h.ally || h.buddy || h.leads || h.gang || h.thief || h.state !== St.Walk || h.shelter || h.boarding || h.cross || h.calling > 0 || h.freeT > 0) continue;
+      if (lots.includes(h.lot)) continue;
+      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 < minFromPlayer * minFromPlayer) continue;
+      const lot = lots[Math.floor(this.rng() * lots.length)], p = this.perim(lot), s = this.rng() * p.P;
+      const [x, z] = this.pointOn(p, s);
+      h.lot = lot; h.s = s; h.dir = this.rng() < 0.5 ? 1 : -1; h.x = x; h.z = z; h.fleeing = false; h.pauseT = 0; h.buddy = null; h.chatWith = null; h.gawk = null;
+      moved++;
+    }
+    return moved;
+  }
+
+  /** The walkers moved by `sendToLots` go back to the city's lots. */
+  returnFromLots(lots: Lot[]): void {
+    for (const h of this.list) if (h.active && h.role === Role.Civ && lots.includes(h.lot) && !h.named) this.assign(h, this.player.x, this.player.z);
+  }
+
+  /** Rain: strollers nearby run for the nearest shop awning (a few at a time). Returns how many started. */
+  sendToShelter(spots: { x: number; z: number }[], max: number): number {
+    let n = 0;
+    for (const h of this.list) {
+      if (n >= max) break;
+      if (!h.active || h.role !== Role.Civ || h.ally || h.named || h.state !== St.Walk || h.fleeing || h.thief || h.calling > 0 || h.freeT > 0 || h.cross || h.shelter || h.boarding || h.buddy || h.leads) continue;
+      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 60 * 60) continue;
+      let best: { x: number; z: number } | null = null, bd = 22 * 22;
+      for (const s of spots) { const d2 = (s.x - h.x) ** 2 + (s.z - h.z) ** 2; if (d2 < bd) { bd = d2; best = s; } }
+      if (!best) continue;
+      h.shelter = { x: best.x + (this.rng() - 0.5) * 3, z: best.z + (this.rng() - 0.5) * 3, t: 0 }; n++;
+    }
+    return n;
+  }
+
   /** A shot, a blast or a fight: strollers a little way off stop and look toward it for a few seconds (the ones close by run, see `scare`). */
   gather(x: number, z: number, near: number, far: number, secs: number, pick?: (h: Human) => boolean): number {
     let n = 0;
@@ -1349,6 +1389,16 @@ export class Humans {
       h.x += (tx - h.x) / d * 1.9 * dt; h.z += (tz - h.z) / d * 1.9 * dt;
       h.speed = 1.9; h.mvx = h.mvz = 0;
       return;
+    }
+    if (h.shelter) {
+      const sh = h.shelter; sh.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
+      const d = Math.hypot(sh.x - h.x, sh.z - h.z);
+      if (h.fleeing || h.freeT > 0 || sh.t > 70 || (!this.raining && d < 1.2)) { h.shelter = null; }
+      else if (d > 0.8) {
+        h.heading = Math.atan2(sh.x - h.x, sh.z - h.z);
+        h.x += (sh.x - h.x) / d * 2.6 * dt; h.z += (sh.z - h.z) / d * 2.6 * dt;
+        h.speed = 2.6; h.mvx = h.mvz = 0; return;
+      } else { h.speed = 0; h.mvx = h.mvz = 0; if (!this.raining) h.shelter = null; return; }
     }
     if (h.freeT > 0) {
       // free-running: away from the hijacked car, then rejoin the crowd somewhere else

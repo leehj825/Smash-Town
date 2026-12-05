@@ -6,7 +6,7 @@ import { TrafficBrain } from './ai';
  * When a car is wrecked near you a tow truck comes for it: it drives up, stops beside the wreck while a few passers-by stop to watch, hooks it on and drags it
  * away (the wreck is no longer removed in a blink). If the truck cannot get there, the wreck is cleared after a while as before.
  */
-interface Job { road?: boolean; stuck: number; rev: number; wreck: GameVehicle; tow: GameVehicle; phase: 'come' | 'hook' | 'leave'; t: number; placement: ReturnType<typeof TrafficBrain.randomPlacement> }
+interface Job { d0?: number; road?: boolean; stuck: number; rev: number; wreck: GameVehicle; tow: GameVehicle; phase: 'come' | 'hook' | 'leave'; t: number; placement: ReturnType<typeof TrafficBrain.randomPlacement> }
 
 export class Towing {
   private jobs: Job[] = [];
@@ -60,12 +60,13 @@ export class Towing {
     if (!G.vehicles.includes(j.tow)) { this.jobs.splice(this.jobs.indexOf(j), 1); j.wreck.wreckTimer = Math.min(j.wreck.wreckTimer, 3); return; }
     const w = j.wreck, t = j.tow, c = t.ctrl, ctl = t.control;
     const far = Math.hypot(w.x - G.focusX, w.z - G.focusZ) > 140;
-    if (far || (j.phase === 'come' && j.t > 30) || j.t > 60) { this.finish(j, false); return; }
+    if (far || (j.phase === 'come' && j.t > 44) || j.t > 60) { this.finish(j, false); return; }
     if (j.phase === 'come' && t.traffic && !j.road) { j.road = true; j.t = 0; }
     if (j.phase === 'come' && t.traffic) {
       // road stage: until it is close, or the brain drives it away from the wreck, or 9 s pass
       const dd = Math.hypot(w.x - t.x, w.z - t.z);
-      if (dd < 20 || j.t > 9 || dd > 55) { t.traffic = null; j.t = 12; } else return;
+      if (j.d0 === undefined) j.d0 = dd;
+      if (dd < 20 || j.t > 9 || dd > Math.min(55, j.d0 + 8)) { t.traffic = null; j.t = 0; } else return;
     }
     if (j.phase === 'come') {
       const dx = w.x - t.x, dz = w.z - t.z, d = Math.hypot(dx, dz);
@@ -73,11 +74,13 @@ export class Towing {
       ctl.steer = Math.max(-1, Math.min(1, -diff * 2.4)); ctl.handbrake = false; ctl.nitro = false;
       const target = d < 14 ? 3 : 10;
       ctl.throttle = c.forwardSpeed < target - 1 ? 1 : c.forwardSpeed > target + 1.5 ? -1 : 0;
+      // facing away from the wreck: back up while turning (a three-point turn) instead of driving off in a circle
+      if (Math.abs(diff) > 1.9 && d > 10 && j.rev <= 0) { ctl.throttle = c.forwardSpeed > -4 ? -1 : 0; ctl.steer = Math.max(-1, Math.min(1, diff * 2.4)); }
       // stuck against something: back up, turning the other way, and try again
       if (j.rev > 0) { j.rev -= dt; ctl.throttle = -1; ctl.steer = -ctl.steer; }
       else if (c.speed < 0.6 && d > 8) { j.stuck += dt; if (j.stuck > 1.6) { j.stuck = 0; j.rev = 1.3; } }
       else j.stuck = Math.max(0, j.stuck - dt);
-      if (d < 7.5 || (j.t > 25 && d < 18)) { j.phase = 'hook'; j.t = 0; ctl.throttle = 0; ctl.steer = 0; ctl.handbrake = true;
+      if (d < 7.5 || (j.t > 18 && d < 24) || j.t > 38) { j.phase = 'hook'; j.t = 0; ctl.throttle = 0; ctl.steer = 0; ctl.handbrake = true;
         // passers-by stop to watch
         G.humans.gather(w.x, w.z, 5, 18, 12, (h) => !h.buddy && !h.leads && Math.random() < 0.6);
       }

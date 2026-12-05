@@ -683,3 +683,41 @@ model_check에서 바퀴를 따로 떼어(`tools/vehicle_to_cmf.py`) `public/mod
 
 ## 51. Tow trucks drive along the road first (item 2)
 The truck spawns on a lane with a traffic brain and follows it until it is within 20 m of the wreck (or 9 s pass, or it drifts away), then hand-steers the last stretch.
+
+## 52. Snowmen smash, shutter sound, rain shelter (items 3–5)
+- Snowmen: cars (speed>3), and the player's attacks hit them; three snowballs fly off and bounce; they return after the snow melts (`weather.smashSnowmen`).
+- Shop shutters make a rattling roll sound when a nearby shutter starts moving (`audio.shutter`, `interiors.onShutter`).
+- Rain: up to ten strollers at a time run to the nearest shop awning (`humans.sendToShelter`, `Human.shelter`) and wait there until the rain stops.
+
+## 53. Accident scene, night life, seasons, taxi talk, pizza riders (items 6–10)
+- Accident: a police cruiser parks 14 m back and six cones line the lane up to the wrecks; all removed when the scene ends.
+- Night: moths/bugs (`nightbugs.ts`) circle the nearest street lamps (not by day, in rain/snow or indoors); some neon signs stutter now and then.
+- Seasons (`seasondecor.ts`, from the calendar like the tree colours): winter = coloured string lights round the lamps, autumn = fallen leaves on the pavement round them.
+- Taxi: the passenger says where to (by the drop-off's district) when they get in and tells a short story part-way (`taxi.lastChat`).
+- Delivery: Tony's Pizza has its own pink-orange pickup that only takes riders (motorbike/scooter/bicycle): 15% less time, +35% pay (`delivery.pizzaRuns`); on foot or by car it shows a hint.
+- Tow trucks: longer patience (hook-up after 38 s even if still a bit away) to stop a flaky test.
+
+## 54. Race season, fines, slow-mo, weather radio, ink tint, auto outline, test fix (items 11–17)
+- Race season: five wins make a season; the trophy pays $3000 (+$500 per earlier trophy), the count restarts (`save.flags.raceWins/raceCups`, `race.cups`).
+- Police negotiation (`negotiate.ts`): at exactly one star, standing still near a cruiser for ~1 s offers a $250 fine (clears the star) or running; 70 s cooldown; an option "I cannot pay" when broke.
+- Slow motion (`game.cinematic`): a player blast within 28 m, or a cop dropped at 2+ stars (30 %), gives a 0.4–0.55 s slow-mo beat, at most one every 7 s.
+- Radio: in rain, storm or snow a lo-fi station (not on the dial) takes over and the chosen station returns when it clears (`radio.setWeather`).
+- Outline ink follows the clock: navy by day, warm brown at dawn/dusk, deep blue at night (`outline.setHour`).
+- Auto outline: after 3 s of low frame rate the outlines are switched off first (before lowering the quality); back after 40 s of smooth play.
+- Test fix: the witness test stands the player and two bystanders by the victim and clears the wanted level first (the player had been 400 m away in the flaky runs).
+
+## 55. The Outskirts: tunnel to Pinewood Heights / 솔숲마을 (`outskirts.ts`)
+- A second town in the same world space, west of the city (x −880…−345), reached only through a rock-ridge tunnel at x −40…−300; invisible walls close every other side (`world.bounds.minX` widened).
+- Not a grid: a Catmull-Rom ring road (wobbling radius), an entry road, a shop street (hardware, café, corner shop…), church, green, pond, gas station, farm with barn and fences, scattered axis-aligned houses (door toward the nearest road, gable roofs), pines and utility poles.
+- Runtime `Outskirts`: zone = city / tunnel / valley by the focus x; welcome toast and `save.flags.outskirts` on first entry; its own `OutBrain` cars (not mixed into city traffic), 9 parked cars, strollers on 3 walking loops (`Humans.sendToLots/returnFromLots`), lamps glow at night, valley minimap in the HUD, police spawn on valley roads (`roadPoint`).
+- Limits: shops are decorative (no interiors), fences and props are not smashable, no missions/bus/taxi there yet, the big map shows only the city, tunnel interior is dark, real-device performance unchecked.
+- Tests: `tests/outskirts.cjs` (zones, own traffic, police, no page errors); full `npm test` passes.
+- Next ideas: outskirts missions and shops, then a countryside zone.
+
+## 56. Pinewood Heights: five real shops and three jobs (`valleylife.ts`)
+- Five of the main-street shop fronts in the valley are real now (enterable, hours, name board, shutter, minimap blip): Post Office, Pine Tea House, Pine Needle Noodles, Heights Hardware, Han's Farm Stand. `outskirts.ts` sets the fronts aside (`OutData.fronts`, their decorative boards are dropped) and `interiors.ts` builds the rooms (`valley` flag, `placeValley`, shared `placeSpots`).
+- Shops (F): postcard (a friend likes you more), tea (+30 % HP and gossip), noodles (+60 % HP, or a kitchen shift when healthy), work vest, fruit basket; hardware also sells spike strips with H. Regulars: 10 % off from 5 purchases, 20 % from 15 (`save.flags['vv-<shop>']`).
+- Jobs (H in the shop, one at a time, 25 s break after each, cancelled when you leave the valley): PARCEL ROUND (three houses, then an express parcel to Lucky Mart in the city through the tunnel), CRATE ROUNDUP (six apple crates in the fields, 80-170 s), MRS. SOL'S CAT (five hiding places, a "warmer / colder" meow every 4 s, carry her back to the tea house). Gold / red / green markers on the minimap, a beacon on the current target, timer in the gig HUD.
+- The pond now has fishing (`Fishing.atWater` knows `OutData.pond`).
+- Tests: `tests/outskirts.cjs` plays all three jobs, the shops, the cancel rule, fishing and the opening hours.
+- Limits: the shops use the shared room layout, the cat and crates are simple props, jobs are not saved mid-way, still no valley bus or taxi.

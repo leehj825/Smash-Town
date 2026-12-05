@@ -41,7 +41,11 @@ export class Weather {
   /** How deep the snow lies (rises while it snows, melts slowly): drives the white patches and the snowmen. */
   cover = 0;
   private patches: THREE.InstancedMesh | null = null;
-  private snowmen: { mesh: THREE.InstancedMesh; spots: { x: number; z: number; r: number }[]; shown: number } | null = null;
+  private snowmen: { mesh: THREE.InstancedMesh; spots: { x: number; z: number; r: number; dead?: number }[]; shown: number } | null = null;
+  /** Snowballs flying off a smashed snowman. */
+  private balls: { m: THREE.Mesh; vx: number; vy: number; vz: number; ttl: number }[] = [];
+  /** Snowmen smashed so far (for tests). */
+  smashedSnowmen = 0;
 
   constructor(private env: Environment, private audio: AudioEngine) {
     this.pos = new Float32Array(N * 6);
@@ -121,6 +125,36 @@ export class Weather {
     im.frustumCulled = false; im.visible = false; im.count = spots.length;
     this.group.add(im);
     this.snowmen = { mesh: im, spots, shown: -1 };
+    const bg = new THREE.SphereGeometry(0.25, 6, 5), bm = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9 });
+    for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(bg, bm); m.visible = false; this.group.add(m); this.balls.push({ m, vx: 0, vy: 0, vz: 0, ttl: 0 }); }
+  }
+
+  /** Smash the snowmen within `r` of a point (a car, a kick, a bat): the balls fly along (vx, vz). Returns how many fell. */
+  smashSnowmen(x: number, z: number, r: number, vx: number, vz: number): number {
+    const sm = this.snowmen;
+    if (!sm || this.cover < 0.3) return 0;
+    let n = 0;
+    for (const s of sm.spots) {
+      if (s.dead || Math.hypot(s.x - x, s.z - z) > r) continue;
+      s.dead = 1; n++; this.smashedSnowmen++;
+      for (const [y, rad] of [[0.55, 1], [1.3, 0.75], [1.9, 0.55]] as const) {
+        const b = this.balls.find((q) => q.ttl <= 0); if (!b) break;
+        b.ttl = 2.4; b.m.visible = true; b.m.scale.setScalar(rad); b.m.position.set(s.x, y, s.z);
+        b.vx = vx * 0.5 + (Math.random() - 0.5) * 4; b.vz = vz * 0.5 + (Math.random() - 0.5) * 4; b.vy = 3 + Math.random() * 4;
+      }
+    }
+    if (n) { sm.shown = -1; this.audio.smash(1.2, false); }
+    return n;
+  }
+
+  private stepBalls(dt: number): void {
+    for (const b of this.balls) {
+      if (b.ttl <= 0) continue;
+      b.ttl -= dt; b.vy -= 18 * dt;
+      b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt; b.m.position.y += b.vy * dt;
+      if (b.m.position.y < 0.2) { b.m.position.y = 0.2; b.vy = Math.abs(b.vy) * 0.35; b.vx *= 0.7; b.vz *= 0.7; }
+      if (b.ttl <= 0) b.m.visible = false;
+    }
   }
 
   private updateSnow(): void {
@@ -130,10 +164,11 @@ export class Weather {
     if (!sm) return;
     const k = Math.max(0, Math.min(1, (c - 0.25) / 0.5));
     if (Math.abs(k - sm.shown) < 0.03 && !(k === 0 && sm.shown !== 0)) return;
+    if (k === 0) for (const s of sm.spots) s.dead = 0;
     sm.shown = k;
     const d = new THREE.Object3D();
     sm.mesh.visible = k > 0.02;
-    sm.spots.forEach((s, i) => { d.position.set(s.x, 0.14, s.z); d.rotation.set(0, s.r, 0); d.scale.setScalar(Math.max(0.001, k)); d.updateMatrix(); sm.mesh.setMatrixAt(i, d.matrix); });
+    sm.spots.forEach((s, i) => { d.position.set(s.x, 0.14, s.z); d.rotation.set(0, s.r, 0); d.scale.setScalar(s.dead ? 0.001 : Math.max(0.001, k)); d.updateMatrix(); sm.mesh.setMatrixAt(i, d.matrix); });
     sm.mesh.instanceMatrix.needsUpdate = true;
   }
 
@@ -172,6 +207,7 @@ export class Weather {
 
     this.cover = Math.max(0, Math.min(1, this.cover + (c.snow > 0.3 ? dt * 0.02 * c.snow : -dt * 0.004)));
     this.updateSnow();
+    this.stepBalls(dt);
     this.wet = Math.max(0, Math.min(1, this.wet + (c.rain > 0.3 ? dt * 0.05 * c.rain : -dt * 0.012)));
     if (this.puddles) {
       this.puddles.visible = this.wet > 0.03;

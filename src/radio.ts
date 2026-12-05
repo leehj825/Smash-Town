@@ -15,6 +15,10 @@ export const STATIONS: Station[] = [
     { root: 33, notes: [45, 52, 57] }, { root: 33, notes: [45, 51, 57] }, { root: 31, notes: [43, 50, 55] }, { root: 29, notes: [41, 48, 53] },
   ] },
 ];
+/** Not on the dial: the station that takes over by itself in rain, storms and snow (slow, soft, with a little crackle). */
+const LOFI: Station = { id: 3, en: 'Rainy Day Lo-fi', ko: '비 오는 날 로파이', step: bpm(72), chords: [
+  { root: 40, notes: [55, 59, 62, 66] }, { root: 36, notes: [52, 55, 59, 64] }, { root: 45, notes: [57, 60, 64, 67] }, { root: 43, notes: [55, 59, 62, 65] },
+] };
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export class Radio {
@@ -31,8 +35,14 @@ export class Radio {
   constructor(private audio: AudioEngine) {}
 
   get enabled(): boolean { return this.on; }
-  get name(): string { return STATIONS[this.station].en; }
-  get nameKo(): string { return STATIONS[this.station].ko; }
+  /** Bad weather: the lo-fi station takes over until it clears (then the station you picked comes back). */
+  private rainy = false;
+  setWeather(bad: boolean): void { if (bad !== this.rainy) { this.rainy = bad; this.step = 0; } }
+  get weatherMode(): boolean { return this.rainy; }
+  private get cur(): Station { return this.rainy ? LOFI : STATIONS[this.station]; }
+  private get curId(): number { return this.rainy ? 3 : this.station; }
+  get name(): string { return this.cur.en; }
+  get nameKo(): string { return this.cur.ko; }
 
   setStation(i: number): void { this.station = ((i % STATIONS.length) + STATIONS.length) % STATIONS.length; this.step = 0; }
 
@@ -63,7 +73,7 @@ export class Radio {
     if (!ctx || !this.on || ctx.state !== 'running') { if (ctx && ctx.state === 'suspended') this.nextT = ctx.currentTime + 0.1; return; }
     while (this.nextT < ctx.currentTime + 0.25) {
       this.play(this.step, this.nextT);
-      this.nextT += STATIONS[this.station].step;
+      this.nextT += this.cur.step;
       this.step = (this.step + 1) % 64;
     }
   }
@@ -101,12 +111,20 @@ export class Radio {
   }
 
   private play(step: number, t: number): void {
-    const st = STATIONS[this.station];
+    const st = this.cur;
     const bar = Math.floor(step / 16) % 4;
     const s = step % 16;
     const ch = st.chords[bar];
     const L = st.step;
-    if (this.station === 0) {
+    if (this.curId === 3) {
+      // soft electric-piano chords, a lazy bass, a muffled kick and a rain-like crackle
+      if (s === 0 || s === 8) for (const n of ch.notes) this.tone(mtof(n), t + (n % 3) * 0.01, L * 7, 'triangle', 0.04, 0.2, 1100);
+      if (s === 0 || s === 7 || s === 10) this.tone(mtof(ch.root - 12), t, L * 3, 'sine', 0.26, 0.02);
+      if (s === 0 || s === 9) this.tone(55, t, 0.18, 'sine', 0.3, 0.004);
+      if (s === 4 || s === 12) this.hat(t, 0.05, 3500, 0.04);
+      if (s % 2 === 1) this.hat(t, 0.02, 7000, 0.02);
+      if (s === 3 || s === 11 || (s === 14 && bar % 2)) this.tone(mtof(ch.notes[(s + bar) % 4] + 12), t, L * 3, 'sine', 0.05, 0.01, 2000);
+    } else if (this.curId === 0) {
       if (s === 0) for (const n of ch.notes) this.tone(mtof(n), t, L * 15, 'triangle', 0.045, 0.35, 1400); // pad
       if (s === 0 || s === 6 || s === 10) this.tone(mtof(ch.root - 12), t, L * 2.4, 'sine', 0.28, 0.01); // bass
       if (s === 0 || s === 8) this.tone(60, t, 0.16, 'sine', 0.35, 0.002); // soft kick
@@ -114,7 +132,7 @@ export class Radio {
       if (s === 4 || s === 12) this.hat(t, 0.09);
       const arp = [0, 2, 1, 3, 2, 1, 3, 2];
       if (s % 2 === 0) this.tone(mtof(ch.notes[arp[(s / 2) % 8]] + 12), t, L * 1.6, 'square', 0.03, 0.005, 2200);
-    } else if (this.station === 1) {
+    } else if (this.curId === 1) {
       // four on the floor, off-beat saw bass, sparkling arpeggio and a clap on 2 and 4
       if (s % 4 === 0) this.tone(55, t, 0.18, 'sine', 0.42, 0.002);
       if (s % 2 === 1) this.tone(mtof(ch.root), t, L * 0.9, 'sawtooth', 0.12, 0.005, 700);

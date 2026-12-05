@@ -38,6 +38,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // radio stations
     const st = await S(() => { const R = window.__smash.radio; const names = []; for (let i = 0; i < 3; i++) { R.setStation(i); names.push(R.name); } return names; });
     ok(st.join('|') === 'Beach Chill|Downtown Synth|Harbor Industrial', 'three radio stations exist', st.join(' | '));
+    const lofi = await S(() => { const R = window.__smash.radio; R.setStation(1); R.setWeather(true); const a = R.name; R.setWeather(false); return [a, R.name]; });
+    ok(lofi[0] === 'Rainy Day Lo-fi' && lofi[1] === 'Downtown Synth', 'bad weather switches the radio to a lo-fi station and back', lofi.join(' | '));
     await S(() => { window.__smash.game.audio.init(); });
     const seq = [];
     for (let i = 0; i < 4; i++) { await p.keyboard.press('KeyN'); await p.waitForTimeout(150); seq.push(await S(() => localStorage.getItem('smashtown.radio2'))); }

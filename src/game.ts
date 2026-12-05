@@ -1,4 +1,5 @@
 import { Errands } from './errands';
+import { ValleyLife } from './valleylife';
 import { StreetRacket } from './racket';
 import { CityEvents } from './cityevents';
 import { Occupants } from './occupants';
@@ -8,6 +9,10 @@ import { WindowFolk } from './windowfolk';
 import { LifeEvents } from './lifeevents';
 import * as THREE from 'three';
 import { AudioEngine } from './audio';
+import { NightBugs } from './nightbugs';
+import { Outskirts } from './outskirts';
+import { Negotiation } from './negotiate';
+import { SeasonDecor } from './seasondecor';
 import { Beacon } from './beacon';
 import { Collectibles } from './collectibles';
 import { StoryManager, type StorySave } from './story';
@@ -201,7 +206,12 @@ export class Game {
   busLine!: BusLine;
   towing!: Towing;
   windowFolk!: WindowFolk;
+  nightBugs!: NightBugs;
+  outskirts: Outskirts | null = null;
+  negotiation!: Negotiation;
+  seasonDecor!: SeasonDecor;
   errands!: Errands;
+  valley!: ValleyLife;
   cityWorks!: CityWorks;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
@@ -246,6 +256,15 @@ export class Game {
   /** A short slow-motion beat (used when a story fight breaks out). `slowUntil` is on the page clock. */
   slowUntil = 0;
   slowMo(seconds: number): void { this.slowUntil = performance.now() + seconds * 1000; }
+  private slowCool = 0;
+  /** Number of cinematic slow-motion beats triggered by blasts and final blows (for tests). */
+  beats2 = 0;
+  /** A big blast close to you, or the blow that drops a cop: a short slow-motion beat (not more than one every few seconds). */
+  cinematic(seconds: number): void {
+    const now = performance.now();
+    if (now < this.slowCool || this.dialogue.active) return;
+    this.slowCool = now + 7000; this.beats2++; this.slowMo(seconds);
+  }
   reputation!: Reputation;
   npcs!: Npcs;
   skills!: Skills;
@@ -374,6 +393,7 @@ export class Game {
     this.scene.add(this.guns.group);
     this.heli.attach(this.scene);
     this.interiors = new Interiors(d.world, this.scene);
+    this.interiors.onShutter = () => this.audio.shutter();
     this.machines = new Machines(this);
     this.news = new News(this);
     this.taxi = new TaxiJob(this);
@@ -391,7 +411,12 @@ export class Game {
     this.busLine = new BusLine(this);
     this.towing = new Towing(this);
     this.windowFolk = new WindowFolk(this);
+    this.nightBugs = new NightBugs(this);
+    if (d.world.out) this.outskirts = new Outskirts(this, d.world.out);
+    this.negotiation = new Negotiation(this);
+    this.seasonDecor = new SeasonDecor(this);
     this.errands = new Errands(this);
+    this.valley = new ValleyLife(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
@@ -448,7 +473,7 @@ export class Game {
     this.sitters = new Sitters(this);
     // a shot or a blast somewhere: the strollers a little way off stop and look that way
     this.bus.on('gunshot', (e) => { this.humans.gather(e.x, e.z, 14, 55, 5); });
-    this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); });
+    this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); if (Math.hypot(e.x - this.focusX, e.z - this.focusZ) < 28) this.cinematic(0.55); });
     this.sideQuests = new SideQuests(this);
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.mood = new Mood(this);
@@ -1342,6 +1367,9 @@ export class Game {
     this.busLine.update(dt);
     this.towing.update(dt);
     this.windowFolk.update(dt);
+    this.nightBugs.update(dt);
+    this.outskirts?.update(dt);
+    this.seasonDecor.update(dt);
     this.crowdSpots(dt);
     this.cityWorks.update(dt);
     this.streetShops.tick(dt);
@@ -1349,8 +1377,9 @@ export class Game {
     this.racket.update(dt);
     this.cityEvents.update(dt);
     this.errands.update(dt);
+    this.valley.update(dt);
     this.interiors.animateShutters(dt);
-    this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); }
+    this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
     this.updateWanted(dt);
     this.updateHeli(dt);
     this.updateCombo(dt);
@@ -1360,7 +1389,7 @@ export class Game {
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.negotiation.update(dt); this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
@@ -1712,6 +1741,7 @@ export class Game {
       },
       onPlayerHurt: () => { this.cameraRig.shake(0.35); this.audio.thump(); this.input.rumble(0.9, 0.6, 180); },
       onCopDown: (h) => {
+        if (this.stars >= 2 && Math.random() < 0.3) this.cinematic(0.4);
         this.addCash(POLICE_PAY.copKO, 'police');
         this.progress.add('copsKO');
         this.bus.emit({ type: 'copDown', total: this.humans.copsDefeated });
@@ -1871,7 +1901,8 @@ export class Game {
         }
       }
       // recycle faraway AI (police are removed instead of being moved back into the city)
-      if (v.ai === 'traffic' && !this.nearPlayer(v.x, v.z, 200)) {
+      if (v.ai === 'traffic' && this.outskirts?.isOurs(v)) { /* the valley's own cars are kept by outskirts.ts */ }
+      else if (v.ai === 'traffic' && !this.nearPlayer(v.x, v.z, 200)) {
         if (v.isPolice) { this.removeVehicle(v); continue; }
         this.relocate(v);
       }
@@ -1950,10 +1981,10 @@ export class Game {
 
   private maintainTraffic(): void {
     let n = 0;
-    for (const v of this.vehicles) if (v.ai === 'traffic' && !v.isPolice) n++; // only ordinary cars count toward the traffic quota
+    for (const v of this.vehicles) if (v.ai === 'traffic' && !v.isPolice && !this.outskirts?.isOurs(v)) n++; // only ordinary cars count toward the traffic quota
     if (n < this.trafficTarget) this.spawnTraffic(false);
     else if (n > this.trafficTarget + 2) {
-      const v = this.vehicles.find((q) => q.ai === 'traffic' && !q.isPolice && !this.nearPlayer(q.x, q.z, 60));
+      const v = this.vehicles.find((q) => q.ai === 'traffic' && !q.isPolice && !this.outskirts?.isOurs(q) && !this.nearPlayer(q.x, q.z, 60));
       if (v) this.removeVehicle(v);
     }
   }
@@ -1962,6 +1993,15 @@ export class Game {
   policeSight(): number {
     const w: Record<string, number> = { clear: 1, rain: 0.8, snow: 0.75, fog: 0.55, storm: 0.6 };
     return Math.max(0.4, (w[this.weatherKind] ?? 1) * (1 - 0.3 * this.env.night));
+  }
+
+  /** Under the shop awnings: in the rain the people nearby run for cover (a few at a time, up to ten waiting). */
+  private shelterSpots: { x: number; z: number }[] | null = null;
+  private rainShelter(): void {
+    if (!this.humans.raining || this.inside) return;
+    this.shelterSpots ??= this.world.storefronts.map((s) => ({ x: s.x + s.dirX * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4), z: s.z + s.dirZ * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4) }));
+    let waiting = 0; for (const h of this.humans.list) if (h.shelter) waiting++;
+    if (waiting < 10) this.humans.sendToShelter(this.shelterSpots, 2);
   }
 
   private updateWanted(dt: number): void {
@@ -2289,6 +2329,7 @@ export class Game {
       for (const m of this.sideQuests.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
       for (const m of this.errands.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     }
+    for (const m of this.valley.markers()) this.pushBlip(m.x, m.z, m.color, true, 5.5);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
     for (let i = 0; i < this.collectibles.total; i++) {

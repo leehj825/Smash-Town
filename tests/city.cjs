@@ -47,12 +47,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       v.ctrl.position.x = T.from.x; v.ctrl.position.z = T.from.z; v.ctrl.vx = v.ctrl.vz = 0;
       T.update(0.05);
       const riding = T.phase === 'ride';
+      const go = T.lastChat;
+      v.ctrl.position.x = T.from.x + (T.to.x - T.from.x) * 0.7; v.ctrl.position.z = T.from.z + (T.to.z - T.from.z) * 0.7; T.update(0.05);
+      const talk = go.length > 3 && T.lastChat.length > 3 && T.lastChat !== go;
       const cash0 = G.cash;
       v.ctrl.position.x = T.to.x; v.ctrl.position.z = T.to.z; v.ctrl.vx = v.ctrl.vz = 0;
       T.update(0.05);
-      return { started, riding, paid: G.cash - cash0, fares: T.completed };
+      return { started, riding, talk, paid: G.cash - cash0, fares: T.completed };
     });
-    ok(taxi.started && taxi.riding && taxi.paid >= 40 && taxi.fares === 1, 'a taxi gets a fare, picks them up and is paid at the destination', JSON.stringify(taxi));
+    ok(taxi.started && taxi.riding && taxi.talk && taxi.paid >= 40 && taxi.fares === 1, 'a taxi gets a fare, picks them up and is paid at the destination', JSON.stringify(taxi));
     const hunt = await S(() => {
       const G = g(); G.taxi.cancel && G.taxi.cancel();
       G.humans.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0); G.onFoot = true; G.driving = null; G.state = 'play';
@@ -81,6 +84,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { counting, running, paid: G.cash - cash0, done: R.completed, best: Object.keys(R.best).length };
     });
     ok(race.counting && race.running && race.paid >= 600 && race.done === 1 && race.best === 1, 'a street race counts down, runs through checkpoints and pays the winner', JSON.stringify(race));
+    const season = await S(() => {
+      const G = g(); const R = G.race;
+      G.save.flags = G.save.flags || {}; G.save.flags.raceWins = 4;
+      G.stars = 0; G.heat = 0; R.cooldown = 0; const st = R.starts[0];
+      const v = G.spawnVehicle('sports', 0xffd500, st.x, st.z, 0, 'player', true);
+      G.driving = v; G.onFoot = false; G.state = 'play'; G.inside = null;
+      R.update(0.05); for (let i = 0; i < 80; i++) R.update(0.05);
+      const cash0 = G.cash; let n = 0;
+      while (R.phase === 'run' && n++ < 20) { const c = R.cp[R.idx]; v.ctrl.position.x = c.x; v.ctrl.position.z = c.z; R.update(0.05); }
+      return { cups: R.cups, paid: G.cash - cash0, wins: G.save.flags.raceWins };
+    });
+    ok(season.cups === 1 && season.paid >= 3600 && season.wins === 0, 'five race wins make a season: a trophy and a big prize', JSON.stringify(season));
     const heist = await S(() => {
       const G = g(); const r = G.interiors.rooms.find((q) => q.id === 'bank');
       G.stars = 0; G.heat = 0; G.driving = null; G.onFoot = true; G.state = 'play';
@@ -182,6 +197,20 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { started, n, paid: G.cash - cash0, done: D.completed };
     });
     ok(deliv.started && deliv.n >= 2 && deliv.paid >= 300 && deliv.done === 1, 'a delivery run picks up orders at the donut shop and pays for every drop', JSON.stringify(deliv));
+    const pizza = await S(() => {
+      const G = g(); const D = G.delivery;
+      G.stars = 0; G.heat = 0; G.inside = null; G.state = 'play'; D.cooldown = 0;
+      const sp = D.spot2; if (!sp) return { skipped: true };
+      // on foot: refused; on a motorbike: a pizza run
+      G.humans.setPlayerActive(true, sp.x, sp.z, 0); G.onFoot = true; G.driving = null; D.update(0.05);
+      const refused = !D.active;
+      const bike = G.spawnVehicle('motorbike', 0xff3030, sp.x, sp.z, 0, 'player', true); G.driving = bike; G.onFoot = false; D.update(0.05);
+      const started = D.active; const cash0 = G.cash; let guard = 0;
+      while (D.active && guard++ < 10) { const s = D.stops[D.i]; bike.ctrl.position.x = s.x; bike.ctrl.position.z = s.z; D.update(0.05); }
+      G.removeVehicle(bike); G.driving = null; G.onFoot = true;
+      return { refused, started, paid: G.cash - cash0, runs: D.pizzaRuns };
+    });
+    ok(pizza.skipped || (pizza.refused && pizza.started && pizza.paid >= 300 && pizza.runs === 1), "Tony's Pizza only takes riders: a motorbike run pays more", JSON.stringify(pizza));
     const robbery = await S(() => {
       const G = g(); const r = G.interiors.rooms.find((q) => q.id === 'donut');
       G.stars = 0; G.heat = 0; G.cash = 0; G.driving = null; G.onFoot = true; G.state = 'play';
