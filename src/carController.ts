@@ -45,6 +45,8 @@ export class CarController {
   stats: VehicleStats;
   /** Road grip multiplier set by the weather (1 = dry). */
   static gripMul = 1;
+  /** Extra grip multiplier for the country's mud and the snowy pass (see countryatmos.ts). */
+  static roadMul = 1;
   private radius: number;
   private offsets: number[];
   private steerVis = 0;
@@ -149,7 +151,7 @@ export class CarController {
       if (hb) vf *= Math.exp(-0.9 * dt);
 
       const hardTurn = Math.abs(steerIn) > 0.5 && speedAbs > st.maxSpeed * 0.63;
-      const grip = (hb ? 1.1 : hardTurn ? st.grip * 0.47 : st.grip) * CarController.gripMul * (1 - 0.12 * this.cargo);
+      const grip = (hb ? 1.1 : hardTurn ? st.grip * 0.47 : st.grip) * CarController.gripMul * CarController.roadMul * (1 - 0.12 * this.cargo);
       vl *= Math.exp(-grip * dt);
     }
 

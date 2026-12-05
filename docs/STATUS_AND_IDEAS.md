@@ -746,3 +746,6 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 
 ## 61. Animal play (src/farmplay.ts)
 - Farm animals now include chickens and horses (kinds 2 and 3). Cows, sheep and chickens scatter inside their paddock when you run at them (or drive past); F pets one (a heart, +2 HP, first pet of each animal counts toward `save.flags.petted`); F on a horse rides it (speed x2.1 via `humans.rideSpeed`, horse mesh follows you, F or entering a building/car/leaving the country gets you off). Horses live only in the country.
+
+## 62. Country night and weather (src/countryatmos.ts)
+- After dark (and not in rain/snow) fireflies drift around you in the country; a layered mist lies on Mirror Lake at night and at dawn (4-8h). In rain the country roads are muddy (`CarController.roadMul` 0.8); in snow the Pine Pass is slippery (0.5). The city and valley are unaffected. The sky's own stars already come out at night everywhere.

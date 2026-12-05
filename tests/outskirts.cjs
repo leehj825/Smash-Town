@@ -215,6 +215,28 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.kinds && r.scared, 'cows, sheep, chickens and horses exist and scatter when you run at them', JSON.stringify(r));
     ok(r.near && r.petted && r.prompt, 'an animal can be petted', JSON.stringify(r));
     ok(r.horse && r.mounted && r.follows && r.off && r.dis, 'a horse can be ridden and dismounted', JSON.stringify(r));
+    // country night and weather: fireflies, lake mist, mud and the slippery pass
+    r = await p.evaluate(async () => {
+      const G = g(); const A = G.atmos; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      const tz = G.world.out.tz;
+      G.weatherKind = 'clear'; G.clock.hour = 12; go(-1420, 330); for (let i = 0; i < 20; i++) G.update(0.05);
+      out.dayNo = A.fliesShown === 0 && A.roadMul === 1;
+      const lk = G.world.out.waters.find((w) => w.r > 40);
+      window.__smash.applyTime('night', true); G.clock.hour = 23; await new Promise((r) => setTimeout(r, 1500));
+      go(lk.x + lk.r + 6, lk.z); for (let i = 0; i < 400; i++) G.update(0.05); await new Promise((r) => setTimeout(r, 300)); for (let i = 0; i < 40; i++) G.update(0.05);
+      out.night = G.env.night > 0.5; out.flies = A.fliesShown > 0; out.mist = A.mistOpacity > 0.05;
+      G.weatherKind = 'rain'; for (let i = 0; i < 5; i++) G.update(0.05);
+      out.mud = A.roadMul < 1 && A.roadMul > 0.6; out.noFliesRain = A.fliesShown === 0;
+      G.weatherKind = 'snow'; go(-945, tz); for (let i = 0; i < 5; i++) G.update(0.05);
+      out.pass = A.roadMul <= 0.5;
+      go(-1420, 330); for (let i = 0; i < 5; i++) G.update(0.05); out.snowFarFromPass = A.roadMul === 1;
+      go(-5, 40); for (let i = 0; i < 5; i++) G.update(0.05); out.cityDry = A.roadMul === 1;
+      G.weatherKind = 'clear'; window.__smash.applyTime('noon', true);
+      return out;
+    });
+    ok(r.dayNo && r.night && r.flies && r.mist, 'fireflies and lake mist come out at night, not by day', JSON.stringify(r));
+    ok(r.mud && r.noFliesRain && r.pass && r.snowFarFromPass && r.cityDry, 'country roads are muddy in rain, the pass slippery in snow, the city unaffected', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;

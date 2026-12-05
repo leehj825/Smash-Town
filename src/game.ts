@@ -2,6 +2,7 @@ import { Errands } from './errands';
 import { ValleyLife } from './valleylife';
 import { CountryLife } from './countrylife';
 import { AnimalPlay } from './farmplay';
+import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
 import { CityEvents } from './cityevents';
 import { Occupants } from './occupants';
@@ -216,6 +217,7 @@ export class Game {
   valley!: ValleyLife;
   countrylife!: CountryLife;
   animalPlay!: AnimalPlay;
+  atmos!: CountryAtmos;
   cityWorks!: CityWorks;
   gangs!: Gangs;
   paramedic!: EmergencyJob;
@@ -423,6 +425,7 @@ export class Game {
     this.valley = new ValleyLife(this);
     this.countrylife = new CountryLife(this);
     this.animalPlay = new AnimalPlay(this);
+    this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
     this.clock = new Clock(this, this.save.hour);
@@ -1389,6 +1392,7 @@ export class Game {
     this.valley.update(dt);
     this.countrylife.update(dt);
     this.animalPlay.update();
+    this.atmos.update(dt);
     this.interiors.animateShutters(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
     this.updateWanted(dt);
