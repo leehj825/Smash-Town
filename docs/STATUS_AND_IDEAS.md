@@ -837,3 +837,11 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Fog of war now covers the three new regions: each starts dark on the world map and clears in a 40 m grid as you travel (saved as flags `fr<region>_<word>`); `revealed(x, z)` knows them too.
 - The sunken captain's chest (§76) is a separate dive reward and is not counted in the 23.
 - Limits: the minimaps (HUD) do not use the fog; only the big map does.
+
+## 80. Regional weather (regionweather.ts, weather.ts, main.ts)
+- `RegionWeather` overrides the global sky only while you are in a region (`Weather.regionLook` / `regionKind`, set from `game.regionWx` every frame; `game.rawWeather` keeps the global weather, `game.weatherKind` is what the rest of the game sees).
+- **Redrock Desert**: a sandstorm every few minutes (about 85 s; orange haze via the district-tint hook, thick fog, blowing sand particles, a little less grip), and a **midday heat wave** (11:00-16:00, clear sky) that drains a walker's health down to half (never lower) unless they are within 30 m of the oasis, in a car or inside a building.
+- **Eastfield Airfield**: dense fog every morning (05:00-08:30): the rental aircraft are grounded until it lifts.
+- **Coral Isles**: tropical squalls (about 60 s every few minutes): to the game this is 'rain' (wet ground, umbrellas, slippery roads).
+- Events only start from a clear global sky and end at once when you leave the region.
+- Limits: the old western regions (valley, country, Frostpeak) keep their own weather code; no sandstorm damage or flight turbulence; the squall is rain without thunder.

@@ -12,6 +12,7 @@ import { Sky } from './sky';
 import { IsleAdventure } from './isleadventure';
 import { DesertRace } from './desertrace';
 import { Trade } from './trade';
+import { RegionWeather, type RegionWx } from './regionweather';
 import { SnowRide } from './snowride';
 import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
@@ -238,6 +239,10 @@ export class Game {
   isleAdventure!: IsleAdventure;
   desertRace!: DesertRace;
   trade!: Trade;
+  regionWeather!: RegionWeather;
+  /** What the regional weather asks of the sky (read by main.ts), and the global weather before any regional override. */
+  regionWx: RegionWx = { look: null, kind: null };
+  rawWeather = 'clear';
   snow!: SnowRide;
   atmos!: CountryAtmos;
   cityWorks!: CityWorks;
@@ -457,6 +462,7 @@ export class Game {
     this.isleAdventure = new IsleAdventure(this);
     this.desertRace = new DesertRace(this);
     this.trade = new Trade(this);
+    this.regionWeather = new RegionWeather(this);
     this.snow = new SnowRide(this);
     this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
@@ -1479,7 +1485,7 @@ export class Game {
     if (!side) this.hideSideBeacons();
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
-      this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
+      this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
       this.negotiation.update(dt); this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }

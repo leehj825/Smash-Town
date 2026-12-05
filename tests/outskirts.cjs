@@ -596,6 +596,39 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.counts && r.land, 'nine more chests and seven more viewpoints stand in the desert, airfield and isles', JSON.stringify(r));
     ok(r.dark && r.desert && r.air && r.isles && r.saved && r.map, 'the new regions start dark on the world map and clear as you travel, and the clearing is saved', JSON.stringify(r));
     ok(r.chest && r.vista && r.allvistas, 'a regional chest pays and the regional viewpoints join the scenery codex', JSON.stringify(r));
+    // regional weather: desert sandstorm and heat, airfield morning fog, isles squalls
+    r = await p.evaluate(async () => {
+      const G = g(); const W = G.regionWeather; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      G.rawWeather = 'clear'; G.weatherKind = 'clear'; G.stars = 0; G.cash = 3000;
+      // heat in the desert at midday, relief at the oasis
+      G.clock.hour = 13; go(500, -300); const pl = G.humans.player; pl.hp = pl.maxHp;
+      for (let i = 0; i < 40; i++) G.update(0.05);
+      out.heat = W.heat && pl.hp < pl.maxHp;
+      pl.hp = pl.maxHp * 0.52; for (let i = 0; i < 100; i++) G.update(0.05);   // never below half
+      out.floor = pl.hp >= pl.maxHp * 0.5 - 0.01;
+      pl.hp = pl.maxHp; go(345, -135); for (let i = 0; i < 40; i++) G.update(0.05); out.oasis = pl.hp === pl.maxHp;
+      // a sandstorm
+      G.clock.hour = 9; go(500, -300); W.force('sandstorm'); G.update(0.05); await wait(300);
+      out.sand = W.active === 'sandstorm' && G.regionWx.look && G.regionWx.look.fog > 1.5 && window.__smash.weather.regionLook === G.regionWx.look;
+      go(300, 300); out.sandOff = W.active === 'none' && !G.regionWx.look;
+      // morning fog at the airfield grounds the aircraft; later it lifts
+      G.clock.hour = 6.5; go(930, 440); G.update(0.05);
+      out.fog = W.active === 'densefog' && G.regionWx.kind === 'fog';
+      const plane = G.sky.craft.find((v) => v.kind === 'plane'); const cash0 = G.cash;
+      go(plane.x + 2, plane.z); out.grounded = G.sky.canBoard(plane) === false && G.cash === cash0;
+      G.clock.hour = 10; go(930, 440); G.update(0.05); out.lifted = W.active === 'none' && G.sky.canBoard(plane) === true;
+      G.cash = 3000;
+      // a squall on the isles is rain to the rest of the game
+      G.clock.hour = 13; go(373, 880); W.force('squall'); G.update(0.05); await wait(300);
+      out.squall = W.active === 'squall' && window.__smash.weather.regionKind === 'rain' && G.weatherKind === 'rain';
+      go(300, 300); G.update(0.05); await wait(200);
+      out.clear = W.active === 'none' && G.weatherKind === 'clear';
+      return out;
+    });
+    ok(r.heat && r.floor && r.oasis, 'the desert midday heat drains a walker to half health and the oasis gives relief', JSON.stringify(r));
+    ok(r.sand && r.sandOff && r.fog && r.grounded && r.lifted && r.squall && r.clear, 'sandstorms, morning fog that grounds aircraft and isles squalls are regional and end when you leave', JSON.stringify(r));
     // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const L = G.countrylife; const out = {};

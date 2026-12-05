@@ -32,6 +32,7 @@ export class Sky {
     const f = v.ctrl.flight;
     if (!f) return true;
     const G = this.G;
+    if (G.outskirts?.zone === 'airfield' && G.regionWeather.active === 'densefog') { G.hud.toast(bi('Dense fog: flights are grounded until it lifts (it clears by about 8:30).', '짙은 안개: 걷힐 때까지 비행이 금지돼요 (8시 30분쯤 걷혀요).'), 3200); return false; }
     if (G.outskirts?.zone !== 'airfield') return true;       // an aircraft you have already flown away is yours to use
     const fee = G.scaled(RENT[f], 0.5);
     if (!G.pay(fee)) { G.hud.toast(bi(`Rental: $${fee}`, `대여료 $${fee}`), 2200); return false; }
