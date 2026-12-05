@@ -35,6 +35,7 @@ export const ENGINES: Record<string, { pitch: number; bright: number; vol: numbe
   foodtruck: { pitch: 0.7, bright: 0.7, vol: 1.1, ratio: 0.5, wave: 'square' },
   tuktuk: { pitch: 1.6, bright: 1.3, vol: 0.8, ratio: 0.75, wave: 'square' },
   boat: { pitch: 0.55, bright: 0.7, vol: 1.1, ratio: 0.5, wave: 'sawtooth' },
+  buggy: { pitch: 1.1, bright: 1.3, vol: 1.0, ratio: 0.5, wave: 'sawtooth' },
   plane: { pitch: 0.9, bright: 1.1, vol: 1.1, ratio: 0.5, wave: 'sawtooth' },
   heli: { pitch: 0.6, bright: 0.9, vol: 1.2, ratio: 0.5, wave: 'square' },
 };

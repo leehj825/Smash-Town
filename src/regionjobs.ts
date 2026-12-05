@@ -53,7 +53,7 @@ export class RegionJobs {
     const reg = G.outskirts?.region ?? null;
     const r = this.run;
     // driving through a start line begins the run
-    if (!r && reg && this.cool <= 0 && G.state === 'play' && G.driving && !G.onFoot) {
+    if (!r && reg && this.cool <= 0 && G.state === 'play' && G.driving && !G.onFoot && G.desertRace.phase === 'idle') {
       const v = G.driving, boat = !!v.ctrl.boat;
       for (const j of reg.jobs) if (!!j.boat === boat && Math.hypot(v.ctrl.position.x - j.start.x, v.ctrl.position.z - j.start.z) < 7) { this.cool = 20; this.start(j); break; }
     }

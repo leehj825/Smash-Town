@@ -497,6 +497,44 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r.dives && r.near && r.start && r.stay && r.done && r.back && r.air, 'reef dives collect eight corals, pay, bring you back to the beach and end when the air runs out', JSON.stringify(r));
     ok(r.chest && r.paid && r.again && r.boatfish, 'the Wreck Cove dive hides the captain\'s chest and a drifting boat can fish', JSON.stringify(r));
+    // the desert buggy rally: free buggies, three jumps, three rivals, rank pays
+    r = await p.evaluate(async () => {
+      const G = g(); const D = G.desertRace; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0; G.clock.hour = 13; delete G.save.flags.rallyWins;
+      const reg = G.world.out.regions.find((q) => q.id === 'desert'); const rc = reg.race;
+      out.data = !!rc && rc.gates.length === 16 && rc.track.length > 40;
+      out.buggies = D.buggies.length === 2 && D.buggies.every((b) => b.kind === 'buggy');
+      const ramps = G.world.ramps.filter((q) => q.x > 400 && q.x < 900 && q.z < -250 && q.z > -560);
+      out.ramps = ramps.length >= 3;
+      // a jump: run up the last ramp at speed
+      const rp = ramps[ramps.length - 1]; const bg = D.buggies[0];
+      G.boardVehicle(bg); const c = bg.ctrl; c.position.set(rp.x - rp.dx * 16, 0, rp.z - rp.dz * 16); c.heading = Math.atan2(rp.dx, rp.dz); c.vx = rp.dx * 26; c.vz = rp.dz * 26; c.useRamps = true;
+      const j0 = c.jumpSeq; let maxY = 0;
+      for (let i = 0; i < 80; i++) { c.update(0.05, { throttle: 1, steer: 0, handbrake: false, nitro: false }, null); maxY = Math.max(maxY, c.position.y); }
+      out.jump = maxY > 1 && c.jumpSeq > j0;
+      // the race: drive onto the start line, rivals line up, count down, go
+      c.position.set(rc.start.x, 0, rc.start.z); c.vx = c.vz = 0; c.heading = rc.heading; G.focusX = rc.start.x; G.focusZ = rc.start.z;
+      G.update(0.05);
+      out.count = D.phase === 'count' && D.rivals ? true : D.phase === 'count';
+      for (let i = 0; i < 90; i++) G.update(0.05);
+      out.run = D.phase === 'run';
+      const riv = D['rivals']; out.rivals = riv.length === 3 && riv.every((r) => r.v.kind === 'buggy');
+      const p0 = riv.map((r) => ({ x: r.v.x, z: r.v.z }));
+      for (let i = 0; i < 160; i++) G.update(0.05);   // 8 s: the rivals drive the loop by themselves
+      out.drove = riv.every((r, k) => Math.hypot(r.v.x - p0[k].x, r.v.z - p0[k].z) > 25);
+      out.gate = riv.some((r) => r.idx >= 1);
+      // the player takes every gate (teleporting) and finishes first
+      const cash0 = G.cash;
+      for (const q of rc.gates) { c.position.x = q.x; c.position.z = q.z; G.update(0.05); }
+      out.paid = D.phase === 'idle' && D.place === 1 && G.cash >= cash0 + 800 && G.save.flags.rallyWins === 1;
+      for (let i = 0; i < 200; i++) G.update(0.05);   // the rivals are cleaned up afterwards
+      out.cleaned = D['rivals'].length === 0;
+      G.driving = null; G.onFoot = true; bg.ai = 'parked'; go(300, 300);
+      return out;
+    });
+    ok(r.data && r.buggies && r.ramps && r.jump, 'the desert has free buggies, a 16-gate rally track and three jump ramps that launch a car', JSON.stringify(r));
+    ok(r.count && r.run && r.rivals && r.drove && r.gate && r.paid && r.cleaned, 'the buggy rally lines up three rivals that really race the loop and first place pays', JSON.stringify(r));
     // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const L = G.countrylife; const out = {};

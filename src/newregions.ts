@@ -26,6 +26,8 @@ export interface RegionOut {
   sky?: { kind: 'plane' | 'heli'; x: number; z: number; heading: number }[];
   /** Reef dives (isles): the beach flag, the reef disc offshore, and whether a sunken chest lies in it. */
   dives?: { x: number; z: number; reef: { x: number; z: number; r: number }; chest?: boolean; en: string; ko: string }[];
+  /** The buggy rally (desert): the loop from its start line on, the start, and all 16 gates. */
+  race?: { track: P[]; start: P; heading: number; gates: P[] };
   /** Where boats are moored (isles). */
   docks: { x: number; z: number; heading: number }[];
   /** Can people and cars stand here? (isles: land only). Absent = everywhere. */
@@ -125,6 +127,23 @@ function buildDesert(world: World): RegionOut {
   for (let i = -1; i <= 1; i += 2) { k.pal.box(0.3, 5, 0.3, start.x, 2.5, start.z + i * 6.5, 0xf4f4f4); }
   k.pal.box(0.3, 1.2, 13.6, start.x, 5.4, start.z, 0xd62d3a); 
   k.sign(['Canyon Time Trial', '협곡 타임 트라이얼'], start.x + 3, start.z - 9, Math.PI / 2, 4, '#b5603a');
+  // the buggy rally: a start line on the far side of the loop, two laps of eight gates, three dirt jumps
+  const si = Math.floor(loop.length / 2), N = loop.length;
+  const track = loop.slice(si).concat(loop.slice(0, si));
+  const rStart = track[0], rHeading = Math.atan2(track[2].x - track[0].x, track[2].z - track[0].z);
+  const rGates: P[] = []; for (let lap = 0; lap < 2; lap++) for (let q = 1; q <= 8; q++) rGates.push(track[Math.floor((q / 8) * N) % N]);
+  for (let i = -1; i <= 1; i += 2) { const fx = Math.cos(rHeading), fz = -Math.sin(rHeading); k.pal.box(0.3, 5, 0.3, rStart.x + fx * i * 6.5, 2.5, rStart.z + fz * i * 6.5, 0xf4f4f4); }
+  k.sign(['Buggy Rally', '버기 랠리'], rStart.x + Math.cos(rHeading) * 9, rStart.z - Math.sin(rHeading) * 9, rHeading, 4, '#d62d3a');
+  const rampMat = paletteMaterial();
+  for (const f of [0.2, 0.45, 0.72]) {
+    const i = Math.floor(f * N), a = track[i], b = track[(i + 2) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
+    const ramp = { x: a.x, z: a.z, dx, dz, len: 12, width: 7, h: 2.4 };
+    world.ramps.push(ramp);
+    const rb = new MeshBuilder();
+    rb.box(ramp.width, ramp.h, ramp.len, 0, ramp.h / 2, 0, 0xb5603a, (p) => { for (let q = 0; q < p.count; q++) if (p.getZ(q) < 0 && p.getY(q) > 0) p.setY(q, -p.getY(q)); });
+    rb.box(ramp.width + 0.1, 0.05, 0.6, 0, 0.1, -ramp.len / 2 + 0.3, 0xffd23a);
+    const m = new THREE.Mesh(rb.build(), rampMat); m.position.set(a.x, 0, a.z); m.rotation.y = Math.atan2(dx, dz); m.castShadow = true; m.receiveShadow = true; k.group.add(m);
+  }
   // a roadside stop: a diner box, a pump and a few parking spots
   const stop = { x: 345, z: -150 };
   k.solid(stop.x, stop.z, 16, 10, 5, 0xe8d9b0, 0xb5603a);
@@ -164,7 +183,7 @@ function buildDesert(world: World): RegionOut {
   k.paints.push((c, X, Z, MM) => { c.fillStyle = '#c9754a'; for (const ci of world.circles) if (ci.r > 6 && ci.x > R.x0 && ci.x < R.x1 && ci.z > R.z0 && ci.z < R.z1) { c.beginPath(); c.arc(X(ci.x), Z(ci.z), ci.r * MM, 0, Math.PI * 2); c.fill(); } });
   const mini = k.mini(R.x0, R.x1, R.z0, R.z1, '#e2c487');
   return {
-    id: 'desert', group: k.group, fronts: [{ kind: 'oasis', x: stop.x, z: stop.z + 7.6, h: 0, span: 16 }], routes: [pingpong(main), loop], parking, lots: [mkLot(stop.x - 20, stop.x + 20, stop.z - 12, stop.z + 12)],
+    id: 'desert', race: { track, start: rStart, heading: rHeading, gates: rGates }, group: k.group, fronts: [{ kind: 'oasis', x: stop.x, z: stop.z + 7.6, h: 0, span: 16 }], routes: [pingpong(main), loop], parking, lots: [mkLot(stop.x - 20, stop.x + 20, stop.z - 12, stop.z + 12)],
     places: [{ x: GATE.north, z: -120, r: 160, en: R.en, ko: R.ko }, { x: LC.x, z: LC.z, r: 150, en: 'Canyon Track', ko: '협곡 트랙' }, { x: stop.x, z: stop.z, r: 40, en: 'Dusty Oasis', ko: '더스티 오아시스' }, { x: 520, z: -650, r: 140, en: 'Redrock Canyon', ko: '붉은바위 협곡' }],
     jobs: [{ id: 'canyon', en: 'Canyon Time Trial', ko: '협곡 타임 트라이얼', start: { x: start.x, z: start.z }, gates, time: 100, reward: 520 }],
     fish: [], docks: [], mini, samples: k.samplesOut(),

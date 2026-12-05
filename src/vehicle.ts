@@ -12,7 +12,7 @@ const LAMPS: Partial<Record<string, { y: number; x: number; s: number }>> = {
 
 export type VehicleKind =
   | 'sports' | 'supercar' | 'muscle' | 'sedan' | 'taxi' | 'pickup' | 'limo' | 'monster'
-  | 'police' | 'interceptor' | 'swat' | 'armored' | 'ambulance' | 'firetruck' | 'motorbike' | 'scooter' | 'bicycle' | 'bus' | 'boat' | 'plane' | 'heli' | 'van' | 'foodtruck' | 'tuktuk';
+  | 'police' | 'interceptor' | 'swat' | 'armored' | 'ambulance' | 'firetruck' | 'motorbike' | 'scooter' | 'bicycle' | 'bus' | 'boat' | 'plane' | 'heli' | 'buggy' | 'van' | 'foodtruck' | 'tuktuk';
 
 export interface VehicleStats {
   maxSpeed: number; // m/s
@@ -38,6 +38,7 @@ export const STATS: Record<VehicleKind, VehicleStats> = {
   police:      { maxSpeed: 36, accel: 28, grip: 9,   dmg: 0.9, mass: 1.2, name: null, price: 0, color: 0x1a1a24 },
   interceptor: { maxSpeed: 42, accel: 34, grip: 10,  dmg: 0.9, mass: 1.1, name: null, price: 0, color: 0x1a1a24 },
   boat:        { maxSpeed: 26, accel: 15, grip: 2.2, dmg: 0.5, mass: 1.6, name: null, price: 0, color: 0xf2f2f2 },
+  buggy:       { maxSpeed: 40, accel: 32, grip: 6.5, dmg: 0.5, mass: 0.9, name: null, price: 0, color: 0xff7a1a },
   plane:       { maxSpeed: 62, accel: 17, grip: 3, dmg: 0.5, mass: 2, name: null, price: 0, color: 0xf4f4f4 },
   heli:        { maxSpeed: 38, accel: 15, grip: 3, dmg: 0.5, mass: 2, name: null, price: 0, color: 0xd62d3a },
   bus:         { maxSpeed: 20, accel: 12, grip: 7, dmg: 0.3, mass: 3.5, name: null, price: 0, color: 0x2f78d6 },
@@ -111,6 +112,7 @@ const SPECS: Record<VehicleKind, Spec> = {
   police:  { w: 2.1, len: 5.0, bodyH: 0.62, clr: 0.3, hoodLen: 1.3, wedge: false, trunkLen: 1.1, cabinLen: 2.2, cabinH: 0.62, cabinZ: -0.1, taper: 0.8, cabinColor: DARK, wheelR: 0.39, wheelX: 0.95, wheelZ: 1.45, bar: true, police: true },
   interceptor: { w: 2.05, len: 4.8, bodyH: 0.5, clr: 0.28, hoodLen: 1.7, wedge: true, trunkLen: 1.2, cabinLen: 1.9, cabinH: 0.52, cabinZ: -0.15, taper: 0.7, cabinColor: DARK, wheelR: 0.39, wheelX: 0.98, wheelZ: 1.4, bar: true, police: true, spoiler: true },
   boat: { w: 2.3, len: 6.0, bodyH: 0.55, clr: 0.12, hoodLen: 1.2, wedge: false, trunkLen: 0.8, cabinLen: 1.6, cabinH: 0.7, cabinZ: -0.3, taper: 0.8, cabinColor: null, wheelR: 0.05, wheelX: 0.05, wheelZ: 0.05 },
+  buggy: { w: 1.8, len: 3.7, bodyH: 0.4, clr: 0.5, hoodLen: 1.0, wedge: false, trunkLen: 0.9, cabinLen: 1.3, cabinH: 0.45, cabinZ: -0.2, taper: 0.85, cabinColor: DARK, wheelR: 0.55, wheelX: 1.0, wheelZ: 1.2, spoiler: true },
   plane: { w: 2.4, len: 7.0, bodyH: 0.8, clr: 0.3, hoodLen: 1.2, wedge: false, trunkLen: 0.8, cabinLen: 1.6, cabinH: 0.7, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.05, wheelX: 0.05, wheelZ: 0.05 },
   heli: { w: 2.2, len: 6.0, bodyH: 0.8, clr: 0.3, hoodLen: 1.2, wedge: false, trunkLen: 0.8, cabinLen: 1.6, cabinH: 0.7, cabinZ: 0, taper: 0.8, cabinColor: null, wheelR: 0.05, wheelX: 0.05, wheelZ: 0.05 },
   bus: { w: 2.7, len: 10.2, bodyH: 1.5, clr: 0.45, hoodLen: 0.3, wedge: false, trunkLen: 0.2, cabinLen: 8.2, cabinH: 0.95, cabinZ: -0.2, taper: 0.97, cabinColor: null, wheelR: 0.5, wheelX: 1.1, wheelZ: 3.0 },

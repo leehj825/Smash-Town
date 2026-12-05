@@ -10,6 +10,7 @@ import { MineWork } from './minework';
 import { RegionJobs } from './regionjobs';
 import { Sky } from './sky';
 import { IsleAdventure } from './isleadventure';
+import { DesertRace } from './desertrace';
 import { SnowRide } from './snowride';
 import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
@@ -234,6 +235,7 @@ export class Game {
   regionJobs!: RegionJobs;
   sky!: Sky;
   isleAdventure!: IsleAdventure;
+  desertRace!: DesertRace;
   snow!: SnowRide;
   atmos!: CountryAtmos;
   cityWorks!: CityWorks;
@@ -451,6 +453,7 @@ export class Game {
     this.regionJobs = new RegionJobs(this);
     this.sky = new Sky(this);
     this.isleAdventure = new IsleAdventure(this);
+    this.desertRace = new DesertRace(this);
     this.snow = new SnowRide(this);
     this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
@@ -1000,6 +1003,7 @@ export class Game {
       this.boats.push(v);
     }
     this.sky.spawn();
+    this.desertRace.spawnBuggies();
     for (const reg of this.world.out?.regions ?? []) for (const dk of reg.docks) {   // boats moored at the isles' dock
       const v = this.spawnVehicle('boat', this.boats.length % 2 ? 0x2f7fd6 : 0xf2f2f2, dk.x, dk.z, dk.heading, 'parked');
       v.isGigTarget = true; this.boats.push(v);
@@ -1407,6 +1411,7 @@ export class Game {
     this.humans.civLimit = Math.min(46, Math.max(8, Math.round(45 * (this.clock.rush ? 1.25 : 1) * (1 - 0.65 * this.env.night - (this.humans.raining ? 0.2 : 0)))));
     this.medics.update(dt);
     this.race.drive(dt);
+    this.desertRace.drive(dt);
     this.lights.update(dt);
     this.animals.update(dt);
     this.news.update(dt);
@@ -1455,6 +1460,7 @@ export class Game {
     this.regionJobs.update(dt);
     this.sky.update(dt);
     this.isleAdventure.update(dt);
+    this.desertRace.update(dt);
     this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
@@ -2423,6 +2429,7 @@ export class Game {
     for (const m of this.residents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.regionJobs.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.isleAdventure.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.desertRace.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.sky.markers()) this.pushBlip(m.x, m.z, m.color, false, 4);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
