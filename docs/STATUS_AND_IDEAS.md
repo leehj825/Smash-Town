@@ -760,3 +760,6 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 
 ## 65. Country events (src/countryevents.ts)
 - On the game clock: HARVEST FESTIVAL 12-18h on the village green (pie, cider, ring toss stalls); LIVESTOCK MARKET 8-12h east of the green (a $60 bid on a prize animal, 55% to win $110-$210); LAKE SHORE RACE 15-17h (a flag at the lake car park; six gates round the east shore in 80 s, any vehicle; $320 under 45 s, else $160); STORM CLEANUP (when a storm hits while you are in the country, four trees fall across the loop road and Route 9; F saws one clear in 2.5 s for $140; they also block traffic until cleared). Announcement toasts once per game day. The "boat race" is a shore race on land: the game has no rowable boats on the lake.
+
+## 66. Skis and sled (src/snowride.ts)
+- Racks at the Frost Slope summit: a sled ($5) and skis ($12). Riding: gravity down `hillHeight`'s gradient, steer keys carve (skis faster and sharper), no walking, trees and walls crash you; F or stopping on the flat gets you off. Runs from the summit to the red gate are timed; `save.flags.sledBest` (tenths of a second) pays $120 the first time and $60 per later record. Also: no city district names or looks beyond x < -10 (districts.ts).

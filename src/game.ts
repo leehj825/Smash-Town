@@ -4,6 +4,7 @@ import { CountryLife } from './countrylife';
 import { AnimalPlay } from './farmplay';
 import { Explore } from './explore';
 import { CountryEvents } from './countryevents';
+import { SnowRide } from './snowride';
 import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
 import { CityEvents } from './cityevents';
@@ -221,6 +222,7 @@ export class Game {
   animalPlay!: AnimalPlay;
   explore!: Explore;
   countryEvents!: CountryEvents;
+  snow!: SnowRide;
   atmos!: CountryAtmos;
   cityWorks!: CityWorks;
   gangs!: Gangs;
@@ -431,6 +433,7 @@ export class Game {
     this.animalPlay = new AnimalPlay(this);
     this.explore = new Explore(this);
     this.countryEvents = new CountryEvents(this);
+    this.snow = new SnowRide(this);
     this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
     this.gangs = new Gangs(this);
@@ -1290,6 +1293,9 @@ export class Game {
         const wit = this.onFoot && !this.humans.player.roof ? this.witnesses.near() : null;
         const ani = this.animalPlay.near();
         const evh = this.countryEvents.near();
+        const rdh = this.snow.near();
+        if (rdh && this.snow.mode) this.snow.act(rdh);
+        else
         if (this.animalPlay.mounted && ani) this.animalPlay.act(ani);
         else if (wit) this.witnesses.act(wit);
         else if (home >= 0) { if (this.hideouts.ownsHome(home)) this.enterBuilding(this.interiors.rooms.find((r) => r.id === 'home')!); else this.hideouts.buyHome(home); }
@@ -1297,6 +1303,7 @@ export class Game {
         else if (stop >= 0) this.transit.ride(stop);
         else if (ani && !lo && !door && !mach) this.animalPlay.act(ani);
         else if (evh && !lo && !door && !mach) this.countryEvents.act(evh);
+        else if (rdh && !lo && !door && !mach) this.snow.act(rdh);
         else if (this.onFoot && !lo && !door && !mach && !this.humans.player.roof && (this.fishing.active || this.fishing.atWater()) && this.fishing.press()) { /* fishing */ }
         else if (lo) this.climber.start(lo);
         else if (door && !this.humans.player.roof) this.enterBuilding(door);
@@ -1402,6 +1409,7 @@ export class Game {
     this.animalPlay.update();
     this.explore.update(dt);
     this.countryEvents.update(dt);
+    this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
@@ -2283,8 +2291,9 @@ export class Game {
         const bs = mach || hm >= 0 || nn ? -1 : this.transit.near();
         const an = mach || hm >= 0 || nn || bs >= 0 ? null : this.animalPlay.near();
         const ev = mach || hm >= 0 || nn || bs >= 0 || an ? null : this.countryEvents.near();
-        const fp = mach || hm >= 0 || bs >= 0 || an || ev ? null : this.fishing.prompt();
-        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
+        const rd = this.snow.mode ? this.snow.near() : mach || hm >= 0 || nn || bs >= 0 || an || ev ? null : this.snow.near();
+        const fp = mach || hm >= 0 || bs >= 0 || an || ev || rd ? null : this.fishing.prompt();
+        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
       }
     }
     else if (this.garageNear()) this.hud.setPrompt(bi('[F] Drive into the garage (or just drive on)', '[F] 차고에 들어가기 (싫으면 그냥 가세요)'));

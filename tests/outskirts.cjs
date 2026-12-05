@@ -346,6 +346,27 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const out = { cur: G.districts.current }; go(-5, 40); return out;
     });
     ok(r.cur === null, 'no city district is announced in Frostpeak', JSON.stringify(r));
+    // skis and sled on Frost Slope
+    r = await p.evaluate(async () => {
+      const G = g(); const S = G.snow; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      G.cash = 500; G.stars = 0;
+      const m = G.world.out.mountain; const rk = S.racks[0];
+      go(rk.x, rk.z); const h = S.near(); out.rack = !!h && h.id === 'sled'; out.prompt = typeof S.prompt(h) === 'string';
+      const c0 = G.cash; S.act(h); out.mounted = S.mode === 'sled' && G.cash === c0 - 5 && G.humans.rideSpeed === 0;
+      const pl = G.humans.player; const y0 = pl.y;
+      let steps = 0; while (S.mode && steps++ < 1500) { G.focusX = pl.x; G.focusZ = pl.z; G.update(0.05); if (S.lastRun) break; }
+      out.ran = S.lastRun > 3 && S.lastRun < 60; out.t = S.lastRun; out.dbg = [Math.round(pl.x), Math.round(pl.z), S.crashes, steps, S.runT, Math.round(m.bottom.x), Math.round(m.bottom.z)]; out.down = pl.y < y0 - 15;
+      out.best = (G.save.flags.sledBest ?? 0) > 0;
+      S.dismount(); out.off = !S.mode && G.humans.rideSpeed === 1;
+      // skis
+      go(S.racks[1].x, S.racks[1].z); const h2 = S.near(); out.ski = !!h2 && h2.id === 'ski'; S.act(h2); out.skiOn = S.mode === 'ski'; S.dismount();
+      go(-5, 40);
+      return out;
+    });
+    ok(r.rack && r.prompt && r.mounted, 'a sled can be taken from the rack at the summit', JSON.stringify(r));
+    ok(r.ran && r.down && r.best && r.off, 'the sled runs down the slope, the run is timed and the best saved', JSON.stringify(r));
+    ok(r.ski && r.skiOn, 'skis can be put on too', JSON.stringify(r));
     // Willow Country: the pass, Route 9 drivable end to end, zones, traffic, animals, lake fishing, maps
     r = await p.evaluate(async () => {
       const G = g(); const O = G.outskirts; const out = {}; const tz = G.world.out.tz;
