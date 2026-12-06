@@ -855,3 +855,16 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - Hospital visit: walking into Sunset Clinic while somebody you hurt is a patient offers a bedside visit with flowers ($25) that mends the bond.
 - Not yet: bigger friend perks (taxi discount, car delivery, fight help), and story characters are not protected from being hit mid-story.
 - Tests: `tests/townsfolk.cjs`.
+
+## §82 Roadmap: a living society (the town runs on its own; the player is one member of it)
+Goal: Smash Town behaves like an ordinary society. The hero has a story, but everybody else lives their own life too.
+Foundation (done): 40 named citizens with jobs, personalities, shifts, bonds and three-chapter stories (§81); knock-out and clinic recovery; shop hours, commute and lunch crowds, signals, buses, news, weather, reputation; gangs, police, medics; regional villages.
+Missing: citizens have no home, workplace or day of their own (identities are lent to passers-by), and their relationships exist only in story text.
+
+1. **Citizens get a real daily life** (first). Home, workplace and favourite shop per citizen; morning commute, work, lunch, evening, sleep. Only people near the player are simulated in detail; the rest follow a timetable (this is the main technical task, since only 7 identities are active at once). Pilot with the six citizens that have stories, then widen to 40.
+2. **Relationships move.** Siblings, rivals, couples and colleagues are data: they walk together, eat together, quarrel, make up. What you do spreads (hurt a friend and their family knows; help and word travels). Life events (birthdays, shop openings, weddings, moves, illness) happen without you.
+3. **Society systems connect.** Economy (wages, shops that live off customers, your actions move the local economy); order (citizens who live in gang blocks or belong to gangs, police shifts); opinion (news and gossip change moods; reputation per district and per person); public life (mayor, elections, works, festivals).
+4. **The hero joins society.** A job, a home with neighbours, regular shops, an acquaintance network, invitations. The main story and citizens' stories tangle both ways. Gangs, police and citizens judge the hero by the same standard.
+5. **Long-term change.** Shops open and close, people move in and out, the town's mood reflects how long and how you have played.
+Limits: performance (hence the near/far split), and writing the text, which has to grow a few citizens at a time.
+Status: stage 1 in progress.
