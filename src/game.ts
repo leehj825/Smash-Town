@@ -66,6 +66,7 @@ import { Riots } from './riots';
 import { Crossfire } from './crossfire';
 import { Witnesses } from './witness';
 import { TruckHeist } from './truckheist';
+import { Crew } from './crew';
 import { Gear } from './gear';
 import { Escapes } from './escapes';
 import { Phone } from './phone';
@@ -264,6 +265,7 @@ export class Game {
   crossfire!: Crossfire;
   witnesses!: Witnesses;
   truckHeist!: TruckHeist;
+  crew!: Crew;
   gear!: Gear;
   escapes!: Escapes;
   phone!: Phone;
@@ -478,6 +480,7 @@ export class Game {
     this.riots = new Riots(this);
     this.crossfire = new Crossfire(this);
     this.witnesses = new Witnesses(this);
+    this.crew = new Crew(this);
     this.truckHeist = new TruckHeist(this);
     this.gear = new Gear(this);
     this.escapes = new Escapes(this);

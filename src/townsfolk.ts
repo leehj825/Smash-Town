@@ -98,6 +98,8 @@ export class Townsfolk {
     if (lv(now) > lv(was)) this.G.hud.toast(bi(`${c.name[0]} thinks of you as ${lv(now) === 3 ? 'a best friend' : 'a friend'} now!`, `${c.name[1]}이(가) 이제 당신을 ${lv(now) === 3 ? '단짝' : '친구'}로 생각해요!`), 3200);
     if (now <= ENEMY_AT && was > ENEMY_AT) this.G.hud.toast(bi(`${c.name[0]} has turned against you!`, `${c.name[1]}이(가) 당신에게 등을 돌렸어요!`), 3200);
   }
+  /** Free to do something with the player right now: not in hospital, not hurt, not out of town. */
+  available(id: number): boolean { return !this.sick.has(id) && !this.away.has(id) && !this.G.society?.gone(id); }
   isEnemy(id: number): boolean { return this.bond(id) <= ENEMY_AT; }
   inClinic(id: number): boolean { return this.away.has(id); }
   bandaged(id: number): boolean { return (this.bandage.get(id) ?? 0) > 0; }

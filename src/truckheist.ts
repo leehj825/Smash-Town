@@ -32,6 +32,7 @@ export class TruckHeist {
   private paid = true;
   private label: [string, string] = ['CASH TRUCK', '현금 수송차'];
   private cooldown = 6;
+  private offering = false;
   done = 0;
   private bagGeo: THREE.BufferGeometry;
 
@@ -83,6 +84,7 @@ export class TruckHeist {
     const v = G.spawnVehicle('armored', 0xd8c25a, p.x, p.z, p.heading, 'parked');
     v.isGigTarget = true;
     this.truck = v;
+    if (G.crew.members.length) G.hud.toast(bi(`Your crew is in: ${G.crew.describe()}.`, `팀이 합류했어요: ${G.crew.describe()}.`), 3600);
     this.phase = 'hunt'; this.t = 240; this.hot = 0; this.paid = !free; this.label = ['CASH TRUCK', '현금 수송차'];
     G.hud.toast(bi('The plan is set: an armoured cash truck is parked on the map (gold marker). Wreck it, grab the cash, and get away!', '계획 완료: 현금 수송 장갑차가 지도에 표시돼요(금색). 부수고, 돈을 줍고, 달아나세요!'), 5000);
     G.audio.tink();
@@ -102,6 +104,7 @@ export class TruckHeist {
     const G = this.game;
     this.phase = 'idle';
     this.cooldown = 90;
+    if (ok) G.crew.clear(); else G.crew.scatter();
     G.hud.showGig(false);
     for (const b of this.bags) b.mesh.removeFromParent();
     this.bags = [];
@@ -125,8 +128,10 @@ export class TruckHeist {
       this.bagGroup.add(mesh);
       this.bags.push({ x: bx, z: bz, value: 250 + Math.floor(rand01() * 5) * 50, mesh, taken: false });
     }
-    this.phase = 'loot'; this.t = 75;
-    while (G.stars < 3) G.addHeat(30);
+    const hack = G.crew.has('hacker');
+    this.phase = 'loot'; this.t = 75 + (hack ? 20 : 0);
+    while (G.stars < (hack ? 2 : 3)) G.addHeat(30);
+    if (G.crew.has('gunner')) G.humans.armor = Math.min(100, G.humans.armor + 40);
     G.bus.emit({ type: 'truckRobbed', x: tx, z: tz });
     G.hud.toast(bi('The truck is open! Grab the bags - the alarm is on!', '수송차가 열렸어요! 돈 가방을 주우세요 - 경보가 울려요!'), 3600);
   }
@@ -145,7 +150,10 @@ export class TruckHeist {
       if (Math.hypot(this.spot.x - p.x, this.spot.z - p.z) < 3.5) {
         if (!G.progression.allows(TRUCK_STAGE)) { this.cooldown = 20; G.hud.toast(bi('The crew does not know you yet. Make a name for yourself first.', '팀이 아직 당신을 몰라요. 먼저 이름을 알리세요.'), 3200); return; }
         if (G.cash < PLAN_COST) { this.cooldown = 8; G.hud.toast(bi(`The crew wants $${PLAN_COST} up front for the gear.`, `팀이 장비값으로 선금 $${PLAN_COST}을 원해요.`), 2600); return; }
-        this.start();
+        if (this.offering) return;
+        this.offering = true;
+        G.crew.clear();
+        G.crew.offer(() => { this.offering = false; if (!this.start()) this.cooldown = 10; });
       }
       return;
     }
@@ -184,6 +192,7 @@ export class TruckHeist {
     }
     // escape: lose the wanted level
     G.hud.showGig(true, bi(this.label[0], this.label[1]), `${bi('Lose the police', '경찰을 따돌리세요')} · ${bi('hot cash', '훔친 돈')} $${this.hot}`, '★'.repeat(G.stars));
+    if (G.crew.has('driver')) G.coolHeat(dt * 5);
     if (G.stars === 0) this.finish();
   }
 
@@ -192,12 +201,13 @@ export class TruckHeist {
     const bonus = G.buddy.hired ? 1.25 : 1;
     const cut = Math.round(this.hot * bonus);
     const refund = this.paid ? PLAN_COST : 0;
-    const total = cut + refund;
+    const split = G.crew.payOut(cut);
+    const total = split.keep + refund;
     G.addCash(total, 'other');
     G.progress.add('heists');
     this.done++;
     G.popups.spawn(G.focusX, 3, G.focusZ, `+$${total}`, '#ffd23a');
     G.audio.cash();
-    this.end(bi(`You got away clean! Your cut: $${cut}${bonus > 1 ? ' (Bonnie helped carry: +25%)' : ''} ${refund ? ` + $${refund} back` : ''}.`, `깨끗하게 달아났어요! 몫 $${cut}${bonus > 1 ? ' (보니가 거들어서 +25%)' : ''}${refund ? ` + 선금 $${refund} 환급` : ''}.`), true);
+    this.end(bi(`You got away clean! Your take: $${split.keep}${bonus > 1 ? ' (Bonnie helped carry: +25%)' : ''} ${refund ? ` + $${refund} back` : ''}.${split.note ? ' ' + split.note + '.' : ''}`, `깨끗하게 달아났어요! 내 몫 $${split.keep}${bonus > 1 ? ' (보니가 거들어서 +25%)' : ''}${refund ? ` + 선금 $${refund} 환급` : ''}.${split.note ? ' ' + split.note + '.' : ''}`), true);
   }
 }
