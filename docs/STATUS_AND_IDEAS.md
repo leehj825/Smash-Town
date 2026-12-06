@@ -977,3 +977,17 @@ Everything from §91-§92 runs in story mode too (the sandbox is only the test b
 - Shop ownership now covers all eight Main Street shops (`progress.ts` OWNABLE, each has a ledger desk): $5,000-9,000, $32-64/min; five shifts worked there = +25% income; a closed (burned/failed) shop earns nothing (`Progress.incomeMul`).
 - Test: `tests/townchange.cjs`.
 - Not done: loans/debt, smuggling routes, turf income, post-ending repeatable missions, photo goals, regional job experiences, quiet-vs-loud story heist branches. All the people-and-relationship ideas were left out on purpose.
+
+## §97 The town living its own life (done, `src/townlife.ts`, `tests/townlife.cjs`)
+Built from the "people live here" list (no marriage, no mayor run). Most of it is derived from the day number, so only a few counters are saved (`sgc`/`sg<id>`/`sgd<id>`/`sga<id>` for the multi-day trouble, `fdr` for the last quarrel settled).
+- Regulars: in an open Main Street shop, one or two named citizens from that district sit around (same ones for the same hour of the same day); `[F]` chats (+1 friendship once a day; sometimes they repeat the day's news).
+- Home: walking past a citizen's home in the evening or at night, if they are in, a light is on and they wave from the window (+1 friendship once a day).
+- Daily rhythm: toasts at 7, 12, 15, 18 and 23 h say where the crowd is (the crowd flow itself already existed in `humans.ts`).
+- Town board + gossip: events (truck, jewel store, bank vault, panic, turf), fires, closings and reopenings, burned or blasted shops, quarrels and favours all post lines; two gossip items a day. Phone: "Read the town board". The board is not saved (it restarts with a few lines of gossip).
+- Calendar: phone "Town calendar" lists the next four days (market, match, marathon, festival, fire drill, election).
+- Quarrel: every third day two citizens argue at the plaza or the park (orange map marker, figures shown); walk up and calm them down (both +2, $60) or take a side (+3/-3).
+- Park match: every fourth day, 16-18 h: ten players run around the park; cheer from nearby for a drink ($30) and a board line.
+- Favours: every other day a neighbour asks you to carry a parcel to another citizen's home ($150, both +1).
+- A trouble that runs for days: a citizen loses their job (pink marker at their home); lend $200 and two days later they pay $300 back and gossip about it; ignore it for two days and they leave town for a while.
+- Shop owners: every street shop has a named owner; a fire you put out earns their thanks (+2, district +3%); blowing up their front shuts the shop for the day (-2).
+- Not done: moving house / new shops opening from the citizens' own lives, funerals and school events, quarrels and favours at the home front door itself (they use the lot's area), a saved board.

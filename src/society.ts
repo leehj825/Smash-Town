@@ -111,7 +111,7 @@ export class Society {
     G.interiors.rooms.forEach((_r, i) => {          // shops closed by a fire reopen when the days are up
       const k = 'fr' + i, left = this.flags[k] ?? 0; if (left <= 0) return;
       this.flags[k] = left - 1;
-      if (left - 1 <= 0) { this.flags['cs' + i] = 0; G.hud.toast(bi('A shop that burned reopens: freshly painted!', '불탔던 가게가 새로 칠하고 다시 문을 열었어요!'), 3200); }
+      if (left - 1 <= 0) { this.flags['cs' + i] = 0; G.townlife?.shopReopened(_r); G.hud.toast(bi('A shop that burned reopens: freshly painted!', '불탔던 가게가 새로 칠하고 다시 문을 열었어요!'), 3200); }
     });
     const mood = this.moods().filter((m) => m.value >= 1.2 || m.value <= 0.8)[0];
     if (mood) G.hud.toast(mood.value >= 1.2 ? bi(`Business is booming in ${DNAME[mood.district][0]}!`, `${DNAME[mood.district][1]}에 활기가 넘쳐요!`) : bi(`${DNAME[mood.district][0]} is struggling: shops are quiet.`, `${DNAME[mood.district][1]}이(가) 침체됐어요: 가게가 한산해요.`), 3600);
@@ -167,6 +167,12 @@ export class Society {
     G.hud.toast(bi('Your party fills the plaza: the whole town is out, and business is booming.', '당신의 파티가 광장을 채워요: 온 마을이 나왔고 장사가 잘돼요.'), 4200);
     return true;
   }
+  /** Shut a shop for a number of days (it reopens by itself). False if it is already shut. */
+  closeFor(room: object, days: number): boolean {
+    const i = this.G.interiors.rooms.indexOf(room as never);
+    if (i < 0 || this.flags['cs' + i]) return false;
+    this.flags['cs' + i] = 1; this.flags['fr' + i] = days; this.G.saveDirty = true; return true;
+  }
   /** A fire burned down unchecked next to a shop: it shuts for two days while the owner cleans up, then reopens. */
   fireDamage(x: number, z: number): boolean {
     const rooms = this.G.interiors.rooms; let best = -1, bd = 16;
@@ -174,6 +180,7 @@ export class Society {
     if (best < 0) return false;
     this.flags['cs' + best] = 1; this.flags['fr' + best] = 2; this.G.saveDirty = true;
     this.G.hud.toast(bi('A shop burned out and is closed for two days.', '불에 탄 가게가 이틀간 문을 닫아요.'), 3800);
+    this.G.townlife?.shopLost(rooms[best], 'fire');
     this.add((this.G.humans.lotNear(x, z)?.district as string) ?? 'downtown', -0.05);
     return true;
   }
@@ -244,12 +251,12 @@ export class Society {
       if (f['ld_' + d] >= 3) {
         const i = rooms.findIndex((_, k) => inD(k) && street(k) && !f['cs' + k]);
         f['ld_' + d] = 0;
-        if (i >= 0) { f['cs' + i] = 1; G.hud.toast(bi(`A shop in ${DNAME[d][0]} has closed down: not enough customers.`, `${DNAME[d][1]}의 가게 하나가 문을 닫았어요: 손님이 너무 적어요.`), 3600); }
+        if (i >= 0) { f['cs' + i] = 1; G.townlife?.shopLost(rooms[i], 'trade'); G.hud.toast(bi(`A shop in ${DNAME[d][0]} has closed down: not enough customers.`, `${DNAME[d][1]}의 가게 하나가 문을 닫았어요: 손님이 너무 적어요.`), 3600); }
       }
       if (f['hd_' + d] >= 3) {
         const i = rooms.findIndex((_, k) => inD(k) && f['cs' + k]);
         f['hd_' + d] = 0;
-        if (i >= 0) { f['cs' + i] = 0; G.hud.toast(bi(`A shop in ${DNAME[d][0]} reopens: business is good!`, `${DNAME[d][1]}의 가게 하나가 다시 문을 열었어요: 장사가 잘돼요!`), 3600); }
+        if (i >= 0) { f['cs' + i] = 0; G.townlife?.shopReopened(rooms[i]); G.hud.toast(bi(`A shop in ${DNAME[d][0]} reopens: business is good!`, `${DNAME[d][1]}의 가게 하나가 다시 문을 열었어요: 장사가 잘돼요!`), 3600); }
       }
     }
     // days in town

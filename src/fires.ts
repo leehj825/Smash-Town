@@ -37,6 +37,7 @@ export class Fires {
     const G = this.game;
     G.vfx.emitSmoke(f.x, 1, f.z, false, 8);
     G.popups.spawn(f.x, 3, f.z, bi('Fire out!', '불을 껐어요!'), '#5ec4ff');
+    G.townlife?.fireSaved(f.x, f.z);
   }
 
   nearest(x: number, z: number, r: number): Fire | null {

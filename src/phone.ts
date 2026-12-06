@@ -46,6 +46,8 @@ export class Phone {
         pl.hp = pl.maxHp; G.humans.armor = Math.max(G.humans.armor, 25);
         G.popups.spawn(pl.x, 3, pl.z, bi('Patched up', '치료 완료'), '#5ec4ff');
       } },
+      { id: 'board', en: 'Read the town board', ko: '마을 게시판 읽기', cost: 0, need: '*', run: () => G.townlife.readBoard() },
+      { id: 'calendar', en: 'Town calendar', ko: '마을 달력', cost: 0, need: '*', run: () => G.townlife.readCalendar() },
       { id: 'party', en: 'Host a plaza party ($600)', ko: '광장 파티 열기($600)', cost: 600, need: '*', run: () => G.society.hostParty() ? undefined : false },
       { id: 'survival', en: 'Challenge: five-star survival', ko: '도전: 5성 생존', cost: 0, need: '*', run: () => G.challenge.startSurvival() },
       { id: 'chaos-rockets', en: `Chaos: endless rockets (${G.challenge.chaos.rockets ? 'ON' : 'off'})`, ko: `카오스: 무한 로켓 (${G.challenge.chaos.rockets ? '켜짐' : '꺼짐'})`, cost: 0, need: '*', run: () => G.challenge.toggleChaos('rockets') },
