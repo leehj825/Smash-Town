@@ -1750,9 +1750,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const s = G.world.storefronts[3];
       G.humans.setPlayerActive(true, s.x + s.dirX * (s.w / 2 + 12), s.z + s.dirZ * (s.d / 2 + 12), 0);
       G.focusX = G.humans.player.x; G.focusZ = G.humans.player.z;
-      G.humans.list.filter((h) => h.active && h.role === 0 && !h.named && !h.buddy && !h.leads && !h.gang && !h.ally).slice(0, 8).forEach((h, i) => { h.x = s.x + s.dirX * 14 + (i - 4) * 1.2; h.z = s.z + s.dirZ * 14; h.state = 1; h.pauseT = 0; h.fleeing = false; h.thief = false; h.calling = 0; h.freeT = 0; h.cross = null; });
+      const eight = G.humans.list.filter((h) => h.active && h.role === 0 && !h.named && !h.buddy && !h.leads && !h.gang && !h.ally && h.citizen < 0).slice(0, 8);
+      const spot = { x: s.x + s.dirX * 14, z: s.z + s.dirZ * 14 }, lot = G.humans.lotNear(spot.x, spot.z);
+      // walkers follow their lot's pavement, so they are set on the lot beside the shop (not just moved)
+      const place = (h) => { for (let k = 0; k < 30; k++) { G.humans.settle(h, lot, spot.x, spot.z, 0); if (Math.hypot(h.x - spot.x, h.z - spot.z) < 16) break; } h.pauseT = 0; h.fleeing = false; h.thief = false; h.calling = 0; h.freeT = 0; h.cross = null; };
+      eight.forEach(place);
       let started = 0, max = 0;
-      for (let i = 0; i < 500; i++) { G.humans.raining = true; G.update(0.05); if (i % 10 === 0 && G.shelterSpots) G.humans.sendToShelter(G.shelterSpots, 3); started = Math.max(started, G.humans.list.filter((h) => h.shelter).length); }
+      for (let i = 0; i < 500; i++) { G.humans.raining = true; G.update(0.05); if (i % 10 === 5) eight.forEach((h) => { if (!h.shelter && h.active) place(h); }); if (i % 10 === 0 && G.shelterSpots) G.humans.sendToShelter(G.shelterSpots, 3); started = Math.max(started, G.humans.list.filter((h) => h.shelter).length); }
       const sp = G.shelterSpots[3];
       const under = G.humans.list.filter((h) => h.shelter && Math.hypot(h.x - h.shelter.x, h.z - h.shelter.z) < 1.5).length;
       for (let i = 0; i < 400; i++) { G.humans.raining = false; G.update(0.05); }
