@@ -9,7 +9,7 @@ interface Tracer { mesh: THREE.Mesh; life: number }
 /**
  * The police shoot back. From 2 stars some foot cops stand off at about 10 m and fire; from 3 stars the police cars fire at your car;
  * at 5 stars the helicopter rakes you with its searchlight on. Every shooter needs a clear line (buildings block shots), misses a lot,
- * and the damage is small: your armor goes first, a car takes light damage, and Kids Play still only knocks you out.
+ * and the damage is small: your armor goes first, a car takes light damage, and you are only ever knocked out.
  */
 export class PoliceFire {
   readonly group = new THREE.Group();

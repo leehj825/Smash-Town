@@ -103,7 +103,7 @@ export class Human {
   downT = 0; airT = 0; prevState = -1;
   rendered = false;
   prevWeapon = 0; equipT = 0;
-  /** Knocked out (Kids Play): can't be hit again, gets up and walks away. */
+  /** Knocked out (nobody dies): can't be hit again, gets up and walks away. */
   ko = false;
   /** A gang member: fights like a cop but is not police (no heat for hitting them), and only attacks once provoked. */
   gang = false;
@@ -528,7 +528,7 @@ export class Humans {
     return true;
   }
 
-  /** A bullet or blast hit: reuses the melee hit pipeline (knock-back, Kids Play knock-outs, popups) with a synthetic attack. */
+  /** A bullet or blast hit: reuses the melee hit pipeline (knock-back, knock-outs, popups) with a synthetic attack. */
   /** Explosions set this so blasts ignore riot shields. */
   ignoreShield = false;
   gunHit(att: Human, t: Human, dmg: number, nx: number, nz: number, heavy: boolean): boolean {

@@ -1,5 +1,7 @@
 # Smash Town roadmap: all suggested additions
 
+> **Status (§91): Phases 0-8 below are all implemented.** This file is kept as history. The forward-looking plan is in `docs/HANDOFF.md` section 5 and `docs/GAME_STATE.md`.
+
 Order is chosen so each phase builds on the one before and the game stays playable after every phase. Sizes: S = about a day of work, M = several days, L = a week or more. Each phase ends with a build, typecheck, headless test run, doc update and a commit to `claude/keen-pascal-ogszlm`.
 
 Ground rules that apply to every phase

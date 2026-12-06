@@ -1,6 +1,6 @@
 # Smash Town 인수인계 문서 (새 창에서 이어 작업할 때 먼저 읽기)
 
-마지막 갱신: §90 직후 (브랜치 `claude/keen-pascal-ogszlm`, 마지막 커밋 "Citizens show what they are doing: icons, mutters, neighbour chats").
+마지막 갱신: §90 직후 (이후 작업 브랜치 `ccr-204363e7-g60zkj`, 이전 브랜치 `claude/keen-pascal-ogszlm`, §90 시점 마지막 커밋 "Citizens show what they are doing: icons, mutters, neighbour chats").
 자세한 변경 이력은 `docs/STATUS_AND_IDEAS.md`(§1~§90)에 있고, 이 문서는 "지금 어디까지 왔고 다음에 뭘 할지"만 모았습니다.
 
 ## 0. 작업 규칙 (사용자와의 약속)

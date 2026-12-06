@@ -7,7 +7,7 @@ import { bi } from './i18n';
 import type { GameVehicle } from './vehicles';
 
 // Guns: hitscan pistol / SMG / shotgun, a rocket launcher and a harmless paintball gun.
-// Every gun stuns instead of killing while Kids Play is on (that is handled by the melee hit code they share).
+// Every gun stuns instead of killing always (that is handled by the melee hit code they share).
 
 export type GunId = 'pistol' | 'smg' | 'shotgun' | 'rocket' | 'paint' | 'grenade';
 export interface GunDef {

@@ -892,14 +892,14 @@ Status: all five stages done (§83-§87), with the limits noted in each section.
 - Order: three rowdy citizens belong to the street gangs and three calm ones live in their blocks (members spend their evenings on the gang block). Taking a block angers its members (-2) and pleases its residents (+1); losing it does the reverse; knocking gang members out costs you a little with their member friends; a member friend (bond 6+) warns you when a rival crew moves on your block. The police change shift at 6, 14 and 22: patrols thin out for a few minutes (the wanted heat falls faster).
 - Opinion: the first time you talk to a citizen, the district's opinion of you sets the first impression (-2 hostile, +1 friendly), on top of the spreading gossip of §84.
 - Public life: a street festival at the plaza every seventh day (17-19, the whole town goes; attend for a raffle prize and +1 bond with those nearby) and a mayoral election every tenth day (noon at the plaza; vote and the result at 13:00 weighs your vote and how much they like you). The mayor, if a friend, puts in a word to lower your heat instead of the usual favour.
-- Not yet: prices do not follow prosperity, and shops do not open or close because of it (stage 5).
+- (Done later in §87-§88: prices follow prosperity and shops close and reopen.)
 
 ## §87 Society stages 4 and 5: the hero joins the town, and the town changes over time
 - One standard (`Society.standing()`, -1..1): friends minus twice the enemies, plus how the districts are doing. High standing cuts the heat your crimes draw by 15%, low standing raises it by 20%; the town's mood ("warm and friendly" / "calm and watchful" / "tense and wary") is told every fifth day.
 - The hero as a member of the town: when you own a home, two citizens become your neighbours (they move into your lot and say good morning, +1 bond); every sixth day your closest friend invites you to dinner at their home at 7 pm (attend for a gift and +2 bond); the circle of friends has milestones at 5, 10, 20 and 30 (a reward each); every fifth day in town pays a small anniversary gift.
 - Tangled with the main story: the friends epilogue pays +$100 per citizen friend and the street epilogue adds lines about your circle, the people who still avoid you, and a mayor you helped elect.
 - Long-term change: a district whose prosperity stays under 0.7 for three days loses a street shop for good (closed until it recovers), and one above 1.15 for three days reopens one (saved `cs<room index>`); a citizen who stays your enemy for five days leaves town for three days and returns a little cooler (bond -4); someone moves house now and then (§85).
-- Not yet: new citizens never arrive (the cast stays at 40), prices do not follow prosperity, and the dinner is a visit to the lot, not a scene inside the home.
+- (Superseded by §88: newcomers arrive, prices follow prosperity, the dinner is a scene.)
 
 ## 88. Filling the limits of the living society (done)
 
