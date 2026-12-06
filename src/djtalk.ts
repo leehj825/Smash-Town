@@ -3,9 +3,10 @@ import type { Game } from './game';
 import type { Radio } from './radio';
 import { bi } from './i18n';
 import { rand01 } from './rng';
+import { CHAPTERS } from './story';
 
 type Line = [string, string];
-export type DjKind = 'town' | 'ad' | 'weather' | 'news' | 'event' | 'station';
+export type DjKind = 'town' | 'ad' | 'weather' | 'news' | 'event' | 'station' | 'story';
 
 /** Each station has its own host, voice and sign-off (index = station id; 3 is the rainy lo-fi one). */
 const HOSTS: { name: Line; tag: Line }[] = [
@@ -22,6 +23,20 @@ const WEATHER: Record<string, Line[]> = {
   fog: [['Fog is rolling in. Headlights on, folks.', '안개가 몰려와요. 전조등을 켜세요.']],
   snow: [['Snow is coming down. Chains on, and be gentle on the brakes.', '눈이 내려요. 체인을 감고 브레이크는 살살.']],
 };
+
+/** What the DJs gossip about while each story chapter is the current one (keyed by the chapter's English title). */
+const STORY_TALK: Record<string, Line> = {
+  'Broke in Sunset Bay': ['A newcomer is in town with empty pockets. Say hi to Mr. Park at the 24h Motel, he knows everybody.', '빈털터리 새 얼굴이 마을에 왔어요. 24시 모텔의 박 영감님께 인사해 보세요. 모르는 사람이 없으니까요.'],
+  'Welcome to Sunset Bay': ["They say Mayor Bigsby's crew has been leaning on Donna's Donut Shop. Somebody ought to help her out.", '빅스비 시장 패거리가 도나네 도넛 가게를 괴롭힌다는 소문이에요. 누가 좀 도와야 할 텐데요.'],
+  'Smash for Good': ['Old Mr. Park at the motel is collecting names against the mall. Take a pen over to City Hall, folks.', '모텔의 박 영감님이 쇼핑몰 반대 서명을 받고 있어요. 시청에 펜을 들고 가 보세요.'],
+  'Inside Job': ["The mayor's black limo is parked at City Hall, and the harbor gate guards are on edge today.", '시장의 검은 리무진이 시청 앞에 서 있어요. 오늘 항구 경비는 신경이 곤두서 있대요.'],
+  'The Big Shipment': ['Three crates of blueprints are sitting around the harbor. Bigsby would pay a lot to get them back.', '설계도 상자 세 개가 항구에 흩어져 있대요. 빅스비가 되찾으려고 큰돈을 쓸 거예요.'],
+  'Save the Day': ["Sunset Bay's big day is almost here. Keep the plaza clean, and keep an eye on the sky.", '선셋 베이의 큰 날이 다가와요. 광장을 깨끗이 하고 하늘을 지켜보세요.'],
+  'Arcade Rumors': ['Word on the street: the arcade owner keeps hearing about a stranger who goes by G.', '거리 소문입니다. 오락실 주인이 G라는 낯선 사람 이야기를 자꾸 듣는대요.'],
+  'The Harbor Stash': ['Dock workers swear the locked stash at the harbor is only unguarded when the fireworks go off.', '부두 노동자들 말로는 항구의 잠긴 창고는 불꽃놀이가 터질 때만 경비가 빈대요.'],
+  'Festival Night': ['Festival night at the plaza! Fireworks at dusk, and somebody is up to no good in the crowd.', '광장의 축제의 밤! 해질녘엔 불꽃놀이, 그리고 군중 속에 수상한 사람이 있다는 소문이에요.'],
+};
+const STORY_DONE: Line = ['Sunset Bay is saved, and nobody can say who we have to thank. Stay golden, town.', '선셋 베이가 구해졌어요. 누구 덕인지는 아무도 몰라요. 모두 빛나는 하루 보내세요.'];
 
 const TOWN_MOOD = (m: Line): Line => [`The town feels ${m[0]} today.`, `오늘 마을은 ${m[1]} 분위기예요.`];
 
@@ -42,6 +57,8 @@ export class DjTalk {
     if (!this.radio.enabled || G.state !== 'play' || G.inside) { this.t = Math.max(this.t, 8); return; }
     // a fresh headline from the newsroom gets read out soon
     if (G.news.log.length > this.seenNews) { this.seenNews = G.news.log.length; this.t = Math.min(this.t, 5); this.pending = 'news'; }
+    // a new story chapter: the DJ has something to say about it soon
+    if (G.mode === 'story' && G.story.ch !== this.lastCh) { if (this.lastCh >= 0) { this.t = Math.min(this.t, 12); this.pending = 'story'; } this.lastCh = G.story.ch; }
     this.t -= dt;
     if (this.t > 0) return;
     this.t = 60 + rand01() * 50;
@@ -49,12 +66,14 @@ export class DjTalk {
     this.pending = null;
   }
   private pending: DjKind | null = null;
+  private lastCh = -1;
 
   /** Say something now: a given kind, or one picked from what is going on in town. */
   say(kind?: DjKind): void {
     const G = this.G;
     const pool: DjKind[] = ['town', 'ad', 'weather', 'station'];
     if (G.society.festival || G.society.election) pool.push('event', 'event');
+    if (G.mode === 'story') pool.push('story', 'story');
     const k = kind ?? pool.filter((x) => x !== this.last)[Math.floor(rand01() * (pool.length - (pool.includes(this.last!) ? 1 : 0)))];
     const text = this.compose(k);
     if (!text) return;
@@ -62,7 +81,7 @@ export class DjTalk {
     const id = this.radio.weatherMode ? 3 : this.radio.station, host = HOSTS[id];
     this.log.push({ kind: k, station: id, en: text[0] });
     if (this.el) {
-      this.el.innerHTML = `<b>${bi(host.name[0], host.name[1])} · ${bi(k === 'ad' ? 'AD' : k === 'news' ? 'NEWS' : 'ON AIR', k === 'ad' ? '광고' : k === 'news' ? '뉴스' : '방송 중')}</b> ${bi(text[0], text[1])}`;
+      this.el.innerHTML = `<b>${bi(host.name[0], host.name[1])} · ${bi(k === 'ad' ? 'AD' : k === 'news' ? 'NEWS' : k === 'story' ? 'TOWN TALK' : 'ON AIR', k === 'ad' ? '광고' : k === 'news' ? '뉴스' : k === 'story' ? '동네 소문' : '방송 중')}</b> ${bi(text[0], text[1])}`;
       this.el.classList.add('show');
       this.hide = 9;
     }
@@ -74,6 +93,11 @@ export class DjTalk {
       case 'town': {
         const day = G.clock.day;
         return [`It is day ${day} in Sunset Bay. ${TOWN_MOOD(G.society.townMood())[0]}`, `선셋 베이 ${day}일째예요. ${TOWN_MOOD(G.society.townMood())[1]}`];
+      }
+      case 'story': {
+        if (G.mode !== 'story') return null;
+        if (G.story.done) return STORY_DONE;
+        return STORY_TALK[CHAPTERS[G.story.ch]?.title[0] ?? ''] ?? null;
       }
       case 'weather': return (WEATHER[this.weather()] ?? WEATHER.clear)[0];
       case 'station': return [`You are listening to ${['Beach Chill', 'Downtown Synth', 'Harbor Industrial', 'Rainy Day Lo-fi'][id]}. ${host.tag[0]}`, `${['비치 칠', '다운타운 신스', '하버 인더스트리얼', '비 오는 날 로파이'][id]}를 듣고 계세요. ${host.tag[1]}`];

@@ -946,3 +946,11 @@ Done in this step: stage 1 (icons, mutters, neighbour exchanges) with a test.
 - Up to 10 named citizens can be on screen at once (was 7).
 - Not done: crew for the bank job and other heist types (jewel store, convoy, casino), scouting and vehicle-prep plan steps, gas-station explosions, police helicopter reactions to chaos.
 
+## §93 The new systems in story mode (done)
+Everything from §91-§92 runs in story mode too (the sandbox is only the test bench); the story's own gates stay: the cash-truck job needs stage 3 (three chapters or a gang block), the side content opens after two chapters (`sideOpen`).
+- Radio: in story mode DJs gossip about the chapter you are on (one line per chapter, plus a "saved" line after the finale) and speak up on their own soon after a chapter changes (`TOWN TALK` caption).
+- Crew: Bonnie (once hired) joins as a loyal gunner (never double-crosses) and Kane (friend level 1+) as a hacker (3% double-cross); a clean job deepens Kane's friendship, a betrayal costs it. Townspeople fill the remaining roles.
+- Chaos: chain blasts work in the story mode (the limo mission already handles a wrecked limo).
+- Test: `tests/storyfeatures.cjs` (story mode, gates, chapter-aware DJ, allies in the crew, truck job, chain blasts).
+- Not done yet: chapters that use heists or chain blasts as story missions, DJ lines that react to what you did (not just the chapter), more story characters as crew.
+

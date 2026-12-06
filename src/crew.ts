@@ -7,7 +7,8 @@ import type { DScript } from './dialogue';
 import { rand01 } from './rng';
 
 export type CrewRole = 'driver' | 'hacker' | 'gunner';
-export interface Member { id: number; role: CrewRole }
+/** `npc` marks a story character (Bonnie, Kane) instead of a townsperson; their `id` is -1. */
+export interface Member { id: number; role: CrewRole; npc?: 'bonnie' | 'kane' }
 
 export const CREW_MIN_BOND = 6;
 export const CREW_SHARE = 0.15;      // of the cut, per member
@@ -28,7 +29,12 @@ export class Crew {
     const T = this.G.townsfolk;
     const pool = CITIZENS.filter((c) => T.bond(c.id) >= CREW_MIN_BOND && T.available(c.id)).sort((a, b) => T.bond(b.id) - T.bond(a.id));
     const out: Member[] = [], used = new Set<number>();
+    // the story's own allies come first: Bonnie (once you have hired her) is a loyal gunner, Kane (once you are friends) a hacker
+    const taken = new Set<CrewRole>();
+    if (this.G.buddy.hired) { out.push({ id: -1, role: 'gunner', npc: 'bonnie' }); taken.add('gunner'); }
+    if (this.G.npcs.level('kane') >= 1) { out.push({ id: -1, role: 'hacker', npc: 'kane' }); taken.add('hacker'); }
     for (const role of ['driver', 'hacker', 'gunner'] as CrewRole[]) {
+      if (taken.has(role)) continue;
       const c = pool.find((x) => !used.has(x.id) && PREFER[role].includes(x.pers)) ?? pool.find((x) => !used.has(x.id));
       if (c) { used.add(c.id); out.push({ id: c.id, role }); }
     }
@@ -36,8 +42,12 @@ export class Crew {
   }
 
   has(role: CrewRole): boolean { return this.members.some((m) => m.role === role); }
-  private nameOf(id: number): string { return bi(CITIZENS[id].name[0], CITIZENS[id].name[1]); }
-  describe(ms: Member[] = this.members): string { return ms.map((m) => `${this.nameOf(m.id)} (${bi(ROLE_TEXT[m.role][0], ROLE_TEXT[m.role][1])})`).join(', '); }
+  private nameOf(m: Member | number): string {
+    if (typeof m !== 'number' && m.npc) return m.npc === 'bonnie' ? bi('Bonnie', '보니') : bi('Kane', '케인');
+    const id = typeof m === 'number' ? m : m.id;
+    return bi(CITIZENS[id].name[0], CITIZENS[id].name[1]);
+  }
+  describe(ms: Member[] = this.members): string { return ms.map((m) => `${this.nameOf(m)} (${bi(ROLE_TEXT[m.role][0], ROLE_TEXT[m.role][1])})`).join(', '); }
 
   /** Ask whether to bring the friends along. Calls back with true (crew hired) or false (alone). */
   offer(done: (hired: boolean) => void): void {
@@ -64,7 +74,8 @@ export class Crew {
   }
 
   /** Chance that this friend double-crosses you: lower with a stronger bond, higher for the rowdy. */
-  betrayChance(id: number): number {
+  betrayChance(id: number, npc?: 'bonnie' | 'kane'): number {
+    if (npc) return npc === 'bonnie' ? 0 : 0.03;      // the story's allies are loyal (Kane is, after all, an informant)
     const c = CITIZENS[id], b = this.G.townsfolk.bond(id);
     return Math.max(0.02, 0.14 - b * 0.008 + (c.pers === 'rowdy' ? 0.1 : c.pers === 'shy' ? -0.04 : 0));
   }
@@ -78,20 +89,20 @@ export class Crew {
     for (const m of this.members) {
       const share = Math.round(cut * CREW_SHARE);
       keep -= share;
-      if (rand01() < this.betrayChance(m.id)) {
+      if (rand01() < this.betrayChance(m.id, m.npc)) {
         const grab = Math.round(cut * 0.25);
         keep -= grab;
-        T.addBond(m.id, -8);
-        notes.push(bi(`${this.nameOf(m.id)} double-crossed you and ran off with $${grab + share}!`, `${this.nameOf(m.id)}이(가) 배신하고 $${grab + share}을(를) 들고 도망쳤어요!`));
+        if (m.npc) this.G.npcs.befriend(m.npc, -3); else T.addBond(m.id, -8);
+        notes.push(bi(`${this.nameOf(m)} double-crossed you and ran off with $${grab + share}!`, `${this.nameOf(m)}이(가) 배신하고 $${grab + share}을(를) 들고 도망쳤어요!`));
       } else {
-        T.addBond(m.id, 2);
-        notes.push(bi(`${this.nameOf(m.id)} took $${share}`, `${this.nameOf(m.id)} $${share}`));
+        if (m.npc) this.G.npcs.befriend(m.npc, 1); else T.addBond(m.id, 2);
+        notes.push(bi(`${this.nameOf(m)} took $${share}`, `${this.nameOf(m)} $${share}`));
       }
     }
     return { keep: Math.max(0, keep), note: notes.join('; ') };
   }
 
   /** The job failed: the crew scatters and is cross with you. */
-  scatter(): void { for (const m of this.members) this.G.townsfolk.addBond(m.id, -1); this.members = []; }
+  scatter(): void { for (const m of this.members) if (!m.npc) this.G.townsfolk.addBond(m.id, -1); this.members = []; }
   clear(): void { this.members = []; }
 }
