@@ -120,6 +120,25 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r4.lives && r4.ari === 'commute,work,leaving,leisure,home,sleep' && r4.nightGuard === 'work,sleep' && r4.nurseLunch === 'lunch,inside', 'every citizen has a home, workplace, shop and hang-out, and a day that follows the clock', JSON.stringify(r4));
     ok(r4.boundOnPlan, 'citizens in view are where their timetable says', JSON.stringify(r4));
+    const r5 = await p.evaluate(() => {
+      const G = g(), T = G.townsfolk, out = {};
+      G.state = 'play'; G.inside = null;
+      for (let i = 0; i < 40; i++) T.addBond(i, -T.bond(i));
+      T.addBond(0, -4); out.sibling = T.bond(1);              // Ari's sister Bo hears about it
+      T.addBond(2, -3); out.rival = T.bond(3);                // Cleo's rival Dex is pleased
+      out.sameHome = T.life[0].home === T.life[1].home && T.life[2].fun === T.life[3].fun;
+      // a birthday: tell the day, talk, give a gift
+      G.clock.hour = 9; T.update(0.1);
+      const id = T.birthday; out.hasBirthday = id >= 0;
+      T.addBond(id, -T.bond(id)); G.cash = 100;
+      const pl = G.humans.player, sp = G.humans.list.find((h) => h.active && h.role === 0 && !h.named && !h.leaving && h.citizen < 0);
+      sp.x = pl.x + 1; sp.z = pl.z; sp.state = 1; T.bind({ id, name: ['T', 'T'], job: ['x', 'x'], pers: 'kind', shift: [0, 24], look: { shirt: 1, pants: 2, skin: 0xf1c27d, hair: 1, shoe: 0, cap: false, model: 'ped_male' }, scale: 1 }, sp);
+      const near = T.near(); if (near) { T.talk(near); out.bdayTalk = G.dialogue.node?.text[0].includes('birthday'); G.dialogue.choose(0); T.update(0.1); out.bdayBond = T.bond(id); out.bdayPaid = G.cash === 80; G.dialogue.advance(); }
+      G.state = 'play';
+      return out;
+    });
+    ok(r5.sibling === -2 && r5.rival === 1 && r5.sameHome, 'what you do to a citizen is heard by their family and rivals', JSON.stringify(r5));
+    ok(r5.hasBirthday && r5.bdayTalk && r5.bdayBond >= 3 && r5.bdayPaid, 'remembering a birthday earns goodwill', JSON.stringify(r5));
   } finally {
     await b.close(); srv.kill();
   }
