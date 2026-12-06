@@ -11,6 +11,7 @@ import { ENDING, ARRIVAL, PARK as PARK_SCRIPT, DONNA as DONNA_SCRIPT, AMBUSH, BO
 import type { DScript } from './dialogue';
 import { REWORK } from './chapters';
 import type { ShopKind, Room } from './interiors';
+import { rand01 } from './rng';
 
 type Pair = [string, string]; // [English, Korean]
 export type SpotKey = 'donna' | 'motel' | 'hall' | 'gate' | 'crate0' | 'crate1' | 'crate2' | 'door:arcade' | 'door:gun' | 'door:clothes' | 'door:warehouse' | 'door:cityhall';
@@ -846,10 +847,10 @@ export class StoryManager {
   private fireworks(dt: number): void {
     const g = this.game;
     this.celebrateT -= dt;
-    if (Math.random() < dt * 7) {
+    if (rand01() < dt * 7) {
       const h = g.world.landmarks.story.hall;
-      const x = h.x + (Math.random() - 0.5) * 50, z = h.z + (Math.random() - 0.5) * 50, y = 16 + Math.random() * 12;
-      const color = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+      const x = h.x + (rand01() - 0.5) * 50, z = h.z + (rand01() - 0.5) * 50, y = 16 + rand01() * 12;
+      const color = FIREWORK_COLORS[Math.floor(rand01() * FIREWORK_COLORS.length)];
       g.vfx.emitDebris(x, y, z, 0, 0, color, 12);
       g.vfx.emitSparks(x, y, z, 6);
     }

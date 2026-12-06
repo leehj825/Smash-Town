@@ -1,3 +1,4 @@
+import { reseedRuntime } from './rng';
 import * as THREE from 'three';
 import { OutlinePass } from './outline';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -23,6 +24,7 @@ import { settings, saveSettings } from './settings';
 import { SAVE_KEY, SLOT_KEY, currentSlot, slotSaveKey } from './game';
 import { MODE_KEY, DIFF_KEY } from './mode';
 import { setupTouch } from './touch';
+import { rand01 } from './rng';
 
 type Quality = 'high' | 'medium' | 'low';
 const QUALITY_KEY = 'smashtown.quality';
@@ -263,7 +265,7 @@ const titleEl = document.getElementById('title')!;
   ];
   titleEl.hidden = true;
   const t0 = performance.now();
-  let hi = Math.floor(Math.random() * HINTS.length), shown = 0;
+  let hi = Math.floor(rand01() * HINTS.length), shown = 0;
   const finish = (): void => { if (loadingEl.hidden) return; loadingEl.hidden = true; if (state === 'title') titleEl.hidden = false; };   // (a game started meanwhile, by a test or a quick tap, keeps the title closed)
   const tick = (): void => {
     if (loadingEl.hidden) return;
@@ -597,8 +599,8 @@ function tick(): void {
 
   cameraRig.update(state === 'title' ? 0.016 : dt || 0.0001, game.followable);
   // a storm can knock the power out for half a minute
-  if (weather.kind === 'storm' && !game.blackout && state === 'playing' && Math.random() < dt / 100) {
-    game.blackout = true; blackoutT = 25 + Math.random() * 20;
+  if (weather.kind === 'storm' && !game.blackout && state === 'playing' && rand01() < dt / 100) {
+    game.blackout = true; blackoutT = 25 + rand01() * 20;
     game.bus.emit({ type: 'blackout' });
   }
   game.rawWeather = weather.kind;
@@ -645,5 +647,5 @@ frame();
 
 // Debug handle for tests and tinkering from the console.
 (window as unknown as { __smash: unknown }).__smash = {
-  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, bigmap, radio, statsPanel, weather, composer, get quality() { return quality; },
+  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, bigmap, radio, statsPanel, weather, composer, get quality() { return quality; },
 };

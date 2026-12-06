@@ -3,6 +3,7 @@ import { MeshBuilder, paletteMaterial } from './geo';
 import type { AudioEngine } from './audio';
 import { CarController } from './carController';
 import type { Environment } from './environment';
+import { rand01 } from './rng';
 
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'storm' | 'snow';
 export const WEATHERS: WeatherKind[] = ['clear', 'rain', 'fog', 'storm', 'snow'];
@@ -54,9 +55,9 @@ export class Weather {
     this.pos = new Float32Array(N * 6);
     this.speeds = new Float32Array(N);
     for (let i = 0; i < N; i++) {
-      const x = (Math.random() - 0.5) * 80, y = Math.random() * 30, z = (Math.random() - 0.5) * 80;
+      const x = (rand01() - 0.5) * 80, y = rand01() * 30, z = (rand01() - 0.5) * 80;
       this.set(i, x, y, z);
-      this.speeds[i] = 24 + Math.random() * 12;
+      this.speeds[i] = 24 + rand01() * 12;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
@@ -65,7 +66,7 @@ export class Weather {
     this.lines.visible = false;
     this.group.add(this.lines);
     this.flakePos = new Float32Array(700 * 3);
-    for (let i = 0; i < 700; i++) { this.flakePos[i * 3] = (Math.random() - 0.5) * 70; this.flakePos[i * 3 + 1] = Math.random() * 25; this.flakePos[i * 3 + 2] = (Math.random() - 0.5) * 70; }
+    for (let i = 0; i < 700; i++) { this.flakePos[i * 3] = (rand01() - 0.5) * 70; this.flakePos[i * 3 + 1] = rand01() * 25; this.flakePos[i * 3 + 2] = (rand01() - 0.5) * 70; }
     const fg = new THREE.BufferGeometry();
     fg.setAttribute('position', new THREE.BufferAttribute(this.flakePos, 3));
     this.flakes = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
@@ -89,13 +90,13 @@ export class Weather {
     for (const s of segments) {
       const n = Math.max(1, Math.round(s.len / 24));
       for (let k = 0; k < n; k++) {
-        const along = (Math.random() - 0.5) * s.len * 0.9, side = (Math.random() - 0.5) * s.hw * 1.7;
-        list.push({ x: s.x + s.dx * along - s.dz * side, z: s.z + s.dz * along + s.dx * side, sx: 0.7 + Math.random() * 1.4, sz: 0.5 + Math.random() * 0.9 });
+        const along = (rand01() - 0.5) * s.len * 0.9, side = (rand01() - 0.5) * s.hw * 1.7;
+        list.push({ x: s.x + s.dx * along - s.dz * side, z: s.z + s.dz * along + s.dx * side, sx: 0.7 + rand01() * 1.4, sz: 0.5 + rand01() * 0.9 });
       }
     }
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
     const d = new THREE.Object3D();
-    list.forEach((p, i) => { d.position.set(p.x, 0.05, p.z); d.rotation.set(0, Math.random() * 3, 0); d.scale.set(p.sx, 1, p.sz); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); });
+    list.forEach((p, i) => { d.position.set(p.x, 0.05, p.z); d.rotation.set(0, rand01() * 3, 0); d.scale.set(p.sx, 1, p.sz); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); });
     mesh.frustumCulled = false; mesh.visible = false;
     this.puddles = mesh;
     this.group.add(mesh);
@@ -110,12 +111,12 @@ export class Weather {
     for (const l of lots) {
       if (l.district === 'water' || l.district === 'forest') continue;
       const w = l.x1 - l.x0, d = l.z1 - l.z0;
-      for (let k = 0; k < 7; k++) patches.push({ x: l.x0 + 3 + Math.random() * (w - 6), z: l.z0 + 3 + Math.random() * (d - 6), s: 1.4 + Math.random() * 2.4 });
-      if ((l.district === 'park' || l.district === 'plaza' || l.district === 'suburb') && spots.length < 24) { for (let k = 0; k < 2; k++) spots.push({ x: l.x0 + 6 + Math.random() * (w - 12), z: l.z0 + 6 + Math.random() * (d - 12), r: Math.random() * 6.28 }); }
+      for (let k = 0; k < 7; k++) patches.push({ x: l.x0 + 3 + rand01() * (w - 6), z: l.z0 + 3 + rand01() * (d - 6), s: 1.4 + rand01() * 2.4 });
+      if ((l.district === 'park' || l.district === 'plaza' || l.district === 'suburb') && spots.length < 24) { for (let k = 0; k < 2; k++) spots.push({ x: l.x0 + 6 + rand01() * (w - 12), z: l.z0 + 6 + rand01() * (d - 12), r: rand01() * 6.28 }); }
     }
     this.patches = new THREE.InstancedMesh(pg, patchMat, patches.length);
     const d = new THREE.Object3D();
-    patches.forEach((p, i) => { d.position.set(p.x, 0.17, p.z); d.rotation.set(0, Math.random() * 3, 0); d.scale.set(p.s, 1, p.s * 0.8); d.updateMatrix(); this.patches!.setMatrixAt(i, d.matrix); });
+    patches.forEach((p, i) => { d.position.set(p.x, 0.17, p.z); d.rotation.set(0, rand01() * 3, 0); d.scale.set(p.s, 1, p.s * 0.8); d.updateMatrix(); this.patches!.setMatrixAt(i, d.matrix); });
     this.patches.frustumCulled = false; this.patches.visible = false;
     this.group.add(this.patches);
     // a snowman: three balls, a carrot nose and a dark hat (one merged model, one instanced mesh)
@@ -143,7 +144,7 @@ export class Weather {
       for (const [y, rad] of [[0.55, 1], [1.3, 0.75], [1.9, 0.55]] as const) {
         const b = this.balls.find((q) => q.ttl <= 0); if (!b) break;
         b.ttl = 2.4; b.m.visible = true; b.m.scale.setScalar(rad); b.m.position.set(s.x, y, s.z);
-        b.vx = vx * 0.5 + (Math.random() - 0.5) * 4; b.vz = vz * 0.5 + (Math.random() - 0.5) * 4; b.vy = 3 + Math.random() * 4;
+        b.vx = vx * 0.5 + (rand01() - 0.5) * 4; b.vz = vz * 0.5 + (rand01() - 0.5) * 4; b.vy = 3 + rand01() * 4;
       }
     }
     if (n) { sm.shown = -1; this.audio.smash(1.2, false); }
@@ -189,8 +190,8 @@ export class Weather {
     if (this.mode === 'auto') {
       this.timer -= dt;
       if (this.timer <= 0) {
-        this.timer = 150 + Math.random() * 150;
-        const r = Math.random();
+        this.timer = 150 + rand01() * 150;
+        const r = rand01();
         this.kind = r < 0.45 ? 'clear' : r < 0.68 ? 'rain' : r < 0.78 ? 'fog' : r < 0.88 ? 'storm' : 'snow';
       }
     }
@@ -204,7 +205,7 @@ export class Weather {
     this.flash *= Math.exp(-dt * 7);
     if (this.kind === 'storm') {
       this.lightning -= dt;
-      if (this.lightning <= 0) { this.lightning = 5 + Math.random() * 8; this.flash = 1; this.thunderIn = 0.4 + Math.random() * 1.4; }
+      if (this.lightning <= 0) { this.lightning = 5 + rand01() * 8; this.flash = 1; this.thunderIn = 0.4 + rand01() * 1.4; }
     }
     if (this.thunderIn >= 0) { this.thunderIn -= dt; if (this.thunderIn < 0) this.audio.thunder(); }
 
@@ -230,7 +231,7 @@ export class Weather {
         const o = i * 3;
         let y = this.flakePos[o + 1] - (1.6 + (i % 5) * 0.35) * dt;
         let x = this.flakePos[o] + Math.sin(t * 0.8 + i) * 0.4 * dt, z = this.flakePos[o + 2] + Math.cos(t * 0.6 + i * 1.7) * 0.4 * dt;
-        if (y < cy - 5 || Math.abs(x - cx) > 36 || Math.abs(z - cz) > 36) { x = cx + (Math.random() - 0.5) * 70; z = cz + (Math.random() - 0.5) * 70; y = cy + 4 + Math.random() * 20; }
+        if (y < cy - 5 || Math.abs(x - cx) > 36 || Math.abs(z - cz) > 36) { x = cx + (rand01() - 0.5) * 70; z = cz + (rand01() - 0.5) * 70; y = cy + 4 + rand01() * 20; }
         this.flakePos[o] = x; this.flakePos[o + 1] = y; this.flakePos[o + 2] = z;
       }
       (this.flakes.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
@@ -247,7 +248,7 @@ export class Weather {
       let x = this.pos[o], z = this.pos[o + 2];
       // keep the cloud of streaks wrapped around the camera
       if (y < cy - 4 || Math.abs(x - cx) > 42 || Math.abs(z - cz) > 42) {
-        x = cx + (Math.random() - 0.5) * 80; z = cz + (Math.random() - 0.5) * 80; y = cy + 6 + Math.random() * 24;
+        x = cx + (rand01() - 0.5) * 80; z = cz + (rand01() - 0.5) * 80; y = cy + 6 + rand01() * 24;
       }
       this.set(i, x, y, z);
     }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bi } from './i18n';
 import type { Game } from './game';
 import type { WeatherKind } from './weather';
+import { rand01 } from './rng';
 
 export interface RegionLook { dim: number; fog: number; grey: number; rain: number; grip: number; snow: number }
 /** What the regional weather asks the sky to do (main.ts hands it to `Weather` every frame). */
@@ -34,7 +35,7 @@ export class RegionWeather {
   private told = '';
 
   constructor(private G: Game) {
-    for (let i = 0; i < NP; i++) { this.spos[i * 3] = Math.random() * 80 - 40; this.spos[i * 3 + 1] = 0.4 + Math.random() * 9; this.spos[i * 3 + 2] = Math.random() * 80 - 40; }
+    for (let i = 0; i < NP; i++) { this.spos[i * 3] = rand01() * 80 - 40; this.spos[i * 3 + 1] = 0.4 + rand01() * 9; this.spos[i * 3 + 2] = rand01() * 80 - 40; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.spos, 3));
     this.sand = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe9c88a, size: 0.5, transparent: true, opacity: 0.75, depthWrite: false, sizeAttenuation: true }));
@@ -59,11 +60,11 @@ export class RegionWeather {
     if (zone === 'desert') {
       this.desertT -= dt;
       if (this.active === 'sandstorm') { this.left -= dt; if (this.left <= 0) { this.end(); G.hud.toast(bi('The sandstorm blows over.', '모래폭풍이 지나갔어요.'), 2400); } }
-      else if (this.desertT <= 0 && raw) { this.desertT = 240 + Math.random() * 180; this.force('sandstorm'); this.say('sand', 'A sandstorm rolls in! Visibility is low.', '모래폭풍이 몰려와요! 시야가 나빠요.'); this.told = ''; }
+      else if (this.desertT <= 0 && raw) { this.desertT = 240 + rand01() * 180; this.force('sandstorm'); this.say('sand', 'A sandstorm rolls in! Visibility is low.', '모래폭풍이 몰려와요! 시야가 나빠요.'); this.told = ''; }
     } else if (zone === 'isles') {
       this.islesT -= dt;
       if (this.active === 'squall') { this.left -= dt; if (this.left <= 0) { this.end(); G.hud.toast(bi('The squall has passed.', '스콜이 지나갔어요.'), 2400); } }
-      else if (this.islesT <= 0 && raw) { this.islesT = 200 + Math.random() * 120; this.force('squall'); G.hud.toast(bi('A tropical squall! Rain is coming down.', '열대 스콜이에요! 비가 쏟아져요.'), 3000); }
+      else if (this.islesT <= 0 && raw) { this.islesT = 200 + rand01() * 120; this.force('squall'); G.hud.toast(bi('A tropical squall! Rain is coming down.', '열대 스콜이에요! 비가 쏟아져요.'), 3000); }
     } else if (zone === 'airfield') {
       const fog = hr >= 5 && hr < 8.5 && (raw || this.active === 'densefog');
       if (fog && this.active === 'none') { this.force('densefog'); this.say('fog', 'Dense morning fog: flights are grounded until it lifts.', '아침 안개가 짙어요: 안개가 걷힐 때까지 비행이 금지돼요.'); }

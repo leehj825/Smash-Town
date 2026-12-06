@@ -5,6 +5,7 @@ import { Role, type Human } from './humans';
 import { CLIPS } from './mocap';
 import { bi } from './i18n';
 import type { GameVehicle } from './vehicles';
+import { rand01 } from './rng';
 
 // Guns: hitscan pistol / SMG / shotgun, a rocket launcher and a harmless paintball gun.
 // Every gun stuns instead of killing always (that is handled by the melee hit code they share).
@@ -423,13 +424,13 @@ export class Guns {
     this.flashT = 0.06;
     G.bus.emit({ type: 'gunshot', x: ox, z: oz });
     this.flashMesh.position.set(ox, y0, oz);
-    this.flashMesh.scale.setScalar((g.id === 'shotgun' ? 1.1 : g.id === 'smg' ? 0.55 : 0.75) * (0.8 + Math.random() * 0.4));
+    this.flashMesh.scale.setScalar((g.id === 'shotgun' ? 1.1 : g.id === 'smg' ? 0.55 : 0.75) * (0.8 + rand01() * 0.4));
     G.vfx.emitSparks(ox, 1.3, oz, 3);
     // a brass case flips out to the right of the gun
     if (g.id === 'pistol' || g.id === 'smg' || g.id === 'shotgun') {
       const rx = aim.dz, rz = -aim.dx;
       G.vfx.emitDebris(ox - aim.dx * 0.4 + rx * 0.25, 1.25, oz - aim.dz * 0.4 + rz * 0.25, rx * 3.5, rz * 3.5, 0xe0b84a, 1);
-      if (g.id !== 'smg' || Math.random() < 0.3) window.setTimeout(() => G.audio.tink(), 260);
+      if (g.id !== 'smg' || rand01() < 0.3) window.setTimeout(() => G.audio.tink(), 260);
     }
 
     if (g.id === 'rocket') {
@@ -455,7 +456,7 @@ export class Guns {
     const apt = this.aimPoint;
     const slope = apt && this.pointed() ? (apt.y - y0) / Math.max(2, Math.hypot(apt.x - ox, apt.z - oz)) : 0;
     for (let i = 0; i < g.pellets; i++) {
-      const a = base + (Math.random() - 0.5) * 2 * g.spread;
+      const a = base + (rand01() - 0.5) * 2 * g.spread;
       const dx = Math.sin(a), dz = Math.cos(a);
       const hit = this.trace(ox, oz, dx, dz, g.range, G.driving, y0, slope);
       let len = hit ? hit.t : g.range;
@@ -498,7 +499,7 @@ export class Guns {
     else if (f === 1) { m.mesh.position.set(b.maxX + e, y, z); m.mesh.rotation.set(0, Math.PI / 2, 0); }
     else if (f === 2) { m.mesh.position.set(x, y, b.minZ - e); m.mesh.rotation.set(0, Math.PI, 0); }
     else { m.mesh.position.set(x, y, b.maxZ + e); m.mesh.rotation.set(0, 0, 0); }
-    m.mesh.scale.setScalar(0.8 + Math.random() * 0.5);
+    m.mesh.scale.setScalar(0.8 + rand01() * 0.5);
     m.mesh.visible = true;
     m.life = 25;
   }
@@ -591,7 +592,7 @@ export class Guns {
         v.ctrl.damage(this.dmgOf(g) * 0.004);
         if (v.isPolice) G.addHeat(2);
         // a lucky hit can burst a tyre: slower and less grip
-        if (Math.random() < 0.07 && v !== G.driving && v.popTire()) { G.popups.spawn(v.x, 2, v.z, bi('FLAT TIRE', '타이어 펑크'), '#ffd23a'); }
+        if (rand01() < 0.07 && v !== G.driving && v.popTire()) { G.popups.spawn(v.x, 2, v.z, bi('FLAT TIRE', '타이어 펑크'), '#ffd23a'); }
         G.vfx.emitSparks(px, 1, pz, 9);                                      // metal: a bright shower of sparks
         if (v.ctrl.hp < 0.35) G.vfx.emitDust(px, pz, 0, 0, 2);
       } else G.vfx.emitDebris(px, 1, pz, dx, dz, 0xff4dd2, 5);

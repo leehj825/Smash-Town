@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import { bi } from './i18n';
 import { Beacon } from './beacon';
+import { rand01 } from './rng';
 
 /**
  * A street band, thrown by the director now and then: in a plaza or a park near the player, notes float up, a crowd stops to listen and, for
@@ -50,7 +51,7 @@ export class Busker {
     if (this.left <= 0) { this.beacon.visible = false; this.spot = null; return; }
     this.beacon.update(dt);
     this.noteT -= dt;
-    if (this.noteT <= 0) { this.noteT = 1.4; G.popups.spawn(this.spot.x + (Math.random() - 0.5) * 3, 3 + Math.random(), this.spot.z + (Math.random() - 0.5) * 3, Math.random() < 0.5 ? '♪' : '♫', '#ffd98a'); }
+    if (this.noteT <= 0) { this.noteT = 1.4; G.popups.spawn(this.spot.x + (rand01() - 0.5) * 3, 3 + rand01(), this.spot.z + (rand01() - 0.5) * 3, rand01() < 0.5 ? '♪' : '♫', '#ffd98a'); }
     this.gatherT -= dt;
     if (this.gatherT <= 0) { this.gatherT = 8; G.humans.gather(this.spot.x, this.spot.z, 5, 60, 20); }
     const d = Math.hypot(G.focusX - this.spot.x, G.focusZ - this.spot.z);

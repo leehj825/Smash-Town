@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBuilder, paletteMaterial } from './geo';
+import { rand01 } from './rng';
 
 /** The five-star police helicopter: circles the player with a searchlight. It is brought down by a rocket. */
 export class Helicopter {
@@ -8,7 +9,7 @@ export class Helicopter {
   private tailRotor: THREE.Mesh;
   private beam: THREE.Mesh;
   private disc: THREE.Mesh;
-  private ang = Math.random() * Math.PI * 2;
+  private ang = rand01() * Math.PI * 2;
   x = 0; z = 0; y = 26;
   active = false;
   cooldown = 0;
@@ -61,7 +62,7 @@ export class Helicopter {
   spawn(px: number, pz: number): void {
     this.active = true;
     this.hp = 100;
-    this.ang = Math.random() * Math.PI * 2;
+    this.ang = rand01() * Math.PI * 2;
     this.x = px + Math.cos(this.ang) * 60; this.z = pz + Math.sin(this.ang) * 60;
     this.group.visible = true; this.beam.visible = true; this.disc.visible = true;
   }

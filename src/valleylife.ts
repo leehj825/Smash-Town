@@ -3,6 +3,7 @@ import { Beacon } from './beacon';
 import { bi } from './i18n';
 import type { Game } from './game';
 import type { Room, ValleyKind } from './interiors';
+import { rand01 } from './rng';
 
 type Pair = [string, string];
 type Spot = { x: number; z: number };
@@ -96,7 +97,7 @@ export class ValleyLife {
         const pool = npcs.list.map((n) => n.def).filter((d) => npcs.level(d.id) < 2);
         if (!pool.length) { G.hud.toast(bi('Everyone in town already adores you!', '동네 사람들이 이미 당신을 좋아해요!')); return; }
         if (!this.buy(room, 6)) return;
-        const d = pool[Math.floor(Math.random() * pool.length)];
+        const d = pool[Math.floor(rand01() * pool.length)];
         npcs.befriend(d.id, 1);
         G.popups.spawn(pl.x, 3, pl.z, bi(`A postcard for ${d.name[0]}!`, `${d.name[1]}에게 엽서!`), '#e8c04a');
         break;
@@ -105,7 +106,7 @@ export class ValleyLife {
         if (!this.buy(room, 8)) return;
         pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.3);
         G.popups.spawn(pl.x, 3, pl.z, bi('Warm tea! +30% HP', '따뜻한 차! 체력 +30%'), '#7fc46a');
-        const g = GOSSIP[Math.floor(Math.random() * GOSSIP.length)];
+        const g = GOSSIP[Math.floor(rand01() * GOSSIP.length)];
         G.hud.toast(bi(g[0], g[1]), 5200);
         G.skills.add('charm', 4);
         break;
@@ -164,11 +165,11 @@ export class ValleyLife {
     const door = room.door;
     const job: Job = { kind, left: 0, total: 0, stops: [], i: 0, got: 0, need: 0, express: false };
     if (kind === 'parcel') {
-      const pool = out.houseDoors.filter((h) => Math.hypot(h.x - door.x, h.z - door.z) < 240 && Math.hypot(h.x - door.x, h.z - door.z) > 30).sort(() => Math.random() - 0.5);
+      const pool = out.houseDoors.filter((h) => Math.hypot(h.x - door.x, h.z - door.z) < 240 && Math.hypot(h.x - door.x, h.z - door.z) > 30).sort(() => rand01() - 0.5);
       let from: Spot = door;
       for (let n = 0; n < 3 && pool.length; n++) {
         pool.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
-        const pick = pool.splice(Math.min(pool.length - 1, Math.floor(Math.random() * 3)), 1)[0];
+        const pick = pool.splice(Math.min(pool.length - 1, Math.floor(rand01() * 3)), 1)[0];
         job.stops.push(pick); from = pick;
       }
       if (job.stops.length < 2) return;
@@ -178,7 +179,7 @@ export class ValleyLife {
     } else if (kind === 'crates') {
       const f = out.farm;
       for (let tries = 0; tries < 400 && job.stops.length < 6; tries++) {
-        const a = Math.random() * Math.PI * 2, r = 14 + Math.random() * 70;
+        const a = rand01() * Math.PI * 2, r = 14 + rand01() * 70;
         const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
         if (!this.free(x, z) || Math.hypot(x - door.x, z - door.z) < 20) continue;
         if (!(x < -355 && x > -870 && z > 160 && z < 480)) continue;
@@ -192,7 +193,7 @@ export class ValleyLife {
       G.hud.toast(bi('Farmer Han: "My cart lost six crates of apples somewhere in the fields! Gather them up." (red markers)', '한 영감님: "수레에서 사과 상자 여섯 개가 들판 어딘가에 떨어졌어요! 모아 줘요." (빨간 표시)'), 4200);
     } else {
       const spots = out.hideouts.filter((h) => this.free(h.x, h.z));
-      const at = spots[Math.floor(Math.random() * spots.length)] ?? out.hideouts[0];
+      const at = spots[Math.floor(rand01() * spots.length)] ?? out.hideouts[0];
       job.stops = [{ x: door.x, z: door.z }];
       job.need = 1;
       job.left = job.total = 260;

@@ -1,4 +1,5 @@
 import type { AudioEngine } from './audio';
+import { rand01 } from './rng';
 
 /** A tiny procedural radio with three stations, each played by a step sequencer on Web Audio (no assets). */
 interface Station { id: number; en: string; ko: string; step: number; chords: { root: number; notes: number[] }[] }
@@ -55,7 +56,7 @@ export class Radio {
       this.bus.connect(this.audio.output!);
       this.noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
       const d = this.noise.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      for (let i = 0; i < d.length; i++) d[i] = rand01() * 2 - 1;
     }
     this.bus.gain.setTargetAtTime(0.22 * this.duck, ctx.currentTime, 0.1);
     if (!this.timer) { this.nextT = ctx.currentTime + 0.1; this.timer = window.setInterval(() => this.pump(), 40); }

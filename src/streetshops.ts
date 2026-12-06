@@ -3,6 +3,7 @@ import type { Room, StreetKind } from './interiors';
 import type { DScript } from './dialogue';
 import { SKILL_NAMES, type Skill } from './skills';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type Pair = [string, string];
 
@@ -68,14 +69,14 @@ export class StreetShops {
     if (G.state !== 'play') return;
     if (this.sale) {
       this.sale.left -= dt;
-      if (this.sale.left <= 0) { this.sale = null; this.saleIn = 420 + Math.random() * 240; }
+      if (this.sale.left <= 0) { this.sale = null; this.saleIn = 420 + rand01() * 240; }
       return;
     }
     this.saleIn -= dt;
     if (this.saleIn > 0) return;
     const open = G.interiors.rooms.filter((r) => r.street && G.interiors.isOpen(r, G.clock.hour));
     if (!open.length) { this.saleIn = 60; return; }
-    const r = open[Math.floor(Math.random() * open.length)];
+    const r = open[Math.floor(rand01() * open.length)];
     this.sale = { id: r.id, left: 90 };
     G.hud.toast(bi(`SALE on Main Street: ${r.en} is 30% off for a minute and a half!`, `번화가 세일: ${r.ko} 90초 동안 30% 할인!`), 4200);
   }
@@ -185,7 +186,7 @@ export class StreetShops {
         const pickFrom = liked.length ? liked : pool;
         if (!pickFrom.length) { G.hud.toast(bi('Everyone in town already adores you!', '동네 사람들이 이미 당신을 좋아해요!')); return; }
         if (!this.buy(room, 25)) return;
-        const d = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+        const d = pickFrom[Math.floor(rand01() * pickFrom.length)];
         npcs.befriend(d.id, 2);
         G.popups.spawn(pl.x, 3, pl.z, bi(`Flowers for ${d.name[0]}!`, `${d.name[1]}에게 꽃다발!`), '#ff7fb0');
         G.flushSave();
@@ -212,7 +213,7 @@ export class StreetShops {
     if (room.id !== 'mart') return;
     const G = this.G, pl = G.humans.player;
     if (!this.buy(room, 10)) return;
-    const r = Math.random();
+    const r = rand01();
     if (r < 0.45) G.popups.spawn(pl.x, 3, pl.z, bi('Not a winner', '꽝'), '#9aa0ad');
     else if (r < 0.72) this.prize(15, room.id);
     else if (r < 0.87) this.prize(40, room.id);
@@ -229,13 +230,13 @@ export class StreetShops {
   // ---- quiz night: three questions drawn from the pool, each right answer pays $40, told as a conversation with choices
   private quiz(): void {
     const G = this.G;
-    const picks = [...QUIZ].sort(() => Math.random() - 0.5).slice(0, 3);
+    const picks = [...QUIZ].sort(() => rand01() - 0.5).slice(0, 3);
     const who: Pair = ['Quiz host', '퀴즈 진행자'];
     const script: DScript = {};
     picks.forEach(([q, right, wrong], i) => {
       const next = i < 2 ? `q${i + 2}` : 'end';
       const a = { label: right, next, fx: { cash: 40 } }, b = { label: wrong, next };
-      script[`q${i + 1}`] = { id: `q${i + 1}`, who, text: [`${i + 1}/3  ${q[0]}`, `${i + 1}/3  ${q[1]}`], choices: Math.random() < 0.5 ? [a, b] : [b, a] };
+      script[`q${i + 1}`] = { id: `q${i + 1}`, who, text: [`${i + 1}/3  ${q[0]}`, `${i + 1}/3  ${q[1]}`], choices: rand01() < 0.5 ? [a, b] : [b, a] };
     });
     script.end = { id: 'end', who, text: ['That is the end of quiz night. Thanks for playing!', '퀴즈의 밤은 여기까지예요. 참여해 줘서 고마워요!'] };
     G.dialogue.start(script, 'q1', null, () => { G.progress.add('shops'); });

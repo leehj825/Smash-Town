@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import { REGIONS } from './regiondefs';
+import { rand01 } from './rng';
 
 export type District = 'beach' | 'oldtown' | 'downtown' | 'harbor' | 'suburb' | 'park' | 'plaza' | 'water' | 'forest';
 
@@ -202,8 +203,8 @@ function roadTexture(avenue: boolean): THREE.CanvasTexture {
   g.fillStyle = '#4a4e59';
   g.fillRect(0, 0, W, H);
   for (let n = 0; n < 1400; n++) {
-    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
-    g.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+    g.fillStyle = rand01() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
+    g.fillRect(rand01() * W, rand01() * H, 2, 2);
   }
   g.fillStyle = '#f2c230';
   g.fillRect(W / 2 - 8, 0, 4, H);
@@ -228,8 +229,8 @@ function asphaltTexture(): THREE.CanvasTexture {
   g.fillStyle = '#4a4e59';
   g.fillRect(0, 0, 64, 64);
   for (let n = 0; n < 200; n++) {
-    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
-    g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2);
+    g.fillStyle = rand01() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
+    g.fillRect(rand01() * 64, rand01() * 64, 2, 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -243,7 +244,7 @@ function pavingTexture(): THREE.CanvasTexture {
   c.width = c.height = S;
   const g = c.getContext('2d')!;
   g.fillStyle = '#d6d0c2'; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(120,112,98,0.10)' : 'rgba(255,255,255,0.10)'; g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 4, 2); }
+  for (let i = 0; i < 260; i++) { g.fillStyle = rand01() < 0.5 ? 'rgba(120,112,98,0.10)' : 'rgba(255,255,255,0.10)'; g.fillRect(rand01() * S, rand01() * S, 2 + rand01() * 4, 2); }
   g.fillStyle = '#8a8374'; g.fillRect(0, 0, S, 3); g.fillRect(0, 0, 3, S);        // joints
   g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(3, 3, S - 3, 2); g.fillRect(3, 3, 2, S - 3);
   const t = new THREE.CanvasTexture(c);

@@ -18,6 +18,7 @@ export interface Crossing { x0: number; z0: number; x1: number; z1: number; b: n
 
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
+import { rand01 } from './rng';
 const N = 85;
 /** People sitting in vehicles (see occupants.ts): their own slots after the others, outside `list`, so nothing in the street ever treats them as a pedestrian. */
 const N_RIDERS = 16;
@@ -1326,7 +1327,7 @@ export class Humans {
       if (!h.active || h.role !== Role.Civ || h.ally || h.state !== St.Walk) continue;
       if ((h.x - x) ** 2 + (h.z - z) ** 2 > r * r) continue;
       h.fleeing = true;
-      if (shouters.length < 2 && Math.random() < 0.5) shouters.push(h);
+      if (shouters.length < 2 && rand01() < 0.5) shouters.push(h);
     }
     return shouters;
   }

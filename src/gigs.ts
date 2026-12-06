@@ -4,6 +4,7 @@ import type { Game } from './game';
 import type { GameVehicle } from './vehicles';
 import { t, tf } from './i18n';
 import type { Blip } from './hud';
+import { rand01 } from './rng';
 
 export type GigId = 'rampage' | 'delivery' | 'hijack' | 'brawl';
 
@@ -86,7 +87,7 @@ export class GigManager {
         const px = g.focusX, pz = g.focusZ;
         const hs = g.world.landmarks.hijackSpots;
         const spots = hs.filter((q) => Math.hypot(q.x - px, q.z - pz) > 50);
-        const s = spots[Math.floor(Math.random() * spots.length)] ?? hs[0];
+        const s = spots[Math.floor(rand01() * spots.length)] ?? hs[0];
         a.car = g.spawnVehicle('supercar', 0xf5f5f5, s.x, s.z, s.h, 'parked');
         a.car.isGigTarget = true;
         this.extra.setPosition(s.x, s.z);

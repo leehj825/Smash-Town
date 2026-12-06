@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type Phase = 'idle' | 'wait' | 'bite';
 
@@ -45,7 +46,7 @@ export class Fishing {
     const idle = v.ctrl.speed < 1.2 && Math.abs(v.control.throttle) < 0.1;
     this.still = idle ? this.still + dt : 0;
     if (this.phase === 'idle' && this.still > 2.5) {
-      this.phase = 'wait'; this.t = 3 + Math.random() * 7;
+      this.phase = 'wait'; this.t = 3 + rand01() * 7;
       G.hud.toast(bi('Line out from the boat... keep still. (Drive off to pull it in)', '배에서 낚싯줄을 던졌어요... 가만히 계세요. (움직이면 걷혀요)'), 2600);
       return;
     }
@@ -70,7 +71,7 @@ export class Fishing {
     const G = this.game;
     if (this.phase === 'idle') {
       if (!this.atWater()) return false;
-      this.phase = 'wait'; this.t = 2.5 + Math.random() * 6;
+      this.phase = 'wait'; this.t = 2.5 + rand01() * 6;
       G.hud.toast(bi('You cast the line...', '낚싯줄을 던졌어요...'), 1600);
       return true;
     }
@@ -78,9 +79,9 @@ export class Fishing {
     // bite: reel it in
     this.phase = 'idle';
     const lucky = performance.now() / 1000 < this.luckUntil;
-    const r = lucky && Math.random() < 0.25 ? 0.9 + Math.random() * 0.08 : Math.random(); // luck: a quarter of the bites are rare ones
+    const r = lucky && rand01() < 0.25 ? 0.9 + rand01() * 0.08 : rand01(); // luck: a quarter of the bites are rare ones
     const fish = r < 0.6 ? { en: 'a small fish', ko: '작은 물고기', v: 25 } : r < 0.9 ? { en: 'a big fish', ko: '큰 물고기', v: 90 } : r < 0.985 ? { en: 'a rare golden fish', ko: '희귀 황금 물고기', v: 350 } : { en: 'an old boot...', ko: '낡은 장화...', v: 2 };
-    const v = fish.v + Math.floor(Math.random() * fish.v * 0.3);
+    const v = fish.v + Math.floor(rand01() * fish.v * 0.3);
     G.addCash(v, 'other');
     G.progress.add('fish');
     this.catches++;

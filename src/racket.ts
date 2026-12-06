@@ -2,6 +2,7 @@ import type { Game } from './game';
 import type { Human } from './humans';
 import type { DScript } from './dialogue';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type Pair = [string, string];
 
@@ -36,7 +37,7 @@ export class StreetRacket {
     if (this.scene) return false;
     const open = G.interiors.rooms.filter((r) => r.street && G.interiors.isOpen(r, G.clock.hour) && !G.save.street?.safe?.[r.id] && (!shop || r.id === shop));
     if (!open.length) return false;
-    const room = open[Math.floor(Math.random() * open.length)];
+    const room = open[Math.floor(rand01() * open.length)];
     const thugs: Human[] = [];
     const h0 = room.door.h;
     for (let k = 0; k < 2; k++) {
@@ -71,7 +72,7 @@ export class StreetRacket {
       if (G.state !== 'play' || G.inside || G.stars > 0 || G.story.ch < 4 || G.jobOnDuty(null) || G.truckHeist.active) return;
       this.t -= dt;
       if (this.t > 0) return;
-      this.t = 540 + Math.random() * 240;
+      this.t = 540 + rand01() * 240;
       this.start();
       return;
     }

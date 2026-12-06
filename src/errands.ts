@@ -2,6 +2,7 @@ import { Beacon } from './beacon';
 import type { Game } from './game';
 import type { DScript } from './dialogue';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type Pair = [string, string];
 type Spot = { x: number; z: number };
@@ -68,7 +69,7 @@ export class Errands {
     if (this.letter) return false;
     const open = G.interiors.rooms.filter((r) => r.street && G.interiors.isOpen(r, G.clock.hour) && Math.hypot(r.door.x - G.focusX, r.door.z - G.focusZ) > 40);
     if (!open.length) return false;
-    const r = open[Math.floor(Math.random() * open.length)];
+    const r = open[Math.floor(rand01() * open.length)];
     this.letter = { shop: r.id, left: 200 };
     G.hud.toast(bi(`A letter to deliver to ${r.en}! (pink marker)`, `${r.ko}에 전할 편지를 받았어요! (분홍 표시)`), 3600);
     return true;

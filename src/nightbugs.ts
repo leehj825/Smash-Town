@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from './game';
+import { rand01 } from './rng';
 
 /** At night small moths and bugs circle the street lamps near you. */
 const N = 60;
@@ -17,7 +18,7 @@ export class NightBugs {
     this.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2b0, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false, sizeAttenuation: true }));
     this.pts.frustumCulled = false; this.pts.visible = false;
     game.scene.add(this.pts);
-    for (let i = 0; i < N * 3; i++) this.ph[i] = Math.random() * 6.28;
+    for (let i = 0; i < N * 3; i++) this.ph[i] = rand01() * 6.28;
   }
 
   update(dt: number): void {

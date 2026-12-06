@@ -4,6 +4,7 @@ import { bi } from './i18n';
 import { BANK_STAGE } from './progression';
 import { OWNABLE, type OwnableShop } from './progress';
 import type { Room } from './interiors';
+import { rand01 } from './rng';
 
 /** What the counters and desks inside the shops do (buying, resting, the bank), kept apart from the game loop. */
 export class Shops {
@@ -20,7 +21,7 @@ export class Shops {
     const G = this.G;
     const wait = (this.shiftAt[id] ?? 0) - this.now();
     if (wait > 0) { G.hud.toast(bi(`${who[0]}: "Come back in ${Math.ceil(wait)} s, we are caught up."`, `${who[1]}: "${Math.ceil(wait)}초 뒤에 오세요, 지금은 일이 없어요."`), 2200); return; }
-    const pay = Math.round(base * G.clock.workPay() * (0.9 + Math.random() * 0.3));
+    const pay = Math.round(base * G.clock.workPay() * (0.9 + rand01() * 0.3));
     if (this.working) return;
     this.working = true;
     G.hud.toast(`${bi(who[0], who[1])}: ${bi(ask[0], ask[1]).replace('#', String(pay))}`, 2400);
@@ -56,7 +57,7 @@ export class Shops {
     const G = this.G;
     if (!this.bowl) return;
     const miss = Math.abs(this.bowl.pos - 0.5) * 2;       // 0 = dead centre, 1 = the gutter
-    const pins = Math.max(0, Math.min(10, Math.round(10 - miss * 11 + (Math.random() - 0.5) * 1.5)));
+    const pins = Math.max(0, Math.min(10, Math.round(10 - miss * 11 + (rand01() - 0.5) * 1.5)));
     const prize = pins >= 10 ? 400 : pins >= 8 ? 150 : pins >= 5 ? 60 : 0;
     this.bowl = null;
     G.hud.showGig(false);
@@ -88,7 +89,7 @@ export class Shops {
     if (!G.guns.current()) { G.hud.toast(bi('You need a gun out to rob the till', '금고를 털려면 총이 필요해요'), 2000); return; }
     if ((this.robbed[room.id] ?? 0) > this.now()) { G.hud.toast(bi('The till is empty - come back later', '금고가 비었어요 - 나중에 오세요'), 2000); return; }
     this.robbed[room.id] = this.now() + 300;
-    const loot = (room.id === 'arcade' ? 500 : room.id === 'clothes' ? 400 : 300) + Math.floor(Math.random() * 400);
+    const loot = (room.id === 'arcade' ? 500 : room.id === 'clothes' ? 400 : 300) + Math.floor(rand01() * 400);
     G.addCash(loot, 'other');
     G.addHeat(100);
     G.progress.add('robberies');
@@ -126,7 +127,7 @@ export class Shops {
     this.heist.t -= dt;
     G.hud.showGig(true, bi('BANK HEIST', '은행 강도'), bi('Cracking the vault...', '금고 해제 중...'), `${Math.max(0, Math.ceil(this.heist.t))}s`);
     if (this.heist.t <= 0) {
-      const loot = 3500 + Math.floor(Math.random() * 3000);
+      const loot = 3500 + Math.floor(rand01() * 3000);
       this.heist = null;
       this.heistCooldown = 600;
       G.hud.showGig(false);
@@ -157,7 +158,7 @@ export class Shops {
         break;
       case 'arcade': {
         if (!this.G.pay(50)) return;
-        const roll = Math.random();
+        const roll = rand01();
         const prize = roll < 0.45 ? 0 : roll < 0.75 ? 25 : roll < 0.92 ? 100 : roll < 0.985 ? 250 : 1000;
         if (prize > 0) { this.G.addCash(prize, 'other'); this.G.popups.spawn(pl.x, 3, pl.z, `+$${prize}`, '#35e0ff'); }
         else this.G.popups.spawn(pl.x, 3, pl.z, bi('Try again!', '다시 도전!'), '#9aa0ad');

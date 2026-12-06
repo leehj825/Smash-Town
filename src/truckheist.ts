@@ -5,6 +5,7 @@ import { bi } from './i18n';
 import { TRUCK_STAGE } from './progression';
 import { MeshBuilder, paletteMaterial } from './geo';
 import type { GameVehicle } from './vehicles';
+import { rand01 } from './rng';
 
 type Phase = 'idle' | 'hunt' | 'loot' | 'escape';
 interface Bag { x: number; z: number; value: number; mesh: THREE.Mesh; taken: boolean }
@@ -65,7 +66,7 @@ export class TruckHeist {
     const G = this.game;
     const segs = G.world.segments.filter((s) => s.len >= 34 && s.hw >= 5.5);
     for (let tries = 0; tries < 80; tries++) {
-      const s = segs[Math.floor(Math.random() * segs.length)];
+      const s = segs[Math.floor(rand01() * segs.length)];
       const d = Math.hypot(s.x - G.focusX, s.z - G.focusZ);
       if (d >= minD && d <= maxD) return { x: s.x, z: s.z, heading: Math.atan2(s.dx, s.dz) };
     }
@@ -116,13 +117,13 @@ export class TruckHeist {
     const tx = this.truck!.x, tz = this.truck!.z;
     const mat = paletteMaterial();
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2, r = 3 + Math.random() * 4;
+      const a = (i / 8) * Math.PI * 2, r = 3 + rand01() * 4;
       const mesh = new THREE.Mesh(this.bagGeo, mat);
       const bx = tx + Math.cos(a) * r, bz = tz + Math.sin(a) * r;
       mesh.position.set(bx, 0, bz);
-      mesh.rotation.y = Math.random() * 6;
+      mesh.rotation.y = rand01() * 6;
       this.bagGroup.add(mesh);
-      this.bags.push({ x: bx, z: bz, value: 250 + Math.floor(Math.random() * 5) * 50, mesh, taken: false });
+      this.bags.push({ x: bx, z: bz, value: 250 + Math.floor(rand01() * 5) * 50, mesh, taken: false });
     }
     this.phase = 'loot'; this.t = 75;
     while (G.stars < 3) G.addHeat(30);

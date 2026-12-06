@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import type { GameVehicle } from './vehicles';
 import { TrafficBrain } from './ai';
+import { rand01 } from './rng';
 
 /**
  * When a car is wrecked near you a tow truck comes for it: it drives up, stops beside the wreck while a few passers-by stop to watch, hooks it on and drags it
@@ -82,7 +83,7 @@ export class Towing {
       else j.stuck = Math.max(0, j.stuck - dt);
       if (d < 7.5 || (j.t > 18 && d < 24) || j.t > 38) { j.phase = 'hook'; j.t = 0; ctl.throttle = 0; ctl.steer = 0; ctl.handbrake = true;
         // passers-by stop to watch
-        G.humans.gather(w.x, w.z, 5, 18, 12, (h) => !h.buddy && !h.leads && Math.random() < 0.6);
+        G.humans.gather(w.x, w.z, 5, 18, 12, (h) => !h.buddy && !h.leads && rand01() < 0.6);
       }
     } else if (j.phase === 'hook') {
       ctl.throttle = 0; ctl.handbrake = true;

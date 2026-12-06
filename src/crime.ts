@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 /**
  * The consequences of crimes against civilians: heat, witnesses who phone the police, and the text above the victim. It only listens to the
@@ -18,7 +19,7 @@ export class Crime {
     });
     bus.on('civAssaulted', (e) => {
       const G = this.game;
-      if (G.stars === 0 && Math.random() < 0.5) G.humans.startWitnesses(e.x, e.z, 22, 1);
+      if (G.stars === 0 && rand01() < 0.5) G.humans.startWitnesses(e.x, e.z, 22, 1);
     });
     // blowing things up in the street counts as a crime if people are close enough to see it
     bus.on('explosion', (e) => {

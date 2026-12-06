@@ -6,6 +6,7 @@ import { St } from './combat';
 import type { Lot } from './world';
 import type { DScript } from './dialogue';
 import { TOWN_STORIES, chapterScript } from './townstories';
+import { rand01 } from './rng';
 
 export type Pers = 'kind' | 'shy' | 'rowdy' | 'merchant' | 'curious';
 export interface Citizen {
@@ -645,7 +646,7 @@ export class Townsfolk {
         const lc = (l: Lot): number => Math.hypot((l.x0 + l.x1) / 2 - p.x, (l.z0 + l.z1) / 2 - p.z);
         const cands = CITIZENS.filter((c) => { if (!this.present(c.id) || this.bound.has(c.id) || this.away.has(c.id)) return false; const l = this.plan(c.id).lot; return !!l && lc(l) < 110; });
         if (cands.length) {
-          const c = cands[Math.floor(Math.random() * cands.length)];
+          const c = cands[Math.floor(rand01() * cands.length)];
           let spare: Human | null = null, bd = Infinity;
           for (const h of G.humans.list) {
             if (!this.eligible(h)) continue;

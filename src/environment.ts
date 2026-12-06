@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rand01 } from './rng';
 
 export type TimeOfDay = 'noon' | 'sunset' | 'night';
 export const TIMES: TimeOfDay[] = ['noon', 'sunset', 'night'];
@@ -132,14 +133,14 @@ export class Environment {
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       for (let i = 0; i < 16; i++) {
         const m = new THREE.Mesh(geo, this.cloudMat);
-        const ang = Math.random() * Math.PI * 2, rad = 160 + Math.random() * 300;
+        const ang = rand01() * Math.PI * 2, rad = 160 + rand01() * 300;
         const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
-        m.position.set(x, 150 + Math.random() * 70, z);
-        m.scale.setScalar(0.7 + Math.random() * 0.9);
-        m.rotation.y = Math.random() * 3;
+        m.position.set(x, 150 + rand01() * 70, z);
+        m.scale.setScalar(0.7 + rand01() * 0.9);
+        m.rotation.y = rand01() * 3;
         m.frustumCulled = false; m.renderOrder = -1;
         this.clouds.add(m);
-        this.cloudList.push({ m, x, z, speed: 2 + Math.random() * 3 });
+        this.cloudList.push({ m, x, z, speed: 2 + rand01() * 3 });
       }
       scene.add(this.clouds);
     }

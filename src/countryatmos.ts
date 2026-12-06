@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CarController } from './carController';
 import { bi } from './i18n';
 import type { Game } from './game';
+import { rand01 } from './rng';
 
 const N = 140;
 const PASS = { x0: -1010, x1: -880 };
@@ -25,7 +26,7 @@ export class CountryAtmos {
   mistOpacity = 0;
 
   constructor(private G: Game) {
-    for (let i = 0; i < N; i++) this.fseed[i] = Math.random() * 100;
+    for (let i = 0; i < N; i++) this.fseed[i] = rand01() * 100;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.fpos, 3));
     this.flies = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xd8ff6a, size: 0.55, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));

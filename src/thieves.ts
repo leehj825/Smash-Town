@@ -2,6 +2,7 @@ import type { Game } from './game';
 import { bi } from './i18n';
 import { St } from './combat';
 import { Role, type Human } from './humans';
+import { rand01 } from './rng';
 
 /**
  * Bag snatchers. Now and then a passer-by grabs somebody's bag and bolts. A yellow marker follows them; catch up on foot (or knock them
@@ -44,7 +45,7 @@ export class Thieves {
   release(msg: string | null): void {
     if (this.thief) this.thief.thief = false;
     this.thief = null; this.storyChase = false; this.game.humans.thiefSpeed = 6.6;
-    this.timer = 240 + Math.random() * 240;
+    this.timer = 240 + rand01() * 240;
     if (msg) this.game.hud.toast(msg, 2600);
   }
 

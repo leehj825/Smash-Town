@@ -4,7 +4,7 @@ const path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed (npm i -g playwright)'); process.exit(2); }
 
-const PORT = 4199;
+const PORT = Number(process.env.PORT) || 4199;
 const root = path.resolve(__dirname, '..');
 let fails = 0;
 const ok = (cond, name, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); if (!cond) fails++; };

@@ -4,7 +4,7 @@ const { spawn, execSync } = require('child_process');
 const path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
-const PORT = 4191, root = path.resolve(__dirname, '..');
+const PORT = Number(process.env.PORT) || 4191, root = path.resolve(__dirname, '..');
 let fails = 0;
 const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
 (async () => {

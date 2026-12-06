@@ -1,3 +1,4 @@
+import { rand01 } from './rng';
 /** Procedural Web Audio: engine, tire screech, crash/smash thuds, siren, cash blip. Zero asset loading. */
 export interface AudioState {
   inCar: boolean;
@@ -96,7 +97,7 @@ export class AudioEngine {
 
     this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (let i = 0; i < d.length; i++) d[i] = rand01() * 2 - 1;
 
     // engine: dual osc -> lowpass
     this.o1 = ctx.createOscillator(); this.o1.type = 'sawtooth';
@@ -188,7 +189,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(gain, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
     src.connect(f); f.connect(g); g.connect(this.master);
-    src.start(ctx.currentTime, Math.random());
+    src.start(ctx.currentTime, rand01());
     src.stop(ctx.currentTime + dur + 0.05);
   }
 
@@ -196,7 +197,7 @@ export class AudioEngine {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const o = ctx.createOscillator(); o.type = 'sine';
-    const pitch = 1 + (Math.random() - 0.5) * 0.2; // +/-10% variety
+    const pitch = 1 + (rand01() - 0.5) * 0.2; // +/-10% variety
     o.frequency.setValueAtTime(freq * pitch, ctx.currentTime);
     o.frequency.exponentialRampToValueAtTime(freq * 0.35 * pitch, ctx.currentTime + dur);
     const g = ctx.createGain();
@@ -289,7 +290,7 @@ export class AudioEngine {
     if (out && this.ambNight < 0.4) {                    // everyday sounds of a town in daylight: a dog in the parks and suburbs, a stop chime downtown
       this.lifeT -= dt;
       if (this.lifeT <= 0) {
-        this.lifeT = 22 + Math.random() * 30;
+        this.lifeT = 22 + rand01() * 30;
         if (a === 'park' || a === 'suburb') this.bark();
         else if (a === 'downtown' || a === 'plaza') this.chime();
       }
@@ -308,7 +309,7 @@ export class AudioEngine {
     const green = out && (a === 'park' || a === 'suburb' || a === 'beach');
     if (green && this.ambNight < 0.4) {
       this.birdT -= dt;
-      if (this.birdT <= 0) { this.birdT = 1.2 + Math.random() * 4; const f = 2300 + Math.random() * 1400; this.chirp(f, 0.14, 0.04); if (Math.random() < 0.5) window.setTimeout(() => this.chirp(f * 1.1, 0.1, 0.035), 170); }
+      if (this.birdT <= 0) { this.birdT = 1.2 + rand01() * 4; const f = 2300 + rand01() * 1400; this.chirp(f, 0.14, 0.04); if (rand01() < 0.5) window.setTimeout(() => this.chirp(f * 1.1, 0.1, 0.035), 170); }
     } else if (green && this.ambNight > 0.5) {
       this.birdT -= dt;
       if (this.birdT <= 0) { this.birdT = 0.22; this.chirp(4300, 0.05, 0.018); }   // crickets
@@ -316,7 +317,7 @@ export class AudioEngine {
     if (out && a === 'harbor') {
       this.hornT -= dt;
       if (this.hornT <= 0) {
-        this.hornT = 30 + Math.random() * 40;
+        this.hornT = 30 + rand01() * 40;
         const ctx = this.ctx!;
         const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 110;
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
@@ -366,7 +367,7 @@ export class AudioEngine {
   }
   /** Soft low-passed footstep tap. */
   step(): void {
-    this.burst(0.07, 500 + Math.random() * 200, 0.07);
+    this.burst(0.07, 500 + rand01() * 200, 0.07);
   }
   /** A roll-down shop shutter: rattling metal for about a second and a half. */
   shutter(): void {
@@ -396,7 +397,7 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(heavy ? 0.28 : 0.18, ctx.currentTime + d * 0.4);
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d);
     src.connect(f); f.connect(g); g.connect(this.master);
-    src.start(ctx.currentTime, Math.random()); src.stop(ctx.currentTime + d + 0.05);
+    src.start(ctx.currentTime, rand01()); src.stop(ctx.currentTime + d + 0.05);
   }
   /** Pitch-dropping thud + short noise snap; the bat gets a higher, crisper crack. */
   impact(kind: 'punch' | 'kick' | 'bat'): void {

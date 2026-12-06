@@ -2,6 +2,7 @@ import { Beacon } from './beacon';
 import type { Game } from './game';
 import type { Human } from './humans';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 interface Zone {
   name: string;
@@ -102,7 +103,7 @@ export class Gangs {
       if (owned.length < 2) return;
       this.rivalCd -= dt;
       if (this.rivalCd > 0 || G.stars > 0) return;
-      const i = owned[Math.floor(Math.random() * owned.length)];
+      const i = owned[Math.floor(rand01() * owned.length)];
       const z = this.zones[i];
       this.rival = { i, t: 240, spawned: false };
       this.rivalCd = 600;

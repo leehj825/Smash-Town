@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import { MeshBuilder, paletteMaterial } from './geo';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 const RUMORS: [string, string][] = [
   ['Psst. A man in a grey coat buys patrol schedules. Pays in new bills.', '쉿. 회색 코트 남자가 순찰 일정을 사 간대요. 새 돈으로 낸대요.'],
@@ -65,7 +66,7 @@ export class NightMarket {
         p.hp = Math.min(p.maxHp, p.hp + 35);
         G.popups.spawn(s.x, 3, s.z, bi('Skewer! -$8, +health', '꼬치! -$8, 체력 회복'), '#ffb23d');
       } else {
-        const i = Math.floor(Math.random() * RUMORS.length);
+        const i = Math.floor(rand01() * RUMORS.length);
         G.popups.spawn(s.x, 3.4, s.z, bi(RUMORS[i][0], RUMORS[i][1]), '#ffe9a8');
         if (G.mode === 'story' && G.sideOpen) G.addClue('market');
       }
