@@ -36,6 +36,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         const before = st.ch + ':' + st.step;
         if (kind === 'goto') { const o = st.objective(); const d = G.driving; if (d && !G.onFoot) { d.ctrl.position.x = o.x; d.ctrl.position.z = o.z; } else { G.humans.player.x = o.x; G.humans.player.z = o.z; } }
         else if (kind === 'smash') st.prog = 9999;
+        else if (kind === 'heist') { G.truckHeist.done++; if (G.truckHeist.phase !== 'idle') G.truckHeist.end('x', true); }
+        else if (kind === 'blast') { for (const v of st.blastCars) v.ctrl.wrecked = true; }
         else if (kind === 'steal') { const l = st.limoCar; if (l) { G.driving = l; l.ai = 'player'; G.onFoot = false; } }
         else if (kind === 'drive') { const o = st.objective(); const l = st.limoCar; if (l && o) { G.driving = l; G.onFoot = false; l.ctrl.position.x = o.x; l.ctrl.position.z = o.z; } }
         G.update(0.05);

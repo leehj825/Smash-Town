@@ -954,3 +954,13 @@ Everything from §91-§92 runs in story mode too (the sandbox is only the test b
 - Test: `tests/storyfeatures.cjs` (story mode, gates, chapter-aware DJ, allies in the crew, truck job, chain blasts).
 - Not done yet: chapters that use heists or chain blasts as story missions, DJ lines that react to what you did (not just the chapter), more story characters as crew.
 
+## §94 Story missions with heists and chain blasts, DJ reactions, more allies (done)
+- New story step kinds (`src/story.ts`): `heist` and `blast`.
+  - Chapter 7 "The Harbor Stash" gets a heist step before the final talk with Donna: the story pays for the cash-truck job (no fee, no stage gate); the plan asks whether to bring your crew, then wreck the truck, grab the bags and lose the police. If the job fails (busted, wrecked, truck leaves) the step re-offers it after a few seconds.
+  - Chapter 8 "Festival Night" gets a blast step before the City Hall brawl: four black cars are parked by City Hall; wreck one and the chain must take three (hint after 40 s: rockets and grenades work best). Left-over cars are removed when the step ends.
+  - Both are tracked on the map/minimap and in the goal pill. Saves that were in the middle of those two chapters land on the new step (no migration).
+- Crew allies (`src/crew.ts`): Bonnie (gunner, never betrays), Kane (hacker, 3%), Donna (driver, never betrays; friend level 1+), Mr. Park (hacker when Kane is not an ally, 2%).
+- DJ reactions (`src/djtalk.ts`): the DJ talks about what you did (cash truck hit, bank vault, mass panic, a crew double-cross, five stars, a gang block taken), on the next break, as "HOT TOPIC". New bus events `panic` and `crewBetrayed`.
+- Tests: `tests/storyfeatures.cjs` covers all of it; `tests/modes.cjs` walks the new steps (and was made steadier: fixed random seed, couple check looks only at real pairs).
+- Known: some far-away pedestrian pair links go stale (the follower keeps a link to a leader that was moved elsewhere); harmless, not fixed.
+

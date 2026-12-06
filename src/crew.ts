@@ -7,8 +7,17 @@ import type { DScript } from './dialogue';
 import { rand01 } from './rng';
 
 export type CrewRole = 'driver' | 'hacker' | 'gunner';
-/** `npc` marks a story character (Bonnie, Kane) instead of a townsperson; their `id` is -1. */
-export interface Member { id: number; role: CrewRole; npc?: 'bonnie' | 'kane' }
+export type Ally = 'bonnie' | 'kane' | 'donna' | 'park';
+/** `npc` marks a story character instead of a townsperson; their `id` is -1. */
+export interface Member { id: number; role: CrewRole; npc?: Ally }
+
+/** The story's own characters who will ride along once you have earned them: the role, the name, the odds of a double-cross. */
+const ALLIES: Record<Ally, { role: CrewRole; name: [string, string]; betray: number; ready: (G: Game) => boolean }> = {
+  bonnie: { role: 'gunner', name: ['Bonnie', '보니'], betray: 0, ready: (G) => G.buddy.hired },
+  kane: { role: 'hacker', name: ['Kane', '케인'], betray: 0.03, ready: (G) => G.npcs.level('kane') >= 1 },
+  park: { role: 'hacker', name: ['Mr. Park', '박 영감'], betray: 0.02, ready: (G) => G.npcs.level('park') >= 1 && G.npcs.level('kane') < 1 },
+  donna: { role: 'driver', name: ['Donna', '도나'], betray: 0, ready: (G) => G.npcs.level('donna') >= 1 },
+};
 
 export const CREW_MIN_BOND = 6;
 export const CREW_SHARE = 0.15;      // of the cut, per member
@@ -31,8 +40,10 @@ export class Crew {
     const out: Member[] = [], used = new Set<number>();
     // the story's own allies come first: Bonnie (once you have hired her) is a loyal gunner, Kane (once you are friends) a hacker
     const taken = new Set<CrewRole>();
-    if (this.G.buddy.hired) { out.push({ id: -1, role: 'gunner', npc: 'bonnie' }); taken.add('gunner'); }
-    if (this.G.npcs.level('kane') >= 1) { out.push({ id: -1, role: 'hacker', npc: 'kane' }); taken.add('hacker'); }
+    for (const a of Object.keys(ALLIES) as Ally[]) {
+      const d = ALLIES[a];
+      if (!taken.has(d.role) && d.ready(this.G)) { out.push({ id: -1, role: d.role, npc: a }); taken.add(d.role); }
+    }
     for (const role of ['driver', 'hacker', 'gunner'] as CrewRole[]) {
       if (taken.has(role)) continue;
       const c = pool.find((x) => !used.has(x.id) && PREFER[role].includes(x.pers)) ?? pool.find((x) => !used.has(x.id));
@@ -43,7 +54,7 @@ export class Crew {
 
   has(role: CrewRole): boolean { return this.members.some((m) => m.role === role); }
   private nameOf(m: Member | number): string {
-    if (typeof m !== 'number' && m.npc) return m.npc === 'bonnie' ? bi('Bonnie', '보니') : bi('Kane', '케인');
+    if (typeof m !== 'number' && m.npc) return bi(ALLIES[m.npc].name[0], ALLIES[m.npc].name[1]);
     const id = typeof m === 'number' ? m : m.id;
     return bi(CITIZENS[id].name[0], CITIZENS[id].name[1]);
   }
@@ -74,8 +85,8 @@ export class Crew {
   }
 
   /** Chance that this friend double-crosses you: lower with a stronger bond, higher for the rowdy. */
-  betrayChance(id: number, npc?: 'bonnie' | 'kane'): number {
-    if (npc) return npc === 'bonnie' ? 0 : 0.03;      // the story's allies are loyal (Kane is, after all, an informant)
+  betrayChance(id: number, npc?: Ally): number {
+    if (npc) return ALLIES[npc].betray;      // the story's allies are loyal (Kane is, after all, an informant)
     const c = CITIZENS[id], b = this.G.townsfolk.bond(id);
     return Math.max(0.02, 0.14 - b * 0.008 + (c.pers === 'rowdy' ? 0.1 : c.pers === 'shy' ? -0.04 : 0));
   }
@@ -93,6 +104,7 @@ export class Crew {
         const grab = Math.round(cut * 0.25);
         keep -= grab;
         if (m.npc) this.G.npcs.befriend(m.npc, -3); else T.addBond(m.id, -8);
+        this.G.bus.emit({ type: 'crewBetrayed' });
         notes.push(bi(`${this.nameOf(m)} double-crossed you and ran off with $${grab + share}!`, `${this.nameOf(m)}이(가) 배신하고 $${grab + share}을(를) 들고 도망쳤어요!`));
       } else {
         if (m.npc) this.G.npcs.befriend(m.npc, 1); else T.addBond(m.id, 2);

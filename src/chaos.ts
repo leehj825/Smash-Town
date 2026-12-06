@@ -37,6 +37,7 @@ export class Chaos {
     const G = this.G;
     this.panicT = this.clock; this.panics++;
     G.humans.panic(x, z, PANIC_RADIUS);
+    G.bus.emit({ type: 'panic', x, z });
     if (G.nearPlayer(x, z, 90)) {
       G.audio.scream();
       G.hud.toast(bi('MASS PANIC! The whole street is running!', '대혼란! 거리 전체가 도망쳐요!'), 2800);

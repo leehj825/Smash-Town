@@ -33,6 +33,10 @@ export type GameEvent =
   | { type: 'helped'; x: number; z: number; amount: number }
   /** Something caught fire in the street. */
   | { type: 'fire'; x: number; z: number }
+  /** A heist crew member double-crossed the player. */
+  | { type: 'crewBetrayed' }
+  /** A chain of blasts sent the crowd into mass panic. */
+  | { type: 'panic'; x: number; z: number }
   /** The armoured cash truck was wrecked and robbed. */
   | { type: 'truckRobbed'; x: number; z: number }
   /** A witness was talked out of calling the police. */

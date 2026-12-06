@@ -6,7 +6,7 @@ import { rand01 } from './rng';
 import { CHAPTERS } from './story';
 
 type Line = [string, string];
-export type DjKind = 'town' | 'ad' | 'weather' | 'news' | 'event' | 'station' | 'story';
+export type DjKind = 'town' | 'ad' | 'weather' | 'news' | 'event' | 'station' | 'story' | 'react';
 
 /** Each station has its own host, voice and sign-off (index = station id; 3 is the rainy lo-fi one). */
 const HOSTS: { name: Line; tag: Line }[] = [
@@ -38,6 +38,16 @@ const STORY_TALK: Record<string, Line> = {
 };
 const STORY_DONE: Line = ['Sunset Bay is saved, and nobody can say who we have to thank. Stay golden, town.', '선셋 베이가 구해졌어요. 누구 덕인지는 아무도 몰라요. 모두 빛나는 하루 보내세요.'];
 
+/** What the DJs say about the things you do: each is the DJ talking about "somebody" (they never name you). */
+const REACT: Record<string, Line[]> = {
+  truck: [["Did you hear? An armoured truck got hit on the avenue. Whoever did it left a lot of bags behind.", '들으셨어요? 큰길에서 장갑 수송차가 털렸대요. 범인은 돈 가방을 꽤 흘리고 갔답니다.']],
+  bank: [['The bank vault is open and the alarm is ringing downtown. Somebody has nerve, I will give them that.', '다운타운 은행 금고가 열리고 경보가 울리고 있어요. 간이 큰 사람이네요.']],
+  panic: [['Folks, a chain of blasts just rolled down the street and the whole block is running. Stay clear of parked cars!', '여러분, 연쇄 폭발이 거리를 휩쓸어서 블록 전체가 도망치고 있어요. 주차된 차 근처는 피하세요!']],
+  betray: [['They say there is no honor among thieves, and tonight a crew just proved it: somebody skipped with the cash.', '도둑들 사이엔 의리가 없다더니, 오늘 밤 한 팀이 그걸 증명했어요. 누군가 돈을 들고 튀었답니다.']],
+  five: [['Five stars on one driver! Every unit in the city is on the move. Pull over and let them pass, drivers.', '한 운전자에게 별 다섯 개! 도시의 모든 경찰이 출동했어요. 운전자 여러분, 길을 비켜 주세요.']],
+  turf: [['A gang block changed hands today. New colours on the corner, new rules on the street.', '오늘 갱 구역 하나의 주인이 바뀌었어요. 모퉁이엔 새 색깔, 거리엔 새 규칙이 생겼네요.']],
+};
+
 const TOWN_MOOD = (m: Line): Line => [`The town feels ${m[0]} today.`, `오늘 마을은 ${m[1]} 분위기예요.`];
 
 export class DjTalk {
@@ -49,7 +59,21 @@ export class DjTalk {
   /** Everything said so far (for tests and a later radio log). */
   readonly log: { kind: DjKind; station: number; en: string }[] = [];
 
-  constructor(private G: Game, private radio: Radio, private weather: () => string) {}
+  private reacts: string[] = [];
+  constructor(private G: Game, private radio: Radio, private weather: () => string) {
+    const bus = G.bus;
+    bus.on('truckRobbed', () => this.queue('truck'));
+    bus.on('heist', () => this.queue('bank'));
+    bus.on('panic', () => this.queue('panic'));
+    bus.on('crewBetrayed', () => this.queue('betray'));
+    bus.on('wantedRaised', (e) => { if (e.stars >= 5) this.queue('five'); });
+    bus.on('turfCaptured', () => this.queue('turf'));
+  }
+  /** Something worth talking about happened: say it on the next break, soon. */
+  private queue(key: string): void {
+    if (!this.reacts.includes(key)) this.reacts.push(key);
+    this.t = Math.min(this.t, 7);
+  }
 
   update(dt: number): void {
     const G = this.G;
@@ -62,7 +86,7 @@ export class DjTalk {
     this.t -= dt;
     if (this.t > 0) return;
     this.t = 60 + rand01() * 50;
-    this.say(this.pending ?? undefined);
+    this.say(this.reacts.length ? 'react' : this.pending ?? undefined);
     this.pending = null;
   }
   private pending: DjKind | null = null;
@@ -81,7 +105,7 @@ export class DjTalk {
     const id = this.radio.weatherMode ? 3 : this.radio.station, host = HOSTS[id];
     this.log.push({ kind: k, station: id, en: text[0] });
     if (this.el) {
-      this.el.innerHTML = `<b>${bi(host.name[0], host.name[1])} · ${bi(k === 'ad' ? 'AD' : k === 'news' ? 'NEWS' : k === 'story' ? 'TOWN TALK' : 'ON AIR', k === 'ad' ? '광고' : k === 'news' ? '뉴스' : k === 'story' ? '동네 소문' : '방송 중')}</b> ${bi(text[0], text[1])}`;
+      this.el.innerHTML = `<b>${bi(host.name[0], host.name[1])} · ${bi(k === 'ad' ? 'AD' : k === 'news' ? 'NEWS' : k === 'story' ? 'TOWN TALK' : k === 'react' ? 'HOT TOPIC' : 'ON AIR', k === 'ad' ? '광고' : k === 'news' ? '뉴스' : k === 'story' ? '동네 소문' : k === 'react' ? '화제' : '방송 중')}</b> ${bi(text[0], text[1])}`;
       this.el.classList.add('show');
       this.hide = 9;
     }
@@ -98,6 +122,11 @@ export class DjTalk {
         if (G.mode !== 'story') return null;
         if (G.story.done) return STORY_DONE;
         return STORY_TALK[CHAPTERS[G.story.ch]?.title[0] ?? ''] ?? null;
+      }
+      case 'react': {
+        const key = this.reacts.shift();
+        const list = key ? REACT[key] : null;
+        return list ? list[Math.floor(rand01() * list.length)] : null;
       }
       case 'weather': return (WEATHER[this.weather()] ?? WEATHER.clear)[0];
       case 'station': return [`You are listening to ${['Beach Chill', 'Downtown Synth', 'Harbor Industrial', 'Rainy Day Lo-fi'][id]}. ${host.tag[0]}`, `${['비치 칠', '다운타운 신스', '하버 인더스트리얼', '비 오는 날 로파이'][id]}를 듣고 계세요. ${host.tag[1]}`];
