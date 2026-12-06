@@ -75,7 +75,7 @@ export class Fires {
     for (const f of [...this.list]) {
       if (f.out) { this.list.splice(this.list.indexOf(f), 1); continue; }
       f.t -= dt;
-      if (f.t <= 0) { f.out = true; continue; }
+      if (f.t <= 0) { f.out = true; G.society.fireDamage(f.x, f.z); continue; }
       const near = Math.hypot(f.x - G.focusX, f.z - G.focusZ);
       if (near < 160 && this.flameT <= 0) {
         G.vfx.emitFire(f.x, 0.4, f.z, 3, 1.4);

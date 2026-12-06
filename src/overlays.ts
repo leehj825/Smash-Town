@@ -4,6 +4,10 @@ import type { Game } from './game';
 import { AREAS, AREA_NAMES } from './reputation';
 import { SKILLS, SKILL_NAMES, SKILL_EFFECT } from './skills';
 import { ACHIEVEMENTS, OWNABLE, dailyById, type OwnableShop, type StatKey } from './progress';
+function shopName(g: Game, id: string): string {
+  const r = g.interiors.rooms.find((q) => q.id === id);
+  return id === 'donut' ? bi("Donna's Donuts", '도나스 도넛') : id === 'motel' ? bi('24h Motel', '24시 모텔') : id === 'arcade' ? bi('Arcade', '오락실') : r ? bi(r.en, r.ko) : id;
+}
 import { ACTIONS, RESERVED, bindKey, keyFor, prettyKey, resetBinds, settings, saveSettings } from './settings';
 
 /** A full-screen panel that freezes the game while open. */
@@ -133,7 +137,7 @@ export class StatsPanel implements Modal {
     }).join('');
     const shops = (Object.keys(OWNABLE) as OwnableShop[]).map((id) => {
       const own = p.owned.includes(id);
-      return `<div class="erow"><span>${id === 'donut' ? bi("Donna's Donuts", '도나스 도넛') : id === 'motel' ? bi('24h Motel', '24시 모텔') : bi('Arcade', '오락실')}</span><b>${own ? `$${Math.floor(p.pending[id]).toLocaleString('en-US')} ${bi('waiting', '대기 중')}` : `${bi('for sale', '판매 중')} $${OWNABLE[id].price.toLocaleString('en-US')}`}</b></div>`;
+      return `<div class="erow"><span>${shopName(this.game, id)}</span><b>${own ? `$${Math.floor(p.pending[id]).toLocaleString('en-US')} ${bi('waiting', '대기 중')}` : `${bi('for sale', '판매 중')} $${OWNABLE[id].price.toLocaleString('en-US')}`}</b></div>`;
     }).join('');
     const street = this.game.interiors.rooms.filter((r) => r.street).map((r) => {
       const t = this.game.streetShops.tier(r.id), v = this.game.streetShops.visits(r.id), nm = StreetShops.TIER_NAME[t];

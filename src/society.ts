@@ -106,6 +106,13 @@ export class Society {
     // the economy settles back towards normal
     for (const d of DISTRICTS) { const p = this.prosperity(d); this.flags['pr_' + d] = Math.round((p + (1 - p) * 0.15) * 100); }
     G.saveDirty = true;
+    const end = G.save.ending;                      // what the ending made of the town: slow drift in every district's business
+    if (end) for (const d of DISTRICTS) { const t = end === 'fist' ? 0.8 : end === 'deal' && d === 'oldtown' ? 1.3 : 1.2; const p = this.prosperity(d); this.flags['pr_' + d] = Math.round((p + (t - p) * 0.2) * 100); }
+    G.interiors.rooms.forEach((_r, i) => {          // shops closed by a fire reopen when the days are up
+      const k = 'fr' + i, left = this.flags[k] ?? 0; if (left <= 0) return;
+      this.flags[k] = left - 1;
+      if (left - 1 <= 0) { this.flags['cs' + i] = 0; G.hud.toast(bi('A shop that burned reopens: freshly painted!', '불탔던 가게가 새로 칠하고 다시 문을 열었어요!'), 3200); }
+    });
     const mood = this.moods().filter((m) => m.value >= 1.2 || m.value <= 0.8)[0];
     if (mood) G.hud.toast(mood.value >= 1.2 ? bi(`Business is booming in ${DNAME[mood.district][0]}!`, `${DNAME[mood.district][1]}에 활기가 넘쳐요!`) : bi(`${DNAME[mood.district][0]} is struggling: shops are quiet.`, `${DNAME[mood.district][1]}이(가) 침체됐어요: 가게가 한산해요.`), 3600);
     this.festival = null; this.election = null; this.crowd = null;
@@ -148,6 +155,28 @@ export class Society {
   gone(id: number): boolean { return (this.flags['lv' + id] ?? 0) > 0; }
   /** A shop that has closed down for good because its district fell on hard times. */
   shopShut(room: object): boolean { const i = this.G.interiors.rooms.indexOf(room as never); return i >= 0 && !!this.flags['cs' + i]; }
+
+  /** You throw a street party at the plaza: a crowd for two hours, a livelier district; once a day. */
+  hostParty(): boolean {
+    const G = this.G, lot = this.plazaLot();
+    if (!lot) { G.hud.toast(bi('There is no plaza to party in.', '파티를 열 광장이 없어요.'), 2200); return false; }
+    if (this.flags.pty === G.clock.day) { G.hud.toast(bi('You already threw a party today.', '오늘은 이미 파티를 열었어요.'), 2200); return false; }
+    this.flags.pty = G.clock.day;
+    const h = G.clock.hour; this.crowd = { lot, from: h, to: h + 2 };
+    this.add(lot.district as string, 0.1);
+    G.hud.toast(bi('Your party fills the plaza: the whole town is out, and business is booming.', '당신의 파티가 광장을 채워요: 온 마을이 나왔고 장사가 잘돼요.'), 4200);
+    return true;
+  }
+  /** A fire burned down unchecked next to a shop: it shuts for two days while the owner cleans up, then reopens. */
+  fireDamage(x: number, z: number): boolean {
+    const rooms = this.G.interiors.rooms; let best = -1, bd = 16;
+    rooms.forEach((r, i) => { if (!r.street || !r.hours || !r.door || this.flags['cs' + i]) return; const d = Math.hypot(r.door.x - x, r.door.z - z); if (d < bd) { bd = d; best = i; } });
+    if (best < 0) return false;
+    this.flags['cs' + best] = 1; this.flags['fr' + best] = 2; this.G.saveDirty = true;
+    this.G.hud.toast(bi('A shop burned out and is closed for two days.', '불에 탄 가게가 이틀간 문을 닫아요.'), 3800);
+    this.add((this.G.humans.lotNear(x, z)?.district as string) ?? 'downtown', -0.05);
+    return true;
+  }
 
   /** Shops charge more in a district that has fallen on hard times (losses, break-ins) and a little less where business booms. */
   priceMul(x: number, z: number): number {

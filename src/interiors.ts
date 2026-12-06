@@ -143,7 +143,7 @@ export class Interiors {
       }
       // a rug at the door and a themed machine
       b.box(3, 0.04, 1.6, ox, 0.03, oz + D / 2 - 1.2, 0x884444);
-      const ownable = d.id === 'donut' || d.id === 'motel' || d.id === 'arcade' || d.id === 'bank';
+      const ownable = d.id === 'donut' || d.id === 'motel' || d.id === 'arcade' || d.id === 'bank' || STREET_KINDS.includes(d.id as StreetKind);
       if (ownable) { b.box(1.9, 0.95, 0.9, ox + 4.6, 0.48, oz - 3.8, 0x3b3f55); b.box(0.7, 0.08, 0.5, ox + 4.6, 1.0, oz - 3.8, 0xffd23a); }
       if (d.id === 'arcade') for (let i = 0; i < 4; i++) b.box(1.0, 2.0, 0.9, ox - 4.5 + i * 3, 1.0, oz + 2.8, [0xff4d6d, 0x35e0ff, 0xffd23a, 0x7dff6a][i]);
       // little extras that make each shop feel lived in (nothing here blocks the way)

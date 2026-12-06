@@ -964,3 +964,16 @@ Everything from §91-§92 runs in story mode too (the sandbox is only the test b
 - Tests: `tests/storyfeatures.cjs` covers all of it; `tests/modes.cjs` walks the new steps (and was made steadier: fixed random seed, couple check looks only at real pairs).
 - Known: some far-away pedestrian pair links go stale (the follower keeps a link to a leader that was moved elsewhere); harmless, not fixed.
 
+
+## §95 More ways to rob (done)
+- `src/heistplan.ts`: the gold planning marker now asks which job (cash truck $500, moving convoy $700, jewel store $300; stages 3/3/2) and then whether to scout and bring a getaway car ($400).
+- Jewel store (`truckheist.ts`): crack the display case at a street shop's door (6 s on foot). Night = 2 stars, day = 3; a scout or hacker takes one star off. Convoy: an armoured truck that drives around; bags worth 1.5x. Scouting spawns a fast owned getaway car; boats, helis and planes cool the heat faster. The DJ reports jewel robberies.
+- Test: `tests/jobs.cjs`.
+
+## §96 Permanent town changes and shop ownership (done)
+- Fires (`fires.ts` -> `Society.fireDamage`): a fire that burns out unchecked next to a Main Street shop closes it for two game days (flags `cs<i>` + `fr<i>`), lowers the district's business a little, and the shop reopens on the second new day. Putting the fire out in time costs nothing.
+- Endings (`Society.newDay`): the ending slowly steers every district's business: fist = down, law = up, deal = Old Town up most (pulled back towards normal each day, so it settles around 0.9 / 1.1).
+- Player-hosted party: phone entry "Host a plaza party ($600)", once a day: a crowd at the plaza for two hours and +10% business there (`Society.hostParty`).
+- Shop ownership now covers all eight Main Street shops (`progress.ts` OWNABLE, each has a ledger desk): $5,000-9,000, $32-64/min; five shifts worked there = +25% income; a closed (burned/failed) shop earns nothing (`Progress.incomeMul`).
+- Test: `tests/townchange.cjs`.
+- Not done: loans/debt, smuggling routes, turf income, post-ending repeatable missions, photo goals, regional job experiences, quiet-vs-loud story heist branches. All the people-and-relationship ideas were left out on purpose.

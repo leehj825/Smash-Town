@@ -74,11 +74,14 @@ export function dailyFor(day: string): DailyTemplate[] {
 export const dailyById = (id: string): DailyTemplate | undefined => DAILY_POOL.find((d) => d.id === id);
 
 // ---------------------------------------------------------------- shop ownership
-export type OwnableShop = 'donut' | 'motel' | 'arcade';
+export type OwnableShop = 'donut' | 'motel' | 'arcade' | 'mart' | 'books' | 'pizza' | 'barber' | 'flowers' | 'cinema' | 'gym' | 'karaoke';
 export const OWNABLE: Record<OwnableShop, { price: number; perMin: number }> = {
   donut: { price: 8000, perMin: 60 },
   motel: { price: 15000, perMin: 120 },
   arcade: { price: 12000, perMin: 90 },
+  // Main Street: cheaper shops that earn less; a shop you have worked in (five shifts) pays 25% more
+  mart: { price: 6000, perMin: 40 }, books: { price: 5000, perMin: 32 }, pizza: { price: 7000, perMin: 48 }, barber: { price: 5500, perMin: 36 },
+  flowers: { price: 5000, perMin: 32 }, cinema: { price: 9000, perMin: 64 }, gym: { price: 8000, perMin: 56 }, karaoke: { price: 7500, perMin: 52 },
 };
 /** Income stops piling up after this many minutes, so you have to come back and collect. */
 export const INCOME_CAP_MIN = 30;

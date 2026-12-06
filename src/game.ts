@@ -538,6 +538,7 @@ export class Game {
     this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); if (Math.hypot(e.x - this.focusX, e.z - this.focusZ) < 28) this.cinematic(0.55); });
     this.sideQuests = new SideQuests(this);
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
+    this.progress.incomeMul = (id) => { const r = this.interiors?.rooms.find((q) => q.id === id); if (r && this.society?.shopShut(r)) return 0; return r?.street && this.streetShops?.employee(id) ? 1.25 : 1; };
     this.mood = new Mood(this);
     this.applyOutfit(this.save.outfit ?? 0);
     this.applyHair(this.save.street?.hair ?? 0);
