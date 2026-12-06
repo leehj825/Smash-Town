@@ -123,6 +123,26 @@ export const DOING_TEXT: Record<Doing, [string, string]> = {
   sleep: ['asleep', '자는 중'], commute: ['on the way to work', '출근 중'], work: ['working', '일하는 중'], inside: ['at work indoors', '실내 근무 중'],
   lunch: ['on a lunch break', '점심시간'], leisure: ['out for the evening', '저녁 나들이'], home: ['heading home', '귀가 중'], leaving: ['leaving work', '퇴근 중'], break: ['on a coffee break', '커피 휴식 중'], party: ['at the celebration', '축하 행사 중'],
 };
+/** A little icon over their head showing what they are up to. */
+const DOING_ICON: Record<Doing, string> = { sleep: '💤', commute: '🚶', work: '💼', inside: '🏪', lunch: '🍜', leisure: '🎶', home: '🏠', leaving: '🎒', break: '☕', party: '🎉' };
+/** What people mutter to themselves (or to a friend) while they go about their day. */
+const MUTTER: Partial<Record<Doing, [string, string][]>> = {
+  commute: [['Late again...', '또 지각이네...'], ['Is it Friday yet?', '금요일 아직인가?'], ['Coffee first, then life.', '커피 먼저, 인생은 그다음.']],
+  work: [['Almost done with this one.', '이것만 끝내면 돼.'], ['Where did I put my pen?', '펜 어디 뒀더라?'], ['Lunch soon...', '곧 점심인데...']],
+  inside: [['Busy shift today.', '오늘 정신없네.'], ['Welcome in!', '어서 오세요!']],
+  lunch: [['What should I eat?', '뭐 먹지?'], ['That smells so good.', '냄새 진짜 좋다.'], ['I could eat a horse.', '배고파 죽겠다.']],
+  leisure: [['Nice evening for a walk.', '산책하기 좋은 저녁이네.'], ['Let us see what is on tonight.', '오늘 뭐 하나 볼까.'], ['I love this street.', '이 거리 좋아.']],
+  home: [['Home sweet home soon.', '곧 집이야.'], ['My feet hurt.', '발 아파.'], ['What is for dinner?', '저녁은 뭐지?']],
+  leaving: [['Finally, done for the day!', '드디어 퇴근!'], ['See you tomorrow.', '내일 봐요.']],
+  break: [['Five minutes of peace.', '5분의 평화.'], ['Another coffee, why not.', '커피 한 잔 더 해야지.']],
+};
+/** What two neighbours say when they meet on the street. */
+const NEIGHBOUR: [string, string, string, string][] = [
+  ['Morning! How are the kids?', '안녕하세요! 아이들은 잘 지내요?', 'Loud as ever. And yours?', '여전히 시끄럽죠. 댁은요?'],
+  ['Did you hear the news today?', '오늘 뉴스 들었어요?', 'Of course. Wild times.', '그럼요. 정신없는 시대예요.'],
+  ['Nice weather, is it not?', '날씨 좋죠?', 'Better than yesterday!', '어제보다 낫네요!'],
+  ['Coffee later?', '이따 커피 한잔 할까요?', 'Sure. My treat.', '좋아요. 제가 살게요.'],
+];
 /** Where somebody lives, works, shops and relaxes (lots of the city, fixed per citizen). */
 export interface Life { home: Lot; work: Lot; shop: Lot; fun: Lot }
 type Away = { left: number };
@@ -141,6 +161,11 @@ export class Townsfolk {
   /** Home, workplace, favourite shop and hang-out of every citizen. */
   readonly life: Life[] = [];
   private tags = new Map<number, THREE.Sprite>();
+  private later: { t: number; f: () => void }[] = [];
+  private icons = new Map<number, THREE.Sprite>();
+  private iconTex = new Map<string, THREE.CanvasTexture>();
+  private muttered = new Map<number, number>();
+  private met = new Map<string, number>();
   private away = new Map<number, Away>();
   private bandage = new Map<number, number>();
   private scan = 0;
@@ -650,6 +675,39 @@ export class Townsfolk {
       const mat = tag.material as THREE.SpriteMaterial;
       mat.color.set(this.isEnemy(id) ? 0xff8a8a : this.bond(id) >= 3 ? 0xc8ffd2 : this.bandaged(id) ? 0xffe9b0 : 0xffffff);
     }
+    // what they are doing: an icon over the name, an occasional mutter, a word with a neighbour
+    for (const [id, h] of this.bound) {
+      const doing = this.doing(id);
+      let ic = this.icons.get(id);
+      const vis = !G.inside && h.active && G.state === 'play' && Math.hypot(h.x - p.x, h.z - p.z) < 16;
+      if (!vis) { if (ic) ic.visible = false; continue; }
+      if (!ic) { ic = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); ic.scale.set(0.5, 0.5, 1); ic.renderOrder = 10; G.scene.add(ic); this.icons.set(id, ic); }
+      const em = DOING_ICON[doing];
+      let tex = this.iconTex.get(em);
+      if (!tex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d')!; g.font = '48px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(em, 32, 36); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; this.iconTex.set(em, tex); }
+      const im = ic.material as THREE.SpriteMaterial; if (im.map !== tex) { im.map = tex; im.needsUpdate = true; }
+      ic.visible = true; ic.position.set(h.x, h.y + 2.68, h.z);
+      // mutter to themselves now and then (only when nobody is in a hurry)
+      const lines = MUTTER[doing];
+      if (lines && !h.fleeing && h.state === St.Walk && Math.hypot(h.x - p.x, h.z - p.z) < 12 && this.clock - (this.muttered.get(id) ?? -99) > 22 + hash(id * 7 + Math.floor(this.clock / 22)) * 20) {
+        this.muttered.set(id, this.clock);
+        const ln = lines[Math.floor(hash(id + Math.floor(this.clock)) * lines.length)];
+        G.popups.spawn(h.x, h.y + 3.0, h.z, bi(ln[0], ln[1]), '#ffffff');
+      }
+    }
+    // two citizens who meet: a short exchange
+    const ids = [...this.bound.keys()];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const a = this.bound.get(ids[i])!, b = this.bound.get(ids[j])!, key = ids[i] + '-' + ids[j];
+      if (!a.active || !b.active || G.inside || a.fleeing || b.fleeing || Math.hypot(a.x - b.x, a.z - b.z) > 6 || Math.hypot(a.x - p.x, a.z - p.z) > 18) continue;
+      if (this.clock - (this.met.get(key) ?? -999) < 120) continue;
+      this.met.set(key, this.clock);
+      const ex = NEIGHBOUR[Math.floor(hash(ids[i] * 13 + ids[j]) * NEIGHBOUR.length)];
+      G.popups.spawn(a.x, a.y + 3.0, a.z, bi(ex[0], ex[1]), '#ffe9b0');
+      this.later.push({ t: this.clock + 1.8, f: () => { if (b.active) G.popups.spawn(b.x, b.y + 3.0, b.z, bi(ex[2], ex[3]), '#ffe9b0'); } });
+    }
+    for (let i = this.later.length - 1; i >= 0; i--) if (this.clock >= this.later[i].t) { this.later[i].f(); this.later.splice(i, 1); }
+    for (const [id, ic] of this.icons) if (!this.bound.has(id)) ic.visible = false;
     // bandage mark above the name
     for (const [id, h] of this.bound) {
       if (!this.bandaged(id) || !h.active) { const m = this.marks.get(id); if (m) m.visible = false; continue; }

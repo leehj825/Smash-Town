@@ -919,3 +919,14 @@ Status: all five stages done (§83-§87), with the limits noted in each section.
 - Twenty newcomers (ids 40-59) move in every fourth day, each with a two-chapter story (`townstories3.ts`).
 - Scarcity: each shop closed for good in a district adds 3% to prices there (up to 9%).
 - Honest limits: the clerk model is still the shop's generic figure (the name shows in the toast and prompt); newcomer stories have two chapters, not three or four; the couple breaks when the leader crosses a street.
+
+## 90. GTA feel and visible daily life (plan and first step)
+
+Already in the game (checked in the code): five wanted stars with cruisers, interceptors, SWAT and armoured cars, roadblocks, spike strips and a bounty hunter; stealing any car; three radio stations plus a rain lo-fi one; a bank heist, a truck heist (500 plan cost) and a heist chain; witnesses who call the police; shop robbery.
+Stages planned:
+1. Visible daily life (started): an icon over each citizen for what they do; they mutter lines about their day; two citizens who meet exchange a few words.
+2. Radio: DJ chatter, adverts and news bulletins between songs, tied to town events.
+3. Crew heists: friends as driver / hacker / gunner for the bank job, a plan stage and a getaway stage.
+4. Chaos chains: explosions that set off neighbours, panicking crowds, helicopter searchlights.
+5. Street life in more places: porch evenings, shop queues with named citizens, kids playing, pairs eating at cafes.
+Done in this step: stage 1 (icons, mutters, neighbour exchanges) with a test.
