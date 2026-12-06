@@ -168,6 +168,45 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r6.breakTime && r6.sick && r6.walksThere, 'coffee breaks, sick days and visible walks to the next place', JSON.stringify(r6));
     ok(r6.event === 'opening' && r6.gift && r6.done, 'a celebration for two friends of yours can be attended for a gift', JSON.stringify(r6));
+    const r7 = await p.evaluate(() => {
+      const G = g(), T = G.townsfolk, S = G.society, out = {};
+      G.state = 'play'; G.inside = null; if (G.dialogue.active) G.dialogue.advance(); G.state = 'play';
+      for (let i = 0; i < 40; i++) T.addBond(i, -T.bond(i));
+      // economy: crime lowers a district, time heals it
+      const lot = G.humans.walkable.find((l) => l.district === 'downtown'), cx = (lot.x0 + lot.x1) / 2, cz = (lot.z0 + lot.z1) / 2;
+      const p0 = S.prosperity('downtown');
+      for (let i = 0; i < 5; i++) G.bus.emit({ type: 'civAssaulted', x: cx, z: cz });
+      out.fell = S.prosperity('downtown') < p0;
+      const low = S.prosperity('downtown'); G.clock.day = 1; S.update(0.1);
+      out.healed = S.prosperity('downtown') > low;
+      // order: citizens tied to the gang blocks
+      out.ties = S.ties.length >= 5;
+      const m = S.ties.find((t) => t.role === 'member'), r = S.ties.find((t) => t.role === 'resident');
+      G.bus.emit({ type: 'turfCaptured', zone: m.zone });
+      out.memberAngry = T.bond(m.id) === -2;
+      const rr = S.ties.find((t) => t.role === 'resident' && t.zone === m.zone); out.residentPleased = !rr || T.bond(rr.id) === 1;
+      // opinion: a district that dislikes you gives a cold first impression
+      // public life: the festival on day 10 (10 % 7 = 3)
+      G.clock.day = 10; G.clock.hour = 9; S.update(0.1);
+      out.festival = !!S.festival;
+      const pz = G.humans.walkable.find((l) => l.district === 'plaza');
+      out.partyPlan = T.plan(0, 18).doing === 'party' && T.plan(0, 18).lot === pz;
+      G.humans.setPlayerActive(true, (pz.x0 + pz.x1) / 2, (pz.z0 + pz.z1) / 2, 0); G.onFoot = true; G.driving = null;
+      G.clock.hour = 17.5; const c0 = G.cash; S.update(0.1); out.raffle = G.cash > c0;
+      // the election on day 15
+      G.clock.day = 15; G.clock.hour = 9; S.update(0.1);
+      out.election = !!S.election; const e = S.election;
+      G.clock.hour = 12.2; G.humans.setPlayerActive(true, (pz.x0 + pz.x1) / 2, (pz.z0 + pz.z1) / 2, 0); S.update(0.1);
+      out.ballot = G.dialogue.active; G.dialogue.choose(0); S.update(0.1);
+      G.dialogue.advance(); G.state = 'play';
+      G.clock.hour = 13.1; S.update(0.1);
+      out.mayor = S.mayor === e.a || S.mayor === e.b;
+      return out;
+    });
+    ok(r7.fell && r7.healed, 'crime lowers a district\'s prosperity and it recovers by the next day', JSON.stringify(r7));
+    ok(r7.ties && r7.memberAngry && r7.residentPleased, 'gang members among the citizens resent a lost block, residents are relieved', JSON.stringify(r7));
+    ok(r7.festival && r7.partyPlan && r7.raffle, 'a street festival gathers the town at the plaza', JSON.stringify(r7));
+    ok(r7.election && r7.ballot && r7.mayor, 'a mayoral election with your vote elects one of two citizens', JSON.stringify(r7));
   } finally {
     await b.close(); srv.kill();
   }

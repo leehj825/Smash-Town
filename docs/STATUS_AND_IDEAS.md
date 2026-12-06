@@ -867,7 +867,7 @@ Missing: citizens have no home, workplace or day of their own (identities are le
 4. **The hero joins society.** A job, a home with neighbours, regular shops, an acquaintance network, invitations. The main story and citizens' stories tangle both ways. Gangs, police and citizens judge the hero by the same standard.
 5. **Long-term change.** Shops open and close, people move in and out, the town's mood reflects how long and how you have played.
 Limits: performance (hence the near/far split), and writing the text, which has to grow a few citizens at a time.
-Status: stages 1 (§83) and 2 (§84) done; stage 3 next.
+Status: stages 1-3 done (§83-§86); stage 4 next.
 
 ## §83 Society stage 1: citizens live by a timetable
 - Every citizen has a home, a workplace, a favourite shop and a hang-out (lots of the city, fixed per citizen: `Townsfolk.life`), and a day that follows the clock (`plan(id, hour)`): commute (home), work (outdoor jobs on the work lot; indoor jobs are inside and only seen at lunch on the shop lot), leaving work, evening out (shop or hang-out), heading home, asleep. Night workers wrap past midnight.
@@ -885,3 +885,10 @@ Status: stages 1 (§83) and 2 (§84) done; stage 3 next.
 - Indoor workers show up on a coffee break at their workplace (10:30 and 15:00) as well as at lunch and commuting; the inside of shops is not simulated.
 - Partners (sweethearts, close friends, siblings) who are out at the same place arrive together and walk side by side (`buddy`).
 - Life events (one roll per game day): someone is ill at home (stays in bed), someone moves house (saved: `mv<id>`; you hear of it if you are friends), a wedding (sweethearts) or an opening day (other pairs) once you are friends (bond 6+) with both: announced at 8:00, held at 4 pm at their hang-out; attend for a gift and +2 bond each.
+
+## §86 Society stage 3: the town as a whole (`src/society.ts`)
+- Economy: each district has a prosperity (0.5-1.5, saved `pr_<district>`): assaults (-0.02), kills (-0.05) and blasts (-0.04) of yours lower it, helping (+0.015) and taking a gang block (+0.08) raise it, and it drifts 15% back to normal each day. Tips and the festival raffle scale with it; the news toast says when a district booms (1.2+) or struggles (0.8-).
+- Order: three rowdy citizens belong to the street gangs and three calm ones live in their blocks (members spend their evenings on the gang block). Taking a block angers its members (-2) and pleases its residents (+1); losing it does the reverse; knocking gang members out costs you a little with their member friends; a member friend (bond 6+) warns you when a rival crew moves on your block. The police change shift at 6, 14 and 22: patrols thin out for a few minutes (the wanted heat falls faster).
+- Opinion: the first time you talk to a citizen, the district's opinion of you sets the first impression (-2 hostile, +1 friendly), on top of the spreading gossip of §84.
+- Public life: a street festival at the plaza every seventh day (17-19, the whole town goes; attend for a raffle prize and +1 bond with those nearby) and a mayoral election every tenth day (noon at the plaza; vote and the result at 13:00 weighs your vote and how much they like you). The mayor, if a friend, puts in a word to lower your heat instead of the usual favour.
+- Not yet: prices do not follow prosperity, and shops do not open or close because of it (stage 5).

@@ -210,6 +210,8 @@ export class Townsfolk {
     const outdoor = OUTDOOR.has(id % JOBS.length);
     const ev = this.eventFor(id, hour);
     if (ev) return { doing: 'party', lot: ev };
+    const cw = this.G.society?.crowd;
+    if (cw && hour >= cw.from && hour < cw.to && !this.sick.has(id)) return { doing: 'party', lot: cw.lot };
     if (this.sick.has(id)) return { doing: 'sleep', lot: null };
     if (d >= 23) return { doing: 'commute', lot: L.home };
     if (d < len) {
@@ -219,7 +221,7 @@ export class Townsfolk {
       return { doing: 'inside', lot: null };
     }
     if (d < len + 0.75) return { doing: 'leaving', lot: L.work };
-    if (d < len + 3) return { doing: 'leisure', lot: id % 2 ? L.fun : L.shop };
+    if (d < len + 3) return { doing: 'leisure', lot: this.G.society?.leisureLot(id) ?? (id % 2 ? L.fun : L.shop) };
     if (d < len + 4) return { doing: 'home', lot: L.home };
     return { doing: 'sleep', lot: null };
   }
@@ -298,14 +300,20 @@ export class Townsfolk {
   prompt(n: { c: Citizen; h: Human }): string {
     const mood = this.isEnemy(n.c.id) ? '😠' : this.bond(n.c.id) < 0 ? '😒' : n.c.id === this.birthday && !this.flags['bg' + n.c.id] ? '🎂' : this.chapterReady(n.c.id) ? '📖' : this.bond(n.c.id) >= 3 ? '♥' : '';
     const dg = DOING_TEXT[this.doing(n.c.id)];
-    return bi(`[F] Talk to ${n.c.name[0]} (${n.c.job[0]}, ${dg[0]}) ${mood}`, `[F] ${n.c.name[1]}(${n.c.job[1]}, ${dg[1]})와 대화 ${mood}`);
+    return bi(`[F] Talk to ${n.c.name[0]} (${this.G.society.mayor === n.c.id ? 'Mayor' : n.c.job[0]}, ${dg[0]}) ${mood}`, `[F] ${n.c.name[1]}(${this.G.society.mayor === n.c.id ? '시장' : n.c.job[1]}, ${dg[1]})와 대화 ${mood}`);
   }
 
   private pick<T>(a: T[], seed: number): T { return a[Math.floor(hash(seed) * a.length) % a.length]; }
 
   /** Start a chat: what they say and what you can do depends on how they feel about you. */
   talk(n: { c: Citizen; h: Human }): void {
-    const G = this.G, c = n.c, id = c.id, s = SAY[c.pers], b = this.bond(id);
+    const G = this.G, c = n.c, id = c.id, s = SAY[c.pers];
+    if (!this.flags['tm' + id]) {                         // first meeting: what the district thinks of you decides the first impression
+      this.flags['tm' + id] = 1;
+      const tier = G.reputation.tier(n.h.x, n.h.z);
+      if (tier === 'hostile') this.addBond(id, -2); else if (tier === 'friendly') this.addBond(id, 1);
+    }
+    const b = this.bond(id);
     const who: [string, string] = [`${c.name[0]} · ${c.job[0]}`, `${c.name[1]} · ${c.job[1]}`];
     const hurtByYou = this.flags['th' + id] === 1;
     const canPay = (k: number): boolean => G.cash >= k;
@@ -375,11 +383,12 @@ export class Townsfolk {
   /** A friend's little favour, by personality. */
   private perk(id: number): void {
     const G = this.G, pl = G.humans.player;
+    if (G.society.mayor === id) { G.addHeat(-60); G.hud.toast(bi('The mayor puts in a word for you: your heat drops.', '시장이 힘을 써 줬어요: 수배 열기가 내려가요.'), 3000); G.saveDirty = true; return; }
     switch (CITIZENS[id].pers) {
       case 'kind': pl.hp = pl.maxHp; G.hud.toast(bi('You feel better.', '기운이 났어요.'), 2400); break;
-      case 'merchant': { const v = G.scaled(45 + this.bond(id) * 8, 0.5); G.addCash(v, 'other'); G.hud.toast(bi(`A tip: +$${v}`, `팁 +$${v}`), 2400); break; }
+      case 'merchant': { const v = Math.round(G.scaled(45 + this.bond(id) * 8, 0.5) * G.society.mult(this.life[id].shop)); G.addCash(v, 'other'); G.hud.toast(bi(`A tip: +$${v}`, `팁 +$${v}`), 2400); break; }
       case 'shy': G.addHeat(-40); G.hud.toast(bi('Your heat dropped a little.', '수배 열기가 조금 식었어요.'), 2400); break;
-      case 'rowdy': { const v = G.scaled(30 + this.bond(id) * 5, 0.5); G.addCash(v, 'other'); G.hud.toast(bi(`Pocket money: +$${v}`, `용돈 +$${v}`), 2400); break; }
+      case 'rowdy': { const v = Math.round(G.scaled(30 + this.bond(id) * 5, 0.5) * G.society.mult(this.life[id].fun)); G.addCash(v, 'other'); G.hud.toast(bi(`Pocket money: +$${v}`, `용돈 +$${v}`), 2400); break; }
       case 'curious': G.hud.toast(bi('A hint: explore the corners of the districts - chests hide at the edges.', '힌트: 구역 구석을 뒤져 보세요 - 상자는 가장자리에 숨어 있어요.'), 3400); break;
     }
     G.saveDirty = true;
