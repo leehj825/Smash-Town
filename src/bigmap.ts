@@ -159,7 +159,8 @@ export class BigMap {
     const xMax = reg ? Math.max(cityW - PAD, ...minis.map((m) => m.x0 + m.canvas.width / m.scale)) : 0, zMax = reg ? Math.max(cityH - PAD, ...minis.map((m) => m.z0 + m.canvas.height / m.scale)) : 0;
     const wantW = reg ? Math.ceil((xMax - ox) * MM) : city.canvas.width, wantH = reg ? Math.ceil((zMax - oz) * MM) : city.canvas.height;
     if (this.canvas.width !== wantW || this.canvas.height !== wantH) { this.canvas.width = wantW; this.canvas.height = wantH; }
-    const k = reg ? this.canvas.width / city.canvas.width : 1;
+    // zoomed in, the writing and the dots shrink with it, so there is more room to read the map
+    const k = (reg ? this.canvas.width / city.canvas.width : 1) / Math.min(8, Math.max(1, this.zs) ** 1.3);
     const c = this.ctx;
     const X = (x: number) => (x - ox) * MM, Z = (z: number) => (z - oz) * MM;
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
