@@ -18,6 +18,8 @@ import { Hud } from './hud';
 import { Game } from './game';
 import { BigMap } from './bigmap';
 import { Radio, STATIONS } from './radio';
+import { DjTalk } from './djtalk';
+import { runBench } from './bench';
 import { Weather, type WeatherKind } from './weather';
 import { ControlsPanel, HowToPlay, StatsPanel, type Modal } from './overlays';
 import { settings, saveSettings } from './settings';
@@ -83,6 +85,7 @@ const game = new Game({ scene, world, props, vfx, hud, input, env, cameraRig });
 game.humans.renderer.viewCamera = camera;   // (a person outside the picture is not drawn)
 const bigmap = new BigMap(game);
 const radio = new Radio(game.audio);
+const dj = new DjTalk(game, radio, () => weather.kind);
 const weather = new Weather(env, game.audio);
 scene.add(weather.group);
 weather.addPuddles(game.world.segments);
@@ -474,6 +477,8 @@ const timer = new THREE.Timer();
 const perfEl = document.getElementById('perf')!;
 let perfAcc = 0, perfFrames = 0, perfWorst = 0, perfLast = performance.now();
 renderer.info.autoReset = false; // the composer renders several passes per frame: count them all and reset once per frame
+/** Draw calls and triangles of the frame that just finished (the counters reset every frame). */
+const lastFrameCost = { calls: 0, tris: 0 };
 function updatePerf(): void {
   const now = performance.now();
   const ms = now - perfLast;
@@ -486,6 +491,7 @@ function updatePerf(): void {
     }
     perfAcc = 0; perfFrames = 0; perfWorst = 0;
   }
+  lastFrameCost.calls = renderer.info.render.calls; lastFrameCost.tris = renderer.info.render.triangles;
   renderer.info.reset();
 }
 
@@ -611,6 +617,7 @@ function tick(): void {
   game.humans.raining = weather.rainAmount > 0.3 && !game.inside;
   weather.update(Math.max(dt, 0.001), camera);
   outline.setHour(game.clock.hour);
+  dj.update(dt);
   radio.setWeather(weather.kind === 'rain' || weather.kind === 'storm' || weather.kind === 'snow');
   if (weather.cover > 0.3 && state === 'playing' && !game.inside) {
     // cars, and the player's kicks and swings, knock snowmen over
@@ -646,6 +653,29 @@ function tick(): void {
 frame();
 
 // Debug handle for tests and tinkering from the console.
+// ?bench=1: a few seconds after the game starts, run the device benchmark (see bench.ts) and show the numbers.
+if (new URLSearchParams(location.search).has('bench')) {
+  let armed = false;
+  const watch = window.setInterval(() => {
+    if (state !== 'playing' || armed) return;
+    armed = true; window.clearInterval(watch);
+    window.setTimeout(() => void runBench({
+      cost: lastFrameCost, quality: () => quality,
+      scenes: [
+        { name: 'calm day', setup: () => { game.setMinStars(0); game.stars = 0; weather.setMode('clear'); applyTime('noon', true); } },
+        { name: 'night storm', setup: () => { weather.setMode('storm'); applyTime('night', true); } },
+        { name: '5 stars, chaos', setup: () => { weather.setMode('clear'); applyTime('noon', true); game.addHeat(1000); } },
+      ],
+      done: (rows) => {
+        const box = document.createElement('pre');
+        box.style.cssText = 'position:fixed;inset:10% 8%;z-index:99;background:rgba(0,0,0,.9);color:#fff;padding:14px;font:13px monospace;overflow:auto';
+        box.textContent = 'BENCHMARK (' + quality + ')\n\n' + rows.map((r) => `${r.scene.padEnd(16)} ${String(r.fps).padStart(3)} fps  p95 ${r.p95ms} ms  worst ${r.worstMs} ms  ${r.calls} calls  ${Math.round(r.tris / 1000)}k tris`).join('\n');
+        document.body.appendChild(box);
+      },
+    }), 5000);
+  }, 500);
+}
+
 (window as unknown as { __smash: unknown }).__smash = {
-  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, bigmap, radio, statsPanel, weather, composer, get quality() { return quality; },
+  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, bigmap, radio, dj, statsPanel, weather, composer, get quality() { return quality; },
 };
