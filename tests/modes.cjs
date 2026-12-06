@@ -382,13 +382,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.seen = G.cash === c2;
       G.removeVehicle(pv); G.stars = 0; G.heat = 0; G.shops.disguiseUntil = 0;
       // 2. glovebox cash: small, once per car, none before the story opens
-      const orig = Math.random; Math.random = () => 0.01;
+      window.__smash.setRandomSource(() => 0.01);
       G.lootAt = 0; G.cash = 0;
       const car = G.spawnVehicle('sedan', 0x3366cc, H.player.x + 2, H.player.z, 0, 'parked');
       G.glovebox(car);
       out.loot = G.cash >= 1 && G.cash <= 25;
       const c3 = G.cash; G.glovebox(car); out.once = G.cash === c3;
-      Math.random = orig; G.removeVehicle(car);
+      window.__smash.setRandomSource(null); G.removeVehicle(car);
       // 3. welcome back: a toast for a saved story, nothing at the very start
       const ts = []; const tt = G.hud.toast.bind(G.hud); G.hud.toast = (m, ms) => { ts.push(m); return tt(m, ms); };
       G.story.done = false; G.story.ch = 0; G.story.step = 0; G.welcomeBack(); out.fresh = ts.length === 0;

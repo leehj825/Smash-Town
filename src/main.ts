@@ -1,4 +1,4 @@
-import { reseedRuntime } from './rng';
+import { reseedRuntime, setRandomSource } from './rng';
 import * as THREE from 'three';
 import { OutlinePass } from './outline';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -647,5 +647,5 @@ frame();
 
 // Debug handle for tests and tinkering from the console.
 (window as unknown as { __smash: unknown }).__smash = {
-  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, bigmap, radio, statsPanel, weather, composer, get quality() { return quality; },
+  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, bigmap, radio, statsPanel, weather, composer, get quality() { return quality; },
 };
