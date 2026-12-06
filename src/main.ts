@@ -19,6 +19,7 @@ import { Game } from './game';
 import { BigMap } from './bigmap';
 import { Radio, STATIONS } from './radio';
 import { DjTalk } from './djtalk';
+import { planHeist } from './heistplan';
 import { runBench } from './bench';
 import { Weather, type WeatherKind } from './weather';
 import { ControlsPanel, HowToPlay, StatsPanel, type Modal } from './overlays';
@@ -677,5 +678,5 @@ if (new URLSearchParams(location.search).has('bench')) {
 }
 
 (window as unknown as { __smash: unknown }).__smash = {
-  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, bigmap, radio, dj, statsPanel, weather, composer, get quality() { return quality; },
+  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, planHeist, bigmap, radio, dj, statsPanel, weather, composer, get quality() { return quality; },
 };

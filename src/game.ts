@@ -1917,7 +1917,7 @@ export class Game {
       }
       // recycle faraway AI (police are removed instead of being moved back into the city)
       if (v.ai === 'traffic' && this.outskirts?.isOurs(v)) { /* the valley's own cars are kept by outskirts.ts */ }
-      else if (v.ai === 'traffic' && !this.nearPlayer(v.x, v.z, 200)) {
+      else if (v.ai === 'traffic' && !v.isGigTarget && !this.nearPlayer(v.x, v.z, 200)) {   // (a job's target, like the moving convoy, is not moved out from under the player)
         if (v.isPolice) { this.removeVehicle(v); continue; }
         this.relocate(v);
       }

@@ -41,6 +41,7 @@ const STORY_DONE: Line = ['Sunset Bay is saved, and nobody can say who we have t
 /** What the DJs say about the things you do: each is the DJ talking about "somebody" (they never name you). */
 const REACT: Record<string, Line[]> = {
   truck: [["Did you hear? An armoured truck got hit on the avenue. Whoever did it left a lot of bags behind.", '들으셨어요? 큰길에서 장갑 수송차가 털렸대요. 범인은 돈 가방을 꽤 흘리고 갔답니다.']],
+  jewel: [['Glass everywhere at the jeweller. Whoever did it was in and out like a ghost, and the police are fuming.', '보석상이 유리 조각투성이예요. 범인은 유령처럼 들어왔다 나갔고, 경찰은 분통을 터뜨리고 있어요.']],
   bank: [['The bank vault is open and the alarm is ringing downtown. Somebody has nerve, I will give them that.', '다운타운 은행 금고가 열리고 경보가 울리고 있어요. 간이 큰 사람이네요.']],
   panic: [['Folks, a chain of blasts just rolled down the street and the whole block is running. Stay clear of parked cars!', '여러분, 연쇄 폭발이 거리를 휩쓸어서 블록 전체가 도망치고 있어요. 주차된 차 근처는 피하세요!']],
   betray: [['They say there is no honor among thieves, and tonight a crew just proved it: somebody skipped with the cash.', '도둑들 사이엔 의리가 없다더니, 오늘 밤 한 팀이 그걸 증명했어요. 누군가 돈을 들고 튀었답니다.']],
@@ -64,6 +65,7 @@ export class DjTalk {
     const bus = G.bus;
     bus.on('truckRobbed', () => this.queue('truck'));
     bus.on('heist', () => this.queue('bank'));
+    bus.on('jewelRobbed', () => this.queue('jewel'));
     bus.on('panic', () => this.queue('panic'));
     bus.on('crewBetrayed', () => this.queue('betray'));
     bus.on('wantedRaised', (e) => { if (e.stars >= 5) this.queue('five'); });
