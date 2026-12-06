@@ -940,3 +940,9 @@ Done in this step: stage 1 (icons, mutters, neighbour exchanges) with a test.
 - Radio talk (`src/djtalk.ts`, `tests/radio.cjs`): every station has a host (Coral, Nina, Rudy, rainy-day Moe) who chats every 60-110 s while the radio is on: town mood and day, weather, adverts for shops that are open right now (with price cuts), festival or election notices, and bulletins read from the newsroom's latest headline.
 - Device benchmark (`?bench=1`, `src/bench.ts`) and `docs/PERFORMANCE.md`; real-phone numbers are still to be recorded.
 
+## §92 Crew heists and chaos chains (done)
+- Crew (`src/crew.ts`, `tests/crew.cjs`): at the cash-truck plan marker, if friends (bond 6+, free right now) exist, the plan asks whether to bring them. Roles are matched by personality: driver (police lose you faster), hacker (alarm trips late: 2 stars instead of 3, +20 s to grab the cash), gunner (starts with +40 armor). Each member takes 15% of the cut; a friend can double-cross you (chance falls with bond, rises for the rowdy, 2% minimum) and run off with an extra 25%, costing -8 bond. A failed job scatters the crew (-1 bond); a clean job gives +2 bond.
+- Chaos (`src/chaos.ts`, `tests/chaos.cjs`): when a car is wrecked its blast, 0.45-1.2 s later, damages cars within 9 m (badly hurt ones catch fire and blow 1.5-3 s later, so a row of parked cars goes off one by one), hurts people and smashes props. Three blasts in 20 s cause one mass panic (80 m, 60 s cooldown). Chain depth is capped at 6.
+- Up to 10 named citizens can be on screen at once (was 7).
+- Not done: crew for the bank job and other heist types (jewel store, convoy, casino), scouting and vehicle-prep plan steps, gas-station explosions, police helicopter reactions to chaos.
+
