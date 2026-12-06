@@ -187,6 +187,8 @@ export class Townsfolk {
     }
     this.spreading = false;
   }
+  /** Set a bond directly (nobody hears of it). */
+  resetBond(id: number, v: number): void { this.setBond(id, v); }
   addBond(id: number, d: number): void {
     const was = this.bond(id), c = CITIZENS[id];
     this.spread(id, d);
@@ -212,7 +214,9 @@ export class Townsfolk {
     if (ev) return { doing: 'party', lot: ev };
     const cw = this.G.society?.crowd;
     if (cw && hour >= cw.from && hour < cw.to && !this.sick.has(id)) return { doing: 'party', lot: cw.lot };
-    if (this.sick.has(id)) return { doing: 'sleep', lot: null };
+    const inv = this.G.society?.inviteFor(id, hour);
+    if (inv) return { doing: 'party', lot: inv };
+    if (this.sick.has(id) || this.G.society?.gone(id)) return { doing: 'sleep', lot: null };
     if (d >= 23) return { doing: 'commute', lot: L.home };
     if (d < len) {
       if (outdoor) return { doing: 'work', lot: L.work };

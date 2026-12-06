@@ -820,7 +820,7 @@ export class Game {
   // ------------------------------------------------------------------ wanted
   addHeat(n: number): void {
     if (n > 0 && this.state === 'dialog') return; // nobody is a criminal in the middle of a conversation
-    if (n > 0) { this.crimeT = 0; n = Math.max(1, Math.round(n * this.skills.heatMul * (this.mode === 'story' ? DIFFS[this.difficulty].heat : 1))); } // stealth takes the edge off
+    if (n > 0) { this.crimeT = 0; n = Math.max(1, Math.round(n * this.skills.heatMul * (this.society?.heatMul ?? 1) * (this.mode === 'story' ? DIFFS[this.difficulty].heat : 1))); } // stealth takes the edge off
     this.heat = Math.min(400, Math.max(this.heat + n, this.minHeat));
     const prev = this.stars;
     let s = 0;

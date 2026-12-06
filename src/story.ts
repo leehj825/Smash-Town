@@ -271,7 +271,7 @@ export class StoryManager {
     const f = g.npcs.friendList().filter((x) => x.level >= 1);
     if (!f.length) { g.hud.toast(bi('You walked these streets alone. Next time, say hello to people.', '이 거리를 혼자 걸었어요. 다음에는 사람들에게 인사를 건네 보세요.'), 4200); return []; }
     const best = f.filter((x) => x.level === 2).length;
-    const pay = f.length * 200 + best * 400;
+    const pay = f.length * 200 + best * 400 + g.townsfolk.friends().length * 100;
     g.addCash(pay, 'other');
     g.hud.toast(`${bi('Friends who stood by you', '당신 곁을 지킨 친구들')}: ${f.map((x) => x.name).join(', ')} (+$${pay})`, 5200);
     return f.map((x) => x.name);
@@ -291,6 +291,10 @@ export class StoryManager {
     else if (saved >= 1) lines.push([`${saved} shop${saved > 1 ? 's' : ''} on Main Street ${saved > 1 ? 'are' : 'is'} safe because you stood at the door. The others still remember the day you did not.`, `메인 스트리트의 ${saved}곳은 당신이 문 앞에 서 준 덕분에 안전해요. 나머지 가게들은 당신이 안 서 준 날도 기억해요.`]);
     else if (ignored > 0) lines.push(['Some shopkeepers still look away when you walk by. They remember who stayed out of it.', '몇몇 가게 주인은 당신이 지나가면 아직도 고개를 돌려요. 누가 모른 척했는지 기억하니까요.']);
     if (best >= 3) lines.push(['At the long table in the donut shop there are always enough chairs for your friends.', '도넛 가게의 긴 식탁에는 당신의 친구들이 앉을 의자가 늘 충분해요.']);
+    const circle = g.townsfolk.friends().length, foes = g.townsfolk.enemies().length;
+    if (circle >= 10) lines.push([`There are ${circle} people in town who wave when you pass, and a street festival has your name on the banner.`, `지나가면 손을 흔들어 주는 사람이 마을에 ${circle}명이나 되고, 거리 축제 현수막에 당신 이름이 걸려요.`]);
+    if (foes >= 3) lines.push([`${foes} people still cross the street to avoid you. Some doors in this town stay shut.`, `${foes}명은 아직도 당신을 피해 길을 건너가요. 이 마을엔 닫힌 채인 문도 있어요.`]);
+    if (g.society.mayor >= 0 && g.townsfolk.bond(g.society.mayor) >= 3) lines.push(['The mayor you helped elect keeps a chair for you at every town meeting.', '당신이 뽑는 걸 도운 시장은 모든 마을 회의에 당신 자리를 마련해 둬요.']);
     const script: DScript = {};
     lines.forEach((l, i) => { script['p' + i] = { id: 'p' + i, who: ['Epilogue', '에필로그'], text: l, next: i < lines.length - 1 ? 'p' + (i + 1) : undefined }; });
     window.setTimeout(() => { if (!g.dialogue.active && g.state === 'play') g.dialogue.start(script, 'p0', null); }, 6500);

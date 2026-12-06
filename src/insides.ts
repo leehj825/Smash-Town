@@ -107,6 +107,7 @@ export class Insides {
   /** Some shops shut at night (not for their owner). */
   closed(room: Room): boolean {
     const G = this.game;
+    if (G.society?.shopShut(room)) return true;
     if (room.hours) return !G.interiors.isOpen(room, G.clock.hour);
     if (G.env.night < 0.7 || (room.id !== 'clothes' && room.id !== 'donut')) return false;
     return !G.progress.owned.includes(room.id as never);

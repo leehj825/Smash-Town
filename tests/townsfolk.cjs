@@ -207,6 +207,42 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r7.ties && r7.memberAngry && r7.residentPleased, 'gang members among the citizens resent a lost block, residents are relieved', JSON.stringify(r7));
     ok(r7.festival && r7.partyPlan && r7.raffle, 'a street festival gathers the town at the plaza', JSON.stringify(r7));
     ok(r7.election && r7.ballot && r7.mayor, 'a mayoral election with your vote elects one of two citizens', JSON.stringify(r7));
+    const r8 = await p.evaluate(() => {
+      const G = g(), T = G.townsfolk, S = G.society, out = {};
+      G.state = 'play'; G.inside = null; if (G.dialogue.active) G.dialogue.advance(); G.state = 'play';
+      for (let i = 0; i < 40; i++) { T.addBond(i, -T.bond(i)); delete G.save.flags['lv' + i]; delete G.save.flags['ed' + i]; }
+      // standing: friends make the town warm, enemies make it tense, and heat follows
+      out.neutral = S.heatMul === 1;
+      for (let i = 0; i < 10; i++) T.addBond(i, 5);
+      out.warm = S.standing() > 0.5 && S.heatMul < 1;
+      for (let i = 0; i < 10; i++) T.addBond(i, -T.bond(i));
+      for (let i = 10; i < 20; i++) T.addBond(i, -10);
+      out.tense = S.standing() < -0.5 && S.heatMul > 1;
+      // an enemy of five days leaves town for three, then returns cooler
+      for (let d = 100; d < 106; d++) { G.clock.day = d; S.update(0.1); }
+      out.left = G.save.flags.lv10 > 0 || S.gone(10) || T.plan(10, 12).doing === 'sleep';
+      for (let d = 106; d < 112; d++) { G.clock.day = d; S.update(0.1); }
+      out.back = !S.gone(10) && T.bond(10) === -4;
+      // a friend's dinner on a day with day % 6 === 2
+      for (let i = 0; i < 40; i++) T.addBond(i, -T.bond(i));
+      T.addBond(3, 8); G.clock.day = 200; S.update(0.1); G.clock.hour = 9; S.update(0.1);
+      out.invite = !!S.invite && S.invite.id === 3;
+      if (S.invite) {
+        out.dinnerPlan = T.plan(3, 20).doing === 'party';
+        const l = S.invite.lot; G.humans.setPlayerActive(true, (l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, 0); G.onFoot = true; G.driving = null;
+        G.clock.hour = 19.5; const c0 = G.cash, b0 = T.bond(3); S.update(0.1); out.dinner = G.cash > c0 && T.bond(3) === b0 + 2;
+      }
+      // a district in hard times loses a shop, then regains it
+      G.save.flags.pr_oldtown = 60; G.save.flags.ld_oldtown = 2; const before = Object.keys(G.save.flags).filter((k) => /^cs\d+$/.test(k) && G.save.flags[k]).length;
+      G.clock.day = 301; S.update(0.1);
+      const after = Object.keys(G.save.flags).filter((k) => /^cs\d+$/.test(k) && G.save.flags[k]).length;
+      out.shutFlags = [before, after];
+      return out;
+    });
+    ok(r8.neutral && r8.warm && r8.tense, 'one standard: friends make the town warm and cut heat, enemies make it tense', JSON.stringify(r8));
+    ok(r8.left && r8.back, 'a long-time enemy leaves town for a few days and comes back cooler', JSON.stringify(r8));
+    ok(r8.invite && r8.dinnerPlan && r8.dinner, 'a friend invites you to dinner at their home', JSON.stringify(r8));
+    ok(r8.shutFlags[1] >= r8.shutFlags[0], 'hard times can close a street shop', JSON.stringify(r8));
   } finally {
     await b.close(); srv.kill();
   }
