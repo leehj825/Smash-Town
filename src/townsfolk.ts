@@ -24,7 +24,10 @@ const NAMES: [string, string][] = [
   ['Kira', '키라'], ['Leo', '레오'], ['Mina', '미나'], ['Noah', '노아'], ['Olga', '올가'], ['Pablo', '파블로'], ['Quinn', '퀸'], ['Rosa', '로사'], ['Sam', '샘'], ['Tara', '타라'],
   ['Uri', '우리'], ['Vera', '베라'], ['Walt', '월트'], ['Zena', '제나'], ['Yuri', '유리'], ['Zed', '제드'], ['Abby', '애비'], ['Boris', '보리스'], ['Chloe', '클로이'], ['Dino', '디노'],
   ['Esme', '에스미'], ['Felix', '펠릭스'], ['Gina', '지나'], ['Hugo', '휴고'], ['Iris', '아이리스'], ['Jax', '잭스'], ['Kit', '킷'], ['Lena', '레나'], ['Milo', '마일로'], ['Nina', '니나'],
+  // the newcomers (ids 40-49) move into town over time
+  ['Anya', '아냐'], ['Bruno', '브루노'], ['Camila', '카밀라'], ['Dara', '다라'], ['Emil', '에밀'], ['Fiona', '피오나'], ['Gabe', '게이브'], ['Holly', '홀리'], ['Ian', '이안'], ['Jade', '제이드'],
 ];
+export const CAST = 40;
 /** [en, ko, shift] */
 const JOBS: [string, string, [number, number]][] = [
   ['Bus driver', '버스 기사', [5, 19]], ['Nurse', '간호사', [6, 22]], ['Barista', '바리스타', [6, 18]], ['Courier', '택배 기사', [8, 20]], ['Teacher', '선생님', [7, 18]], ['Baker', '제빵사', [4, 15]],
@@ -34,6 +37,8 @@ const JOBS: [string, string, [number, number]][] = [
   ['Gardener', '정원사', [6, 16]], ['Window cleaner', '유리창 청소부', [8, 16]], ['Street cook', '길거리 요리사', [11, 24]], ['Mechanic apprentice', '정비 견습생', [8, 18]], ['Journalist', '기자', [9, 22]], ['Delivery cyclist', '자전거 배달원', [11, 23]],
   ['Pharmacist', '약사', [9, 20]], ['Carpenter', '목수', [7, 17]], ['Dancer', '댄서', [12, 26]], ['Retired sailor', '은퇴한 선원', [6, 20]], ['Shop assistant', '가게 점원', [9, 21]], ['Vendor', '노점상', [7, 19]],
   ['Clerk', '사무원', [8, 19]], ['Poet', '시인', [10, 24]], ['Hobbyist inventor', '발명가', [9, 23]], ['Baby-sitter', '베이비시터', [8, 21]],
+  ['Surf instructor', '서핑 강사', [8, 18]], ['Police officer', '경찰관', [6, 14]], ['Pet groomer', '반려동물 미용사', [9, 18]], ['Violinist', '바이올린 연주자', [10, 23]], ['Food critic', '음식 평론가', [11, 24]],
+  ['Lifeguard', '인명구조원', [7, 17]], ['Tour guide', '관광 가이드', [9, 19]], ['Police officer', '경찰관', [14, 22]], ['Skateboarder', '스케이트 보더', [12, 26]], ['Pastry chef', '제과 장인', [5, 15]],
 ];
 const PERS: Pers[] = ['kind', 'shy', 'rowdy', 'merchant', 'curious'];
 const SHIRTS = [0xd94f4f, 0x4f8fd9, 0x59c27a, 0xe2b13c, 0x9a64d1, 0xef8a4b, 0x3fb7b0, 0xe96ea5, 0x8d939c, 0x6a7de0];
@@ -109,7 +114,7 @@ export const REL_TEXT: Record<Rel, [string, string]> = { sibling: ['sibling', '�
 export function relatives(id: number): { id: number; rel: Rel }[] { return RELS.filter((r) => r[0] === id || r[1] === id).map((r) => ({ id: r[0] === id ? r[1] : r[0], rel: r[2] })); }
 
 /** Jobs done out in the street (the others are indoors: you see those people when they commute, lunch or relax). */
-const OUTDOOR = new Set([0, 3, 6, 9, 10, 11, 13, 17, 18, 20, 22, 24, 25, 26, 29, 32, 33, 35, 37]);
+const OUTDOOR = new Set([0, 3, 6, 9, 10, 11, 13, 17, 18, 20, 22, 24, 25, 26, 29, 32, 33, 35, 37, 40, 41, 45, 46, 47, 48]);
 export type Doing = 'sleep' | 'commute' | 'work' | 'inside' | 'lunch' | 'leisure' | 'home' | 'leaving' | 'break' | 'party';
 export const DOING_TEXT: Record<Doing, [string, string]> = {
   sleep: ['asleep', '자는 중'], commute: ['on the way to work', '출근 중'], work: ['working', '일하는 중'], inside: ['at work indoors', '실내 근무 중'],
@@ -146,7 +151,7 @@ export class Townsfolk {
     const pickIn = (ds: string[], seed: number): Lot => { const a = lots.filter((l) => ds.includes(l.district as string)); const src = a.length ? a : lots; return src[Math.floor(hash(seed) * src.length) % src.length]; };
     for (const c of CITIZENS) {
       const i = c.id, job = i % JOBS.length;
-      const sea = job === 22 || job === 33, green = [6, 10, 20, 24, 37].includes(job);
+      const sea = job === 22 || job === 33 || job === 40 || job === 45, green = [6, 10, 20, 24, 37, 43, 46].includes(job);
       this.life.push({
         home: pickIn(['suburb', 'oldtown', 'beach'], i * 11 + 3),
         work: pickIn(sea ? ['beach'] : green ? ['park', 'plaza'] : ['downtown', 'plaza', 'oldtown'], i * 11 + 5),
@@ -202,6 +207,8 @@ export class Townsfolk {
   inClinic(id: number): boolean { return this.away.has(id); }
   bandaged(id: number): boolean { return (this.bandage.get(id) ?? 0) > 0; }
   /** The friends you have made (bond 3 or more), for lists and tests. */
+  /** Is this person in town? (The first forty always are; newcomers arrive one by one.) */
+  present(id: number): boolean { return id < CAST || !!this.flags['nw' + id]; }
   friends(): Citizen[] { return CITIZENS.filter((c) => this.bond(c.id) >= 3); }
   enemies(): Citizen[] { return CITIZENS.filter((c) => this.isEnemy(c.id)); }
 
@@ -322,6 +329,7 @@ export class Townsfolk {
     const hurtByYou = this.flags['th' + id] === 1;
     const canPay = (k: number): boolean => G.cash >= k;
     const apology: [string, string] = [`Apologize ($40)`, `사과하기 ($40)`];
+    void hash;
     const script: DScript = {};
     const say = (idn: string, line: [string, string], extra: Partial<DScript[string]> = {}): void => { script[idn] = { id: idn, who, text: line, ...extra }; };
     if (b <= ENEMY_AT) {
@@ -332,15 +340,31 @@ export class Townsfolk {
       say('start', s.angry, { choices: [{ label: canPay(40) ? apology : ['I\'m sorry. (not enough cash)', '미안해요. (돈이 부족해요)'], next: canPay(40) ? 'tf_apology' : 'tf_walk' }, { label: ['Leave', '떠난다'], next: 'tf_walk' }] });
     } else if (id === this.birthday && !this.flags['bg' + id]) {
       say('start', ['It\'s my birthday today! Nobody remembered... except you, maybe?', '오늘 제 생일이에요! 아무도 기억 못 했는데... 당신은 알았나요?'], { choices: [{ label: canPay(20) ? ['Happy birthday! A gift ($20)', '생일 축하해요! 선물 ($20)'] : ['Happy birthday!', '생일 축하해요!'], next: canPay(20) ? 'tf_bday' : 'tf_walk' }, { label: ['Oh, sorry, I forgot', '아, 미안해요 깜빡했어요'], next: 'tf_walk' }] });
+    } else if (this.request && this.request.to === id) {
+      say('start', [`A message from ${CITIZENS[this.request.from].name[0]}? How kind of you to bring it! Here, for your trouble.`, `${CITIZENS[this.request.from].name[1]}가 보낸 거예요? 가져와 줘서 고마워요! 수고비예요.`], { next: 'tr_done' });
+      say('tr_done', ['You are a good soul. Come by again.', '정말 좋은 사람이네요. 또 들러요.']);
+    } else if (G.society.tieOf(id) && b >= 8 && !this.flags['tgc' + id]) {
+      const tie = G.society.tieOf(id)!;
+      if (tie.role === 'member') {
+        say('start', ['Between us: I am tired of this gang life. I would leave if I could afford the bus ticket.', '우리끼리 얘긴데, 갱단 생활이 지쳤어요. 버스표 값만 있으면 떠나고 싶어요.'], { choices: [{ label: canPay(50) ? ['Help him leave ($50)', '떠나도록 돕는다 ($50)'] : ['I wish I could (no cash)', '도와주고 싶은데요 (돈이 없어요)'], next: canPay(50) ? 'tg_leave' : 'tf_walk' }, { label: ['Stay out of it', '내 일이 아니에요'], next: 'tg_keep' }] });
+      } else {
+        say('start', ['It is rough living on this block. Will you keep it safe from the crews?', '이 구역에서 살기 힘들어요. 조직들로부터 지켜 줄래요?'], { choices: [{ label: ['I promise', '약속할게요'], next: 'tg_keep' }, { label: ['Not my problem', '내 일이 아니에요'], next: 'tf_walk' }] });
+      }
+      say('tg_leave', ['You mean it? Thank you. I will never forget this.', '정말요? 고마워요. 절대 잊지 않을게요.']);
+      say('tg_keep', ['Thank you. It means more than you know.', '고마워요. 생각보다 큰 힘이 돼요.']);
     } else if (this.chapterReady(id)) {
       const k = this.chapterOf(id), ch = TOWN_STORIES[id][k];
       this.flags['ts' + id] = k + 1; G.saveDirty = true;
       const sc = chapterScript(who, ch);
       this.chat = { id, script: sc, last: '' };
       n.h.pauseT = 8; n.h.heading = Math.atan2(G.humans.player.x - n.h.x, G.humans.player.z - n.h.z);
-      G.hud.toast(bi(`${c.name[0]}'s story, chapter ${k + 1} of 3`, `${c.name[1]}의 이야기 ${k + 1}/3장`), 2200);
+      G.hud.toast(bi(`${c.name[0]}'s story, chapter ${k + 1} of ${TOWN_STORIES[id].length}`, `${c.name[1]}의 이야기 ${k + 1}/${TOWN_STORIES[id].length}장`), 2200);
       G.dialogue.start(sc, 'start', n.h, () => { this.chat = null; });
       return;
+    } else if (b >= 3 && !this.request && relatives(id).some((r) => this.present(r.id)) && this.cool(`ask${id}`, 240)) {
+      say('start', this.pick(s.friend, id * 5 + 1), { choices: [{ label: ['Ask if you can help', '도울 일이 있는지 묻는다'], next: 'tr_ask' }, { label: ['Just chat', '그냥 이야기한다'], next: 'tf_chat' }] });
+      say('tr_ask', ['Actually, could you take a message to someone close to me? I will make it worth your while.', '실은, 제 가까운 사람에게 소식을 전해 줄 수 있어요? 수고비는 드릴게요.'], { choices: [{ label: ['Of course', '물론이죠'], next: 'tr_take' }, { label: ['Sorry, I am busy', '미안해요, 바빠요'], next: 'tf_walk' }] });
+      say('tr_take', ['Thank you! I knew I could count on you.', '고마워요! 당신이라면 믿을 수 있죠.']);
     } else {
       const lines = b >= 3 ? s.friend : s.hi;
       say('start', this.pick(lines, id * 7 + Math.floor(this.clock / 60)), { choices: [{ label: ['Chat a while', '이야기 나누기'], next: 'tf_chat' }, { label: canPay(20) ? ['Give a small gift ($20)', '작은 선물 주기 ($20)'] : ['Say goodbye', '인사하고 가기'], next: canPay(20) ? 'tf_gift' : 'tf_walk' }] });
@@ -358,6 +382,17 @@ export class Townsfolk {
   /** How many chapters of this citizen's story you have heard, and whether the next one is unlocked (bond 3, 6, 9). */
   chapterOf(id: number): number { return this.flags['ts' + id] ?? 0; }
   chapterReady(id: number): boolean { const k = this.chapterOf(id); return !!TOWN_STORIES[id] && k < TOWN_STORIES[id].length && this.bond(id) >= 3 * (k + 1); }
+  /** Start a scripted scene with a citizen (used by the dinner and by the town's events). */
+  scene(id: number, script: DScript, npc: Human | null): void {
+    this.chat = { id, script, last: '' };
+    this.G.dialogue.start(script, 'start', npc, () => { this.chat = null; });
+  }
+  /** A favour a friend asked: carry their message/parcel to somebody close to them. */
+  request: { from: number; to: number; reward: number } | null = null;
+  markers(): { x: number; z: number }[] {
+    const h = this.request ? this.bound.get(this.request.to) : null;
+    return h && h.active ? [{ x: h.x, z: h.z }] : [];
+  }
   /** Apply what the conversation just did (the node on screen names the outcome). */
   private chatFx(): void {
     const c = this.chat, G = this.G, node = G.dialogue.node;
@@ -366,6 +401,26 @@ export class Townsfolk {
     const id = c.id, pers = CITIZENS[id].pers;
     const rm = /^r[ab]([+-]\d+)$/.exec(node.id);
     if (rm) { this.addBond(id, Number(rm[1])); G.audio.tink(); return; }
+    if (node.id === 'tr_take') {
+      const rel = relatives(id).filter((r) => this.present(r.id));
+      if (rel.length && !this.request) {
+        const to = rel[Math.floor(hash(this.clock + id) * rel.length)].id, pay = G.scaled(80 + Math.floor(hash(id + this.clock) * 70), 0.5);
+        this.request = { from: id, to, reward: pay };
+        const w = this.plan(to).lot, nm = CITIZENS[to].name;
+        G.hud.toast(bi(`Errand: take this to ${nm[0]} (${CITIZENS[to].job[0]}) - usually around ${w ? G.society.lotNameOf(w)[0] : 'home'}. Blue dot on the map when near.`, `심부름: ${nm[1]}(${CITIZENS[to].job[1]})에게 전해 주세요 - 보통 ${w ? G.society.lotNameOf(w)[1] : '집'} 근처에 있어요. 가까이 가면 지도에 파란 점이 떠요.`), 4200);
+      }
+      return;
+    }
+    if (node.id === 'tr_done') {
+      const r = this.request;
+      if (r) { this.request = null; G.addCash(r.reward, 'other'); G.audio.cash(); G.progress.add('quests'); this.addBond(r.from, 2); this.addBond(r.to, 2); G.popups.spawn(G.humans.player.x, 3.2, G.humans.player.z, bi(`Delivered! +$${r.reward}`, `전달 완료! +$${r.reward}`), '#7fe0ff'); }
+      return;
+    }
+    if (node.id === 'tg_leave') {
+      if (G.pay(50)) { this.flags['tl' + id] = 1; this.flags['tgc' + id] = 1; this.addBond(id, 3); G.society.leaveGang(id); G.hud.toast(bi(`${CITIZENS[id].name[0]} has left the gang and is starting fresh.`, `${CITIZENS[id].name[1]}이(가) 갱단을 떠나 새 출발을 해요.`), 3200); }
+      return;
+    }
+    if (node.id === 'tg_keep') { this.flags['tgc' + id] = 1; this.addBond(id, 2); if (G.gangs?.zones[G.society.zoneOf(id)]?.owner === 'player') { const v = G.scaled(60, 0.5); G.addCash(v, 'other'); G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, bi(`Thanks for keeping us safe! +$${v}`, `우리를 지켜 줘서 고마워요! +$${v}`), '#ffd23a'); } return; }
     if (node.id === 'tf_bday') {
       if (G.pay(20)) { this.addBond(id, 3); this.flags['bg' + id] = 1; G.popups.spawn(G.humans.player.x, 3, G.humans.player.z, bi('Happy birthday!', '생일 축하해요!'), '#ffd23a'); }
       return;
@@ -415,9 +470,9 @@ export class Townsfolk {
   private newDay(day: number): void {
     const G = this.G, f = this.flags, lots = G.humans.walkable;
     this.sick.clear(); this.event = null;
-    const ill = Math.floor(hash(day * 17 + 3) * CITIZENS.length);
+    const ill = Math.floor(hash(day * 17 + 3) * CAST);
     if (hash(day * 19 + 5) < 0.35 && !this.away.has(ill)) this.sick.add(ill);
-    const mv = Math.floor(hash(day * 23 + 9) * CITIZENS.length);
+    const mv = Math.floor(hash(day * 23 + 9) * CAST);
     const shares = relatives(mv).some((r) => r.rel === 'sibling' || r.rel === 'couple');
     if (hash(day * 29 + 1) < 0.25 && !shares) {
       const to = lots.filter((l) => ['suburb', 'oldtown', 'beach'].includes(l.district as string));
@@ -481,7 +536,7 @@ export class Townsfolk {
   private bdayToast = false;
   private updateBirthday(): void {
     const G = this.G, day = G.clock.day;
-    if (day !== this.bdayDay) { this.bdayDay = day; this.newDay(day); this.birthday = Math.floor(hash(day * 31 + 7) * CITIZENS.length); this.bdayToast = false; this.flags['bg' + this.birthday] = 0; }
+    if (day !== this.bdayDay) { this.bdayDay = day; this.newDay(day); this.birthday = Math.floor(hash(day * 31 + 7) * CAST); this.bdayToast = false; this.flags['bg' + this.birthday] = 0; }
     if (!this.bdayToast && G.clock.hour >= 8 && G.state === 'play') { this.bdayToast = true; G.hud.toast(bi(`Today is ${CITIZENS[this.birthday].name[0]}'s birthday!`, `오늘은 ${CITIZENS[this.birthday].name[1]}의 생일이에요!`), 3200); }
   }
 
@@ -551,7 +606,7 @@ export class Townsfolk {
       }
       if (this.bound.size < MAX_BOUND) {
         const lc = (l: Lot): number => Math.hypot((l.x0 + l.x1) / 2 - p.x, (l.z0 + l.z1) / 2 - p.z);
-        const cands = CITIZENS.filter((c) => { if (this.bound.has(c.id) || this.away.has(c.id)) return false; const l = this.plan(c.id).lot; return !!l && lc(l) < 110; });
+        const cands = CITIZENS.filter((c) => { if (!this.present(c.id) || this.bound.has(c.id) || this.away.has(c.id)) return false; const l = this.plan(c.id).lot; return !!l && lc(l) < 110; });
         if (cands.length) {
           const c = cands[Math.floor(Math.random() * cands.length)];
           let spare: Human | null = null, bd = Infinity;

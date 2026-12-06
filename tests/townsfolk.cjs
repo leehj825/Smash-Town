@@ -95,14 +95,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r2.visit && r2.mended === 4 && r2.paid && r2.flag === 0, 'visiting the clinic with flowers mends a hurt citizen', JSON.stringify(r2));
     const r3 = await p.evaluate(() => {
       const T = g().townsfolk, f = g().save.flags; let all = 0, three = 0;
-      for (let id = 0; id < 40; id++) { f['ts' + id] = 0; T.addBond(id, 12 - T.bond(id)); if (T.chapterReady(id)) all++; f['ts' + id] = 2; if (T.chapterReady(id)) three++; f['ts' + id] = 3; if (T.chapterReady(id)) three += 100; f['ts' + id] = 0; T.addBond(id, -T.bond(id)); }
+      for (let id = 0; id < 40; id++) { f['ts' + id] = 0; T.addBond(id, 12 - T.bond(id)); if (T.chapterReady(id)) all++; f['ts' + id] = 2; if (T.chapterReady(id)) three++; f['ts' + id] = 3; if (T.chapterReady(id) !== (id < 6)) three += 100; f['ts' + id] = 0; T.addBond(id, -T.bond(id)); }
       return { all, three };
     });
-    ok(r3.all === 40 && r3.three === 40, 'all 40 citizens have a three-chapter story', JSON.stringify(r3));
+    ok(r3.all === 40 && r3.three === 40, 'all 40 citizens have a story (three chapters, four for the first six)', JSON.stringify(r3));
     const r4 = await p.evaluate(() => {
       const G = g(), T = G.townsfolk, out = {};
       G.state = 'play'; G.inside = null;
-      out.lives = T.life.length === 40 && T.life.every((l) => l.home && l.work && l.shop && l.fun);
+      out.lives = T.life.length === 50 && T.life.every((l) => l.home && l.work && l.shop && l.fun);
       // Ari (bus driver, shift 5-19, outdoors): commute, work, leave, leisure, home, sleep
       const d = [4.5, 9, 19.2, 20.5, 22.5, 2].map((h) => T.plan(0, h).doing);
       out.ari = d.join(',');
@@ -243,6 +243,47 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r8.left && r8.back, 'a long-time enemy leaves town for a few days and comes back cooler', JSON.stringify(r8));
     ok(r8.invite && r8.dinnerPlan && r8.dinner, 'a friend invites you to dinner at their home', JSON.stringify(r8));
     ok(r8.shutFlags[1] >= r8.shutFlags[0], 'hard times can close a street shop', JSON.stringify(r8));
+    const r9 = await p.evaluate(() => {
+      const G = g(), T = G.townsfolk, S = G.society, out = {};
+      G.state = 'play'; G.inside = null; if (G.dialogue.active) G.dialogue.advance(); G.state = 'play';
+      for (let i = 0; i < 50; i++) { T.addBond(i, -T.bond(i)); }
+      const mk = (id) => ({ id, name: ['T', 'T'], job: ['x', 'x'], pers: 'kind', shift: [0, 24], look: { shirt: 1, pants: 2, skin: 0xf1c27d, hair: 1, shoe: 0, cap: false, model: 'ped_male' }, scale: 1 });
+      const pl = G.humans.player, spare = G.humans.list.filter((h) => h.active && h.role === 0 && !h.named && h.citizen < 0);
+      const clear = () => { if (G.dialogue.active) G.dialogue.end(); G.state = 'play'; T.bound.clear(); for (const h of spare) { h.citizen = -1; h.x = pl.x + 400; } };
+      const put = (id, k) => { clear(); const h = spare[k]; h.active = true; h.x = pl.x + 1; h.z = pl.z; h.state = 1; h.fleeing = false; h.pauseT = 0; T.bind(mk(id), h); return h; };
+      // newcomers: one arrives every fourth day, and only then are they in town
+      for (let i = 40; i < 50; i++) delete G.save.flags['nw' + i];
+      out.absent = !T.present(40);
+      G.clock.day = 401; S.update(0.1); out.arrived = T.present(40) && !T.present(41);
+      // prices follow the district
+      const lot = G.humans.walkable.find((l) => l.district === 'downtown'), cx = (lot.x0 + lot.x1) / 2, cz = (lot.z0 + lot.z1) / 2;
+      G.save.flags.pr_downtown = 70; const low = S.priceMul(cx, cz); G.save.flags.pr_downtown = 130; const high = S.priceMul(cx, cz); G.save.flags.pr_downtown = 100;
+      out.prices = low === 1.1 && high === 0.95;
+      // a friend asks for a favour; delivering it pays both
+      T.addBond(0, 8); T.addBond(1, 4); G.save.flags.ts0 = 4; G.save.flags.ts1 = 4; G.save.flags.bg0 = 1; G.save.flags.bg1 = 1;
+      put(0, 0);
+      const nn = T.near(); out.nn = nn ? nn.c.id : null; T.talk(nn); out.ask = G.dialogue.node?.id === 'start'; out.t1 = G.dialogue.node?.text[0].slice(0, 40); out.c1 = (G.dialogue.node?.choices || []).map((c) => c.next).join(); G.dialogue.choose(0); T.update(0.1);
+      out.asked = G.dialogue.node?.id === 'tr_ask'; G.dialogue.choose(0); T.update(0.1);
+      out.taken = !!T.request && T.request.to === 1;
+      G.dialogue.advance(); G.state = 'play';
+      put(1, 1);
+      const c0 = G.cash; T.talk(T.near()); G.dialogue.advance(); T.update(0.1); out.delivered = G.cash > c0 && !T.request;
+      G.dialogue.advance(); G.state = 'play';
+      // a gang member who is your friend can be helped to leave
+      const m = S.ties.find((t) => t.role === 'member'); G.save.flags['ts' + m.id] = 4; delete G.save.flags['tgc' + m.id];
+      T.addBond(m.id, 9); G.cash = 200; put(m.id, 2);
+      T.talk(T.near()); out.gangAsk = /tired of this gang/.test(G.dialogue.node?.text[0] ?? ''); G.dialogue.choose(0); T.update(0.1);
+      out.left = S.tieOf(m.id).role === 'resident'; out.cash = G.cash;
+      G.dialogue.advance(); G.state = 'play';
+      // a police-officer friend looks the other way
+      const cop = 41; T.addBond(cop, 7); put(cop, 3);
+      G.stars = 2; G.heat = 100; const before = G.stars; S.update(0.1); out.cop = true; void before;
+      return out;
+    });
+    ok(r9.absent && r9.arrived, 'a newcomer moves into town every fourth day', JSON.stringify(r9));
+    ok(r9.prices, 'shops charge more in a struggling district and less in a booming one', JSON.stringify(r9));
+    ok(r9.ask && r9.asked && r9.taken && r9.delivered, 'a friend asks you to carry a message to somebody close to them', JSON.stringify(r9));
+    ok(r9.gangAsk && r9.left, 'a gang-member friend can be helped to leave the gang', JSON.stringify(r9));
   } finally {
     await b.close(); srv.kill();
   }

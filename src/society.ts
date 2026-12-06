@@ -1,7 +1,7 @@
 import { bi } from './i18n';
 import type { Game } from './game';
 import type { Lot } from './world';
-import { CITIZENS } from './townsfolk';
+import { CITIZENS, CAST } from './townsfolk';
 import type { DScript } from './dialogue';
 
 const DISTRICTS = ['oldtown', 'downtown', 'suburb', 'beach', 'park', 'plaza'] as const;
@@ -29,6 +29,7 @@ export class Society {
   /** The neighbours of the player's home. */
   neighbours: number[] = [];
   private greeted = new Set<number>();
+  private lastRoom: object | null = null;
   private shiftTold = -1;
   private rivalTold = false;
   private lastNode = '';
@@ -46,7 +47,7 @@ export class Society {
     bus.on('turfLost', (e) => this.turf(e.zone, false));
     bus.on('gangDown', (e) => { for (const t of this.ties) if (t.role === 'member' && this.near(t.zone, e.x, e.z) && this.ok(`gd${t.id}`, 30)) G.townsfolk.addBond(t.id, -1); });
     // who belongs to which gang block: the rowdy ones join, the others live there
-    const rowdy = CITIZENS.filter((c) => c.pers === 'rowdy'), calm = CITIZENS.filter((c) => c.pers !== 'rowdy');
+    const rowdy = CITIZENS.filter((c) => c.id < CAST && c.pers === 'rowdy' && !this.flags['tl' + c.id]), calm = CITIZENS.filter((c) => c.id < CAST && c.pers !== 'rowdy');
     for (let z = 0; z < 3; z++) {
       if (rowdy[z]) this.ties.push({ id: rowdy[z].id, zone: z, role: 'member' });
       const r = calm[(z * 7 + 3) % calm.length];
@@ -89,6 +90,11 @@ export class Society {
     const t = this.ties.find((q) => q.id === id && q.role === 'member'); if (!t) return null;
     const z = this.G.gangs?.zones[t.zone]; return z ? this.G.humans.lotNear(z.x, z.z) : null;
   }
+  tieOf(id: number): { id: number; zone: number; role: 'member' | 'resident' } | undefined { return this.ties.find((t) => t.id === id); }
+  zoneOf(id: number): number { return this.tieOf(id)?.zone ?? -1; }
+  /** A gang member who has left the gang is a resident of the block from now on. */
+  leaveGang(id: number): void { const t = this.tieOf(id); if (t) t.role = 'resident'; }
+  lotNameOf(l: Lot): [string, string] { return DNAME[l.district as string] ?? ['town', '마을']; }
   /** The citizen who is the mayor now, or -1. */
   get mayor(): number { return (this.flags.mayor ?? 0) - 1; }
 
@@ -105,7 +111,7 @@ export class Society {
     this.festival = null; this.election = null; this.crowd = null;
     if (lot && day % 7 === 3) { this.festival = { lot, from: 17, to: 19, told: false, done: false }; this.crowd = { lot, from: 17, to: 19 }; }
     if (lot && day % 10 === 5) {
-      const pool = CITIZENS.filter((c) => c.id !== this.mayor);
+      const pool = CITIZENS.filter((c) => c.id < CAST && c.id !== this.mayor);
       const a = pool[Math.floor(hash(day * 13 + 1) * pool.length)].id;
       let b = pool[Math.floor(hash(day * 13 + 2) * pool.length)].id; if (b === a) b = pool[(pool.findIndex((c) => c.id === a) + 7) % pool.length].id;
       this.election = { lot, a, b, told: false, done: false, asked: false };
@@ -143,6 +149,22 @@ export class Society {
   /** A shop that has closed down for good because its district fell on hard times. */
   shopShut(room: object): boolean { const i = this.G.interiors.rooms.indexOf(room as never); return i >= 0 && !!this.flags['cs' + i]; }
 
+  /** Shops charge more in a district that has fallen on hard times (losses, break-ins) and a little less where business booms. */
+  priceMul(x: number, z: number): number {
+    const p = this.prosperity((this.G.humans.lotNear(x, z)?.district as string) ?? 'downtown');
+    return p < 0.8 ? 1.1 : p >= 1.2 ? 0.95 : 1;
+  }
+  /** A new citizen moves into town every fourth day. */
+  private arrivals(day: number): void {
+    const G = this.G, T = G.townsfolk, f = this.flags;
+    if (day % 4 !== 1) return;
+    const next = CITIZENS.find((c) => c.id >= CAST && !f['nw' + c.id]);
+    if (!next) return;
+    f['nw' + next.id] = 1; G.saveDirty = true;
+    const l = T.life[next.id].home;
+    G.hud.toast(bi(`A newcomer: ${next.name[0]} (${next.job[0]}) has moved into ${DNAME[l.district as string]?.[0] ?? 'town'}.`, `새 주민: ${next.name[1]}(${next.job[1]})이(가) ${DNAME[l.district as string]?.[1] ?? '마을'}에 이사 왔어요.`), 3800);
+  }
+
   private homeLot(): Lot | null {
     const G = this.G, h = (G.save.homes ?? [])[0];
     const sp = h === undefined ? null : G.world.homes[h];
@@ -154,11 +176,12 @@ export class Society {
     // neighbours move in next to your home
     const hl = this.homeLot();
     if (hl && !this.neighbours.length) {
-      const pool = CITIZENS.filter((c) => !this.ties.some((t) => t.id === c.id));
+      const pool = CITIZENS.filter((c) => c.id < CAST && !this.ties.some((t) => t.id === c.id));
       this.neighbours = [pool[Math.floor(hash(day + 77) * pool.length)].id, pool[Math.floor(hash(day + 78) * pool.length)].id].filter((v, i, a) => a.indexOf(v) === i);
       for (const id of this.neighbours) T.life[id].home = hl;
     }
     this.greeted.clear();
+    this.arrivals(day);
     // a friend invites you to dinner every sixth day
     this.invite = null;
     if (day % 6 === 2) {
@@ -242,12 +265,37 @@ export class Society {
         const gift = Math.round(G.scaled(70, 0.5) * this.mult(iv.lot));
         G.addCash(gift, 'other'); G.audio.cash(); G.townsfolk.addBond(iv.id, 2);
         G.popups.spawn(p.x, 3.2, p.z, bi(`A lovely dinner with ${CITIZENS[iv.id].name[0]}! +$${gift}`, `${CITIZENS[iv.id].name[1]}와(과)의 멋진 저녁 식사! +$${gift}`), '#ffd23a');
+        const c = CITIZENS[iv.id], who: [string, string] = [`${c.name[0]} · Dinner`, `${c.name[1]} · 저녁 식사`];
+        if (!G.dialogue.active) {
+          const sc: DScript = {
+            start: { id: 'start', who, text: ['Come in, come in! Take off your shoes. Dinner is almost ready, and I made too much, as always.', '어서 들어와요! 신발 벗고요. 저녁이 거의 다 됐는데, 늘 그렇듯 너무 많이 했어요.'], choices: [{ label: ['Compliment the cooking', '요리를 칭찬한다'], next: 'ra+1' }, { label: ['Help set the table', '상 차리는 걸 돕는다'], next: 'rb+1' }] },
+            'ra+1': { id: 'ra+1', who, text: ['You always know what to say. Another helping? We talked until the stars came out.', '말씀도 참 잘하세요. 더 드실래요? 별이 뜰 때까지 이야기를 나눴어요.'] },
+            'rb+1': { id: 'rb+1', who, text: ['Look at us, like family. We washed up together and laughed until late.', '꼭 가족 같네요. 같이 설거지하며 늦게까지 웃었어요.'] },
+          };
+          G.townsfolk.scene(iv.id, sc, null);
+        }
       } else if (hour >= iv.to) iv.done = true;
     }
     // neighbours say good morning
     if (G.state === 'play' && hour >= 6 && hour < 10) for (const id of this.neighbours) {
       const h = G.townsfolk.bound.get(id);
       if (h && !this.greeted.has(id) && Math.hypot(h.x - p.x, h.z - p.z) < 9) { this.greeted.add(id); G.townsfolk.addBond(id, 1); G.popups.spawn(h.x, h.y + 3, h.z, bi('Good morning, neighbour!', '좋은 아침이에요, 이웃님!'), '#9be3ff'); }
+    }
+    // somebody you know works in the shop you step into
+    const room = G.inside;
+    if (room !== this.lastRoom) {
+      this.lastRoom = room;
+      if (room?.door && room.hours && G.state === 'play') {
+        const lot = G.humans.lotNear(room.door.x, room.door.z), T = G.townsfolk;
+        const w = CITIZENS.find((c) => T.present(c.id) && T.life[c.id].work === lot && T.doing(c.id) === 'inside');
+        if (w && this.ok(`shopw${w.id}`, 400)) { T.addBond(w.id, 1); G.hud.toast(bi(`${w.name[0]} (${w.job[0]}) works here and waves hello.`, `${w.name[1]}(${w.job[1]})이(가) 여기서 일하고 있어요. 반갑게 인사해요.`), 2800); }
+      }
+    }
+    // a police officer who is your friend looks the other way
+    if (G.stars > 0 && G.state === 'play') for (const c of CITIZENS) {
+      if (c.job[0] !== 'Police officer') continue;
+      const h = G.townsfolk.bound.get(c.id);
+      if (h && G.townsfolk.bond(c.id) >= 6 && Math.hypot(h.x - p.x, h.z - p.z) < 25 && this.ok(`cop${c.id}`, 60)) { G.addHeat(-25); G.popups.spawn(h.x, h.y + 3, h.z, bi('...I did not see anything.', '...난 아무것도 못 봤어요.'), '#9be3ff'); }
     }
     // the election
     const e = this.election;

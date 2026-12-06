@@ -85,6 +85,22 @@ const FIRST: Record<number, Chapter[]> = {
   ],
 };
 
+/** A fourth, final chapter (bond 12) for the first six: where each story ends up. */
+const FINALES: Chapter[] = [
+  { genre: 'warm', text: ['The tea cart is open! Ari serves the first cup to his sister Bo, and the whole street queues. He wants you to cut the ribbon.', '찻수레가 문을 열었어요! 아리가 첫 잔을 동생 보에게 따르고, 거리 전체가 줄을 서요. 리본은 당신이 잘라 달래요.'],
+    a: [['Cut the ribbon', '리본을 자른다'], ['Applause, tea, and a lifetime of free cups for you. And Ari painted your name on the cart.', '박수와 차, 그리고 평생 무료 찻잔이에요. 아리가 수레에 당신 이름도 그렸어요.'], 3, 120], b: [['Let Bo cut it', '보가 자르게 한다'], ['Bo cried happy tears. The cart now bears both their names.', '보가 기뻐서 울었어요. 수레엔 둘의 이름이 같이 적혔어요.'], 2, 40] },
+  { genre: 'warm', text: ['Mr. Walt\'s window box has flowers now. Bo wants to throw him a small birthday party in the clinic garden. Will you come?', '월트 할아버지 창가에 꽃이 피었어요. 보가 병원 정원에서 작은 생일 파티를 열어 주고 싶대요. 올래요?'],
+    a: [['Bring a cake', '케이크를 가져간다'], ['A garden full of laughter. Mr. Walt said you remind him of his son.', '웃음 가득한 정원이었어요. 월트 할아버지가 당신이 아들 같다고 하셨어요.'], 3, 120], b: [['Bring flowers', '꽃을 가져간다'], ['Daisies for the daisy man. Everybody cried a little.', '데이지 아저씨에게 데이지를요. 다들 조금씩 울었어요.'], 2, 40] },
+  { genre: 'romance', text: ['Dex asked me out! In front of the whole cafe, with a coffee that said "cold soup" on the cup. What do I say?', '덱스가 데이트 신청을 했어요! 카페 사람들 앞에서 컵에 "식은 수프"라고 적은 커피를 들고요. 뭐라고 하죠?'],
+    a: [['Say yes!', '좋다고 해요!'], ['She said yes, and the cafe cheered. The cold-soup cup is framed on the wall.', '클레오가 좋다고 했고 카페가 환호했어요. "식은 수프" 컵은 벽에 액자로 걸렸어요.'], 3, 120], b: [['Tease him first', '먼저 놀려요'], ['"Cold soup?!" she laughed, and said yes anyway. Dex is still blushing.', '"식은 수프?!" 하고 웃더니 그래도 좋다고 했어요. 덱스는 아직 얼굴이 빨개요.'], 2, 40] },
+  { genre: 'romance', text: ['Cleo said yes! I delivered a piano once, but nothing scared me like that cafe. Will you be our best man at the first date?', '클레오가 좋다고 했어요! 피아노도 배달해 봤지만 그 카페만큼 떨린 적은 없어요. 첫 데이트에 들러리를 서 줄래요?'],
+    a: [['Be the best man', '들러리를 선다'], ['The two of them argued over the bill, and it was perfect. You got a seat at their table forever.', '둘은 계산서로 다퉜고, 완벽했어요. 평생 그들의 식탁에 당신 자리가 생겼어요.'], 3, 120], b: [['Wish them luck from afar', '멀리서 행운을 빈다'], ['They waved from the window all evening.', '둘은 저녁 내내 창가에서 손을 흔들었어요.'], 2, 40] },
+  { genre: 'adventure', text: ['The old library key opened another door: a trapdoor beneath room 3! There is a staircase down. Elsa will not go alone.', '낡은 도서관 열쇠가 또 하나의 문을 열었어요: 3호실 아래 바닥문이에요! 계단이 아래로 이어져요. 엘사는 혼자 안 가겠대요.'],
+    a: [['Go down together', '같이 내려간다'], ['A hidden reading room, full of old school journals. Elsa made you honorary head of the school archive.', '옛 학교 일지가 가득한 비밀 서재였어요. 엘사가 당신을 학교 기록관 명예 관장으로 임명했어요.'], 3, 120], b: [['Hold the rope from above', '위에서 밧줄을 잡는다'], ['Elsa came back up covered in dust and happiness.', '엘사가 먼지와 행복을 뒤집어쓰고 올라왔어요.'], 2, 40] },
+  { genre: 'comedy', text: ['The cat has had kittens! Seven of them, in my bakery, on the flour sacks. The landlord is coming. Help!', '고양이가 새끼를 낳았어요! 일곱 마리가요, 빵집 밀가루 포대 위에요. 집주인이 오고 있어요. 도와줘요!'],
+    a: [['Hide them in the display', '진열대에 숨긴다'], ['The landlord adopted two on the spot. Finn named one after you.', '집주인이 그 자리에서 두 마리를 입양했어요. 핀이 한 마리에게 당신 이름을 붙였어요.'], 3, 120], b: [['Find homes for them', '입양처를 찾는다'], ['All seven found homes before sunset, with a loaf of bread each.', '해 지기 전에 일곱 마리 모두 빵 한 덩이씩과 함께 입양됐어요.'], 2, 40] },
+];
+FINALES.forEach((c, i) => FIRST[i].push(c));
 export const TOWN_STORIES: Record<number, Chapter[]> = { ...FIRST, ...TOWN_STORIES_2 };
 
 /** The conversation for one chapter of a citizen's story. */

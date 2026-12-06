@@ -1178,7 +1178,7 @@ export class Game {
   pay(price: number): boolean {
     // charm gets you a discount; the market moves from day to day; and shopkeepers are kinder to people they like (the district's feeling for you)
     const tier = this.reputation.tier(this.focusX, this.focusZ);
-    price = Math.round(price * this.skills.priceMul * this.clock.market() * (tier === 'friendly' ? 0.93 : tier === 'hostile' ? 1.18 : 1));
+    price = Math.round(price * this.skills.priceMul * this.clock.market() * (tier === 'friendly' ? 0.93 : tier === 'hostile' ? 1.18 : 1) * (this.society?.priceMul(this.focusX, this.focusZ) ?? 1));
     if (this.cash < price) { this.hud.toast(t('ui.toast.notenough')); return false; }
     this.cash -= price;
     this.saveDirty = true;
@@ -2431,6 +2431,7 @@ export class Game {
       for (const j of [this.paramedic, this.firefighter, this.patrol]) for (const m of j.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5);
       for (const m of this.riots.markers()) this.pushBlip(m.x, m.z, '#ff4a4a', true, 5);
       for (const m of this.npcs.markers()) this.pushBlip(m.x, m.z, '#7fe0ff', true, 4.5);
+      for (const m of this.townsfolk.markers()) this.pushBlip(m.x, m.z, '#7fe0ff', true, 4.5);
     }
     for (const t of this.thieves.markers()) this.pushBlip(t.x, t.z, '#ffe14d', true, 4.5);
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);

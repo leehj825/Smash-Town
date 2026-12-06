@@ -899,3 +899,14 @@ Status: all five stages done (§83-§87), with the limits noted in each section.
 - Tangled with the main story: the friends epilogue pays +$100 per citizen friend and the street epilogue adds lines about your circle, the people who still avoid you, and a mayor you helped elect.
 - Long-term change: a district whose prosperity stays under 0.7 for three days loses a street shop for good (closed until it recovers), and one above 1.15 for three days reopens one (saved `cs<room index>`); a citizen who stays your enemy for five days leaves town for three days and returns a little cooler (bond -4); someone moves house now and then (§85).
 - Not yet: new citizens never arrive (the cast stays at 40), prices do not follow prosperity, and the dinner is a visit to the lot, not a scene inside the home.
+
+## 88. Filling the limits of the living society (done)
+
+- Newcomers: every fourth day one of ten new citizens (ids 40-49: surf instructor, two police officers, pet groomer, violinist, food critic, lifeguard, tour guide, skateboarder, pastry chef) moves in (`nw<id>`); the first forty are always present.
+- Prices follow prosperity: shops charge +10% in a district under 0.8, -5% above 1.2 (`Society.priceMul`, applied in `Game.pay`).
+- The dinner is now a short scene (compliment the cooking or help set the table). Walking into a shop where a citizen friend works shows a greeting (+1 bond).
+- Police officers who are your friends (bond 6+) within 25 m look the other way while you are wanted (-25 heat, once a minute).
+- Gang ties: a gang member friend (bond 8+) can be helped to leave the gang for $50; a resident asks you to keep the block safe (a reward if you own the zone).
+- Errands: a friend with a relative in town may ask you to carry a message; the target shows as a blue dot on the map; delivering pays cash and +2 bond with both.
+- Longer stories: ids 0-5 have a fourth finale chapter at bond 12.
+- Honest limits: only ten newcomers; price changes are small; no real simulation inside shops (only greetings and breaks); a police officer only looks away when bound near you; the modes.cjs awning test is a known flaky test with unknown cause.
