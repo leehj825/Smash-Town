@@ -879,3 +879,9 @@ Status: stages 1 (§83) and 2 (§84) done; stage 3 next.
 - What you do to somebody is heard by those close to them: a bond change of 2 or more passes on to family and friends at half strength (colleagues a third), with a "heard what happened" toast; a rival is pleased when you treat their rival badly.
 - A birthday every game day (one citizen, announced at 8:00): talk to them and give a $20 gift for +3 bond (a 🎂 shows in the prompt).
 - Not yet: pairs do not visibly walk or eat together, and the other life events (shop openings, weddings, moves, illness) are still to come.
+
+## §85 Society stages 1-2, the leftovers
+- Visible trips: when a citizen's plan moves them on while you are within 90 m, they walk there (`Human.dest`): at each crossing they cross only if the far side is closer to the destination, out of sight (or after 150 s unseen, or beyond 90 m) they simply arrive. Indoors/asleep: they are gone once you are 30 m away.
+- Indoor workers show up on a coffee break at their workplace (10:30 and 15:00) as well as at lunch and commuting; the inside of shops is not simulated.
+- Partners (sweethearts, close friends, siblings) who are out at the same place arrive together and walk side by side (`buddy`).
+- Life events (one roll per game day): someone is ill at home (stays in bed), someone moves house (saved: `mv<id>`; you hear of it if you are friends), a wedding (sweethearts) or an opening day (other pairs) once you are friends (bond 6+) with both: announced at 8:00, held at 4 pm at their hang-out; attend for a gift and +2 bond each.

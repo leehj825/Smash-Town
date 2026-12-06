@@ -110,10 +110,10 @@ export function relatives(id: number): { id: number; rel: Rel }[] { return RELS.
 
 /** Jobs done out in the street (the others are indoors: you see those people when they commute, lunch or relax). */
 const OUTDOOR = new Set([0, 3, 6, 9, 10, 11, 13, 17, 18, 20, 22, 24, 25, 26, 29, 32, 33, 35, 37]);
-export type Doing = 'sleep' | 'commute' | 'work' | 'inside' | 'lunch' | 'leisure' | 'home' | 'leaving';
+export type Doing = 'sleep' | 'commute' | 'work' | 'inside' | 'lunch' | 'leisure' | 'home' | 'leaving' | 'break' | 'party';
 export const DOING_TEXT: Record<Doing, [string, string]> = {
   sleep: ['asleep', '자는 중'], commute: ['on the way to work', '출근 중'], work: ['working', '일하는 중'], inside: ['at work indoors', '실내 근무 중'],
-  lunch: ['on a lunch break', '점심시간'], leisure: ['out for the evening', '저녁 나들이'], home: ['heading home', '귀가 중'], leaving: ['leaving work', '퇴근 중'],
+  lunch: ['on a lunch break', '점심시간'], leisure: ['out for the evening', '저녁 나들이'], home: ['heading home', '귀가 중'], leaving: ['leaving work', '퇴근 중'], break: ['on a coffee break', '커피 휴식 중'], party: ['at the celebration', '축하 행사 중'],
 };
 /** Where somebody lives, works, shops and relaxes (lots of the city, fixed per citizen). */
 export interface Life { home: Lot; work: Lot; shop: Lot; fun: Lot }
@@ -154,6 +154,7 @@ export class Townsfolk {
         fun: pickIn(['park', 'beach', 'plaza', 'oldtown'], i * 11 + 9),
       });
     }
+    for (const c of CITIZENS) { const mv = this.flags['mv' + c.id]; if (mv > 0 && lots[mv - 1]) this.life[c.id].home = lots[mv - 1]; }
     for (const [a, b, rel] of RELS) {                                          // pairs spend their free time in the same places
       this.life[b].fun = this.life[a].fun; this.life[b].shop = this.life[a].shop;
       if (rel === 'sibling' || rel === 'couple') this.life[b].home = this.life[a].home;
@@ -207,10 +208,14 @@ export class Townsfolk {
     const c = CITIZENS[id], L = this.life[id];
     const [a, b] = c.shift, len = b - a, d = (hour - a + 24) % 24;
     const outdoor = OUTDOOR.has(id % JOBS.length);
+    const ev = this.eventFor(id, hour);
+    if (ev) return { doing: 'party', lot: ev };
+    if (this.sick.has(id)) return { doing: 'sleep', lot: null };
     if (d >= 23) return { doing: 'commute', lot: L.home };
     if (d < len) {
       if (outdoor) return { doing: 'work', lot: L.work };
       if (hour >= 12 && hour < 13) return { doing: 'lunch', lot: L.shop };
+      if ((hour >= 10.5 && hour < 10.85) || (hour >= 15 && hour < 15.35)) return { doing: 'break', lot: L.work };
       return { doing: 'inside', lot: null };
     }
     if (d < len + 0.75) return { doing: 'leaving', lot: L.work };
@@ -380,13 +385,90 @@ export class Townsfolk {
     G.saveDirty = true;
   }
 
+  /** Citizens who are ill at home today. */
+  readonly sick = new Set<number>();
+  /** A celebration today (a wedding or an opening day) that you can attend. */
+  event: { kind: 'wedding' | 'opening'; a: number; b: number; lot: Lot; from: number; to: number; told: boolean; done: boolean } | null = null;
+  private tripT = new Map<number, number>();
+  private eventFor(id: number, hour: number): Lot | null {
+    const e = this.event;
+    return e && (id === e.a || id === e.b) && hour >= e.from && hour < e.to ? e.lot : null;
+  }
+  private lotName(l: Lot): [string, string] {
+    const m: Record<string, [string, string]> = { suburb: ['the suburbs', '교외'], oldtown: ['Old Town', '올드타운'], beach: ['the beach', '해변'], downtown: ['Downtown', '시내'], plaza: ['the plaza', '광장'], park: ['the park', '공원'] };
+    return m[l.district as string] ?? ['town', '마을'];
+  }
+  /** A new game day: who moves house, who is ill, and whether a celebration is on. */
+  private newDay(day: number): void {
+    const G = this.G, f = this.flags, lots = G.humans.walkable;
+    this.sick.clear(); this.event = null;
+    const ill = Math.floor(hash(day * 17 + 3) * CITIZENS.length);
+    if (hash(day * 19 + 5) < 0.35 && !this.away.has(ill)) this.sick.add(ill);
+    const mv = Math.floor(hash(day * 23 + 9) * CITIZENS.length);
+    const shares = relatives(mv).some((r) => r.rel === 'sibling' || r.rel === 'couple');
+    if (hash(day * 29 + 1) < 0.25 && !shares) {
+      const to = lots.filter((l) => ['suburb', 'oldtown', 'beach'].includes(l.district as string));
+      const l = to[Math.floor(hash(day * 31 + mv) * to.length) % to.length];
+      if (l && l !== this.life[mv].home) {
+        this.life[mv].home = l; f['mv' + mv] = lots.indexOf(l) + 1; G.saveDirty = true;
+        if (this.bond(mv) >= 3) this.pendingNews.push([`${CITIZENS[mv].name[0]} has moved to ${this.lotName(l)[0]}.`, `${CITIZENS[mv].name[1]}이(가) ${this.lotName(l)[1]}(으)로 이사했어요.`]);
+      }
+    }
+    if (this.sick.size) {
+      const i = [...this.sick][0];
+      if (this.bond(i) >= 3) this.pendingNews.push([`${CITIZENS[i].name[0]} is ill and stays in bed today.`, `${CITIZENS[i].name[1]}이(가) 아파서 오늘은 쉬어요.`]);
+    }
+    for (const [a, b, rel] of RELS) {
+      if (this.bond(a) < 6 || this.bond(b) < 6 || this.sick.has(a) || this.sick.has(b) || this.away.has(a) || this.away.has(b)) continue;
+      const key = (rel === 'couple' ? 'wed' : 'opn') + a;
+      if (f[key]) continue;
+      f[key] = 1; G.saveDirty = true;
+      this.event = { kind: rel === 'couple' ? 'wedding' : 'opening', a, b, lot: this.life[a].fun, from: 16, to: 17.5, told: false, done: false };
+      break;
+    }
+  }
+  private pendingNews: [string, string][] = [];
+  private updateEvent(): void {
+    const G = this.G, e = this.event;
+    if (G.state === 'play' && this.pendingNews.length && G.clock.hour >= 8) { const n = this.pendingNews.shift()!; G.hud.toast(bi(n[0], n[1]), 3200); }
+    if (!e || e.done) return;
+    const h = G.clock.hour;
+    if (!e.told && h >= 8 && G.state === 'play') {
+      e.told = true;
+      const A = CITIZENS[e.a].name, B = CITIZENS[e.b].name, w = this.lotName(e.lot);
+      G.hud.toast(e.kind === 'wedding' ? bi(`${A[0]} and ${B[0]} are getting married at 4 pm in ${w[0]}! You are invited.`, `${A[1]}와(과) ${B[1]}의 결혼식이 오후 4시 ${w[1]}에서 열려요! 초대받았어요.`) : bi(`${A[0]} and ${B[0]} open a shop together at 4 pm in ${w[0]}. Come by!`, `${A[1]}와(과) ${B[1]}가 오후 4시 ${w[1]}에서 함께 가게를 열어요. 들러 보세요!`), 4200);
+    }
+    if (h >= e.from && h < e.to && G.state === 'play' && !G.inside) {
+      const p = G.humans.player, cx = (e.lot.x0 + e.lot.x1) / 2, cz = (e.lot.z0 + e.lot.z1) / 2;
+      if (Math.hypot(p.x - cx, p.z - cz) < Math.max(e.lot.x1 - e.lot.x0, e.lot.z1 - e.lot.z0) * 0.5 + 18) {
+        e.done = true;
+        const gift = G.scaled(e.kind === 'wedding' ? 120 : 80, 0.5);
+        G.addCash(gift, 'other'); G.audio.cash(); G.progress.add('quests');
+        this.addBond(e.a, 2); this.addBond(e.b, 2);
+        G.popups.spawn(p.x, 3.2, p.z, e.kind === 'wedding' ? bi(`The happy couple thank you! +$${gift}`, `신랑 신부가 고마워해요! +$${gift}`) : bi(`Opening-day gift! +$${gift}`, `개업 선물! +$${gift}`), '#ffd23a');
+      }
+    } else if (h >= e.to) e.done = true;
+  }
+
+  /** Close friends, sweethearts and siblings out together walk side by side. */
+  private pairWalks(): void {
+    for (const [a, b, rel] of RELS) {
+      if (rel === 'rival' || rel === 'colleague') continue;
+      const A = this.bound.get(a), B = this.bound.get(b);
+      if (!A || !B) continue;
+      const together = A.lot === B.lot && !A.dest && !B.dest && !A.cross && !B.cross && A.state === St.Walk && B.state === St.Walk && ['leisure', 'lunch', 'party'].includes(this.doing(a)) && this.doing(a) === this.doing(b);
+      if (together && !B.buddy) { B.buddy = A; A.leads = true; }
+      else if (!together && B.buddy === A) { B.buddy = null; A.leads = false; }
+    }
+  }
+
   /** Today's birthday (one citizen per game day, by the day count). */
   birthday = -1;
   private bdayDay = -1;
   private bdayToast = false;
   private updateBirthday(): void {
     const G = this.G, day = G.clock.day;
-    if (day !== this.bdayDay) { this.bdayDay = day; this.birthday = Math.floor(hash(day * 31 + 7) * CITIZENS.length); this.bdayToast = false; this.flags['bg' + this.birthday] = 0; }
+    if (day !== this.bdayDay) { this.bdayDay = day; this.newDay(day); this.birthday = Math.floor(hash(day * 31 + 7) * CITIZENS.length); this.bdayToast = false; this.flags['bg' + this.birthday] = 0; }
     if (!this.bdayToast && G.clock.hour >= 8 && G.state === 'play') { this.bdayToast = true; G.hud.toast(bi(`Today is ${CITIZENS[this.birthday].name[0]}'s birthday!`, `오늘은 ${CITIZENS[this.birthday].name[1]}의 생일이에요!`), 3200); }
   }
 
@@ -416,6 +498,8 @@ export class Townsfolk {
     this.clock += dt;
     this.clinicVisit();
     this.updateBirthday();
+    this.updateEvent();
+    this.pairWalks();
     // the clinic stays: patients get better by the game hour
     let dirty = false;
     for (const [id, a] of [...this.away]) {
@@ -442,11 +526,15 @@ export class Townsfolk {
     if (this.scan <= 0 && G.state === 'play') {
       this.scan = 0.6;
       for (const [id, h] of [...this.bound]) {
-        const pl = this.plan(id);
-        if (pl.lot === h.lot) continue;
-        if (Math.hypot(h.x - p.x, h.z - p.z) < 30) continue;                       // they move on only when you are not watching
-        if (!pl.lot) { h.citizen = -1; this.bound.delete(id); this.dropTag(id); G.humans.board(h, 20); continue; }   // indoors or asleep
-        G.humans.settle(h, pl.lot, p.x, p.z, 30);
+        const pl = this.plan(id), d = Math.hypot(h.x - p.x, h.z - p.z);
+        if (pl.lot === h.lot) { h.dest = null; this.tripT.delete(id); continue; }
+        if (h.buddy) { h.buddy = null; }
+        h.leads = false;
+        if (!pl.lot) { if (d >= 30) { h.citizen = -1; h.dest = null; this.bound.delete(id); this.dropTag(id); G.humans.board(h, 20); } continue; }   // indoors or asleep: gone once unseen
+        if (d >= 90) { G.humans.settle(h, pl.lot, p.x, p.z, 30); h.dest = null; continue; }              // far away: simply there
+        h.dest = pl.lot;                                                                                 // in view: walk there, crossing the roads
+        const t = (this.tripT.get(id) ?? 0) + 0.6; this.tripT.set(id, t);
+        if (t > 150 && d >= 30) { G.humans.settle(h, pl.lot, p.x, p.z, 30); h.dest = null; this.tripT.delete(id); }
       }
       if (this.bound.size < MAX_BOUND) {
         const lc = (l: Lot): number => Math.hypot((l.x0 + l.x1) / 2 - p.x, (l.z0 + l.z1) / 2 - p.z);
@@ -460,7 +548,15 @@ export class Townsfolk {
             if (d < 40 || d >= bd) continue;                                           // somebody out of sight to borrow
             bd = d; spare = h;
           }
-          if (spare) { this.bind(c, spare); G.humans.settle(spare, this.plan(c.id).lot!, p.x, p.z, 30); }
+          if (spare) {
+            this.bind(c, spare); const lot = this.plan(c.id).lot!; G.humans.settle(spare, lot, p.x, p.z, 30);
+            for (const r of relatives(c.id)) {                                      // a partner who is out at the same place arrives with them
+              if (r.rel === 'rival' || r.rel === 'colleague' || this.bound.has(r.id) || this.away.has(r.id) || this.plan(r.id).lot !== lot || this.bound.size >= MAX_BOUND) continue;
+              const mate = G.humans.list.find((h) => this.eligible(h) && h !== spare && Math.hypot(h.x - p.x, h.z - p.z) > 40);
+              if (!mate) break;
+              this.bind(CITIZENS[r.id], mate); mate.lot = spare.lot; mate.dir = spare.dir; mate.s = spare.s - spare.dir * 1.1; mate.x = spare.x; mate.z = spare.z;
+            }
+          }
         }
       }
     }

@@ -139,6 +139,35 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     });
     ok(r5.sibling === -2 && r5.rival === 1 && r5.sameHome, 'what you do to a citizen is heard by their family and rivals', JSON.stringify(r5));
     ok(r5.hasBirthday && r5.bdayTalk && r5.bdayBond >= 3 && r5.bdayPaid, 'remembering a birthday earns goodwill', JSON.stringify(r5));
+    const r6 = await p.evaluate(() => {
+      const G = g(), T = G.townsfolk, out = {};
+      G.state = 'play'; G.inside = null; if (G.dialogue.active) G.dialogue.advance(); G.state = 'play';
+      for (let i = 0; i < 40; i++) T.addBond(i, -T.bond(i));
+      out.breakTime = T.plan(2, 10.6).doing === 'break' && T.plan(2, 11).doing === 'inside';
+      T.sick.add(5); out.sick = T.plan(5, 12.5).doing === 'sleep'; T.sick.delete(5);
+      // a citizen whose plan moves on walks there (in view) instead of vanishing
+      G.clock.hour = 12.4;
+      const pl = G.humans.player, id = 3, plan = T.plan(id), lot0 = G.humans.walkable.find((l) => l !== plan.lot);
+      const sp = G.humans.list.find((h) => h.active && h.role === 0 && !h.named && h.citizen < 0);
+      T.bind({ id, name: ['T', 'T'], job: ['x', 'x'], pers: 'kind', shift: [0, 24], look: { shirt: 1, pants: 2, skin: 0xf1c27d, hair: 1, shoe: 0, cap: false, model: 'ped_male' }, scale: 1 }, sp);
+      G.humans.settle(sp, lot0, 0, 0, 0);
+      G.humans.setPlayerActive(true, sp.x + 40, sp.z, 0);
+      for (let i = 0; i < 12; i++) G.update(0.1);
+      const h = T.bound.get(id);
+      out.walksThere = !!h && (h.dest === plan.lot || h.lot === plan.lot);
+      // a celebration: two friends who are siblings open a shop; attend for the gift
+      G.clock.day = 500; G.clock.hour = 9; for (let i = 0; i < 40; i++) { T.addBond(i, -T.bond(i)); }
+      T.addBond(0, 8); T.addBond(1, 8); G.save.flags.opn0 = 0; G.save.flags.wed0 = 0;
+      T.update(0.1); out.event = T.event ? T.event.kind : null;
+      if (T.event) {
+        const e = T.event, cx = (e.lot.x0 + e.lot.x1) / 2, cz = (e.lot.z0 + e.lot.z1) / 2;
+        G.humans.setPlayerActive(true, cx, cz, 0); G.clock.hour = 16.5; const c0 = G.cash; T.update(0.1);
+        out.gift = G.cash > c0; out.done = T.event.done;
+      }
+      return out;
+    });
+    ok(r6.breakTime && r6.sick && r6.walksThere, 'coffee breaks, sick days and visible walks to the next place', JSON.stringify(r6));
+    ok(r6.event === 'opening' && r6.gift && r6.done, 'a celebration for two friends of yours can be attended for a gift', JSON.stringify(r6));
   } finally {
     await b.close(); srv.kill();
   }
