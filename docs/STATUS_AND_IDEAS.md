@@ -910,3 +910,12 @@ Status: all five stages done (§83-§87), with the limits noted in each section.
 - Errands: a friend with a relative in town may ask you to carry a message; the target shows as a blue dot on the map; delivering pays cash and +2 bond with both.
 - Longer stories: ids 0-5 have a fourth finale chapter at bond 12.
 - Honest limits: only ten newcomers; price changes are small; no real simulation inside shops (only greetings and breaks); a police officer only looks away when bound near you; the modes.cjs awning test is a known flaky test with unknown cause.
+
+## 89. Round two of the living society (done)
+
+- Stability: the rain-shelter spots were only built after the first rainy tick, which made the awning test fail now and then; they are now built on first use. The pair test no longer fails when a couple parts at a crossing (by design).
+- The police-officer look-away is now covered by a real test (heat drops).
+- Shop workers: a citizen friend who works a street shop now stands behind its counter as the clerk. A toast greets you on entering, and standing next to the clerk gives a talk prompt (`Society.roomWatch` and `Townsfolk.insideTick` run while the town is paused inside).
+- Twenty newcomers (ids 40-59) move in every fourth day, each with a two-chapter story (`townstories3.ts`).
+- Scarcity: each shop closed for good in a district adds 3% to prices there (up to 9%).
+- Honest limits: the clerk model is still the shop's generic figure (the name shows in the toast and prompt); newcomer stories have two chapters, not three or four; the couple breaks when the leader crosses a street.

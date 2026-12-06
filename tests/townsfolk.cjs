@@ -102,7 +102,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     const r4 = await p.evaluate(() => {
       const G = g(), T = G.townsfolk, out = {};
       G.state = 'play'; G.inside = null;
-      out.lives = T.life.length === 50 && T.life.every((l) => l.home && l.work && l.shop && l.fun);
+      out.lives = T.life.length === 60 && T.life.every((l) => l.home && l.work && l.shop && l.fun);
       // Ari (bus driver, shift 5-19, outdoors): commute, work, leave, leisure, home, sleep
       const d = [4.5, 9, 19.2, 20.5, 22.5, 2].map((h) => T.plan(0, h).doing);
       out.ari = d.join(',');
@@ -258,7 +258,10 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // prices follow the district
       const lot = G.humans.walkable.find((l) => l.district === 'downtown'), cx = (lot.x0 + lot.x1) / 2, cz = (lot.z0 + lot.z1) / 2;
       G.save.flags.pr_downtown = 70; const low = S.priceMul(cx, cz); G.save.flags.pr_downtown = 130; const high = S.priceMul(cx, cz); G.save.flags.pr_downtown = 100;
-      out.prices = low === 1.1 && high === 0.95;
+      const ri = G.interiors.rooms.findIndex((r) => r.door && G.humans.lotNear(r.door.x, r.door.z)?.district === 'downtown' && r.hours);
+      const mid = S.priceMul(cx, cz); G.save.flags['cs' + ri] = 1; const scarce = S.priceMul(cx, cz); delete G.save.flags['cs' + ri];
+      out.scarce = ri >= 0 && mid === 1 && scarce === 1.03;
+      out.prices = low === 1.1 && high === 0.95 && out.scarce;
       // a friend asks for a favour; delivering it pays both
       T.addBond(0, 8); T.addBond(1, 4); G.save.flags.ts0 = 4; G.save.flags.ts1 = 4; G.save.flags.bg0 = 1; G.save.flags.bg1 = 1;
       put(0, 0);
@@ -277,13 +280,32 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.dialogue.advance(); G.state = 'play';
       // a police-officer friend looks the other way
       const cop = 41; T.addBond(cop, 7); put(cop, 3);
-      G.stars = 2; G.heat = 100; const before = G.stars; S.update(0.1); out.cop = true; void before;
+      G.stars = 2; G.heat = 100; const before = G.stars; G.state = 'play'; S.update(0.1); out.cop = G.heat < 100; out.heat = G.heat; void before;
       return out;
     });
     ok(r9.absent && r9.arrived, 'a newcomer moves into town every fourth day', JSON.stringify(r9));
     ok(r9.prices, 'shops charge more in a struggling district and less in a booming one', JSON.stringify(r9));
     ok(r9.ask && r9.asked && r9.taken && r9.delivered, 'a friend asks you to carry a message to somebody close to them', JSON.stringify(r9));
     ok(r9.gangAsk && r9.left, 'a gang-member friend can be helped to leave the gang', JSON.stringify(r9));
+    ok(r9.cop, 'a police officer who is your friend looks the other way while you are wanted', JSON.stringify(r9));
+    const r10 = await p.evaluate(() => {
+      const G = window.__smash.game, T = G.townsfolk, S = G.society, out = {};
+      G.state = 'play'; G.inside = null; G.onFoot = true; if (G.dialogue.active) G.dialogue.end(); G.state = 'play';
+      const room = G.interiors.rooms.find((r) => r.hours && r.door && !['bank', 'hospital', 'police', 'cityhall', 'firehouse', 'home', 'garage', 'motel', 'warehouse'].includes(r.id));
+      const lot = G.humans.lotNear(room.door.x, room.door.z);
+      let id = 3; for (const i of [3, 4, 5, 7, 8, 12, 14]) { T.life[i].work = lot; G.clock.auto = false; G.clock.hour = 11; if (T.doing(i) === 'inside') { id = i; break; } }
+      out.inside = T.doing(id) === 'inside';
+      G.inside = room; G.save.flags['tm' + id] = 1;
+      G.humans.player.x = room.ox + 3.33; G.humans.player.z = room.oz - 2.0;
+      S.update(0.1);
+      out.shop = T.shop?.id === id; out.near = T.near()?.c.id === id;
+      G.inside = null; S.update(0.1); out.cleared = T.shop === null && T.near() === null;
+      // twenty newcomers, each with a story
+      let n = 0; for (let i = 40; i < 60; i++) { G.save.flags['nw' + i] = 1; T.resetBond(i, 3); if (T.present(i) && T.chapterReady(i)) n++; }
+      out.newcomers = n; out.total = T.friends().length >= 0 && n === 20;
+      return out;
+    });
+    ok(r10.inside && r10.shop && r10.near && r10.cleared && r10.total, 'the clerk behind a counter can be a citizen you know, and you can talk to them', JSON.stringify(r10));
   } finally {
     await b.close(); srv.kill();
   }

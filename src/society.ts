@@ -151,8 +151,10 @@ export class Society {
 
   /** Shops charge more in a district that has fallen on hard times (losses, break-ins) and a little less where business booms. */
   priceMul(x: number, z: number): number {
-    const p = this.prosperity((this.G.humans.lotNear(x, z)?.district as string) ?? 'downtown');
-    return p < 0.8 ? 1.1 : p >= 1.2 ? 0.95 : 1;
+    const d = (this.G.humans.lotNear(x, z)?.district as string) ?? 'downtown', p = this.prosperity(d);
+    const rooms = this.G.interiors.rooms;                                       // every shop closed for good in the district makes the rest dearer
+    let shut = 0; rooms.forEach((r, i) => { if (this.flags['cs' + i] && r.door && (this.G.humans.lotNear(r.door.x, r.door.z)?.district as string) === d) shut++; });
+    return Math.round(((p < 0.8 ? 1.1 : p >= 1.2 ? 0.95 : 1) + Math.min(3, shut) * 0.03) * 100) / 100;
   }
   /** A new citizen moves into town every fourth day. */
   private arrivals(day: number): void {
@@ -227,6 +229,22 @@ export class Society {
     G.saveDirty = true;
   }
 
+  /** Walking into a shop where somebody you know works the counter. (Also called while you are inside, when the rest of the town is paused.) */
+  roomWatch(): void {
+    const G = this.G;
+    const room = G.inside;
+    if (room !== this.lastRoom && (G.state === 'play' || !room)) {
+      this.lastRoom = room;
+      G.townsfolk.shop = null;
+      if (room?.door && room.hours && G.state === 'play') {
+        const lot = G.humans.lotNear(room.door.x, room.door.z), T = G.townsfolk;
+        const w = CITIZENS.find((c) => T.present(c.id) && T.life[c.id].work === lot && T.doing(c.id) === 'inside');
+        if (w) G.townsfolk.shop = { id: w.id, x: room.ox + 3.33, z: room.oz - 3.4 };
+        if (w && this.ok(`shopw${w.id}`, 400)) { T.addBond(w.id, 1); G.hud.toast(bi(`${w.name[0]} (${w.job[0]}) works here and waves hello.`, `${w.name[1]}(${w.job[1]})이(가) 여기서 일하고 있어요. 반갑게 인사해요.`), 2800); }
+      }
+    }
+  }
+
   update(dt: number): void {
     const G = this.G, hour = G.clock.hour, p = G.humans.player;
     this.t += dt;
@@ -281,16 +299,7 @@ export class Society {
       const h = G.townsfolk.bound.get(id);
       if (h && !this.greeted.has(id) && Math.hypot(h.x - p.x, h.z - p.z) < 9) { this.greeted.add(id); G.townsfolk.addBond(id, 1); G.popups.spawn(h.x, h.y + 3, h.z, bi('Good morning, neighbour!', '좋은 아침이에요, 이웃님!'), '#9be3ff'); }
     }
-    // somebody you know works in the shop you step into
-    const room = G.inside;
-    if (room !== this.lastRoom) {
-      this.lastRoom = room;
-      if (room?.door && room.hours && G.state === 'play') {
-        const lot = G.humans.lotNear(room.door.x, room.door.z), T = G.townsfolk;
-        const w = CITIZENS.find((c) => T.present(c.id) && T.life[c.id].work === lot && T.doing(c.id) === 'inside');
-        if (w && this.ok(`shopw${w.id}`, 400)) { T.addBond(w.id, 1); G.hud.toast(bi(`${w.name[0]} (${w.job[0]}) works here and waves hello.`, `${w.name[1]}(${w.job[1]})이(가) 여기서 일하고 있어요. 반갑게 인사해요.`), 2800); }
-      }
-    }
+    this.roomWatch();
     // a police officer who is your friend looks the other way
     if (G.stars > 0 && G.state === 'play') for (const c of CITIZENS) {
       if (c.job[0] !== 'Police officer') continue;

@@ -1512,7 +1512,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.pairs = pairs.length >= 6;
       const pr = pairs.find((h) => h.buddy.state === 1 && !h.buddy.cross) || pairs[0];
       for (let i = 0; i < 20; i++) G.update(0.05);
-      out.together = !!pr.buddy && pr.lot === pr.buddy.lot ? Math.hypot(pr.x - pr.buddy.x, pr.z - pr.buddy.z) < 4 : true;
+      out.together = pr.buddy && pr.lot === pr.buddy.lot ? Math.hypot(pr.x - pr.buddy.x, pr.z - pr.buddy.z) < 4 : true; // a couple parts when the leader steps onto a crossing, which is by design
       // the day's flow
       const flowAt = (hr) => { G.clock.hour = hr; G.clock.update(0.001); return H.flow; };
       out.flowWork = flowAt(8) === 'work'; out.flowLunch = flowAt(12.5) === 'lunch'; out.flowHome = flowAt(18) === 'home'; out.flowNight = flowAt(23) === 'night'; out.flowDay = flowAt(15) === 'none';

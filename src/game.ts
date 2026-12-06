@@ -2105,8 +2105,8 @@ export class Game {
   /** Under the shop awnings: in the rain the people nearby run for cover (a few at a time, up to ten waiting). */
   private shelterSpots: { x: number; z: number }[] | null = null;
   private rainShelter(): void {
-    if (!this.humans.raining || this.inside) return;
     this.shelterSpots ??= this.world.storefronts.map((s) => ({ x: s.x + s.dirX * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4), z: s.z + s.dirZ * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4) }));
+    if (!this.humans.raining || this.inside) return;
     let waiting = 0; for (const h of this.humans.list) if (h.shelter) waiting++;
     if (waiting < 10) this.humans.sendToShelter(this.shelterSpots, 2);
   }

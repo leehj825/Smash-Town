@@ -1,5 +1,6 @@
 import type { DScript } from './dialogue';
 import { TOWN_STORIES_2 } from './townstories2';
+import { TOWN_STORIES_3 } from './townstories3';
 
 type Pair = [string, string];
 /** One choice of a chapter: its label, the reply, how the bond changes and the cash gift. */
@@ -101,7 +102,7 @@ const FINALES: Chapter[] = [
     a: [['Hide them in the display', '진열대에 숨긴다'], ['The landlord adopted two on the spot. Finn named one after you.', '집주인이 그 자리에서 두 마리를 입양했어요. 핀이 한 마리에게 당신 이름을 붙였어요.'], 3, 120], b: [['Find homes for them', '입양처를 찾는다'], ['All seven found homes before sunset, with a loaf of bread each.', '해 지기 전에 일곱 마리 모두 빵 한 덩이씩과 함께 입양됐어요.'], 2, 40] },
 ];
 FINALES.forEach((c, i) => FIRST[i].push(c));
-export const TOWN_STORIES: Record<number, Chapter[]> = { ...FIRST, ...TOWN_STORIES_2 };
+export const TOWN_STORIES: Record<number, Chapter[]> = { ...FIRST, ...TOWN_STORIES_2, ...TOWN_STORIES_3 };
 
 /** The conversation for one chapter of a citizen's story. */
 export function chapterScript(who: Pair, ch: Chapter): DScript {

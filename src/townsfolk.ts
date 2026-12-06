@@ -26,6 +26,7 @@ const NAMES: [string, string][] = [
   ['Esme', '에스미'], ['Felix', '펠릭스'], ['Gina', '지나'], ['Hugo', '휴고'], ['Iris', '아이리스'], ['Jax', '잭스'], ['Kit', '킷'], ['Lena', '레나'], ['Milo', '마일로'], ['Nina', '니나'],
   // the newcomers (ids 40-49) move into town over time
   ['Anya', '아냐'], ['Bruno', '브루노'], ['Camila', '카밀라'], ['Dara', '다라'], ['Emil', '에밀'], ['Fiona', '피오나'], ['Gabe', '게이브'], ['Holly', '홀리'], ['Ian', '이안'], ['Jade', '제이드'],
+  ['Kai', '카이'], ['Lola', '롤라'], ['Max', '맥스'], ['Noor', '누르'], ['Owen', '오웬'], ['Pia', '피아'], ['Quin', '퀸'], ['Rosa', '로사'], ['Sven', '스벤'], ['Tess', '테스'],
 ];
 export const CAST = 40;
 /** [en, ko, shift] */
@@ -39,6 +40,8 @@ const JOBS: [string, string, [number, number]][] = [
   ['Clerk', '사무원', [8, 19]], ['Poet', '시인', [10, 24]], ['Hobbyist inventor', '발명가', [9, 23]], ['Baby-sitter', '베이비시터', [8, 21]],
   ['Surf instructor', '서핑 강사', [8, 18]], ['Police officer', '경찰관', [6, 14]], ['Pet groomer', '반려동물 미용사', [9, 18]], ['Violinist', '바이올린 연주자', [10, 23]], ['Food critic', '음식 평론가', [11, 24]],
   ['Lifeguard', '인명구조원', [7, 17]], ['Tour guide', '관광 가이드', [9, 19]], ['Police officer', '경찰관', [14, 22]], ['Skateboarder', '스케이트 보더', [12, 26]], ['Pastry chef', '제과 장인', [5, 15]],
+  ['Ice-cream vendor', '아이스크림 장수', [11, 20]], ['Librarian', '사서', [9, 18]], ['Bike courier', '자전거 배달원', [8, 17]], ['Fortune teller', '점술가', [14, 24]], ['Street sweeper', '환경미화원', [5, 13]],
+  ['Dog trainer', '반려견 훈련사', [9, 17]], ['Bus conductor', '버스 안내원', [7, 15]], ['Magician', '마술사', [13, 23]], ['Tailor', '재단사', [9, 18]], ['Night-market cook', '야시장 요리사', [17, 27]],
 ];
 const PERS: Pers[] = ['kind', 'shy', 'rowdy', 'merchant', 'curious'];
 const SHIRTS = [0xd94f4f, 0x4f8fd9, 0x59c27a, 0xe2b13c, 0x9a64d1, 0xef8a4b, 0x3fb7b0, 0xe96ea5, 0x8d939c, 0x6a7de0];
@@ -114,7 +117,7 @@ export const REL_TEXT: Record<Rel, [string, string]> = { sibling: ['sibling', '�
 export function relatives(id: number): { id: number; rel: Rel }[] { return RELS.filter((r) => r[0] === id || r[1] === id).map((r) => ({ id: r[0] === id ? r[1] : r[0], rel: r[2] })); }
 
 /** Jobs done out in the street (the others are indoors: you see those people when they commute, lunch or relax). */
-const OUTDOOR = new Set([0, 3, 6, 9, 10, 11, 13, 17, 18, 20, 22, 24, 25, 26, 29, 32, 33, 35, 37, 40, 41, 45, 46, 47, 48]);
+const OUTDOOR = new Set([0, 3, 6, 9, 10, 11, 13, 17, 18, 20, 22, 24, 25, 26, 29, 32, 33, 35, 37, 40, 41, 45, 46, 47, 48, 50, 52, 54, 55]);
 export type Doing = 'sleep' | 'commute' | 'work' | 'inside' | 'lunch' | 'leisure' | 'home' | 'leaving' | 'break' | 'party';
 export const DOING_TEXT: Record<Doing, [string, string]> = {
   sleep: ['asleep', '자는 중'], commute: ['on the way to work', '출근 중'], work: ['working', '일하는 중'], inside: ['at work indoors', '실내 근무 중'],
@@ -297,6 +300,10 @@ export class Townsfolk {
   /** The citizen the player can talk to (close, on foot, not in the middle of something). */
   near(): { c: Citizen; h: Human } | null {
     const G = this.G;
+    if (G.inside && this.shop && G.onFoot && G.state === 'play') {                   // the clerk behind the counter is somebody you know
+      const p = G.humans.player, w = this.shop;
+      return Math.hypot(w.x - p.x, w.z - p.z) < 2.8 ? { c: CITIZENS[w.id], h: { x: w.x, z: w.z, active: true } as unknown as Human } : null;
+    }
     if (G.inside || !G.onFoot || G.state !== 'play') return null;
     const p = G.humans.player;
     let best: { c: Citizen; h: Human } | null = null, bd = 3.2;
@@ -387,6 +394,8 @@ export class Townsfolk {
     this.chat = { id, script, last: '' };
     this.G.dialogue.start(script, 'start', npc, () => { this.chat = null; });
   }
+  /** The citizen who works the counter of the shop you are standing in (set by Society), with the clerk's spot. */
+  shop: { id: number; x: number; z: number } | null = null;
   /** A favour a friend asked: carry their message/parcel to somebody close to them. */
   request: { from: number; to: number; reward: number } | null = null;
   markers(): { x: number; z: number }[] {
@@ -560,6 +569,9 @@ export class Townsfolk {
     this.chat = { id, script, last: '' };
     G.dialogue.start(script, 'start', null, () => { this.chat = null; });
   }
+
+  /** While you stand inside a shop the town is paused, but a chat with the clerk still plays out. */
+  insideTick(): void { if (this.chat) { this.chatFx(); if (!this.G.dialogue.active) this.chat = null; } }
 
   update(dt: number): void {
     const G = this.G, p = G.humans.player;

@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import { bi } from './i18n';
 import type { Room } from './interiors';
+import type { Townsfolk } from './townsfolk';
 
 /**
  * Going into shops and the garage and being inside one. Entering and leaving fade the screen; while you are inside only you move (the street is
@@ -51,6 +52,12 @@ export class Insides {
     });
   }
 
+  /** The citizen working the counter, when you stand right beside them. */
+  private clerk(): ReturnType<Townsfolk['near']> {
+    const G = this.game, w = G.townsfolk.shop, pl = G.humans.player;
+    if (!w || G.state !== 'play') return null;
+    return Math.hypot(w.x - pl.x, w.z - pl.z) < 1.7 ? G.townsfolk.near() : null;
+  }
   update(dt: number): void {
     const G = this.game;
     const room = G.inside!;
@@ -67,6 +74,7 @@ export class Insides {
     G.hideouts.spin(dt);
     G.dialogue.update(dt);
     G.story.updateInside(dt);
+    G.society.roomWatch(); G.townsfolk.insideTick();
     G.popups.update(dt);
     G.slash.update(dt);
     G.guns.tick(dt);
@@ -77,6 +85,7 @@ export class Insides {
       if (Math.hypot(pl.x - room.exit.x, pl.z - room.exit.z) < 2.4) this.leave();
       else if (room.id === 'bank' && G.shops.vaultNear(room)) G.shops.startHeist();
       else if (room.id === 'home' && G.shops.wardrobeNear(room)) G.hideouts.wardrobe();
+      else if (this.clerk()) G.townsfolk.talk(this.clerk()!);
       else if (G.story.inspectNear(room)) G.story.inspect(room);
       else if (G.shops.deskNear(room)) G.shops.deskAction(room);
       else if (Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4) G.shops.action(room);
@@ -89,7 +98,8 @@ export class Insides {
     G.streetShops.update(dt, room);
     G.shops.updateBowling(dt, room);
     G.input.gunOut = false; G.cameraRig.aimMode = 0; G.guns.aimPoint = null; G.hud.setCrosshair(false); G.hud.setLockOn(false); G.hud.setGunOut(false);
-    G.hud.setPrompt(G.state === 'play' ? G.story.inspectPrompt(room) ?? G.shops.prompt(room) : null);
+    const ck = this.clerk();
+    G.hud.setPrompt(G.state === 'play' ? (ck ? G.townsfolk.prompt(ck) : null) ?? G.story.inspectPrompt(room) ?? G.shops.prompt(room) : null);
     document.body.classList.toggle('can-rob', G.shops.canRob(room) && Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4);
     G.progress.tick(dt);
     G.updateLights();
