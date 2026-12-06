@@ -41,7 +41,7 @@ export const PANTS = [0x23262f, 0x3a3f58, 0x4a3b2a, 0x2f4f4f, 0x555a66, 0x1d1d28
 export const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
 export const HAIRS = [0x1a1a1a, 0x3b2a1a, 0x7a4a22, 0xc9a04a, 0x9a9a9a, 0x7a2a2a];
 export const MODELS = ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passenger', 'ped_male'];
-export const MAX_BOUND = 7;
+export const MAX_BOUND = 10;
 export const BOND_MIN = -12, BOND_MAX = 12;
 export const AWAY_HOURS = 8;       // game hours in hospital after being knocked out (a game hour is a real minute)
 export const BANDAGE_HOURS = 3;    // game hours the bandage stays on after they come back
