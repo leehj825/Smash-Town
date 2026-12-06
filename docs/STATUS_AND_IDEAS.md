@@ -867,4 +867,9 @@ Missing: citizens have no home, workplace or day of their own (identities are le
 4. **The hero joins society.** A job, a home with neighbours, regular shops, an acquaintance network, invitations. The main story and citizens' stories tangle both ways. Gangs, police and citizens judge the hero by the same standard.
 5. **Long-term change.** Shops open and close, people move in and out, the town's mood reflects how long and how you have played.
 Limits: performance (hence the near/far split), and writing the text, which has to grow a few citizens at a time.
-Status: stage 1 in progress.
+Status: stage 1 done (§83); stage 2 next.
+
+## §83 Society stage 1: citizens live by a timetable
+- Every citizen has a home, a workplace, a favourite shop and a hang-out (lots of the city, fixed per citizen: `Townsfolk.life`), and a day that follows the clock (`plan(id, hour)`): commute (home), work (outdoor jobs on the work lot; indoor jobs are inside and only seen at lunch on the shop lot), leaving work, evening out (shop or hang-out), heading home, asleep. Night workers wrap past midnight.
+- You meet people where their plan says: once you are within about 110 m of a citizen's lot, an out-of-sight pedestrian is lent their identity and placed on that lot's pavement; they move on to the next lot only when you are not watching (indoors or asleep: they go away). The chat prompt says what they are doing ("on a lunch break", "asleep"...). Ordinary pedestrians are no longer re-routed by the crowd migration while they carry an identity.
+- Not yet: citizens do not visibly walk between lots (they change place out of sight), and indoor jobs are not shown working inside shops.

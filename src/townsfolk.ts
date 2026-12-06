@@ -3,6 +3,7 @@ import { bi } from './i18n';
 import type { Game } from './game';
 import { Role, type Human } from './humans';
 import { St } from './combat';
+import type { Lot } from './world';
 import type { DScript } from './dialogue';
 import { TOWN_STORIES, chapterScript } from './townstories';
 
@@ -96,6 +97,15 @@ const SAY: Record<Pers, { hi: [string, string][]; friend: [string, string][]; an
   },
 };
 
+/** Jobs done out in the street (the others are indoors: you see those people when they commute, lunch or relax). */
+const OUTDOOR = new Set([0, 3, 6, 9, 10, 11, 13, 17, 18, 20, 22, 24, 25, 26, 29, 32, 33, 35, 37]);
+export type Doing = 'sleep' | 'commute' | 'work' | 'inside' | 'lunch' | 'leisure' | 'home' | 'leaving';
+export const DOING_TEXT: Record<Doing, [string, string]> = {
+  sleep: ['asleep', '자는 중'], commute: ['on the way to work', '출근 중'], work: ['working', '일하는 중'], inside: ['at work indoors', '실내 근무 중'],
+  lunch: ['on a lunch break', '점심시간'], leisure: ['out for the evening', '저녁 나들이'], home: ['heading home', '귀가 중'], leaving: ['leaving work', '퇴근 중'],
+};
+/** Where somebody lives, works, shops and relaxes (lots of the city, fixed per citizen). */
+export interface Life { home: Lot; work: Lot; shop: Lot; fun: Lot }
 type Away = { left: number };
 
 /**
@@ -109,6 +119,8 @@ type Away = { left: number };
  */
 export class Townsfolk {
   readonly bound = new Map<number, Human>();
+  /** Home, workplace, favourite shop and hang-out of every citizen. */
+  readonly life: Life[] = [];
   private tags = new Map<number, THREE.Sprite>();
   private away = new Map<number, Away>();
   private bandage = new Map<number, number>();
@@ -119,6 +131,18 @@ export class Townsfolk {
   private chat: { id: number; script: DScript; last: string } | null = null;
 
   constructor(private G: Game) {
+    const lots = G.humans.walkable;
+    const pickIn = (ds: string[], seed: number): Lot => { const a = lots.filter((l) => ds.includes(l.district as string)); const src = a.length ? a : lots; return src[Math.floor(hash(seed) * src.length) % src.length]; };
+    for (const c of CITIZENS) {
+      const i = c.id, job = i % JOBS.length;
+      const sea = job === 22 || job === 33, green = [6, 10, 20, 24, 37].includes(job);
+      this.life.push({
+        home: pickIn(['suburb', 'oldtown', 'beach'], i * 11 + 3),
+        work: pickIn(sea ? ['beach'] : green ? ['park', 'plaza'] : ['downtown', 'plaza', 'oldtown'], i * 11 + 5),
+        shop: pickIn(['plaza', 'downtown', 'oldtown'], i * 11 + 7),
+        fun: pickIn(['park', 'beach', 'plaza', 'oldtown'], i * 11 + 9),
+      });
+    }
     const f = this.flags;
     for (const c of CITIZENS) {
       const a = f['ta' + c.id]; if (a > 0) this.away.set(c.id, { left: a });
@@ -148,12 +172,24 @@ export class Townsfolk {
   friends(): Citizen[] { return CITIZENS.filter((c) => this.bond(c.id) >= 3); }
   enemies(): Citizen[] { return CITIZENS.filter((c) => this.isEnemy(c.id)); }
 
-  private onShift(c: Citizen): boolean {
-    const h = this.G.clock.hour;
-    if (h >= 12 && h < 13) return true;                    // lunch: everybody is out
-    const [a, b] = c.shift, hh = h < a ? h + 24 : h;
-    return hh >= a && hh < b;
+  /** What this citizen is doing at an hour of the day, and the lot they are at (null: indoors or asleep, not on the street). */
+  plan(id: number, hour = this.G.clock.hour): { doing: Doing; lot: Lot | null } {
+    const c = CITIZENS[id], L = this.life[id];
+    const [a, b] = c.shift, len = b - a, d = (hour - a + 24) % 24;
+    const outdoor = OUTDOOR.has(id % JOBS.length);
+    if (d >= 23) return { doing: 'commute', lot: L.home };
+    if (d < len) {
+      if (outdoor) return { doing: 'work', lot: L.work };
+      if (hour >= 12 && hour < 13) return { doing: 'lunch', lot: L.shop };
+      return { doing: 'inside', lot: null };
+    }
+    if (d < len + 0.75) return { doing: 'leaving', lot: L.work };
+    if (d < len + 3) return { doing: 'leisure', lot: id % 2 ? L.fun : L.shop };
+    if (d < len + 4) return { doing: 'home', lot: L.home };
+    return { doing: 'sleep', lot: null };
   }
+  doing(id: number): Doing { return this.plan(id).doing; }
+
   private cool(key: string, secs: number): boolean { const t = this.cd.get(key) ?? -1e9; if (this.clock - t < secs) return false; this.cd.set(key, this.clock); return true; }
 
   /** Citizens near a spot react to what they see you do. */
@@ -226,7 +262,8 @@ export class Townsfolk {
 
   prompt(n: { c: Citizen; h: Human }): string {
     const mood = this.isEnemy(n.c.id) ? '😠' : this.bond(n.c.id) < 0 ? '😒' : this.chapterReady(n.c.id) ? '📖' : this.bond(n.c.id) >= 3 ? '♥' : '';
-    return bi(`[F] Talk to ${n.c.name[0]} (${n.c.job[0]}) ${mood}`, `[F] ${n.c.name[1]}(${n.c.job[1]})와 대화 ${mood}`);
+    const dg = DOING_TEXT[this.doing(n.c.id)];
+    return bi(`[F] Talk to ${n.c.name[0]} (${n.c.job[0]}, ${dg[0]}) ${mood}`, `[F] ${n.c.name[1]}(${n.c.job[1]}, ${dg[1]})와 대화 ${mood}`);
   }
 
   private pick<T>(a: T[], seed: number): T { return a[Math.floor(hash(seed) * a.length) % a.length]; }
@@ -352,21 +389,31 @@ export class Townsfolk {
       const far = !gone && Math.hypot(h.x - p.x, h.z - p.z) > 130;
       if (gone || far) { if (!gone && h.citizen === id) h.citizen = -1; this.bound.delete(id); this.dropTag(id); }
     }
-    // hand identities to passers-by in range
+    // the town lives by its timetable: each citizen is at the lot their plan says, once you are close enough to see
     this.scan -= dt;
-    if (this.scan <= 0 && this.bound.size < MAX_BOUND && G.state === 'play') {
+    if (this.scan <= 0 && G.state === 'play') {
       this.scan = 0.6;
-      const pool = CITIZENS.filter((c) => !this.bound.has(c.id) && !this.away.has(c.id) && this.onShift(c));
-      if (pool.length) {
-        const c = pool[Math.floor(Math.random() * pool.length)];
-        let best: Human | null = null, bd = Infinity;
-        for (const h of G.humans.list) {
-          if (!this.eligible(h)) continue;
-          const d = Math.hypot(h.x - p.x, h.z - p.z);
-          if (d < 12 || d > 90 || d >= bd) continue;
-          bd = d; best = h;
+      for (const [id, h] of [...this.bound]) {
+        const pl = this.plan(id);
+        if (pl.lot === h.lot) continue;
+        if (Math.hypot(h.x - p.x, h.z - p.z) < 30) continue;                       // they move on only when you are not watching
+        if (!pl.lot) { h.citizen = -1; this.bound.delete(id); this.dropTag(id); G.humans.board(h, 20); continue; }   // indoors or asleep
+        G.humans.settle(h, pl.lot, p.x, p.z, 30);
+      }
+      if (this.bound.size < MAX_BOUND) {
+        const lc = (l: Lot): number => Math.hypot((l.x0 + l.x1) / 2 - p.x, (l.z0 + l.z1) / 2 - p.z);
+        const cands = CITIZENS.filter((c) => { if (this.bound.has(c.id) || this.away.has(c.id)) return false; const l = this.plan(c.id).lot; return !!l && lc(l) < 110; });
+        if (cands.length) {
+          const c = cands[Math.floor(Math.random() * cands.length)];
+          let spare: Human | null = null, bd = Infinity;
+          for (const h of G.humans.list) {
+            if (!this.eligible(h)) continue;
+            const d = Math.hypot(h.x - p.x, h.z - p.z);
+            if (d < 40 || d >= bd) continue;                                           // somebody out of sight to borrow
+            bd = d; spare = h;
+          }
+          if (spare) { this.bind(c, spare); G.humans.settle(spare, this.plan(c.id).lot!, p.x, p.z, 30); }
         }
-        if (best) this.bind(c, best);
       }
     }
     // tags, bandages

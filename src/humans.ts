@@ -225,7 +225,7 @@ export class Humans {
     const p = this.player, c = this.ctx;
     for (let tries = 0; tries < 6; tries++) {
       const h = this.list[CIV_FIRST + Math.floor(this.rng() * (this.list.length - CIV_FIRST))];
-      if (!h || !h.active || h.role !== Role.Civ || h.named || h.ally || h.gang || h.thief || h.fleeing || h.cross || h.buddy || h.state !== St.Walk || h.pauseT > 0) continue;
+      if (!h || !h.active || h.role !== Role.Civ || h.named || h.citizen >= 0 || h.ally || h.gang || h.thief || h.fleeing || h.cross || h.buddy || h.state !== St.Walk || h.pauseT > 0) continue;
       if (Math.hypot(h.x - p.x, h.z - p.z) < 95 || Math.hypot(h.x - c.playerCarX, h.z - c.playerCarZ) < 95) continue;
       let best = h.lot, bw = -1;
       for (let k = 0; k < 6; k++) {
@@ -413,6 +413,17 @@ export class Humans {
     this.assign(h, -9999, -9999);
   }
 
+  /** The lots people walk around (not the harbour basin or the water). */
+  get walkable(): Lot[] { return this.walkLots; }
+  /** Put a walker on a lot's pavement, at least `minD` metres from (ax, az) when there is such a spot. */
+  settle(h: Human, lot: Lot, ax: number, az: number, minD: number): void {
+    const p = this.perim(lot);
+    let s = this.rng() * p.P;
+    for (let k = 0; k < 14; k++) { const t = this.rng() * p.P, [x, z] = this.pointOn(p, t); s = t; if (Math.hypot(x - ax, z - az) >= minD) break; }
+    h.lot = lot; h.s = s; h.dir = this.rng() < 0.5 ? 1 : -1;
+    const [x, z] = this.pointOn(p, s);
+    h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true; h.cross = null; h.state = St.Walk; h.active = true;
+  }
   /** Give a pedestrian a particular look (a citizen of the town). */
   dress(h: Human, look: Human['look'], scale: number): void { h.look = look; h.scale = scale; this.renderer.setLook(h.slot, h.look); }
 

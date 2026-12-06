@@ -99,6 +99,27 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { all, three };
     });
     ok(r3.all === 40 && r3.three === 40, 'all 40 citizens have a three-chapter story', JSON.stringify(r3));
+    const r4 = await p.evaluate(() => {
+      const G = g(), T = G.townsfolk, out = {};
+      G.state = 'play'; G.inside = null;
+      out.lives = T.life.length === 40 && T.life.every((l) => l.home && l.work && l.shop && l.fun);
+      // Ari (bus driver, shift 5-19, outdoors): commute, work, leave, leisure, home, sleep
+      const d = [4.5, 9, 19.2, 20.5, 22.5, 2].map((h) => T.plan(0, h).doing);
+      out.ari = d.join(',');
+      out.nightGuard = [T.plan(11, 22).doing, T.plan(11, 14).doing].join(',');
+      out.nurseLunch = [T.plan(1, 12.5).doing, T.plan(1, 10).doing].join(',');
+      // they turn up where the plan says: stand near Ari's work lot at 9:00
+      G.clock.hour = 9;
+      const lot = T.plan(0).lot, cx = (lot.x0 + lot.x1) / 2, cz = (lot.z0 + lot.z1) / 2;
+      G.humans.setPlayerActive(true, cx + 60, cz, 0); G.onFoot = true; G.driving = null;
+      for (let i = 0; i < 60; i++) G.update(0.1);
+      const h = T.bound.get(0);
+      out.ariThere = !!h && h.lot === lot;
+      out.boundOnPlan = [...T.bound].every(([id, hh]) => T.plan(id).lot === hh.lot);
+      return out;
+    });
+    ok(r4.lives && r4.ari === 'commute,work,leaving,leisure,home,sleep' && r4.nightGuard === 'work,sleep' && r4.nurseLunch === 'lunch,inside', 'every citizen has a home, workplace, shop and hang-out, and a day that follows the clock', JSON.stringify(r4));
+    ok(r4.boundOnPlan, 'citizens in view are where their timetable says', JSON.stringify(r4));
   } finally {
     await b.close(); srv.kill();
   }
