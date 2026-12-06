@@ -109,6 +109,10 @@ export class Human {
   gang = false;
   /** A named person of the city: stands at home, goes back there when knocked about. */
   named = false;
+  /** Which of the town's named citizens (townsfolk.ts) this pedestrian is right now, or -1 for an ordinary passer-by. */
+  citizen = -1;
+  /** A lot this citizen is walking to (they cross roads towards it); null when they just stroll. */
+  dest: Lot | null = null;
   /** The hired bodyguard: follows the player and fights gang members. */
   ally = false;
   hostile = false;
@@ -223,7 +227,7 @@ export class Humans {
     const p = this.player, c = this.ctx;
     for (let tries = 0; tries < 6; tries++) {
       const h = this.list[CIV_FIRST + Math.floor(this.rng() * (this.list.length - CIV_FIRST))];
-      if (!h || !h.active || h.role !== Role.Civ || h.named || h.ally || h.gang || h.thief || h.fleeing || h.cross || h.buddy || h.state !== St.Walk || h.pauseT > 0) continue;
+      if (!h || !h.active || h.role !== Role.Civ || h.named || h.citizen >= 0 || h.ally || h.gang || h.thief || h.fleeing || h.cross || h.buddy || h.state !== St.Walk || h.pauseT > 0) continue;
       if (Math.hypot(h.x - p.x, h.z - p.z) < 95 || Math.hypot(h.x - c.playerCarX, h.z - c.playerCarZ) < 95) continue;
       let best = h.lot, bw = -1;
       for (let k = 0; k < 6; k++) {
@@ -307,10 +311,19 @@ export class Humans {
       h.crossT -= dt;
       if (h.crossT > 0 || h.crossCd > 0 || h.fleeing || h.thief || h.calling > 0) return false;
       h.crossT = 0.5 + this.rng() * 0.4;
-      if ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 110 * 110 || this.rng() > 0.4) return false;
+      const dest = h.citizen >= 0 ? h.dest : null;
+      if (dest && h.lot === dest) h.dest = null;
+      if (!dest && ((h.x - this.player.x) ** 2 + (h.z - this.player.z) ** 2 > 110 * 110 || this.rng() > 0.4)) return false;
       for (const c of this.crossings) {
         const d0 = (h.x - c.x0) ** 2 + (h.z - c.z0) ** 2, d1 = (h.x - c.x1) ** 2 + (h.z - c.z1) ** 2;
-        if (Math.min(d0, d1) < 9) { cr = h.cross = { c, from: d0 <= d1 ? 0 : 1, phase: 0, t: 0 }; break; }
+        if (Math.min(d0, d1) < 9) {
+          const from = d0 <= d1 ? 0 : 1;
+          if (dest && h.lot !== dest) {   // only cross if the far side gets us closer to where we are going
+            const far = this.lotNear(from === 0 ? c.x1 : c.x0, from === 0 ? c.z1 : c.z0), mid = (l: Lot): number => Math.hypot((l.x0 + l.x1) / 2 - (dest.x0 + dest.x1) / 2, (l.z0 + l.z1) / 2 - (dest.z0 + dest.z1) / 2);
+            if (!far || mid(far) >= mid(h.lot) - 1) continue;
+          }
+          cr = h.cross = { c, from, phase: 0, t: 0 }; break;
+        }
       }
       if (!cr) return false;
     }
@@ -333,11 +346,17 @@ export class Humans {
       if (redLeft(c.b, c.a, c.axisZ) >= (c.len / 2.1) * 0.85) { cr.phase = 2; cr.t = 0; }
       else if (cr.t > 45) { h.cross = null; h.crossCd = 20; return false; }
     } else {                                     // across
-      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = 30; }
+      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = h.citizen >= 0 && h.dest ? 1 : 30; }
     }
     return true;
   }
 
+  /** The lot nearest to a point. */
+  lotNear(x: number, z: number): Lot | null {
+    let best: Lot | null = null, bd = Infinity;
+    for (const l of this.walkLots) { const d = Math.max(l.x0 - x, 0, x - l.x1) ** 2 + Math.max(l.z0 - z, 0, z - l.z1) ** 2; if (d < bd) { bd = d; best = l; } }
+    return best;
+  }
   /** Put a walker on the pavement loop of the lot nearest to a point (where a crossing has brought them). */
   private attachNear(h: Human, x: number, z: number): void {
     let best: Lot | null = null, bd = Infinity;
@@ -411,7 +430,22 @@ export class Humans {
     this.assign(h, -9999, -9999);
   }
 
+  /** The lots people walk around (not the harbour basin or the water). */
+  get walkable(): Lot[] { return this.walkLots; }
+  /** Put a walker on a lot's pavement, at least `minD` metres from (ax, az) when there is such a spot. */
+  settle(h: Human, lot: Lot, ax: number, az: number, minD: number): void {
+    const p = this.perim(lot);
+    let s = this.rng() * p.P;
+    for (let k = 0; k < 14; k++) { const t = this.rng() * p.P, [x, z] = this.pointOn(p, t); s = t; if (Math.hypot(x - ax, z - az) >= minD) break; }
+    h.lot = lot; h.s = s; h.dir = this.rng() < 0.5 ? 1 : -1;
+    const [x, z] = this.pointOn(p, s);
+    h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true; h.cross = null; h.state = St.Walk; h.active = true;
+  }
+  /** Give a pedestrian a particular look (a citizen of the town). */
+  dress(h: Human, look: Human['look'], scale: number): void { h.look = look; h.scale = scale; this.renderer.setLook(h.slot, h.look); }
+
   private assign(h: Human, avoidX: number, avoidZ: number): void {
+    h.citizen = -1; h.dest = null;
     for (let tries = 0; tries < 12; tries++) {
       const lot = this.walkLots[Math.floor(this.rng() * this.walkLots.length)];
       const p = this.perim(lot);

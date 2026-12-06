@@ -15,11 +15,21 @@ export interface RegionOut {
   parking: { x: number; z: number; heading: number }[];
   lots: Lot[];
   places: { x: number; z: number; r: number; en: string; ko: string }[];
+  /** Shop doors (the interior of each is built in interiors.ts). */
+  fronts: { kind: 'oasis' | 'aircafe' | 'reefshop'; x: number; z: number; h: number; span: number }[];
   jobs: TimedJob[];
   /** Road points (for the police to arrive on). */
   samples: { x: number; z: number; heading: number; ring: boolean }[];
   /** Spots where a fishing line can be cast (the end of a pier). */
   fish: { x: number; z: number; r: number }[];
+  /** Aircraft parked for rent (airfield). */
+  sky?: { kind: 'plane' | 'heli'; x: number; z: number; heading: number }[];
+  /** Reef dives (isles): the beach flag, the reef disc offshore, and whether a sunken chest lies in it. */
+  dives?: { x: number; z: number; reef: { x: number; z: number; r: number }; chest?: boolean; en: string; ko: string }[];
+  /** The buggy rally (desert): the loop from its start line on, the start, and all 16 gates. */
+  race?: { track: P[]; start: P; heading: number; gates: P[] };
+  /** Trading posts: where goods are bought and sold (see trade.ts). */
+  markets?: { id: string; x: number; z: number; sells: 'spice' | 'parts' | 'shells' }[];
   /** Where boats are moored (isles). */
   docks: { x: number; z: number; heading: number }[];
   /** Can people and cars stand here? (isles: land only). Absent = everywhere. */
@@ -99,6 +109,13 @@ const seg = (a: P, b: P, step = 20): P[] => { const n = Math.max(2, Math.ceil(Ma
 const rectOf = (id: RegionId) => REGIONS.find((r) => r.id === id)!;
 const mkLot = (x0: number, x1: number, z0: number, z1: number): Lot => ({ i: -1, j: -1, x0, x1, z0, z1, district: 'suburb' });
 
+/** A trading post: a little stack of crates under a board. */
+function tradePost(k: Kit, x: number, z: number, accent: number): void {
+  k.solid(x, z, 2.6, 2.6, 1.3, 0x9a7a52);
+  k.pal.box(1.6, 1.0, 1.6, x - 0.2, 1.8, z, 0xb5935f); k.pal.box(1.8, 0.2, 1.8, x - 0.2, 2.4, z, accent);
+  k.sign(['Trading Post', '거래소'], x, z + 2.2, 0, 3.2, '#8a5a1a', '#ffffff', 5);
+}
+
 // ===================================================================================== the desert, north of the city
 function buildDesert(world: World): RegionOut {
   const R = rectOf('desert'), rng = makeRng(4242), rand = (a: number, b: number) => a + (b - a) * rng();
@@ -119,6 +136,23 @@ function buildDesert(world: World): RegionOut {
   for (let i = -1; i <= 1; i += 2) { k.pal.box(0.3, 5, 0.3, start.x, 2.5, start.z + i * 6.5, 0xf4f4f4); }
   k.pal.box(0.3, 1.2, 13.6, start.x, 5.4, start.z, 0xd62d3a); 
   k.sign(['Canyon Time Trial', '협곡 타임 트라이얼'], start.x + 3, start.z - 9, Math.PI / 2, 4, '#b5603a');
+  // the buggy rally: a start line on the far side of the loop, two laps of eight gates, three dirt jumps
+  const si = Math.floor(loop.length / 2), N = loop.length;
+  const track = loop.slice(si).concat(loop.slice(0, si));
+  const rStart = track[0], rHeading = Math.atan2(track[2].x - track[0].x, track[2].z - track[0].z);
+  const rGates: P[] = []; for (let lap = 0; lap < 2; lap++) for (let q = 1; q <= 8; q++) rGates.push(track[Math.floor((q / 8) * N) % N]);
+  for (let i = -1; i <= 1; i += 2) { const fx = Math.cos(rHeading), fz = -Math.sin(rHeading); k.pal.box(0.3, 5, 0.3, rStart.x + fx * i * 6.5, 2.5, rStart.z + fz * i * 6.5, 0xf4f4f4); }
+  k.sign(['Buggy Rally', '버기 랠리'], rStart.x + Math.cos(rHeading) * 9, rStart.z - Math.sin(rHeading) * 9, rHeading, 4, '#d62d3a');
+  const rampMat = paletteMaterial();
+  for (const f of [0.2, 0.45, 0.72]) {
+    const i = Math.floor(f * N), a = track[i], b = track[(i + 2) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
+    const ramp = { x: a.x, z: a.z, dx, dz, len: 12, width: 7, h: 2.4 };
+    world.ramps.push(ramp);
+    const rb = new MeshBuilder();
+    rb.box(ramp.width, ramp.h, ramp.len, 0, ramp.h / 2, 0, 0xb5603a, (p) => { for (let q = 0; q < p.count; q++) if (p.getZ(q) < 0 && p.getY(q) > 0) p.setY(q, -p.getY(q)); });
+    rb.box(ramp.width + 0.1, 0.05, 0.6, 0, 0.1, -ramp.len / 2 + 0.3, 0xffd23a);
+    const m = new THREE.Mesh(rb.build(), rampMat); m.position.set(a.x, 0, a.z); m.rotation.y = Math.atan2(dx, dz); m.castShadow = true; m.receiveShadow = true; k.group.add(m);
+  }
   // a roadside stop: a diner box, a pump and a few parking spots
   const stop = { x: 345, z: -150 };
   k.solid(stop.x, stop.z, 16, 10, 5, 0xe8d9b0, 0xb5603a);
@@ -126,6 +160,7 @@ function buildDesert(world: World): RegionOut {
   k.sign(['Dusty Oasis', '더스티 오아시스'], stop.x, stop.z + 5.4, 0, 6, '#2f6b9a');
   k.solid(stop.x + 14, stop.z + 4, 1.2, 0.8, 1.6, 0xd62d3a);
   const parking = [-1, 0, 1].map((i) => ({ x: stop.x + 18, z: stop.z - 10 + i * 5.5 + 12, heading: Math.PI / 2 }));
+  tradePost(k, stop.x - 12, stop.z + 9, 0xc9754a);
   // entrance sign
   k.sign(['Redrock Desert', '붉은바위 사막'], GATE.north + 13, -40, -Math.PI / 2, 4.4, '#b5603a');
   // mesas, a canyon corridor, cacti
@@ -158,7 +193,7 @@ function buildDesert(world: World): RegionOut {
   k.paints.push((c, X, Z, MM) => { c.fillStyle = '#c9754a'; for (const ci of world.circles) if (ci.r > 6 && ci.x > R.x0 && ci.x < R.x1 && ci.z > R.z0 && ci.z < R.z1) { c.beginPath(); c.arc(X(ci.x), Z(ci.z), ci.r * MM, 0, Math.PI * 2); c.fill(); } });
   const mini = k.mini(R.x0, R.x1, R.z0, R.z1, '#e2c487');
   return {
-    id: 'desert', group: k.group, routes: [pingpong(main), loop], parking, lots: [mkLot(stop.x - 20, stop.x + 20, stop.z - 12, stop.z + 12)],
+    id: 'desert', markets: [{ id: 'oasis', x: stop.x - 12, z: stop.z + 9, sells: 'spice' }], race: { track, start: rStart, heading: rHeading, gates: rGates }, group: k.group, fronts: [{ kind: 'oasis', x: stop.x, z: stop.z + 7.6, h: 0, span: 16 }], routes: [pingpong(main), loop], parking, lots: [mkLot(stop.x - 20, stop.x + 20, stop.z - 12, stop.z + 12)],
     places: [{ x: GATE.north, z: -120, r: 160, en: R.en, ko: R.ko }, { x: LC.x, z: LC.z, r: 150, en: 'Canyon Track', ko: '협곡 트랙' }, { x: stop.x, z: stop.z, r: 40, en: 'Dusty Oasis', ko: '더스티 오아시스' }, { x: 520, z: -650, r: 140, en: 'Redrock Canyon', ko: '붉은바위 협곡' }],
     jobs: [{ id: 'canyon', en: 'Canyon Time Trial', ko: '협곡 타임 트라이얼', start: { x: start.x, z: start.z }, gates, time: 100, reward: 520 }],
     fish: [], docks: [], mini, samples: k.samplesOut(),
@@ -203,6 +238,7 @@ function buildAirfield(world: World): RegionOut {
     k.solid(x, z, 14, 5.8, 2.6 * (1 + (i + j) % 2), pick(conCols));
   }
   k.solid(790, 345, 12, 8, 4, 0xc9b88a, 0x7a5a38);
+  tradePost(k, 772, 356, 0x4b6a99);
   k.sign(['Cargo Office', '화물 사무소'], 790, 349.3, 0, 5, '#7a4a28');
   // the industrial strip: warehouses, silos, tanks
   for (const [x, z, w, d] of [[1040, 150, 46, 28], [1110, 150, 46, 28], [1180, 150, 40, 28], [1260, 150, 46, 28], [1340, 160, 50, 30]] as number[][]) k.solid(x, z, w, d, 10, pick([0x8a8f99, 0xa8896a, 0x7a8a9a]), 0x4a4e58);
@@ -224,7 +260,7 @@ function buildAirfield(world: World): RegionOut {
   });
   const mini = k.mini(R.x0, R.x1, R.z0, R.z1, '#b9b7a6');
   return {
-    id: 'airfield', group: k.group, routes: [pingpong(park), pingpong(indus), pingpong(entry)], parking, lots: [mkLot(860, 1000, 468, 482), mkLot(1000, 1400, 420, 436)],
+    id: 'airfield', markets: [{ id: 'airfield', x: 772, z: 356, sells: 'parts' }], sky: [{ kind: 'plane', x: 850, z: 565, heading: Math.PI / 2 }, { kind: 'heli', x: 840, z: 330, heading: 0 }], group: k.group, fronts: [{ kind: 'aircafe', x: 930, z: 456.2, h: 0, span: 40 }], routes: [pingpong(park), pingpong(indus), pingpong(entry)], parking, lots: [mkLot(860, 1000, 468, 482), mkLot(1000, 1400, 420, 436)],
     places: [{ x: 930, z: 440, r: 90, en: R.en, ko: R.ko }, { x: 1120, z: 565, r: 330, en: 'The Runway', ko: '활주로' }, { x: 730, z: 170, r: 90, en: 'Cargo Yard', ko: '화물 야적장' }, { x: 1230, z: 200, r: 150, en: 'Eastfield Industrial', ko: '이스트필드 공업단지' }],
     jobs: [
       { id: 'cargo', en: 'Air cargo run', ko: '항공 화물 배송', start: { x: 790, z: 357 }, gates: [{ x: 1010, z: 240 }, { x: 1300, z: 235 }, { x: 1210, z: 410 }], time: 95, reward: 420 },
@@ -260,6 +296,9 @@ function buildIsles(world: World): RegionOut {
     if (Math.hypot(x - GATE.south, z - 780) < 22) continue;
     k.solid(x, z, 8, 7, 4.2, pick2(i, [0xf2e8d0, 0xcfe8f0, 0xf0d8c8]), roofs[i % roofs.length]);
   }
+  k.solid(A.x, A.z + 38, 12, 8, 4.4, 0x6fd0c4, 0xff7fb0); k.pal.box(8, 1.4, 0.2, A.x, 2.6, A.z + 42.05, 0x6aa0c8);
+  k.sign(['Reef Shack', '산호 오두막'], A.x, A.z + 42.4, 0, 6, '#1fb8a8');
+  tradePost(k, A.x - 14, A.z + 46, 0x1fb8a8);
   const lh = { x: A.x - 30, z: A.z + 95 };
   k.pal.cylinder(3.2, 4.4, 14, 10, lh.x, 7, lh.z, 0xf4f4f4); k.pal.cylinder(2.4, 3.2, 8, 10, lh.x, 18, lh.z, 0xd62d3a); k.pal.cylinder(2.4, 2.4, 3, 10, lh.x, 23.5, lh.z, 0xffe27a); k.pal.cylinder(0, 3.2, 2, 10, lh.x, 26, lh.z, 0x3a3f4a); k.post(lh.x, lh.z, 4.6);
   k.sign(['Coral Isles', '산호 섬'], GATE.south + 11, 640, Math.PI / 2, 4.4, '#2f7fb0');
@@ -304,7 +343,11 @@ function buildIsles(world: World): RegionOut {
   const land = (x: number, z: number): boolean =>
     z < 640 || isl.some((i) => Math.hypot(x - i.x, z - i.z) < i.r + 6) || (Math.abs(x - GATE.south) < 10 && z < 800) || bridgePts.some((b) => nearSeg(x, z, b, 5)) || (x > pier.x0 - 4 && x < pier.x1 + 3 && Math.abs(z - pier.z) < 5);
   return {
-    id: 'isles', group: k.group, routes: [ringA], parking: [-2, -1, 1, 2].map((i) => ({ x: A.x + i * 8, z: A.z + 100 - Math.abs(i) * 6, heading: 0 })).filter((p) => land(p.x, p.z)),
+    id: 'isles', markets: [{ id: 'isles', x: A.x - 14, z: A.z + 46, sells: 'shells' }], dives: [
+      { x: A.x + Math.cos(-0.6) * 112, z: A.z + Math.sin(-0.6) * 112, reef: { x: A.x + Math.cos(-0.6) * 152, z: A.z + Math.sin(-0.6) * 152, r: 26 }, en: 'Palm Reef', ko: '야자 산호초' },
+      { x: A.x + Math.cos(2.3) * 112, z: A.z + Math.sin(2.3) * 112, reef: { x: A.x + Math.cos(2.3) * 152, z: A.z + Math.sin(2.3) * 152, r: 26 }, en: 'Lighthouse Reef', ko: '등대 산호초' },
+      { x: C.x + 68, z: C.z, reef: { x: C.x + 102, z: C.z, r: 26 }, chest: true, en: 'Wreck Cove (captain\'s chest)', ko: '난파선 해변 (선장의 보물상자)' },
+    ], group: k.group, fronts: [{ kind: 'reefshop', x: A.x, z: A.z + 43.6, h: 0, span: 12 }], routes: [ringA], parking: [-2, -1, 1, 2].map((i) => ({ x: A.x + i * 8, z: A.z + 100 - Math.abs(i) * 6, heading: 0 })).filter((p) => land(p.x, p.z)),
     lots: [mkLot(A.x - 40, A.x + 40, A.z - 10, A.z + 10), mkLot(GATE.south - 6, GATE.south + 6, 600, 770)],
     places: [{ x: GATE.south, z: 690, r: 80, en: 'The Causeway', ko: '둑길' }, { x: A.x, z: A.z, r: 140, en: R.en, ko: R.ko }, { x: B.x, z: B.z, r: 90, en: 'Camp Island', ko: '캠프 섬' }, { x: C.x, z: C.z, r: 80, en: 'Wreck Cove', ko: '난파선 해변' }],
     jobs: [{ id: 'boatlap', en: 'Isles boat race', ko: '섬 보트 경주', start: { x: 520, z: 780 }, gates: [{ x: 700, z: 860 }, { x: 800, z: 1000 }, { x: 700, z: 1130 }, { x: 500, z: 1150 }, { x: 330, z: 1130 }, { x: 190, z: 930 }, { x: 280, z: 760 }, { x: 520, z: 780 }], time: 135, reward: 650, boat: true, gateR: 13 }],

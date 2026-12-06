@@ -8,6 +8,11 @@ import { Residents } from './residents';
 import { Camping } from './camping';
 import { MineWork } from './minework';
 import { RegionJobs } from './regionjobs';
+import { Sky } from './sky';
+import { IsleAdventure } from './isleadventure';
+import { DesertRace } from './desertrace';
+import { Trade } from './trade';
+import { RegionWeather, type RegionWx } from './regionweather';
 import { SnowRide } from './snowride';
 import { CountryAtmos } from './countryatmos';
 import { StreetRacket } from './racket';
@@ -86,6 +91,8 @@ import { SAVE_VERSION, migrateSave } from './saveMigrate';
 import { JOBS } from './jobs';
 import { Reputation, AREA_NAMES } from './reputation';
 import { Npcs } from './npcs';
+import { Townsfolk } from './townsfolk';
+import { Society } from './society';
 import { Skills } from './skills';
 import { Buddy } from './buddy';
 import { Medics } from './medics';
@@ -230,6 +237,14 @@ export class Game {
   camping!: Camping;
   mineWork!: MineWork;
   regionJobs!: RegionJobs;
+  sky!: Sky;
+  isleAdventure!: IsleAdventure;
+  desertRace!: DesertRace;
+  trade!: Trade;
+  regionWeather!: RegionWeather;
+  /** What the regional weather asks of the sky (read by main.ts), and the global weather before any regional override. */
+  regionWx: RegionWx = { look: null, kind: null };
+  rawWeather = 'clear';
   snow!: SnowRide;
   atmos!: CountryAtmos;
   cityWorks!: CityWorks;
@@ -287,6 +302,8 @@ export class Game {
   }
   reputation!: Reputation;
   npcs!: Npcs;
+  townsfolk!: Townsfolk;
+  society!: Society;
   skills!: Skills;
   buddy!: Buddy;
   transit!: Transit;
@@ -445,6 +462,11 @@ export class Game {
     this.camping = new Camping(this);
     this.mineWork = new MineWork(this);
     this.regionJobs = new RegionJobs(this);
+    this.sky = new Sky(this);
+    this.isleAdventure = new IsleAdventure(this);
+    this.desertRace = new DesertRace(this);
+    this.trade = new Trade(this);
+    this.regionWeather = new RegionWeather(this);
     this.snow = new SnowRide(this);
     this.atmos = new CountryAtmos(this);
     this.cityWorks = new CityWorks(this);
@@ -480,6 +502,8 @@ export class Game {
     this.patrol = new EmergencyJob(this, JOBS.patrol);
     this.reputation = new Reputation(this);
     this.npcs = new Npcs(this);
+    this.townsfolk = new Townsfolk(this);
+    this.society = new Society(this);
     this.skills = new Skills(this);
     this.buddy = new Buddy(this);
     this.transit = new Transit(this);
@@ -796,7 +820,7 @@ export class Game {
   // ------------------------------------------------------------------ wanted
   addHeat(n: number): void {
     if (n > 0 && this.state === 'dialog') return; // nobody is a criminal in the middle of a conversation
-    if (n > 0) { this.crimeT = 0; n = Math.max(1, Math.round(n * this.skills.heatMul * (this.mode === 'story' ? DIFFS[this.difficulty].heat : 1))); } // stealth takes the edge off
+    if (n > 0) { this.crimeT = 0; n = Math.max(1, Math.round(n * this.skills.heatMul * (this.society?.heatMul ?? 1) * (this.mode === 'story' ? DIFFS[this.difficulty].heat : 1))); } // stealth takes the edge off
     this.heat = Math.min(400, Math.max(this.heat + n, this.minHeat));
     const prev = this.stars;
     let s = 0;
@@ -993,6 +1017,8 @@ export class Game {
       v.isGigTarget = true; // never cleaned up as an abandoned car
       this.boats.push(v);
     }
+    this.sky.spawn();
+    this.desertRace.spawnBuggies();
     for (const reg of this.world.out?.regions ?? []) for (const dk of reg.docks) {   // boats moored at the isles' dock
       const v = this.spawnVehicle('boat', this.boats.length % 2 ? 0x2f7fd6 : 0xf2f2f2, dk.x, dk.z, dk.heading, 'parked');
       v.isGigTarget = true; this.boats.push(v);
@@ -1024,7 +1050,7 @@ export class Game {
     if (this.driving && !this.onFoot) {
       const v = this.driving;
       if (this.garageNear()) { this.hideouts.parkInGarage(); return; }
-      if (v.ctrl.speed > 9) return;
+      if (v.ctrl.speed > 9 || this.sky.aloft(v)) return;
       const h = v.ctrl.heading;
       this.humans.setPlayerActive(true, v.x + Math.cos(h) * 2.6, v.z - Math.sin(h) * 2.6, h);
       this.onFoot = true;
@@ -1035,6 +1061,7 @@ export class Game {
     } else {
       const v = this.nearestVehicle(3.2);
       if (!v) return;
+      if (!this.sky.canBoard(v)) return;
       // whoever was driving gets out: civilians run away, cops climb out too (also the empty roadblock cruisers)
       const hadDriver = v.ai === 'traffic' || v.ai === 'police' || (v.isPolice && v.ai === 'parked' && !v.owned);
       if (v.police || v.traffic || v.ai === 'police' || v.ai === 'traffic') {
@@ -1151,7 +1178,7 @@ export class Game {
   pay(price: number): boolean {
     // charm gets you a discount; the market moves from day to day; and shopkeepers are kinder to people they like (the district's feeling for you)
     const tier = this.reputation.tier(this.focusX, this.focusZ);
-    price = Math.round(price * this.skills.priceMul * this.clock.market() * (tier === 'friendly' ? 0.93 : tier === 'hostile' ? 1.18 : 1));
+    price = Math.round(price * this.skills.priceMul * this.clock.market() * (tier === 'friendly' ? 0.93 : tier === 'hostile' ? 1.18 : 1) * (this.society?.priceMul(this.focusX, this.focusZ) ?? 1));
     if (this.cash < price) { this.hud.toast(t('ui.toast.notenough')); return false; }
     this.cash -= price;
     this.saveDirty = true;
@@ -1310,7 +1337,8 @@ export class Game {
         const mach = this.onFoot && !lo && !door ? this.machines.nearest(this.humans.player.x, this.humans.player.z) : null;
         const home = this.onFoot && !lo && !door && !mach && !this.humans.player.roof ? this.hideouts.homeNear() : -1;
         const npc = this.onFoot && !lo && !door && !mach && home < 0 && !this.humans.player.roof ? this.npcs.nearest() : null;
-        const stop = this.onFoot && !lo && !door && !mach && home < 0 && !npc && !this.humans.player.roof ? this.transit.near() : -1;
+        const cit = this.onFoot && !lo && !door && !mach && home < 0 && !npc && !this.humans.player.roof ? this.townsfolk.near() : null;
+        const stop = this.onFoot && !lo && !door && !mach && home < 0 && !npc && !cit && !this.humans.player.roof ? this.transit.near() : -1;
         const wit = this.onFoot && !this.humans.player.roof ? this.witnesses.near() : null;
         const ani = this.animalPlay.near();
         const evh = this.countryEvents.near();
@@ -1319,14 +1347,19 @@ export class Game {
         const cph = this.camping.near();
         const mnh = this.mineWork.near();
         const jbh = this.regionJobs.near();
+        const dvh = this.isleAdventure.near();
+        const tdh = this.trade.near();
         if (rdh && this.snow.mode) this.snow.act(rdh);
         else
         if (this.animalPlay.mounted && ani) this.animalPlay.act(ani);
         else if (wit) this.witnesses.act(wit);
         else if (home >= 0) { if (this.hideouts.ownsHome(home)) this.enterBuilding(this.interiors.rooms.find((r) => r.id === 'home')!); else this.hideouts.buyHome(home); }
         else if (npc) this.npcs.talk(npc);
+        else if (cit) this.townsfolk.talk(cit);
         else if (stop >= 0) this.transit.ride(stop);
         else if (ani && !lo && !door && !mach) this.animalPlay.act(ani);
+        else if (tdh && !lo && !door && !mach) this.trade.act(tdh);
+        else if (dvh && !lo && !door && !mach) this.isleAdventure.act(dvh);
         else if (jbh && !lo && !door && !mach) this.regionJobs.act(jbh);
         else if (mnh && !lo && !door && !mach) this.mineWork.act(mnh);
         else if (cph && !lo && !door && !mach) this.camping.act(cph);
@@ -1334,6 +1367,7 @@ export class Game {
         else if (evh && !lo && !door && !mach) this.countryEvents.act(evh);
         else if (rdh && !lo && !door && !mach) this.snow.act(rdh);
         else if (this.onFoot && !lo && !door && !mach && !this.humans.player.roof && (this.fishing.active || this.fishing.atWater()) && this.fishing.press()) { /* fishing */ }
+        else if (this.driving && !this.onFoot && this.fishing.boatBite() && this.fishing.press()) { /* reeling in from the boat */ }
         else if (lo) this.climber.start(lo);
         else if (door && !this.humans.player.roof) this.enterBuilding(door);
         else if (mach) this.machines.use(mach);
@@ -1396,6 +1430,7 @@ export class Game {
     this.humans.civLimit = Math.min(46, Math.max(8, Math.round(45 * (this.clock.rush ? 1.25 : 1) * (1 - 0.65 * this.env.night - (this.humans.raining ? 0.2 : 0)))));
     this.medics.update(dt);
     this.race.drive(dt);
+    this.desertRace.drive(dt);
     this.lights.update(dt);
     this.animals.update(dt);
     this.news.update(dt);
@@ -1442,6 +1477,10 @@ export class Game {
     this.camping.update(dt);
     this.mineWork.update(dt);
     this.regionJobs.update(dt);
+    this.sky.update(dt);
+    this.isleAdventure.update(dt);
+    this.desertRace.update(dt);
+    this.trade.update(dt);
     this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
@@ -1454,8 +1493,8 @@ export class Game {
     if (!side) this.hideSideBeacons();
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
-      this.mood.update(dt); this.districts.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.negotiation.update(dt); this.clock.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
+      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
@@ -1791,7 +1830,7 @@ export class Game {
         if (att.role === Role.Player && this.assaultCooldown <= 0) {
           this.addHeat(tgt.gang ? 0 : tgt.role === Role.Cop ? 20 : 8);
           this.assaultCooldown = 0.8;
-          if (tgt.role === Role.Civ) this.bus.emit({ type: 'civAssaulted', x: tgt.x, z: tgt.z });
+          if (tgt.role === Role.Civ) { this.bus.emit({ type: 'civAssaulted', x: tgt.x, z: tgt.z }); this.townsfolk.hurt(tgt, att); }
         }
         void killed;
       },
@@ -1816,7 +1855,9 @@ export class Game {
         this.vfx.emitFire(h.x, 1, h.z, 4, 0.3);
       },
       onCivDown: (h, by) => {
-        this.bus.emit({ type: 'civKilled', x: h.x, z: h.z, human: h, byPlayer: !!by && by.role === Role.Player });
+        const ko = h.citizen >= 0;
+        if (ko) this.townsfolk.knockOut(h, !!by && by.role === Role.Player);
+        this.bus.emit({ type: 'civKilled', x: h.x, z: h.z, human: h, byPlayer: !!by && by.role === Role.Player, ko });
       },
       onWitnessStart: (h) => this.popups.spawn(h.x, h.y + 2.6, h.z, bi('📞 Calling the cops!', '📞 경찰에 신고 중!'), '#ffd23a'),
       onWitnessCall: (h) => {
@@ -2064,8 +2105,8 @@ export class Game {
   /** Under the shop awnings: in the rain the people nearby run for cover (a few at a time, up to ten waiting). */
   private shelterSpots: { x: number; z: number }[] | null = null;
   private rainShelter(): void {
-    if (!this.humans.raining || this.inside) return;
     this.shelterSpots ??= this.world.storefronts.map((s) => ({ x: s.x + s.dirX * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4), z: s.z + s.dirZ * (Math.abs(s.dirX) * s.w / 2 + Math.abs(s.dirZ) * s.d / 2 + 1.4) }));
+    if (!this.humans.raining || this.inside) return;
     let waiting = 0; for (const h of this.humans.list) if (h.shelter) waiting++;
     if (waiting < 10) this.humans.sendToShelter(this.shelterSpots, 2);
   }
@@ -2321,16 +2362,19 @@ export class Game {
         const mach = this.machines.nearest(this.humans.player.x, this.humans.player.z);
         const hm = mach ? -1 : this.hideouts.homeNear();
         const nn = mach || hm >= 0 ? null : this.npcs.nearest();
+        const ctn = mach || hm >= 0 || nn ? null : this.townsfolk.near();
         const bs = mach || hm >= 0 || nn ? -1 : this.transit.near();
         const an = mach || hm >= 0 || nn || bs >= 0 ? null : this.animalPlay.near();
         const mnd = mach || hm >= 0 || nn || bs >= 0 || an ? null : this.mineWork.near();
         const jbd = mach || hm >= 0 || nn || bs >= 0 || an || mnd ? null : this.regionJobs.near();
-        const cpd = mach || hm >= 0 || nn || bs >= 0 || an || mnd || jbd ? null : this.camping.near();
+        const dvd = mach || hm >= 0 || nn || bs >= 0 || an || mnd ? null : this.isleAdventure.near();
+        const tdd = mach || hm >= 0 || nn || bs >= 0 || an || mnd ? null : this.trade.near();
+        const cpd = mach || hm >= 0 || nn || bs >= 0 || an || mnd || jbd || dvd || tdd ? null : this.camping.near();
         const rsd = mach || hm >= 0 || nn || bs >= 0 || an || cpd || mnd ? null : this.residents.near();
         const ev = mach || hm >= 0 || nn || bs >= 0 || an || rsd || cpd || mnd ? null : this.countryEvents.near();
         const rd = this.snow.mode ? this.snow.near() : mach || hm >= 0 || nn || bs >= 0 || an || ev || rsd || cpd ? null : this.snow.near();
         const fp = mach || hm >= 0 || bs >= 0 || an || ev || rsd || cpd || rd ? null : this.fishing.prompt();
-        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : jbd ? this.regionJobs.prompt(jbd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
+        this.hud.setPrompt(this.witnesses.near() ? this.witnesses.prompt() : mach ? this.machines.prompt(mach) : nn ? this.npcs.prompt(nn) : ctn ? this.townsfolk.prompt(ctn) : bs >= 0 ? this.transit.prompt(bs) : an ? this.animalPlay.prompt(an) : mnd ? this.mineWork.prompt(mnd) : tdd ? this.trade.prompt(tdd) : dvd ? this.isleAdventure.prompt(dvd) : jbd ? this.regionJobs.prompt(jbd) : cpd ? this.camping.prompt(cpd) : rsd ? this.residents.prompt(rsd) : rd ? this.snow.prompt(rd) : ev ? this.countryEvents.prompt(ev) : fp ? fp : hm >= 0 ? (this.hideouts.ownsHome(hm) ? bi('[F] Go home', '[F] 집에 들어가기') : `${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`) : this.nearestVehicle(3.2) ? t('ui.hint.enter_car') : null);
       }
     }
     else if (this.garageNear()) this.hud.setPrompt(bi('[F] Drive into the garage (or just drive on)', '[F] 차고에 들어가기 (싫으면 그냥 가세요)'));
@@ -2387,6 +2431,7 @@ export class Game {
       for (const j of [this.paramedic, this.firefighter, this.patrol]) for (const m of j.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5);
       for (const m of this.riots.markers()) this.pushBlip(m.x, m.z, '#ff4a4a', true, 5);
       for (const m of this.npcs.markers()) this.pushBlip(m.x, m.z, '#7fe0ff', true, 4.5);
+      for (const m of this.townsfolk.markers()) this.pushBlip(m.x, m.z, '#7fe0ff', true, 4.5);
     }
     for (const t of this.thieves.markers()) this.pushBlip(t.x, t.z, '#ffe14d', true, 4.5);
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);
@@ -2408,6 +2453,10 @@ export class Game {
     for (const m of this.countryEvents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.residents.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
     for (const m of this.regionJobs.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.isleAdventure.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.trade.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.desertRace.markers()) this.pushBlip(m.x, m.z, m.color, true, 5);
+    for (const m of this.sky.markers()) this.pushBlip(m.x, m.z, m.color, false, 4);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
     for (let i = 0; i < this.collectibles.total; i++) {

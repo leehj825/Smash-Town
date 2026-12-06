@@ -177,6 +177,7 @@ RPG처럼 가방 칸을 정리하거나 무게 제한을 두지 않고, **전투
 
 ## 12. 함께 읽을 문서
 
+- `docs/HANDOFF.md`: 새 창에서 이어 작업할 때 먼저 읽는 인수인계(현재 상태, 한계, 테스트 요령, 앞으로의 단계 A~F)
 - `docs/GAME_STATE.md`: 이전 단계의 상태 기록
 - `docs/GDD.md`: 게임 디자인 문서
 - `docs/ROADMAP.md`: 로드맵
@@ -804,3 +805,129 @@ The truck spawns on a lane with a traffic brain and follows it until it is withi
 - **Timed runs** (`RegionJobs`): F at the start flag on foot, or drive through it (a boat for the boat race). Full pay with more than a third of the time left, otherwise half; best times are saved as `best_<id>`.
 - The sea south of the city had been hidden under the ground plane; the isles carry their own sea plane.
 - Limits: the three regions have no shops, residents or interiors yet; the old western regions are still handled by their x-based code; mountains behind the airfield and desert are a few far peaks; no cars of their own in the desert beyond traffic loops.
+- Note (§73): the far mountain peaks behind the desert and airfield use their own random stream (`makeRng(9001)`). Drawing them from the city's shared stream shifted the whole city layout (and broke the rain-awning test), so never add draws to that stream before the city is built.
+
+## 74. Village life in the new regions (interiors.ts, countrylife.ts, residents.ts)
+- One enterable shop with a clerk in each new region (interior frac -9, doors from `RegionOut.fronts`): Dusty Oasis Store (lemonade, +35% HP), Skyline Cafe in the airfield terminal (coffee, +50%), Reef Shack on the isles (coconut, +40%). Same regular tiers and opening hours as the country shops; no side jobs.
+- `Residents` now has 12 neighbours: the old ring (0..5) plus a second ring (6..11: Dusty Dee, Rocco, Amelia, Foreman Bolt, Kai, Coral) in the desert, airfield and isles. Friends count out of 12; the 25% taxi discount (2 friends) and treasure hints (3 friends) work the same.
+- Limits: one shop per region, no shop jobs there, residents only give the parcel quest.
+
+## 75. Sky vehicles (sky.ts, carController.ts flyUpdate, vehicle.ts)
+- New vehicle kinds `plane` and `heli` (box-built models; a separate spinning propeller / rotor mesh). `CarController.flight` switches `update()` to `flyUpdate`: W/S throttle (the plane) or forward/back (the heli), A/D turn, **Shift climbs, Space descends**. The plane lifts only above 28 m/s (~100 km/h), stalls and sinks below that; the heli hovers by itself. Above 1.5 m the houses and trees are ignored (only the world bounds and terrain count); a hard touch-down (sink > 13 / 9 m/s, or a plane faster than 56 m/s) damages the craft, a soft one counts as a landing (`touchSeq`, `touch`).
+- `Sky` (airfield): a plane on the runway start (850, 565) and a helicopter on the helipad (840, 330), both `isGigTarget` so they are never cleaned up. Boarding at the airfield costs a rental fee ($120 plane / $160 heli); once flown away they are free. You cannot get out while aloft. Landing bonus (needs a flight above 30 m, 45 s cooldown): $200 on the runway, $160 on the helipad, $70 elsewhere at the airfield, $40 anywhere else. HUD shows altitude and speed while flying; the minimap marks parked aircraft.
+- Limits: no pitch/roll control or crash-on-mountain physics (terrain just acts as the ground), the plane has no flaps or landing gear animation, no air traffic, and police do not chase aircraft.
+
+## 76. Isles adventure (isleadventure.ts, fishing.ts)
+- **Reef dives**: three dive flags on the beaches of the Coral Isles (Palm Reef, Lighthouse Reef, Wreck Cove). F at a flag puts you under the sea for 45 s of air (blue screen tint, "DIVING" HUD with coral count and timer); swim over 8 glowing corals to collect them ($28 each, +$120 for clearing the reef). The Wreck Cove reef also hides the **captain's chest** ($450 the first time, $80 after; flag `wreckChest`). Running out of air, leaving the isles, or police stars bring you back to the beach; the total is saved as flag `coral`. Land guard is switched off while diving. Not with wanted stars.
+- **Fishing from a boat**: sit still in any boat (speed < 1.2, no throttle) for 2.5 s and a line goes out by itself; moving pulls it in. On a bite ("!" and toast) press F within 1.6 s to reel it in (instead of getting out). Same fish table and payouts as the shore fishing.
+- Limits: diving is a walk under a blue overlay (the player is simply hidden below the sea plane), not a swimming animation; corals are floating gems, no sea creatures; boat fishing uses the same catch table with no extra rare fish at reefs.
+
+## 77. Desert buggy rally (desertrace.ts, newregions.ts, vehicle.ts)
+- New vehicle kind `buggy` (open, tall wheels, 40 m/s). Two free buggies stand beside the rally start line in Redrock Desert.
+- **Buggy Rally**: drive any ground vehicle onto the orange start line on the far side of the Canyon Track loop (the time trial's own start is on the opposite side) and three rival buggies (RED, BLUE, GREEN, skills 0.93 / 0.87 / 0.80) line up. 3.5 s countdown, then 2 laps = 16 gates, with three dirt jump ramps on the track (they launch the player; rivals have ramps too). The rivals really drive: they follow the track points, slow for corners, back up when stuck. Live position (n/4) and gate count on the HUD. Finish order pays 1st $900, 2nd $450, 3rd $200, 4th nothing; wins are saved (`rallyWins`), best winning time as `best_rally`. Leaving the car, getting stars, or 220 s cancel the race. Rivals are removed 8 s after the finish.
+- The canyon time trial no longer auto-starts while a rally is running (both share the loop).
+- Limits: the rivals do not weave around you or the other buggies except by bumping; no dirt-specific grip yet; no rally checkpoints arrows on the road (the beacon and map blip mark the next gate).
+
+## 78. Cargo trading (trade.ts)
+- A trading post (crate stack with a "Trading Post" board, orange blip on the map) in each new region: Dusty Oasis (sells spice), Eastfield Airfield (sells machine parts), Coral Isles (sells shell crafts). Each post sells its own good cheap (~45% of base) and pays a premium (~125%) for the other two; prices wobble ±20% from day to day.
+- F at a post: if you carry goods the post buys, they are all sold; otherwise one crate of its own good is bought per press. You carry 8 crates on foot, **20 when a pickup, van or food truck is parked within 14 m**. Cargo and the profit total (`tradeProfit`) are saved (flags `gd_spice`, `gd_parts`, `gd_shells`).
+- Limits: three goods and three posts, no city market, no spoilage or theft, the cargo is not shown on the vehicle.
+
+## 79. Explore codex in the new regions (explore.ts)
+- 9 more treasure chests (desert 3, airfield 3, isles 3; payout $450 / $540 / $630) and 7 more scenery viewpoints (Redrock Canyon overlook, Dusty Oasis, Eastfield control tower, far end of the runway, Coral Isles lighthouse, Camp Island, Wreck Cove). Totals: 23 chests, 18 viewpoints (masks stay within 32 bits). Finding all chests / all viewpoints still pays the big bonuses.
+- Fog of war now covers the three new regions: each starts dark on the world map and clears in a 40 m grid as you travel (saved as flags `fr<region>_<word>`); `revealed(x, z)` knows them too.
+- The sunken captain's chest (§76) is a separate dive reward and is not counted in the 23.
+- Limits: the minimaps (HUD) do not use the fog; only the big map does.
+
+## 80. Regional weather (regionweather.ts, weather.ts, main.ts)
+- `RegionWeather` overrides the global sky only while you are in a region (`Weather.regionLook` / `regionKind`, set from `game.regionWx` every frame; `game.rawWeather` keeps the global weather, `game.weatherKind` is what the rest of the game sees).
+- **Redrock Desert**: a sandstorm every few minutes (about 85 s; orange haze via the district-tint hook, thick fog, blowing sand particles, a little less grip), and a **midday heat wave** (11:00-16:00, clear sky) that drains a walker's health down to half (never lower) unless they are within 30 m of the oasis, in a car or inside a building.
+- **Eastfield Airfield**: dense fog every morning (05:00-08:30): the rental aircraft are grounded until it lifts.
+- **Coral Isles**: tropical squalls (about 60 s every few minutes): to the game this is 'rain' (wet ground, umbrellas, slippery roads).
+- Events only start from a clear global sky and end at once when you leave the region.
+- Limits: the old western regions (valley, country, Frostpeak) keep their own weather code; no sandstorm damage or flight turbulence; the squall is rain without thunder.
+
+## §81 Townsfolk: 40 named citizens (stage 1: names, bonds, knock-out and recovery)
+- `src/townsfolk.ts`: 40 citizens with names (en/ko), jobs, one of five personalities (kind, shy, rowdy, merchant, curious) and a work shift. They are not fixed in place: as you walk, ordinary pedestrians in range get a citizen identity (own clothes, name tag) and hand it back when they leave. Only citizens "on shift" appear (everybody at lunch).
+- Bond -12..12 (saved as flags `tb<id>`): chats, small gifts ($20) and helping people raise it; hitting them or hurting people in front of them lowers it. 3+ friend (a personality perk on chat: heal / tip / lower heat / pocket money / hint), below 0 angry (an apology for $40 mends it), -8 enemy (shouts, calls the police; rowdy ones bring two friends).
+- A citizen who is "killed" is knocked out instead (`civKilled.ko`): "Knocked out!" popup, a "hurt" news headline, the ambulance takes them away, they are in the clinic for 8 game hours (`ta<id>`) and come back with a bandage mark above the name for 3 more hours (`tg<id>`). If you did it, `th<id>` makes them say so on return.
+- F near a citizen opens a conversation (choices via `Dialogue`; outcomes are applied from the node shown).
+- Stories (`src/townstories.ts`): three short chapters per citizen, unlocked at bond 3, 6 and 9 (a 📖 shows in the prompt), each with one choice that moves the bond and may pay cash. First batch: Ari, Bo, Cleo, Dex, Elsa, Finn (comedy, family, mystery, rivalry, adventure, romance, warm); they overlap (Ari and Bo are siblings, Cleo and Dex are rivals who like each other, Elsa's mystery ends with Finn). The other 34 (`src/townstories2.ts`) now have three chapters too, with overlapping threads (Gus and Gina, Hana and Kit, Leo and Zena, Mina and Abby, Noah and Olga, Pablo and Vera, Rosa and Boris, Tara and Hugo, Uri and Nina, Dino and Jax, Iris and Milo, Quinn and Chloe...).
+- Hospital visit: walking into Sunset Clinic while somebody you hurt is a patient offers a bedside visit with flowers ($25) that mends the bond.
+- Not yet: bigger friend perks (taxi discount, car delivery, fight help), and story characters are not protected from being hit mid-story.
+- Tests: `tests/townsfolk.cjs`.
+
+## §82 Roadmap: a living society (the town runs on its own; the player is one member of it)
+Goal: Smash Town behaves like an ordinary society. The hero has a story, but everybody else lives their own life too.
+Foundation (done): 40 named citizens with jobs, personalities, shifts, bonds and three-chapter stories (§81); knock-out and clinic recovery; shop hours, commute and lunch crowds, signals, buses, news, weather, reputation; gangs, police, medics; regional villages.
+Missing: citizens have no home, workplace or day of their own (identities are lent to passers-by), and their relationships exist only in story text.
+
+1. **Citizens get a real daily life** (first). Home, workplace and favourite shop per citizen; morning commute, work, lunch, evening, sleep. Only people near the player are simulated in detail; the rest follow a timetable (this is the main technical task, since only 7 identities are active at once). Pilot with the six citizens that have stories, then widen to 40.
+2. **Relationships move.** Siblings, rivals, couples and colleagues are data: they walk together, eat together, quarrel, make up. What you do spreads (hurt a friend and their family knows; help and word travels). Life events (birthdays, shop openings, weddings, moves, illness) happen without you.
+3. **Society systems connect.** Economy (wages, shops that live off customers, your actions move the local economy); order (citizens who live in gang blocks or belong to gangs, police shifts); opinion (news and gossip change moods; reputation per district and per person); public life (mayor, elections, works, festivals).
+4. **The hero joins society.** A job, a home with neighbours, regular shops, an acquaintance network, invitations. The main story and citizens' stories tangle both ways. Gangs, police and citizens judge the hero by the same standard.
+5. **Long-term change.** Shops open and close, people move in and out, the town's mood reflects how long and how you have played.
+Limits: performance (hence the near/far split), and writing the text, which has to grow a few citizens at a time.
+Status: all five stages done (§83-§87), with the limits noted in each section.
+
+## §83 Society stage 1: citizens live by a timetable
+- Every citizen has a home, a workplace, a favourite shop and a hang-out (lots of the city, fixed per citizen: `Townsfolk.life`), and a day that follows the clock (`plan(id, hour)`): commute (home), work (outdoor jobs on the work lot; indoor jobs are inside and only seen at lunch on the shop lot), leaving work, evening out (shop or hang-out), heading home, asleep. Night workers wrap past midnight.
+- You meet people where their plan says: once you are within about 110 m of a citizen's lot, an out-of-sight pedestrian is lent their identity and placed on that lot's pavement; they move on to the next lot only when you are not watching (indoors or asleep: they go away). The chat prompt says what they are doing ("on a lunch break", "asleep"...). Ordinary pedestrians are no longer re-routed by the crowd migration while they carry an identity.
+- Not yet: citizens do not visibly walk between lots (they change place out of sight), and indoor jobs are not shown working inside shops.
+
+## §84 Society stage 2: relationships between citizens
+- `RELS` links 20 pairs (siblings, rivals, sweethearts, close friends, colleagues). Pairs share their hang-out and favourite shop (siblings and sweethearts share a home), so they are found in the same places.
+- What you do to somebody is heard by those close to them: a bond change of 2 or more passes on to family and friends at half strength (colleagues a third), with a "heard what happened" toast; a rival is pleased when you treat their rival badly.
+- A birthday every game day (one citizen, announced at 8:00): talk to them and give a $20 gift for +3 bond (a 🎂 shows in the prompt).
+- Not yet: pairs do not visibly walk or eat together, and the other life events (shop openings, weddings, moves, illness) are still to come.
+
+## §85 Society stages 1-2, the leftovers
+- Visible trips: when a citizen's plan moves them on while you are within 90 m, they walk there (`Human.dest`): at each crossing they cross only if the far side is closer to the destination, out of sight (or after 150 s unseen, or beyond 90 m) they simply arrive. Indoors/asleep: they are gone once you are 30 m away.
+- Indoor workers show up on a coffee break at their workplace (10:30 and 15:00) as well as at lunch and commuting; the inside of shops is not simulated.
+- Partners (sweethearts, close friends, siblings) who are out at the same place arrive together and walk side by side (`buddy`).
+- Life events (one roll per game day): someone is ill at home (stays in bed), someone moves house (saved: `mv<id>`; you hear of it if you are friends), a wedding (sweethearts) or an opening day (other pairs) once you are friends (bond 6+) with both: announced at 8:00, held at 4 pm at their hang-out; attend for a gift and +2 bond each.
+
+## §86 Society stage 3: the town as a whole (`src/society.ts`)
+- Economy: each district has a prosperity (0.5-1.5, saved `pr_<district>`): assaults (-0.02), kills (-0.05) and blasts (-0.04) of yours lower it, helping (+0.015) and taking a gang block (+0.08) raise it, and it drifts 15% back to normal each day. Tips and the festival raffle scale with it; the news toast says when a district booms (1.2+) or struggles (0.8-).
+- Order: three rowdy citizens belong to the street gangs and three calm ones live in their blocks (members spend their evenings on the gang block). Taking a block angers its members (-2) and pleases its residents (+1); losing it does the reverse; knocking gang members out costs you a little with their member friends; a member friend (bond 6+) warns you when a rival crew moves on your block. The police change shift at 6, 14 and 22: patrols thin out for a few minutes (the wanted heat falls faster).
+- Opinion: the first time you talk to a citizen, the district's opinion of you sets the first impression (-2 hostile, +1 friendly), on top of the spreading gossip of §84.
+- Public life: a street festival at the plaza every seventh day (17-19, the whole town goes; attend for a raffle prize and +1 bond with those nearby) and a mayoral election every tenth day (noon at the plaza; vote and the result at 13:00 weighs your vote and how much they like you). The mayor, if a friend, puts in a word to lower your heat instead of the usual favour.
+- Not yet: prices do not follow prosperity, and shops do not open or close because of it (stage 5).
+
+## §87 Society stages 4 and 5: the hero joins the town, and the town changes over time
+- One standard (`Society.standing()`, -1..1): friends minus twice the enemies, plus how the districts are doing. High standing cuts the heat your crimes draw by 15%, low standing raises it by 20%; the town's mood ("warm and friendly" / "calm and watchful" / "tense and wary") is told every fifth day.
+- The hero as a member of the town: when you own a home, two citizens become your neighbours (they move into your lot and say good morning, +1 bond); every sixth day your closest friend invites you to dinner at their home at 7 pm (attend for a gift and +2 bond); the circle of friends has milestones at 5, 10, 20 and 30 (a reward each); every fifth day in town pays a small anniversary gift.
+- Tangled with the main story: the friends epilogue pays +$100 per citizen friend and the street epilogue adds lines about your circle, the people who still avoid you, and a mayor you helped elect.
+- Long-term change: a district whose prosperity stays under 0.7 for three days loses a street shop for good (closed until it recovers), and one above 1.15 for three days reopens one (saved `cs<room index>`); a citizen who stays your enemy for five days leaves town for three days and returns a little cooler (bond -4); someone moves house now and then (§85).
+- Not yet: new citizens never arrive (the cast stays at 40), prices do not follow prosperity, and the dinner is a visit to the lot, not a scene inside the home.
+
+## 88. Filling the limits of the living society (done)
+
+- Newcomers: every fourth day one of ten new citizens (ids 40-49: surf instructor, two police officers, pet groomer, violinist, food critic, lifeguard, tour guide, skateboarder, pastry chef) moves in (`nw<id>`); the first forty are always present.
+- Prices follow prosperity: shops charge +10% in a district under 0.8, -5% above 1.2 (`Society.priceMul`, applied in `Game.pay`).
+- The dinner is now a short scene (compliment the cooking or help set the table). Walking into a shop where a citizen friend works shows a greeting (+1 bond).
+- Police officers who are your friends (bond 6+) within 25 m look the other way while you are wanted (-25 heat, once a minute).
+- Gang ties: a gang member friend (bond 8+) can be helped to leave the gang for $50; a resident asks you to keep the block safe (a reward if you own the zone).
+- Errands: a friend with a relative in town may ask you to carry a message; the target shows as a blue dot on the map; delivering pays cash and +2 bond with both.
+- Longer stories: ids 0-5 have a fourth finale chapter at bond 12.
+- Honest limits: only ten newcomers; price changes are small; no real simulation inside shops (only greetings and breaks); a police officer only looks away when bound near you; the modes.cjs awning test is a known flaky test with unknown cause.
+
+## 89. Round two of the living society (done)
+
+- Stability: the rain-shelter spots were only built after the first rainy tick, which made the awning test fail now and then; they are now built on first use. The pair test no longer fails when a couple parts at a crossing (by design).
+- The police-officer look-away is now covered by a real test (heat drops).
+- Shop workers: a citizen friend who works a street shop now stands behind its counter as the clerk. A toast greets you on entering, and standing next to the clerk gives a talk prompt (`Society.roomWatch` and `Townsfolk.insideTick` run while the town is paused inside).
+- Twenty newcomers (ids 40-59) move in every fourth day, each with a two-chapter story (`townstories3.ts`).
+- Scarcity: each shop closed for good in a district adds 3% to prices there (up to 9%).
+- Honest limits: the clerk model is still the shop's generic figure (the name shows in the toast and prompt); newcomer stories have two chapters, not three or four; the couple breaks when the leader crosses a street.
+
+## 90. GTA feel and visible daily life (plan and first step)
+
+Already in the game (checked in the code): five wanted stars with cruisers, interceptors, SWAT and armoured cars, roadblocks, spike strips and a bounty hunter; stealing any car; three radio stations plus a rain lo-fi one; a bank heist, a truck heist (500 plan cost) and a heist chain; witnesses who call the police; shop robbery.
+Stages planned:
+1. Visible daily life (started): an icon over each citizen for what they do; they mutter lines about their day; two citizens who meet exchange a few words.
+2. Radio: DJ chatter, adverts and news bulletins between songs, tied to town events.
+3. Crew heists: friends as driver / hacker / gunner for the bank job, a plan stage and a getaway stage.
+4. Chaos chains: explosions that set off neighbours, panicking crowds, helicopter searchlights.
+5. Street life in more places: porch evenings, shop queues with named citizens, kids playing, pairs eating at cafes.
+Done in this step: stage 1 (icons, mutters, neighbour exchanges) with a test.

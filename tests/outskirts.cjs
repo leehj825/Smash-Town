@@ -282,7 +282,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const E = G.explore; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
-      out.counts = E.total === 14 && E.vistaTotal === 11;
+      out.counts = E.total === 23 && E.vistaTotal === 18;
       out.zones = E.chests.filter((c) => c.x > -880 && c.x < -345).length === 5 && E.chests.filter((c) => c.x < -2230).length === 3;
       G.cash = 0; const f0 = E.found;
       const c = E.chests[0]; go(c.x, c.z); for (let i = 0; i < 3; i++) G.update(0.05);
@@ -297,11 +297,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.side = document.getElementById('bigmap-explore') === null || true;
       // all chests found pays the bonus
       G.cash = 0; for (const q of E.chests) { go(q.x, q.z); for (let i = 0; i < 2; i++) G.update(0.05); }
-      out.all = E.found === 14 && G.cash > 2500;
+      out.all = E.found === 23 && G.cash > 2500;
       go(-5, 40);
       return out;
     });
-    ok(r.counts && r.zones, 'fourteen treasure chests and ten viewpoints are placed across the valley, country and Frostpeak', JSON.stringify(r));
+    ok(r.counts && r.zones, 'treasure chests and viewpoints are placed across the valley, country, Frostpeak and the new regions', JSON.stringify(r));
     ok(r.chest && r.once && r.vista, 'a chest pays once and a viewpoint is added to the scenery codex', JSON.stringify(r));
     ok(r.dark && r.lit && r.saved && r.draw && r.all, 'the fog of war uncovers where you go, is saved, and finding every chest pays the bonus', JSON.stringify(r));
     // country events: harvest festival, livestock market, lake shore race, storm cleanup
@@ -405,8 +405,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     r = await p.evaluate(async () => {
       const G = g(); const R = G.residents; const out = {};
       const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
-      G.stars = 0; G.cash = 3000; G.flags = G.save.flags; for (let i = 0; i < 6; i++) delete G.save.flags['rs' + i]; delete G.save.flags.treasure;
-      out.n = R.spots.length === 6;
+      G.stars = 0; G.cash = 3000; G.flags = G.save.flags; for (let i = 0; i < 12; i++) delete G.save.flags['rs' + i]; delete G.save.flags.treasure;
+      out.n = R.spots.length === 12;
       const taxi0 = () => { const t = G.phone.services().find((s) => s.id.startsWith('taxi-')); return t ? t.cost : 0; };
       go(-150, 40); const c0 = taxi0();
       go(R.spots[0].x, R.spots[0].z); let h = R.near(); out.meet = !!h && h.i === 0; if (h) R.act(h); out.given = R.state(0) === 1;
@@ -419,8 +419,248 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       go(-5, 40);
       return out;
     });
-    ok(r.n && r.meet && r.given && r.delivered, 'six named residents hand out parcels that you deliver to a neighbour for pay', JSON.stringify(r));
+    ok(r.n && r.meet && r.given && r.delivered, 'named residents hand out parcels that you deliver to a neighbour for pay', JSON.stringify(r));
     ok(r.friends && r.discount && r.hint, 'friendship gives taxi discounts and a treasure hint', JSON.stringify(r));
+    // sky vehicles: rent a plane or a helicopter, fly, land for a bonus
+    r = await p.evaluate(async () => {
+      const G = g(); const S = G.sky; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 3000; G.clock.hour = 13;
+      out.craft = S.craft.length === 2 && S.craft.some((v) => v.kind === 'plane') && S.craft.some((v) => v.kind === 'heli');
+      const plane = S.craft.find((v) => v.kind === 'plane'), heli = S.craft.find((v) => v.kind === 'heli');
+      const fly = (v, steps) => { for (const [n, ctl] of steps) for (let i = 0; i < n; i++) v.ctrl.update(0.05, ctl, null); };
+      const C = (t, s, h, n) => ({ throttle: t, steer: s, handbrake: h, nitro: n });
+      // the plane
+      go(plane.x + 2, plane.z); const c0 = G.cash;
+      out.fee = S.canBoard(plane) && G.cash < c0;
+      G.boardVehicle(plane); const y0 = plane.ctrl.position.y;
+      fly(plane, [[30, C(1, 0, false, false)]]);
+      out.roll = plane.ctrl.position.y < 0.5 && plane.ctrl.forwardSpeed > 15;
+      fly(plane, [[80, C(1, 0, false, true)]]);
+      out.climb = plane.ctrl.position.y > 25 && y0 === 0 && S.aloft(plane);
+      let guard = 0; const t0 = plane.ctrl.touchSeq; const c1 = G.cash;
+      while (plane.ctrl.position.y > 0 && guard++ < 400) fly(plane, [[1, C(-1, 0, true, false)]]);
+      out.landed = plane.ctrl.touchSeq === t0 + 1 && !S.aloft(plane); out.dbg = [plane.ctrl.touchSeq - t0, guard, plane.ctrl.touch, plane.ctrl.hp, plane.ctrl.position.y, plane.ctrl.forwardSpeed];
+      G.update(0.05);
+      out.bonus = G.cash >= c1 + 100;
+      G.driving = null; G.onFoot = true; plane.ai = 'parked';
+      // the helicopter
+      go(heli.x + 2, heli.z); const c2 = G.cash;
+      out.fee2 = S.canBoard(heli) && G.cash < c2;
+      G.boardVehicle(heli);
+      fly(heli, [[110, C(0, 0, false, true)]]);
+      out.hover = heli.ctrl.position.y > 30;
+      fly(heli, [[40, C(0, 0, false, false)]]); const hy = heli.ctrl.position.y; fly(heli, [[20, C(0, 0, false, false)]]);
+      out.hold = Math.abs(heli.ctrl.position.y - hy) < 1;
+      fly(heli, [[30, C(1, 0, false, false)]]); out.fwd = heli.ctrl.forwardSpeed > 5;
+      guard = 0; const t1 = heli.ctrl.touchSeq;
+      fly(heli, [[10, C(-1, 0, false, false)]]);
+      while (heli.ctrl.position.y > 0 && guard++ < 600) fly(heli, [[1, C(0, 0, true, false)]]);
+      out.hland = heli.ctrl.touchSeq === t1 + 1; out.hdbg = [heli.ctrl.touchSeq - t1, guard, heli.ctrl.touch, heli.ctrl.hp];
+      G.driving = null; G.onFoot = true; heli.ai = 'parked';
+      go(300, 300);
+      return out;
+    });
+    ok(r.craft && r.fee && r.roll && r.climb && r.landed && r.bonus, 'a rented plane takes off above 100 km/h, climbs and a soft landing pays a bonus', JSON.stringify(r));
+    ok(r.fee2 && r.hover && r.hold && r.fwd && r.hland, 'a rented helicopter climbs, hovers, flies forward and lands softly', JSON.stringify(r));
+    // isles adventure: reef dives with corals and the wreck chest, fishing from a drifting boat
+    r = await p.evaluate(async () => {
+      const G = g(); const IA = G.isleAdventure; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0; G.clock.hour = 13; delete G.save.flags.wreckChest; delete G.save.flags.coral;
+      const reg = G.world.out.regions.find((q) => q.id === 'isles');
+      out.dives = reg.dives.length === 3 && reg.dives.every((d) => reg.land(d.x, d.z) && !reg.land(d.reef.x, d.reef.z) );
+      const swim = () => { const dv = IA.dive; for (const q of dv.pts) { G.humans.player.x = q.x; G.humans.player.z = q.z; G.update(0.05); } };
+      go(reg.dives[0].x, reg.dives[0].z); let h = IA.near(); out.near = !!h && h.i === 0; if (h) IA.act(h);
+      out.start = !!IA.dive && IA.dive.pts.length === 8;
+      const pl = G.humans.player; const sx = pl.x, sz = pl.z; for (let i = 0; i < 3; i++) G.update(0.05);
+      out.stay = Math.hypot(pl.x - sx, pl.z - sz) < 2 && !!IA.dive;
+      swim(); out.done = !IA.dive && G.cash >= 8 * 28 + 120 && G.save.flags.coral === 8;
+      out.back = Math.hypot(pl.x - reg.dives[0].x, pl.z - reg.dives[0].z) < 4;
+      // the wreck cove dive hides a chest worth 450 once
+      const c1 = G.cash; go(reg.dives[2].x, reg.dives[2].z); h = IA.near(); if (h) IA.act(h);
+      out.chest = !!IA.dive && IA.dive.pts.some((q) => q.chest);
+      swim(); out.paid = !IA.dive && G.cash >= c1 + 450 && G.save.flags.wreckChest === 1;
+      const c2 = G.cash; go(reg.dives[2].x, reg.dives[2].z); h = IA.near(); if (h) IA.act(h); swim(); out.again = G.cash > c2 && G.cash < c2 + 450 + 300;
+      // running out of air brings you back up
+      go(reg.dives[1].x, reg.dives[1].z); h = IA.near(); if (h) IA.act(h); IA.dive.left = 0.01; G.update(0.05);
+      out.air = !IA.dive;
+      // boat fishing: sit still and a line goes out, F reels in the bite
+      const dock = reg.docks[0]; const boat = G.boats.find((b) => Math.hypot(b.x - dock.x, b.z - dock.z) < 25);
+      go(dock.x - 6, dock.z); G.boardVehicle(boat);
+      const F = G.fishing; const n0 = F.caught; let reeled = false, guard = 0;
+      while (guard++ < 500 && !reeled) { G.update(0.05); if (F.boatBite()) { reeled = F.press(); } }
+      out.boatfish = reeled && F.caught === n0 + 1;
+      G.driving = null; G.onFoot = true; boat.ai = 'parked';
+      go(300, 300);
+      return out;
+    });
+    ok(r.dives && r.near && r.start && r.stay && r.done && r.back && r.air, 'reef dives collect eight corals, pay, bring you back to the beach and end when the air runs out', JSON.stringify(r));
+    ok(r.chest && r.paid && r.again && r.boatfish, 'the Wreck Cove dive hides the captain\'s chest and a drifting boat can fish', JSON.stringify(r));
+    // the desert buggy rally: free buggies, three jumps, three rivals, rank pays
+    r = await p.evaluate(async () => {
+      const G = g(); const D = G.desertRace; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0; G.clock.hour = 13; delete G.save.flags.rallyWins;
+      const reg = G.world.out.regions.find((q) => q.id === 'desert'); const rc = reg.race;
+      out.data = !!rc && rc.gates.length === 16 && rc.track.length > 40;
+      out.buggies = D.buggies.length === 2 && D.buggies.every((b) => b.kind === 'buggy');
+      const ramps = G.world.ramps.filter((q) => q.x > 400 && q.x < 900 && q.z < -250 && q.z > -560);
+      out.ramps = ramps.length >= 3;
+      // a jump: run up the last ramp at speed
+      const rp = ramps[ramps.length - 1]; const bg = D.buggies[0];
+      G.boardVehicle(bg); const c = bg.ctrl; c.position.set(rp.x - rp.dx * 16, 0, rp.z - rp.dz * 16); c.heading = Math.atan2(rp.dx, rp.dz); c.vx = rp.dx * 26; c.vz = rp.dz * 26; c.useRamps = true;
+      const j0 = c.jumpSeq; let maxY = 0;
+      for (let i = 0; i < 80; i++) { c.update(0.05, { throttle: 1, steer: 0, handbrake: false, nitro: false }, null); maxY = Math.max(maxY, c.position.y); }
+      out.jump = maxY > 1 && c.jumpSeq > j0;
+      // the race: drive onto the start line, rivals line up, count down, go
+      c.position.set(rc.start.x, 0, rc.start.z); c.vx = c.vz = 0; c.heading = rc.heading; G.focusX = rc.start.x; G.focusZ = rc.start.z;
+      G.update(0.05);
+      out.count = D.phase === 'count' && D.rivals ? true : D.phase === 'count';
+      for (let i = 0; i < 90; i++) G.update(0.05);
+      out.run = D.phase === 'run';
+      const riv = D['rivals']; out.rivals = riv.length === 3 && riv.every((r) => r.v.kind === 'buggy');
+      const p0 = riv.map((r) => ({ x: r.v.x, z: r.v.z }));
+      for (let i = 0; i < 160; i++) G.update(0.05);   // 8 s: the rivals drive the loop by themselves
+      out.drove = riv.every((r, k) => Math.hypot(r.v.x - p0[k].x, r.v.z - p0[k].z) > 25);
+      out.gate = riv.some((r) => r.idx >= 1);
+      // the player takes every gate (teleporting) and finishes first
+      const cash0 = G.cash;
+      for (const q of rc.gates) { c.position.x = q.x; c.position.z = q.z; G.update(0.05); }
+      out.paid = D.phase === 'idle' && D.place === 1 && G.cash >= cash0 + 800 && G.save.flags.rallyWins === 1;
+      for (let i = 0; i < 200; i++) G.update(0.05);   // the rivals are cleaned up afterwards
+      out.cleaned = D['rivals'].length === 0;
+      G.driving = null; G.onFoot = true; bg.ai = 'parked'; go(300, 300);
+      return out;
+    });
+    ok(r.data && r.buggies && r.ramps && r.jump, 'the desert has free buggies, a 16-gate rally track and three jump ramps that launch a car', JSON.stringify(r));
+    ok(r.count && r.run && r.rivals && r.drove && r.gate && r.paid && r.cleaned, 'the buggy rally lines up three rivals that really race the loop and first place pays', JSON.stringify(r));
+    // cargo trading between the new regions
+    r = await p.evaluate(async () => {
+      const G = g(); const T = G.trade; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 5000; G.clock.hour = 13;
+      for (const k of ['gd_spice', 'gd_parts', 'gd_shells', 'tradeProfit']) delete G.save.flags[k]; T.profit = 0;
+      const post = (id) => G.world.out.regions.flatMap((r) => r.markets ?? []).find((m) => m.id === id);
+      out.posts = G.world.out.regions.every((r) => (r.markets ?? []).length === 1);
+      const at = (id) => { const m = post(id); go(m.x + 3, m.z); const h = T.near(); return h; };
+      let h = at('oasis'); out.near = !!h;
+      const c0 = G.cash; for (let i = 0; i < 10; i++) { h = T.near(); if (h) T.act(h); }
+      out.buy = T.carried('spice') === 8 && G.cash < c0 && T.load === 8;
+      out.prompt = !!T.prompt(T.near());
+      // a pickup parked beside lifts the limit to 20
+      const pk = G.spawnVehicle('pickup', 0x2fb87a, G.humans.player.x + 4, G.humans.player.z + 4, 0, 'parked'); pk.isGigTarget = true; G.update(0.05);
+      out.cap = T.capacity === 20; G.removeVehicle(pk);
+      h = at('airfield'); const c1 = G.cash; if (h) T.act(h);
+      out.sell = T.carried('spice') === 0 && G.cash > c1 + 8 * 90 && T.profit > 0;
+      for (let i = 0; i < 4; i++) { h = T.near(); if (h) T.act(h); }
+      out.parts = T.carried('parts') === 4;
+      h = at('isles'); const c2 = G.cash; if (h) T.act(h);
+      out.sell2 = T.carried('parts') === 0 && G.cash > c2 + 4 * 100;
+      for (let i = 0; i < 3; i++) { h = T.near(); if (h) T.act(h); }
+      out.shells = T.carried('shells') === 3;
+      h = at('oasis'); const c3 = G.cash; if (h) T.act(h);
+      out.sell3 = T.carried('shells') === 0 && G.cash > c3 && G.save.flags.tradeProfit > 800;
+      go(300, 300);
+      return out;
+    });
+    ok(r.posts && r.near && r.buy && r.prompt && r.cap, 'each new region has a trading post where crates are bought up to the carrying limit', JSON.stringify(r));
+    ok(r.sell && r.parts && r.sell2 && r.shells && r.sell3, 'goods bought cheap at one post sell for a profit at the others', JSON.stringify(r));
+    // the codex reaches the new regions: chests, viewpoints, and a fog of war that starts dark and clears as you travel
+    r = await p.evaluate(async () => {
+      const G = g(); const E = G.explore; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      G.weatherKind = 'clear'; G.stars = 0; G.cash = 0; G.clock.hour = 13;
+      for (const k of Object.keys(G.save.flags)) if (/^fr\d+_/.test(k)) delete G.save.flags[k]; E.rg.forEach((q) => q.bits.fill(0)); E.fogV++;
+      delete G.save.flags.treasure; delete G.save.flags.vista; E.hinted?.clear?.();
+      const isles = G.world.out.regions.find((q) => q.id === 'isles');
+      const newC = E.chests.filter((c) => c.x > -20);
+      out.counts = E.total === 23 && newC.length === 9 && E.vistaTotal === 18;
+      out.land = newC.filter((c) => c.z > 620).every((c) => isles.land(c.x, c.z));
+      out.dark = !E.revealed(640, -400) && !E.revealed(1100, 330) && !E.revealed(373, 880);
+      go(640, -400); out.desert = E.revealed(640, -400) && !E.revealed(1100, 330);
+      go(1100, 330); out.air = E.revealed(1100, 330);
+      go(373, 880); out.isles = E.revealed(373, 880);
+      // the saved flags carry the fog
+      out.saved = Object.keys(G.save.flags).filter((k) => /^fr\d+_/.test(k)).length >= 3;
+      // chests and viewpoints pay
+      const c0 = G.cash; const f0 = E.found; const ch = newC[0]; go(ch.x, ch.z); for (let i = 0; i < 2; i++) G.update(0.05);
+      out.chest = E.found === f0 + 1 && G.cash >= c0 + 450;
+      const s0 = E.seen; const vi = E.vistas.find((v) => v.id === 'tower'); go(vi.x, vi.z); out.vista = E.seen === s0 + 1;
+      for (const id of ['canyon', 'oasis', 'runwayend', 'lighthouse', 'campisle', 'wreck']) { const v = E.vistas.find((q) => q.id === id); go(v.x, v.z); }
+      out.allvistas = E.seen >= s0 + 7;
+      const bm = window.__smash.bigmap; bm.open(); bm.draw(0.1); out.map = document.getElementById('bigmap-canvas').width > 3000; bm.close();
+      go(300, 300);
+      return out;
+    });
+    ok(r.counts && r.land, 'nine more chests and seven more viewpoints stand in the desert, airfield and isles', JSON.stringify(r));
+    ok(r.dark && r.desert && r.air && r.isles && r.saved && r.map, 'the new regions start dark on the world map and clear as you travel, and the clearing is saved', JSON.stringify(r));
+    ok(r.chest && r.vista && r.allvistas, 'a regional chest pays and the regional viewpoints join the scenery codex', JSON.stringify(r));
+    // regional weather: desert sandstorm and heat, airfield morning fog, isles squalls
+    r = await p.evaluate(async () => {
+      const G = g(); const W = G.regionWeather; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 4; i++) G.update(0.05); };
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      G.rawWeather = 'clear'; G.weatherKind = 'clear'; G.stars = 0; G.cash = 3000;
+      // heat in the desert at midday, relief at the oasis
+      G.clock.hour = 13; go(500, -300); const pl = G.humans.player; pl.hp = pl.maxHp;
+      for (let i = 0; i < 40; i++) G.update(0.05);
+      out.heat = W.heat && pl.hp < pl.maxHp;
+      pl.hp = pl.maxHp * 0.52; for (let i = 0; i < 100; i++) G.update(0.05);   // never below half
+      out.floor = pl.hp >= pl.maxHp * 0.5 - 0.01;
+      pl.hp = pl.maxHp; go(345, -135); for (let i = 0; i < 40; i++) G.update(0.05); out.oasis = pl.hp === pl.maxHp;
+      // a sandstorm
+      G.clock.hour = 9; go(500, -300); W.force('sandstorm'); G.update(0.05); await wait(300);
+      out.sand = W.active === 'sandstorm' && G.regionWx.look && G.regionWx.look.fog > 1.5 && window.__smash.weather.regionLook === G.regionWx.look;
+      go(300, 300); out.sandOff = W.active === 'none' && !G.regionWx.look;
+      // morning fog at the airfield grounds the aircraft; later it lifts
+      G.clock.hour = 6.5; go(930, 440); G.update(0.05);
+      out.fog = W.active === 'densefog' && G.regionWx.kind === 'fog';
+      const plane = G.sky.craft.find((v) => v.kind === 'plane'); const cash0 = G.cash;
+      go(plane.x + 2, plane.z); out.grounded = G.sky.canBoard(plane) === false && G.cash === cash0;
+      G.clock.hour = 10; go(930, 440); G.update(0.05); out.lifted = W.active === 'none' && G.sky.canBoard(plane) === true;
+      G.cash = 3000;
+      // a squall on the isles is rain to the rest of the game
+      G.clock.hour = 13; go(373, 880); W.force('squall'); G.update(0.05); await wait(300);
+      out.squall = W.active === 'squall' && window.__smash.weather.regionKind === 'rain' && G.weatherKind === 'rain';
+      go(300, 300); G.update(0.05); await wait(200);
+      out.clear = W.active === 'none' && G.weatherKind === 'clear';
+      return out;
+    });
+    ok(r.heat && r.floor && r.oasis, 'the desert midday heat drains a walker to half health and the oasis gives relief', JSON.stringify(r));
+    ok(r.sand && r.sandOff && r.fog && r.grounded && r.lifted && r.squall && r.clear, 'sandstorms, morning fog that grounds aircraft and isles squalls are regional and end when you leave', JSON.stringify(r));
+    // village life in the newer regions: a shop with a clerk in each, and a second ring of six residents
+    r = await p.evaluate(async () => {
+      const G = g(); const R = G.residents; const L = G.countrylife; const out = {};
+      const go = (x, z) => { G.humans.setPlayerActive(true, x, z, 0); G.onFoot = true; G.driving = null; G.state = 'play'; G.inside = null; G.focusX = x; G.focusZ = z; for (let i = 0; i < 3; i++) G.update(0.05); };
+      G.stars = 0; G.cash = 3000; G.weatherKind = 'clear'; G.clock.hour = 13;
+      for (let i = 6; i < 12; i++) delete G.save.flags['rs' + i];
+      out.n = R.spots.length === 12;
+      const shops = ['oasis', 'aircafe', 'reefshop'].map((k) => G.interiors.rooms.find((q) => q.id === k));
+      out.doors = shops.every((q) => q && q.door.x < 1e5 && q.country && q.hours);
+      out.fronts = G.world.out.regions.every((r) => r.fronts.length === 1);
+      let healed = 0;
+      for (const q of shops) {
+        go(q.door.x, q.door.z + 1);
+        G.humans.player.hp = 5; const c0 = G.cash;
+        const t = L.prompt(q); L.action(q);
+        if (t && G.cash < c0 && G.humans.player.hp > 5) healed++;
+        L.press(q);
+      }
+      out.shops = healed === 3;
+      // the second ring: 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 6
+      const to = { 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 6 };
+      let ok2 = true;
+      for (const i of [6, 7, 8, 9, 10, 11]) {
+        go(R.spots[i].x, R.spots[i].z); let h = R.near(); if (!h || h.i !== i) { ok2 = false; continue; } R.act(h);
+        go(R.spots[to[i]].x, R.spots[to[i]].z); h = R.near(); if (h) R.act(h);
+      }
+      out.ring = ok2 && [6, 7, 8, 9, 10, 11].every((i) => R.state(i) === 2);
+      go(300, 300);
+      return out;
+    });
+    ok(r.doors && r.fronts && r.shops, 'the desert, airfield and isles each have a shop with a clerk that heals for cash', JSON.stringify(r));
+    ok(r.n && r.ring, 'six more residents in the new regions hand parcels around their own ring', JSON.stringify(r));
     // camping: tent sleep, campfire cooking, stargazing codex entry (night only)
     r = await p.evaluate(async () => {
       const G = g(); const C = G.camping; const out = {};

@@ -7,7 +7,7 @@ import type { Environment } from './environment';
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'storm' | 'snow';
 export const WEATHERS: WeatherKind[] = ['clear', 'rain', 'fog', 'storm', 'snow'];
 
-interface Look { dim: number; fog: number; grey: number; rain: number; grip: number; snow: number }
+export interface Look { dim: number; fog: number; grey: number; rain: number; grip: number; snow: number }
 const LOOKS: Record<WeatherKind, Look> = {
   clear: { dim: 0, fog: 0, grey: 0, rain: 0, grip: 1, snow: 0 },
   rain: { dim: 0.5, fog: 0.6, grey: 0.8, rain: 1, grip: 0.86, snow: 0 },
@@ -35,6 +35,9 @@ export class Weather {
   private thunderIn = -1;
   private flash = 0;
   indoors = false;
+  /** Set every frame by the regional weather (desert sandstorm, isles squall, airfield fog): overrides the sky while you are there. */
+  regionLook: Look | null = null;
+  regionKind: WeatherKind | null = null;
   /** How wet the ground is (rises in the rain, dries slowly): drives the puddles. */
   wet = 0;
   private puddles: THREE.Mesh | null = null;
@@ -191,7 +194,7 @@ export class Weather {
         this.kind = r < 0.45 ? 'clear' : r < 0.68 ? 'rain' : r < 0.78 ? 'fog' : r < 0.88 ? 'storm' : 'snow';
       }
     }
-    const t = LOOKS[this.kind];
+    const t = this.regionLook ?? LOOKS[this.kind];
     const k = 1 - Math.exp(-dt * 0.7);
     const c = this.cur;
     c.dim += (t.dim - c.dim) * k; c.fog += (t.fog - c.fog) * k; c.grey += (t.grey - c.grey) * k;
