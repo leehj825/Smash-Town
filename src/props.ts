@@ -1,6 +1,7 @@
 import { PROP_PACK } from './propmodels';
 import * as THREE from 'three';
-import { MeshBuilder, makeRng, paletteMaterial } from './geo';
+import { MeshBuilder, makeRng,  } from './geo';
+import { worldMaterial } from './surface';
 import type { SmashRef, World } from './world';
 import type { Vfx } from './vfx';
 import { rand01 } from './rng';
@@ -387,7 +388,7 @@ export function buildProps(world: World, vfx: Vfx): Props {
     palm: palmGeometry(), lamp: lampPoleGeometry(), hydrant: hydrantGeometry(), bench: benchGeometry(),
     newsstand: newsstandGeometry(), trash: trashGeometry(),
   };
-  const mat = paletteMaterial();
+  const mat = worldMaterial();
   const meshes = {} as Record<PropType, THREE.InstancedMesh>;
 
   const instance = (geo: THREE.BufferGeometry, material: THREE.Material, list: Placement[], shadow: boolean) => {

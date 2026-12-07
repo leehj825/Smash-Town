@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { MeshBuilder, paletteMaterial, makeRng } from './geo';
+import { MeshBuilder, makeRng } from './geo';
+import { patchSurface, worldMaterial } from './surface';
 import { buildMountain, MTN } from './mountain';
 import { buildNewRegions, type RegionOut } from './newregions';
 import { REGIONS, regionAt, regionDist, type RegionId } from './regiondefs';
@@ -91,7 +92,7 @@ export function buildOutskirts(world: World): OutData {
 
   // ------------------------------------------------------------------ chunked static geometry
   const winMat = world.windowMaterial;
-  const palMat = paletteMaterial();
+  const palMat = worldMaterial();
   const winB = new Map<string, MeshBuilder>(), palB = new Map<string, MeshBuilder>();
   const chunk = (m: Map<string, MeshBuilder>, x: number, z: number): MeshBuilder => {
     const k = `${Math.floor(x / 80)},${Math.floor(z / 80)}`;
@@ -573,13 +574,13 @@ export function buildOutskirts(world: World): OutData {
   finish(palB, palMat, true);
   finish(treeB, palMat, true);
   const plainMesh = (b: MeshBuilder, mat: THREE.Material, shadow = false, rec = true) => { if (b.isEmpty) return; const m = new THREE.Mesh(b.build(), mat); m.castShadow = shadow; m.receiveShadow = rec; group.add(m); return m; };
-  const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const roadMat = patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   world.roadMaterials.push(roadMat);
   plainMesh(roadB, roadMat);
-  plainMesh(walkB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  plainMesh(walkB, patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
   plainMesh(lineB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-  plainMesh(groundB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }));
-  const rockMat = paletteMaterial({ side: THREE.DoubleSide });
+  plainMesh(groundB, patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
+  const rockMat = worldMaterial({ side: THREE.DoubleSide });
   plainMesh(rockB, rockMat, true);
   // shop and gate signs (unlit boards)
   for (const s of signs) {

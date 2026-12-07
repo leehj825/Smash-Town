@@ -3,7 +3,8 @@ import { shopDetail, styleOf, moodLight } from './shopdetail';
 import { shopSurfaces } from './shoptextures';
 import { Beacon } from './beacon';
 import { bi } from './i18n';
-import { MeshBuilder, paletteMaterial } from './geo';
+import { MeshBuilder,  } from './geo';
+import { worldMaterial } from './surface';
 import type { BoxCollider, World } from './world';
 
 // Enterable shops. Each room is a small set built far outside the city (a "hidden pocket"); stepping through a door fades out and
@@ -124,7 +125,7 @@ export class Interiors {
   constructor(world: World, scene: THREE.Scene) {
     scene.add(this.group);
     this.group.add(this.roomLight);
-    const mat = paletteMaterial();
+    const mat = worldMaterial();
     DEFS.forEach((d, k) => {
       const ox = 3000 + k * 80, oz = 3000;
       const b = new MeshBuilder();

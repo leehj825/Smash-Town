@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { MeshBuilder, makeRng, paletteMaterial } from './geo';
+import { MeshBuilder, makeRng,  } from './geo';
+import { patchSurface, worldMaterial } from './surface';
 import { bi } from './i18n';
 import { ribbon, disc, sampleCurve, signTexture, type P } from './outhelp';
 import { GATE, REGIONS, type RegionId } from './regiondefs';
@@ -79,12 +80,12 @@ class Kit {
   }
   finish(): void {
     const add = (b: MeshBuilder, m: THREE.Material, shadow = false): void => { if (b.isEmpty) return; const mesh = new THREE.Mesh(b.build(), m); mesh.castShadow = shadow; mesh.receiveShadow = true; this.group.add(mesh); };
-    add(this.pal, paletteMaterial(), true); add(this.rock, paletteMaterial({ side: THREE.DoubleSide }), true);
-    const rm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    add(this.pal, worldMaterial(), true); add(this.rock, worldMaterial({ side: THREE.DoubleSide }), true);
+    const rm = patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     this.world.roadMaterials.push(rm);
     add(this.roadB, rm);
     add(this.lineB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-    add(this.groundB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }));
+    add(this.groundB, patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
     for (const s of this.signs) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.w / 4), new THREE.MeshBasicMaterial({ map: s.tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; this.group.add(m);
@@ -143,7 +144,7 @@ function buildDesert(world: World): RegionOut {
   const rGates: P[] = []; for (let lap = 0; lap < 2; lap++) for (let q = 1; q <= 8; q++) rGates.push(track[Math.floor((q / 8) * N) % N]);
   for (let i = -1; i <= 1; i += 2) { const fx = Math.cos(rHeading), fz = -Math.sin(rHeading); k.pal.box(0.3, 5, 0.3, rStart.x + fx * i * 6.5, 2.5, rStart.z + fz * i * 6.5, 0xf4f4f4); }
   k.sign(['Buggy Rally', '버기 랠리'], rStart.x + Math.cos(rHeading) * 9, rStart.z - Math.sin(rHeading) * 9, rHeading, 4, '#d62d3a');
-  const rampMat = paletteMaterial();
+  const rampMat = worldMaterial();
   for (const f of [0.2, 0.45, 0.72]) {
     const i = Math.floor(f * N), a = track[i], b = track[(i + 2) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
     const ramp = { x: a.x, z: a.z, dx, dz, len: 12, width: 7, h: 2.4 };

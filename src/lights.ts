@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { MeshBuilder, paletteMaterial } from './geo';
+import { MeshBuilder,  } from './geo';
+import { worldMaterial } from './surface';
 import { net } from './world';
 
 /** Traffic lights: every junction of three or more drivable roads cycles NS-green, NS-yellow, all-red, EW-green, EW-yellow, all-red. */
@@ -49,7 +50,7 @@ export class TrafficLights {
     const housing = new MeshBuilder();
     housing.box(0.55, 1.5, 0.45, 0, 0, 0, 0x1a1b20);
     housing.box(0.75, 1.7, 0.1, 0, 0, -0.2, 0x2a2c33); // back plate
-    const mat = paletteMaterial();
+    const mat = worldMaterial();
     const dummy = new THREE.Object3D();
     const poleList: [number, number, number][] = [];
     const headList: { x: number; z: number; rot: number; b: number; a: number; axisZ: boolean }[] = [];

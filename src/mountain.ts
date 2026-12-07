@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { MeshBuilder, makeRng, paletteMaterial } from './geo';
+import { MeshBuilder, makeRng,  } from './geo';
+import { patchSurface, worldMaterial } from './surface';
 import { bi } from './i18n';
 import { ribbon, disc, sampleCurve, signTexture, type P } from './outhelp';
 import { buildMine, type MineOut } from './mine';
@@ -166,14 +167,14 @@ export function buildMountain(world: World): MountainOut {
   groundB.add(new THREE.PlaneGeometry(MTN.x1 - MTN.x0 + 300, MTN.z1 - MTN.z0 + 400).rotateX(-Math.PI / 2).translate((MTN.x0 - 150 + MTN.x1 + 150) / 2 - 10, 0.035, (MTN.z0 + MTN.z1) / 2), 0xe8f0f4);
 
   // ---------------------------------------------------------------- meshes
-  const mat = paletteMaterial({ side: THREE.DoubleSide });
+  const mat = worldMaterial({ side: THREE.DoubleSide });
   const add = (b: MeshBuilder, m: THREE.Material, shadow = false): void => { if (b.isEmpty) return; const mesh = new THREE.Mesh(b.build(), m); mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); };
-  add(pal, paletteMaterial(), true); add(rock, mat, true); add(tree, mat, true);
-  const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  add(pal, worldMaterial(), true); add(rock, mat, true); add(tree, mat, true);
+  const roadMat = patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   world.roadMaterials.push(roadMat);
   add(roadB, roadMat);
   add(lineB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-  add(groundB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }));
+  add(groundB, patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
   for (const s of signs) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.w / 4), new THREE.MeshBasicMaterial({ map: s.tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; group.add(m);
