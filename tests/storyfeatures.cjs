@@ -15,7 +15,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
   const errs = [];
   try {
     const ctx = await b.newContext({ viewport: { width: 800, height: 480 } });
-    await ctx.addInitScript(() => { if (!sessionStorage.getItem('i')) { sessionStorage.setItem('i', '1'); localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); } });
+    await ctx.addInitScript(() => { if (!sessionStorage.getItem('i')) { sessionStorage.setItem('i', '1'); window.__noSettle = true; localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); } });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/?mode=story`);

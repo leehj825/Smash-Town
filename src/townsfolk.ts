@@ -223,7 +223,7 @@ export class Townsfolk {
   talk(n: { c: Citizen; h: Human }): void {
     const G = this.G, c = n.c, id = c.id, s = SAY[c.pers];
     if (!this.flags['tm' + id]) {                         // first meeting: what the district thinks of you decides the first impression
-      this.flags['tm' + id] = 1;
+      this.flags['tm' + id] = 1; G.townlife?.metPerson(c);
       const tier = G.reputation.tier(n.h.x, n.h.z);
       if (tier === 'hostile') this.addBond(id, -2); else if (tier === 'friendly') this.addBond(id, 1);
     }

@@ -1020,3 +1020,13 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Citizens move house every seventh day (flag `hm<id>` = lot index + 1; applied again on load), with a board line and, for friends, a toast with the new address.
 - Kept fish can be sold to the pier cook (phone "Sell the fish you kept", $45 each) or grilled.
 - Not done: shop regulars still stand (no sitting); the casino has no dealer figure; moving house does not change the window lights.
+
+## §101 A slower story: getting to know the neighbourhood (done; `tests/neighbourhood.cjs`)
+- The opening is an arrival day: no sirens or chase any more. After the deliveries comes a shop tour (`tour` step: three different shops, a marker on the nearest one not yet visited), then the ride, then a `settle` step.
+- `settle` steps close the opening, "Smash and Grab" and every main chapter except the finales (`SETTLES` in `story.ts`). They wait for a day to pass AND for `TownLife.known()` (places + neighbours met) to reach a per-chapter number, but never longer than three more days. `window.__noSettle` skips them (the old step-by-step tests use it).
+- The town's own life (board, calendar, regulars, tips; `Game.townOpen`) opens at the shop tour instead of after chapter two; the side jobs (`sideOpen`) still open as before.
+- Neighbourhood notebook (phone): flags `ks_<room>` for places and the existing `tm<id>` for neighbours; a toast for each new one.
+- Daily tip: one place per day (preferring ones you do not know), a light-blue marker on the map, +$25 for the first visit that day.
+- Quiet morning scenes (6-11 h, once a day, when you walk up to them): Donna on even days, Mr. Park on odd days, three small scenes each with a small gift.
+- Old saves keep working: settle steps are appended at the end of chapters, and old opening steps map onto the new ones.
+- Not checked by eye: the tour marker and the settle texts in the HUD.

@@ -47,6 +47,7 @@ export class Phone {
         G.popups.spawn(pl.x, 3, pl.z, bi('Patched up', '치료 완료'), '#5ec4ff');
       } },
       { id: 'board', en: 'Read the town board', ko: '마을 게시판 읽기', cost: 0, need: '*', run: () => G.townlife.readBoard() },
+      { id: 'notebook', en: 'Neighbourhood notebook', ko: '동네 수첩', cost: 0, need: '*', run: () => G.townlife.readNotebook() },
       { id: 'calendar', en: 'Town calendar', ko: '마을 달력', cost: 0, need: '*', run: () => G.townlife.readCalendar() },
       { id: 'loan', en: 'Bank: borrow $2,000 (8% a day)', ko: '은행: $2,000 대출 (하루 8%)', cost: 0, need: '*', run: () => G.townlife.takeLoan() ? undefined : false },
       { id: 'repay', en: 'Bank: repay the loan', ko: '은행: 대출 갚기', cost: 0, need: '*', run: () => G.townlife.repayLoan() ? undefined : false },
