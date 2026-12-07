@@ -3,7 +3,7 @@ const { spawn, execSync } = require('child_process');
 const path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
-const PORT = 4187, root = path.resolve(__dirname, '..');
+const PORT = Number(process.env.PORT) || 4187, root = path.resolve(__dirname, '..');
 let fails = 0;
 const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
 (async () => {
@@ -33,20 +33,20 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       pl.hp = pl.maxHp = 100; G.humans.armor = 0; pl.invuln = 0;
       const cop = G.humans.list.find((h) => h !== pl); cop.active = true; cop.role = 1; cop.state = 0; cop.ko = false; cop.leaving = false; cop.riot = false; cop.shooter = true; cop.hp = 100;
       cop.x = pl.x + fx * 12; cop.z = pl.z + fz * 12; cop.y = 0.1;
-      const realRandom = Math.random; Math.random = () => 0.01; // every shot hits, and the cooldowns are short
+      window.__smash.setRandomSource(() => 0.01); // every shot hits, and the cooldowns are short
       const run = (n) => { for (let i = 0; i < n; i++) { pl.invuln = Math.max(0, pl.invuln - 0.1); cop.leaving = false; pf.update(0.1); } };
     `;
     const hit = await S((setup) => {
       const f = new Function('g', setup + `
         G.stars = 2; run(60);
-        const hp = pl.hp; Math.random = realRandom; return { hp, tr: pf.tracers.length };`);
+        const hp = pl.hp; window.__smash.setRandomSource(null); return { hp, tr: pf.tracers.length };`);
       return f(g);
     }, setup);
     ok(hit.hp < 100, 'a cop standing off at 12 m shoots the player at 2 stars', JSON.stringify(hit));
 
     const level1 = await S((setup) => {
       const f = new Function('g', setup + `
-        G.stars = 1; run(60); const hp = pl.hp; Math.random = realRandom; return hp;`);
+        G.stars = 1; run(60); const hp = pl.hp; window.__smash.setRandomSource(null); return hp;`);
       return f(g);
     }, setup);
     ok(level1 === 100, 'no gunfire at 1 star: the cops only close in', String(level1));
@@ -61,14 +61,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         G.world.boxes.push(slab);
         run(60); const hp = pl.hp;
         G.world.boxes.splice(G.world.boxes.indexOf(slab), 1);
-        Math.random = realRandom; return hp;`);
+        window.__smash.setRandomSource(null); return hp;`);
       return f(g);
     }, setup);
     ok(wall === 100, 'a building in the way stops the shots', String(wall));
 
     const armor = await S((setup) => {
       const f = new Function('g', setup + `
-        G.stars = 2; G.humans.armor = 50; run(25); const out = { hp: pl.hp, armor: G.humans.armor }; Math.random = realRandom; return out;`);
+        G.stars = 2; G.humans.armor = 50; run(25); const out = { hp: pl.hp, armor: G.humans.armor }; window.__smash.setRandomSource(null); return out;`);
       return f(g);
     }, setup);
     ok(armor.armor < 50 && armor.hp > 90, 'armor soaks the first bullets', JSON.stringify(armor));
@@ -95,14 +95,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       me.ai = 'player'; G.driving = me; me.ctrl.position.x = sp.x; me.ctrl.position.z = sp.z; me.ctrl.hp = 1; me.ctrl.speed = 0;
       for (const v of G.vehicles) if (v !== me && Math.hypot(v.x - sp.x, v.z - sp.z) < 90) v.ctrl.position.x += 900;
       const pc = G.spawnVehicle('police', 0x1a1a24, sp.x + fx * 20, sp.z + fz * 20, 0, 'police');
-      const realRandom = Math.random; Math.random = () => 0.01;
+      window.__smash.setRandomSource(() => 0.01);
       G.stars = 3; G.humans.player.hp = 100;
       for (let i = 0; i < 60; i++) { pc.ctrl.position.x = sp.x + fx * 20; pc.ctrl.position.z = sp.z + fz * 20; pf.update(0.1); }
       const hp3 = me.ctrl.hp;
       me.ctrl.hp = 1; G.stars = 2; pf.cds.clear();
       for (let i = 0; i < 60; i++) { pc.ctrl.position.x = sp.x + fx * 20; pc.ctrl.position.z = sp.z + fz * 20; pf.update(0.1); }
       const hp2 = me.ctrl.hp;
-      Math.random = realRandom; pc.ctrl.position.x += 900;
+      window.__smash.setRandomSource(null); pc.ctrl.position.x += 900;
       return { hp3: Math.round(hp3 * 100) / 100, hp2 };
     });
     ok(car.hp3 < 1 && car.hp2 === 1, 'police cars shoot your car from 3 stars, not at 2', JSON.stringify(car));
@@ -112,10 +112,10 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = g(); const sp = G.world.spawn; const pf = G.policeFire; const hc = G.heli;
       const me = G.driving; me.ctrl.hp = 1; me.ctrl.position.x = sp.x; me.ctrl.position.z = sp.z;
       hc.active = true; hc.x = sp.x + 15; hc.z = sp.z; hc.y = 22;
-      const realRandom = Math.random; Math.random = () => 0.01;
+      window.__smash.setRandomSource(() => 0.01);
       G.stars = 5; pf.cds.clear();
       for (let i = 0; i < 50; i++) { hc.x = sp.x + 15; hc.z = sp.z; pf.update(0.1); }
-      const hp = me.ctrl.hp; Math.random = realRandom; hc.remove(); G.stars = 0;
+      const hp = me.ctrl.hp; window.__smash.setRandomSource(null); hc.remove(); G.stars = 0;
       return Math.round(hp * 100) / 100;
     });
     ok(heli < 1, 'the helicopter fires at 5 stars', String(heli));

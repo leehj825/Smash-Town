@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import type { SmashRef, World } from './world';
 import type { Vfx } from './vfx';
+import { rand01 } from './rng';
 
 type AnyType = SmashRef['type'];
 /** The first six have their own lists and meshes; the rest are the street furniture (`decor`), which can be smashed too. */
@@ -657,12 +658,12 @@ export function buildProps(world: World, vfx: Vfx): Props {
   function addRubble(x: number, z: number, color: number, n: number): void {
     for (let k = 0; k < n; k++) {
       const i = rubbleNext; rubbleNext = (rubbleNext + 1) % RUBBLE;
-      const a = Math.random() * Math.PI * 2, r = 0.2 + Math.random() * 0.9, s = 0.6 + Math.random() * 1.1;
-      dummy.position.set(x + Math.cos(a) * r, SLAB + 0.03 + Math.random() * 0.03, z + Math.sin(a) * r); dummy.rotation.set(0, Math.random() * 6.28, 0); dummy.scale.set(s, 1, s); dummy.updateMatrix();
+      const a = rand01() * Math.PI * 2, r = 0.2 + rand01() * 0.9, s = 0.6 + rand01() * 1.1;
+      dummy.position.set(x + Math.cos(a) * r, SLAB + 0.03 + rand01() * 0.03, z + Math.sin(a) * r); dummy.rotation.set(0, rand01() * 6.28, 0); dummy.scale.set(s, 1, s); dummy.updateMatrix();
       rubbleMesh.setMatrixAt(i, dummy.matrix);
-      rubbleCol.setHex(k % 4 === 0 ? 0x555555 : color).multiplyScalar(0.75 + Math.random() * 0.4);
+      rubbleCol.setHex(k % 4 === 0 ? 0x555555 : color).multiplyScalar(0.75 + rand01() * 0.4);
       rubbleMesh.setColorAt(i, rubbleCol);
-      rubbleLife[i] = rubbleClock + 150 + Math.random() * 90;
+      rubbleLife[i] = rubbleClock + 150 + rand01() * 90;
     }
     rubbleLive = Math.min(RUBBLE, rubbleLive + n);
     rubbleMesh.instanceMatrix.needsUpdate = true; if (rubbleMesh.instanceColor) rubbleMesh.instanceColor.needsUpdate = true;
@@ -691,8 +692,8 @@ export function buildProps(world: World, vfx: Vfx): Props {
       const f = pool.find((q) => q.ttl <= 0);
       if (f) {
         f.mesh.geometry = veg[vi].m.geometry; f.mesh.visible = true; f.mesh.position.set(x, SLAB, z); f.mesh.rotation.set(0, p.rot, 0); f.mesh.scale.setScalar(p.scale);
-        f.vx = vx * 0.5 + (Math.random() - 0.5) * 1.5; f.vz = vz * 0.5 + (Math.random() - 0.5) * 1.5; f.vy = 3 + Math.random() * 2;
-        f.ax = (Math.random() - 0.5) * 2 + (vz > 0 ? 1.4 : -1.4); f.az = (Math.random() - 0.5) * 2 - (vx > 0 ? 1.4 : -1.4); f.ttl = 3;
+        f.vx = vx * 0.5 + (rand01() - 0.5) * 1.5; f.vz = vz * 0.5 + (rand01() - 0.5) * 1.5; f.vy = 3 + rand01() * 2;
+        f.ax = (rand01() - 0.5) * 2 + (vz > 0 ? 1.4 : -1.4); f.az = (rand01() - 0.5) * 2 - (vx > 0 ? 1.4 : -1.4); f.ttl = 3;
       }
       vfx.emitDebris(x, 1.4, z, vx, vz, DECOR_SMASH[ref.type].color, 16); vfx.emitDebris(x, 2.4, z, vx, vz, 0x7bd070, 10);
       addRubble(x, z, 0x3f8f45, 6);
@@ -706,8 +707,8 @@ export function buildProps(world: World, vfx: Vfx): Props {
       const f = pool.find((q) => q.ttl <= 0);
       if (f) {
         f.mesh.geometry = decorMeshes[mi].geometry; f.mesh.visible = true; f.mesh.position.set(x, SLAB, z); f.mesh.rotation.set(0, p.rot, 0); f.mesh.scale.setScalar(p.scale);
-        f.vx = vx * 0.9 + (Math.random() - 0.5) * 2; f.vz = vz * 0.9 + (Math.random() - 0.5) * 2; f.vy = 4 + Math.random() * 4;
-        f.ax = (Math.random() - 0.5) * 6 + (vz > 0 ? 3 : -3); f.az = (Math.random() - 0.5) * 6 - (vx > 0 ? 3 : -3); f.ttl = 3;
+        f.vx = vx * 0.9 + (rand01() - 0.5) * 2; f.vz = vz * 0.9 + (rand01() - 0.5) * 2; f.vy = 4 + rand01() * 4;
+        f.ax = (rand01() - 0.5) * 6 + (vz > 0 ? 3 : -3); f.az = (rand01() - 0.5) * 6 - (vx > 0 ? 3 : -3); f.ttl = 3;
       }
     }
     vfx.emitDebris(x, 0.7, z, vx, vz, info.color, info.debris);
@@ -735,11 +736,11 @@ export function buildProps(world: World, vfx: Vfx): Props {
       f.mesh.position.set(x, SLAB, z);
       f.mesh.rotation.set(0, p.rot, 0);
       f.mesh.scale.setScalar(p.scale);
-      f.vx = vx * 0.9 + (Math.random() - 0.5) * 2;
-      f.vz = vz * 0.9 + (Math.random() - 0.5) * 2;
-      f.vy = 4 + Math.random() * 4;
-      f.ax = (Math.random() - 0.5) * 6 + (vz > 0 ? 3 : -3);
-      f.az = (Math.random() - 0.5) * 6 - (vx > 0 ? 3 : -3);
+      f.vx = vx * 0.9 + (rand01() - 0.5) * 2;
+      f.vz = vz * 0.9 + (rand01() - 0.5) * 2;
+      f.vy = 4 + rand01() * 4;
+      f.ax = (rand01() - 0.5) * 6 + (vz > 0 ? 3 : -3);
+      f.az = (rand01() - 0.5) * 6 - (vx > 0 ? 3 : -3);
       f.ttl = 3;
     }
     // (the big props throw more pieces: planks of a bench, the panes of a news stand, the pole of a lamp)
@@ -791,9 +792,9 @@ export function buildProps(world: World, vfx: Vfx): Props {
       const fade = Math.min(1, g.t / 1.2);
       while (g.acc >= 1) {
         g.acc -= 1;
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * 1.6 * fade;
-        vfx.emitWater(g.x, 0.5, g.z, Math.cos(a) * r, (6 + Math.random() * 4) * (0.5 + 0.5 * fade), Math.sin(a) * r);
+        const a = rand01() * Math.PI * 2;
+        const r = rand01() * 1.6 * fade;
+        vfx.emitWater(g.x, 0.5, g.z, Math.cos(a) * r, (6 + rand01() * 4) * (0.5 + 0.5 * fade), Math.sin(a) * r);
       }
     }
   }

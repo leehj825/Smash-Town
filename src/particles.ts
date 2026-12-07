@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rand01 } from './rng';
 
 export interface PoolConfig {
   geometry: THREE.BufferGeometry;
@@ -52,9 +53,9 @@ export class ParticlePool {
     this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz;
     this.life[i] = this.total[i] = life;
     this.size[i] = size;
-    this.rx[i] = Math.random() * 6.28; this.ry[i] = Math.random() * 6.28;
-    this.srx[i] = this.cfg.spin ? (Math.random() - 0.5) * 14 : 0;
-    this.sry[i] = this.cfg.spin ? (Math.random() - 0.5) * 14 : 0;
+    this.rx[i] = rand01() * 6.28; this.ry[i] = rand01() * 6.28;
+    this.srx[i] = this.cfg.spin ? (rand01() - 0.5) * 14 : 0;
+    this.sry[i] = this.cfg.spin ? (rand01() - 0.5) * 14 : 0;
     this.mesh.setColorAt(i, this.c.set(color));
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }

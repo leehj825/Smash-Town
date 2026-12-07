@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 export interface Riot { x: number; z: number; t: number; fireT: number; fires: number }
 
@@ -36,7 +37,7 @@ export class Riots {
     if (!c || Math.hypot(c.x - x, c.z - z) > r) return false;
     const G = this.game;
     this.current = null;
-    this.timer = 480 + Math.random() * 300;
+    this.timer = 480 + rand01() * 300;
     G.factions.add('watch', 6); G.factions.add('mafia', -3);
     G.popups.spawn(c.x, 3, c.z, bi('Calm restored', '진정됐어요'), '#4a7bff');
     G.hud.toast(bi('The crowd calms down. The Watch is grateful.', '군중이 진정됐어요. 시티 워치가 고마워해요.'), 3000);
@@ -47,7 +48,7 @@ export class Riots {
     const G = this.game;
     const segs = G.world.segments.filter((s) => s.len >= 44 && s.hw >= 6);
     for (let tries = 0; tries < 40; tries++) {
-      const s = segs[Math.floor(Math.random() * segs.length)];
+      const s = segs[Math.floor(rand01() * segs.length)];
       const d = Math.hypot(s.x - G.focusX, s.z - G.focusZ);
       if (d > 110 && d < 300) return { x: s.x, z: s.z };
     }
@@ -67,7 +68,7 @@ export class Riots {
     }
     c.t -= dt;
     this.smokeT -= dt; this.sweepT -= dt;
-    if (this.smokeT <= 0 && Math.hypot(c.x - G.focusX, c.z - G.focusZ) < 170) { this.smokeT = 0.4; G.vfx.emitSmoke(c.x + (Math.random() - 0.5) * 8, 1.5, c.z + (Math.random() - 0.5) * 8, true, 1); }
+    if (this.smokeT <= 0 && Math.hypot(c.x - G.focusX, c.z - G.focusZ) < 170) { this.smokeT = 0.4; G.vfx.emitSmoke(c.x + (rand01() - 0.5) * 8, 1.5, c.z + (rand01() - 0.5) * 8, true, 1); }
     // the crowd around it runs
     if (this.sweepT <= 0) {
       this.sweepT = 2;
@@ -76,7 +77,7 @@ export class Riots {
     c.fireT -= dt;
     if (c.fireT <= 0 && c.fires < 3) {
       c.fireT = 25; c.fires++;
-      G.fires.ignite(c.x + (Math.random() - 0.5) * 14, c.z + (Math.random() - 0.5) * 14);
+      G.fires.ignite(c.x + (rand01() - 0.5) * 14, c.z + (rand01() - 0.5) * 14);
     }
     if (c.t <= 0) {
       this.current = null;

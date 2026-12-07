@@ -7,7 +7,7 @@ import type { GameVehicle } from './vehicles';
  * reputation, a new job) only has to listen: it never has to be wired into the code that causes the event.
  */
 export type GameEvent =
-  /** Somebody in the street was killed (or, in Kids Play, knocked out as if killed). `byPlayer` is false for a car that was not yours. */
+  /** Somebody in the street was killed (or knocked out as if killed: nobody dies). `byPlayer` is false for a car that was not yours. */
   | { type: 'civKilled'; x: number; z: number; human: Human; byPlayer: boolean; ko?: boolean }
   /** The player punched, kicked or hit a civilian. */
   | { type: 'civAssaulted'; x: number; z: number }
@@ -33,6 +33,14 @@ export type GameEvent =
   | { type: 'helped'; x: number; z: number; amount: number }
   /** Something caught fire in the street. */
   | { type: 'fire'; x: number; z: number }
+  /** The jewel store's display case was cleaned out. */
+  | { type: 'jewelRobbed'; x: number; z: number }
+  /** A heist ended with the player away clean: quiet (two stars at most all the way) or loud. */
+  | { type: 'cleanGetaway'; quiet: boolean }
+  /** A heist crew member double-crossed the player. */
+  | { type: 'crewBetrayed' }
+  /** A chain of blasts sent the crowd into mass panic. */
+  | { type: 'panic'; x: number; z: number }
   /** The armoured cash truck was wrecked and robbed. */
   | { type: 'truckRobbed'; x: number; z: number }
   /** A witness was talked out of calling the police. */

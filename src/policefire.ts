@@ -3,13 +3,14 @@ import type { Game } from './game';
 import { St } from './combat';
 import { Role } from './humans';
 import type { GameVehicle } from './vehicles';
+import { rand01 } from './rng';
 
 interface Tracer { mesh: THREE.Mesh; life: number }
 
 /**
  * The police shoot back. From 2 stars some foot cops stand off at about 10 m and fire; from 3 stars the police cars fire at your car;
  * at 5 stars the helicopter rakes you with its searchlight on. Every shooter needs a clear line (buildings block shots), misses a lot,
- * and the damage is small: your armor goes first, a car takes light damage, and Kids Play still only knocks you out.
+ * and the damage is small: your armor goes first, a car takes light damage, and you are only ever knocked out.
  */
 export class PoliceFire {
   readonly group = new THREE.Group();
@@ -65,12 +66,12 @@ export class PoliceFire {
     const G = this.game;
     const foot = G.onFoot;
     const tx = G.focusX, tz = G.focusZ, ty = foot ? 1.0 : 0.8;
-    this.cds.set(who, cd * (0.8 + Math.random() * 0.5));
+    this.cds.set(who, cd * (0.8 + rand01() * 0.5));
     let p = Math.min(0.45, Math.max(0.1, 0.5 - dist * 0.012));
     if (!foot && G.driving && Math.abs(G.driving.ctrl.speed) > 15) p *= 0.6; // hard to hit a fast car
     if (foot && G.humans.player.speed > 6) p *= 0.7;
-    const hit = Math.random() < p;
-    const sx = hit ? tx : tx + (Math.random() - 0.5) * 4, sz = hit ? tz : tz + (Math.random() - 0.5) * 4;
+    const hit = rand01() < p;
+    const sx = hit ? tx : tx + (rand01() - 0.5) * 4, sz = hit ? tz : tz + (rand01() - 0.5) * 4;
     this.tracer(x, y, z, sx, ty, sz);
     if (this.sound <= 0 && dist < 40) { G.audio.gun('pistol'); this.sound = 0.15; }
     if (!hit) return;
@@ -95,7 +96,7 @@ export class PoliceFire {
         if (h.state === St.Down || h.state === St.Dead || h.state === St.Attack || h.state === St.Hit) continue;
         const d = Math.hypot(h.x - G.focusX, h.z - G.focusZ);
         if (d < 3 || d > 24) continue;
-        if (!this.cds.has(h)) this.cds.set(h, 0.8 + Math.random() * 1.2);
+        if (!this.cds.has(h)) this.cds.set(h, 0.8 + rand01() * 1.2);
         if ((this.cds.get(h) ?? 0) > 0) continue;
         if (!this.clear(h.x, h.z, G.focusX, G.focusZ)) { this.cds.set(h, 0.6); continue; }
         this.shoot(h, h.x, 1.2, h.z, d, 'cop', 2.4);
@@ -103,7 +104,7 @@ export class PoliceFire {
     }
     if (G.stars < 2) return;
     const px = G.focusX, pz = G.focusZ;
-    const ready = (k: unknown) => (this.cds.get(k) ?? 0.4 + Math.random() * 0.8) <= 0;
+    const ready = (k: unknown) => (this.cds.get(k) ?? 0.4 + rand01() * 0.8) <= 0;
     // foot cops: the ones marked as shooters, standing off at a distance
     if (G.onFoot) {
       for (const h of G.humans.list) {
@@ -111,7 +112,7 @@ export class PoliceFire {
         if (h.state === St.Down || h.state === St.Dead || h.state === St.Attack || h.state === St.Hit) continue;
         const d = Math.hypot(h.x - px, h.z - pz);
         if (d < 3 || d > 26) continue;
-        if (!this.cds.has(h)) this.cds.set(h, 0.4 + Math.random() * 0.9);
+        if (!this.cds.has(h)) this.cds.set(h, 0.4 + rand01() * 0.9);
         if (!ready(h)) continue;
         if (!this.clear(h.x, h.z, px, pz)) { this.cds.set(h, 0.5); continue; }
         this.shoot(h, h.x, 1.2, h.z, d, 'cop', 1.7);
@@ -127,7 +128,7 @@ export class PoliceFire {
       }
       cars.sort((a, b) => a.d - b.d);
       for (const { v, d } of cars.slice(0, 3)) {
-        if (!this.cds.has(v)) this.cds.set(v, 0.6 + Math.random() * 1.2);
+        if (!this.cds.has(v)) this.cds.set(v, 0.6 + rand01() * 1.2);
         if (!ready(v)) continue;
         if (!this.clear(v.x, v.z, px, pz)) { this.cds.set(v, 0.6); continue; }
         this.shoot(v, v.x, 1.1, v.z, d, 'car', 1.9);

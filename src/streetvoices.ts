@@ -2,6 +2,7 @@ import type { Game } from './game';
 import { Role } from './humans';
 import { St } from './combat';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 const FRIENDLY: [string, string][] = [['Thanks for what you did!', '해 준 일 고마워요!'], ['Hey, it is you! Old Town is lucky to have you.', '어, 당신이네요! 올드타운은 운이 좋아요.'], ['Keep it up, hero!', '계속 힘내요, 영웅!']];
 const HOSTILE: [string, string][] = [['You again... stay away from here.', '또 당신이야... 여기서 떨어져요.'], ['Look what trouble brought.', '말썽꾸러기가 왔네.'], ['Somebody call the Watch!', '누가 시티 워치 좀 불러요!']];
@@ -24,7 +25,7 @@ export class StreetVoices {
     this.shopVoice(dt);
     this.t -= dt;
     if (this.t > 0) return;
-    this.t = 7 + Math.random() * 6;
+    this.t = 7 + rand01() * 6;
     if (G.driving && !G.onFoot && G.driving.ctrl.speed > 5) return;
     const p = G.humans.player;
     let best = null as null | { x: number; y: number; z: number }, bd = 7;
@@ -37,7 +38,7 @@ export class StreetVoices {
     const tier = G.reputation.tier(best.x, best.z);
     if (tier === 'neutral') return;
     const list = tier === 'friendly' ? FRIENDLY : HOSTILE;
-    const [en, ko] = list[Math.floor(Math.random() * list.length)];
+    const [en, ko] = list[Math.floor(rand01() * list.length)];
     G.popups.spawn(best.x, best.y + 2.7, best.z, bi(en, ko), tier === 'friendly' ? '#7dff9a' : '#ff8a7a');
   }
 

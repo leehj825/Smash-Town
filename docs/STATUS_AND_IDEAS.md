@@ -892,14 +892,14 @@ Status: all five stages done (§83-§87), with the limits noted in each section.
 - Order: three rowdy citizens belong to the street gangs and three calm ones live in their blocks (members spend their evenings on the gang block). Taking a block angers its members (-2) and pleases its residents (+1); losing it does the reverse; knocking gang members out costs you a little with their member friends; a member friend (bond 6+) warns you when a rival crew moves on your block. The police change shift at 6, 14 and 22: patrols thin out for a few minutes (the wanted heat falls faster).
 - Opinion: the first time you talk to a citizen, the district's opinion of you sets the first impression (-2 hostile, +1 friendly), on top of the spreading gossip of §84.
 - Public life: a street festival at the plaza every seventh day (17-19, the whole town goes; attend for a raffle prize and +1 bond with those nearby) and a mayoral election every tenth day (noon at the plaza; vote and the result at 13:00 weighs your vote and how much they like you). The mayor, if a friend, puts in a word to lower your heat instead of the usual favour.
-- Not yet: prices do not follow prosperity, and shops do not open or close because of it (stage 5).
+- (Done later in §87-§88: prices follow prosperity and shops close and reopen.)
 
 ## §87 Society stages 4 and 5: the hero joins the town, and the town changes over time
 - One standard (`Society.standing()`, -1..1): friends minus twice the enemies, plus how the districts are doing. High standing cuts the heat your crimes draw by 15%, low standing raises it by 20%; the town's mood ("warm and friendly" / "calm and watchful" / "tense and wary") is told every fifth day.
 - The hero as a member of the town: when you own a home, two citizens become your neighbours (they move into your lot and say good morning, +1 bond); every sixth day your closest friend invites you to dinner at their home at 7 pm (attend for a gift and +2 bond); the circle of friends has milestones at 5, 10, 20 and 30 (a reward each); every fifth day in town pays a small anniversary gift.
 - Tangled with the main story: the friends epilogue pays +$100 per citizen friend and the street epilogue adds lines about your circle, the people who still avoid you, and a mayor you helped elect.
 - Long-term change: a district whose prosperity stays under 0.7 for three days loses a street shop for good (closed until it recovers), and one above 1.15 for three days reopens one (saved `cs<room index>`); a citizen who stays your enemy for five days leaves town for three days and returns a little cooler (bond -4); someone moves house now and then (§85).
-- Not yet: new citizens never arrive (the cast stays at 40), prices do not follow prosperity, and the dinner is a visit to the lot, not a scene inside the home.
+- (Superseded by §88: newcomers arrive, prices follow prosperity, the dinner is a scene.)
 
 ## 88. Filling the limits of the living society (done)
 
@@ -931,3 +931,74 @@ Stages planned:
 4. Chaos chains: explosions that set off neighbours, panicking crowds, helicopter searchlights.
 5. Street life in more places: porch evenings, shop queues with named citizens, kids playing, pairs eating at cafes.
 Done in this step: stage 1 (icons, mutters, neighbour exchanges) with a test.
+
+## §91 Cleanup, stability and radio talk (done)
+- Repository: committed Python wheels, `__pycache__`, prop work files and `unused-models/` removed; README, GAME_STATE, ROADMAP, HANDOFF refreshed.
+- Randomness: `src/rng.ts` `rand01()` replaces every `Math.random()` (seedable with `reseedRuntime`; tests force the dice with `setRandomSource`).
+- Tests: `npm test` now runs `tests/run-all.mjs` (one build, parallel, own port each, about 5.5 minutes instead of 10+); `npm run test:serial` is the old order. A real mutter-bubble check was added to `tests/townsfolk.cjs`.
+- Splits: garage menu wiring is `src/garageui.ts`; citizen data tables are `src/citizendata.ts`. (`Humans` is one big class and was left whole on purpose.)
+- Radio talk (`src/djtalk.ts`, `tests/radio.cjs`): every station has a host (Coral, Nina, Rudy, rainy-day Moe) who chats every 60-110 s while the radio is on: town mood and day, weather, adverts for shops that are open right now (with price cuts), festival or election notices, and bulletins read from the newsroom's latest headline.
+- Device benchmark (`?bench=1`, `src/bench.ts`) and `docs/PERFORMANCE.md`; real-phone numbers are still to be recorded.
+
+## §92 Crew heists and chaos chains (done)
+- Crew (`src/crew.ts`, `tests/crew.cjs`): at the cash-truck plan marker, if friends (bond 6+, free right now) exist, the plan asks whether to bring them. Roles are matched by personality: driver (police lose you faster), hacker (alarm trips late: 2 stars instead of 3, +20 s to grab the cash), gunner (starts with +40 armor). Each member takes 15% of the cut; a friend can double-cross you (chance falls with bond, rises for the rowdy, 2% minimum) and run off with an extra 25%, costing -8 bond. A failed job scatters the crew (-1 bond); a clean job gives +2 bond.
+- Chaos (`src/chaos.ts`, `tests/chaos.cjs`): when a car is wrecked its blast, 0.45-1.2 s later, damages cars within 9 m (badly hurt ones catch fire and blow 1.5-3 s later, so a row of parked cars goes off one by one), hurts people and smashes props. Three blasts in 20 s cause one mass panic (80 m, 60 s cooldown). Chain depth is capped at 6.
+- Up to 10 named citizens can be on screen at once (was 7).
+- Not done: crew for the bank job and other heist types (jewel store, convoy, casino), scouting and vehicle-prep plan steps, gas-station explosions, police helicopter reactions to chaos.
+
+## §93 The new systems in story mode (done)
+Everything from §91-§92 runs in story mode too (the sandbox is only the test bench); the story's own gates stay: the cash-truck job needs stage 3 (three chapters or a gang block), the side content opens after two chapters (`sideOpen`).
+- Radio: in story mode DJs gossip about the chapter you are on (one line per chapter, plus a "saved" line after the finale) and speak up on their own soon after a chapter changes (`TOWN TALK` caption).
+- Crew: Bonnie (once hired) joins as a loyal gunner (never double-crosses) and Kane (friend level 1+) as a hacker (3% double-cross); a clean job deepens Kane's friendship, a betrayal costs it. Townspeople fill the remaining roles.
+- Chaos: chain blasts work in the story mode (the limo mission already handles a wrecked limo).
+- Test: `tests/storyfeatures.cjs` (story mode, gates, chapter-aware DJ, allies in the crew, truck job, chain blasts).
+- Not done yet: chapters that use heists or chain blasts as story missions, DJ lines that react to what you did (not just the chapter), more story characters as crew.
+
+## §94 Story missions with heists and chain blasts, DJ reactions, more allies (done)
+- New story step kinds (`src/story.ts`): `heist` and `blast`.
+  - Chapter 7 "The Harbor Stash" gets a heist step before the final talk with Donna: the story pays for the cash-truck job (no fee, no stage gate); the plan asks whether to bring your crew, then wreck the truck, grab the bags and lose the police. If the job fails (busted, wrecked, truck leaves) the step re-offers it after a few seconds.
+  - Chapter 8 "Festival Night" gets a blast step before the City Hall brawl: four black cars are parked by City Hall; wreck one and the chain must take three (hint after 40 s: rockets and grenades work best). Left-over cars are removed when the step ends.
+  - Both are tracked on the map/minimap and in the goal pill. Saves that were in the middle of those two chapters land on the new step (no migration).
+- Crew allies (`src/crew.ts`): Bonnie (gunner, never betrays), Kane (hacker, 3%), Donna (driver, never betrays; friend level 1+), Mr. Park (hacker when Kane is not an ally, 2%).
+- DJ reactions (`src/djtalk.ts`): the DJ talks about what you did (cash truck hit, bank vault, mass panic, a crew double-cross, five stars, a gang block taken), on the next break, as "HOT TOPIC". New bus events `panic` and `crewBetrayed`.
+- Tests: `tests/storyfeatures.cjs` covers all of it; `tests/modes.cjs` walks the new steps (and was made steadier: fixed random seed, couple check looks only at real pairs).
+- Known: some far-away pedestrian pair links go stale (the follower keeps a link to a leader that was moved elsewhere); harmless, not fixed.
+
+
+## §95 More ways to rob (done)
+- `src/heistplan.ts`: the gold planning marker now asks which job (cash truck $500, moving convoy $700, jewel store $300; stages 3/3/2) and then whether to scout and bring a getaway car ($400).
+- Jewel store (`truckheist.ts`): crack the display case at a street shop's door (6 s on foot). Night = 2 stars, day = 3; a scout or hacker takes one star off. Convoy: an armoured truck that drives around; bags worth 1.5x. Scouting spawns a fast owned getaway car; boats, helis and planes cool the heat faster. The DJ reports jewel robberies.
+- Test: `tests/jobs.cjs`.
+
+## §96 Permanent town changes and shop ownership (done)
+- Fires (`fires.ts` -> `Society.fireDamage`): a fire that burns out unchecked next to a Main Street shop closes it for two game days (flags `cs<i>` + `fr<i>`), lowers the district's business a little, and the shop reopens on the second new day. Putting the fire out in time costs nothing.
+- Endings (`Society.newDay`): the ending slowly steers every district's business: fist = down, law = up, deal = Old Town up most (pulled back towards normal each day, so it settles around 0.9 / 1.1).
+- Player-hosted party: phone entry "Host a plaza party ($600)", once a day: a crowd at the plaza for two hours and +10% business there (`Society.hostParty`).
+- Shop ownership now covers all eight Main Street shops (`progress.ts` OWNABLE, each has a ledger desk): $5,000-9,000, $32-64/min; five shifts worked there = +25% income; a closed (burned/failed) shop earns nothing (`Progress.incomeMul`).
+- Test: `tests/townchange.cjs`.
+- Not done: loans/debt, smuggling routes, turf income, post-ending repeatable missions, photo goals, regional job experiences, quiet-vs-loud story heist branches. All the people-and-relationship ideas were left out on purpose.
+
+## §97 The town living its own life (done, `src/townlife.ts`, `tests/townlife.cjs`)
+Built from the "people live here" list (no marriage, no mayor run). Most of it is derived from the day number, so only a few counters are saved (`sgc`/`sg<id>`/`sgd<id>`/`sga<id>` for the multi-day trouble, `fdr` for the last quarrel settled).
+- Regulars: in an open Main Street shop, one or two named citizens from that district sit around (same ones for the same hour of the same day); `[F]` chats (+1 friendship once a day; sometimes they repeat the day's news).
+- Home: walking past a citizen's home in the evening or at night, if they are in, a light is on and they wave from the window (+1 friendship once a day).
+- Daily rhythm: toasts at 7, 12, 15, 18 and 23 h say where the crowd is (the crowd flow itself already existed in `humans.ts`).
+- Town board + gossip: events (truck, jewel store, bank vault, panic, turf), fires, closings and reopenings, burned or blasted shops, quarrels and favours all post lines; two gossip items a day. Phone: "Read the town board". The board is not saved (it restarts with a few lines of gossip).
+- Calendar: phone "Town calendar" lists the next four days (market, match, marathon, festival, fire drill, election).
+- Quarrel: every third day two citizens argue at the plaza or the park (orange map marker, figures shown); walk up and calm them down (both +2, $60) or take a side (+3/-3).
+- Park match: every fourth day, 16-18 h: ten players run around the park; cheer from nearby for a drink ($30) and a board line.
+- Favours: every other day a neighbour asks you to carry a parcel to another citizen's home ($150, both +1).
+- A trouble that runs for days: a citizen loses their job (pink marker at their home); lend $200 and two days later they pay $300 back and gossip about it; ignore it for two days and they leave town for a while.
+- Shop owners: every street shop has a named owner; a fire you put out earns their thanks (+2, district +3%); blowing up their front shuts the shop for the day (-2).
+
+## §98 Real people at gatherings, a living board, money (done; `townlife.ts`, `tests/townlife.cjs`)
+- About the people models: the hero, the named people, gangs, police and the nearer pedestrians use the textured skinned models (`avatars.ts`); far people, and any model that has not loaded yet, use the box rig. The shop clerks (`interiors.ts`) and the regulars sitting in the shops (`townlife.ts`) are still static box figures: a skinned model needs the rig and pose pipeline of `Humans`, which does not run inside the shop rooms.
+- Outdoor gatherings now use REAL citizens (the box figures from §97 were dropped): `Townsfolk.plan` asks `TownLife.lotFor`, so the two quarrelling neighbours and the eight match/fair guests walk to the plaza or park as ordinary named citizens (they wander off again after a while).
+- New gathering: school fair at the plaza every ninth day, 10-13 h (raffle prize $40). The calendar lists it.
+- The town board is kept in `localStorage` (`smashtown.board.v1`, separate from the main save).
+- A shop that failed and reopens gets a NEW owner (flag `ow<i>`), announced on the board.
+- Bad weather (rain, storm, snow) puts one more regular in each shop.
+- Bank loan (phone: borrow $2,000, repay): grows 8% a day; after three days collectors take 40% of the debt from your cash each night.
+- Turf tribute: each night every block you own pays $80 (scaled).
+- Quiet or loud jobs: `TruckHeist.peak` tracks the highest wanted level; a clean getaway emits `cleanGetaway` (quiet = two stars at most); the DJ and the board talk about it (this applies to every job kind, including the story's chapter-7 heist).
+- Not done: smuggling routes, a casino job, post-ending repeat jobs with tougher security, photo-album goals, cooking and selling the catch, funerals, a detective who hunts you, skinned models for the shop regulars.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import type { Game } from './game';
+import { rand01 } from './rng';
 
 function dogGeometry(): THREE.BufferGeometry {
   const b = new MeshBuilder();
@@ -90,9 +91,9 @@ export class Animals {
         speed = 4.2; o.wait = 0;
       } else if (o.wait > 0) o.wait -= dt;
       else if (Math.hypot(o.tx - o.x, o.tz - o.z) < 0.6) {
-        o.wait = 1.5 + Math.random() * 4;
-        o.tx = o.lot.x0 + 3 + Math.random() * (o.lot.x1 - o.lot.x0 - 6);
-        o.tz = o.lot.z0 + 3 + Math.random() * (o.lot.z1 - o.lot.z0 - 6);
+        o.wait = 1.5 + rand01() * 4;
+        o.tx = o.lot.x0 + 3 + rand01() * (o.lot.x1 - o.lot.x0 - 6);
+        o.tz = o.lot.z0 + 3 + rand01() * (o.lot.z1 - o.lot.z0 - 6);
       } else speed = o.speed;
       if (speed > 0) {
         const a = Math.atan2(o.tx - o.x, o.tz - o.z);

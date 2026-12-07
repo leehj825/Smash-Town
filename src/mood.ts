@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import { MeshBuilder, paletteMaterial } from './geo';
+import { rand01 } from './rng';
 
 const FLAGS = [0xff4d6d, 0xffd23a, 0x4dd2ff, 0x7dff6a, 0xc77dff];
 
@@ -50,10 +51,10 @@ export class Mood {
     if (Math.hypot(g.focusX - h.x, g.focusZ - h.z) < 140) {
       this.fwT -= dt;
       if (this.fwT <= 0) {
-        this.fwT = 7 + Math.random() * 6;
-        const x = h.x + (Math.random() - 0.5) * 40, z = h.z + (Math.random() - 0.5) * 40, y = 18 + Math.random() * 10;
+        this.fwT = 7 + rand01() * 6;
+        const x = h.x + (rand01() - 0.5) * 40, z = h.z + (rand01() - 0.5) * 40, y = 18 + rand01() * 10;
         const colors = [0xff4d6d, 0xffd23a, 0x4dd2ff, 0x7dff6a, 0xc77dff];
-        g.vfx.emitDebris(x, y, z, 0, 0, colors[Math.floor(Math.random() * colors.length)], 12);
+        g.vfx.emitDebris(x, y, z, 0, 0, colors[Math.floor(rand01() * colors.length)], 12);
         g.vfx.emitSparks(x, y, z, 6);
       }
     }

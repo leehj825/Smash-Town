@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { rand01 } from './rng';
 
 /** Glowing light pillar + ground ring used for gigs, checkpoints and garages. */
 export class Beacon {
   readonly group = new THREE.Group();
   private ring: THREE.Mesh;
   private pillar: THREE.Mesh;
-  private t = Math.random() * 6;
+  private t = rand01() * 6;
 
   constructor(color: number, radius = 5) {
     this.pillar = new THREE.Mesh(

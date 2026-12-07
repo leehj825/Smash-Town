@@ -18,6 +18,7 @@ export interface Crossing { x0: number; z0: number; x1: number; z1: number; b: n
 
 export const Role = { Civ: 0, Cop: 1, Player: 2 } as const;
 import { Challenge } from './challenge';
+import { rand01 } from './rng';
 const N = 85;
 /** People sitting in vehicles (see occupants.ts): their own slots after the others, outside `list`, so nothing in the street ever treats them as a pedestrian. */
 const N_RIDERS = 16;
@@ -103,7 +104,7 @@ export class Human {
   downT = 0; airT = 0; prevState = -1;
   rendered = false;
   prevWeapon = 0; equipT = 0;
-  /** Knocked out (Kids Play): can't be hit again, gets up and walks away. */
+  /** Knocked out (nobody dies): can't be hit again, gets up and walks away. */
   ko = false;
   /** A gang member: fights like a cop but is not police (no heat for hitting them), and only attacks once provoked. */
   gang = false;
@@ -528,7 +529,7 @@ export class Humans {
     return true;
   }
 
-  /** A bullet or blast hit: reuses the melee hit pipeline (knock-back, Kids Play knock-outs, popups) with a synthetic attack. */
+  /** A bullet or blast hit: reuses the melee hit pipeline (knock-back, knock-outs, popups) with a synthetic attack. */
   /** Explosions set this so blasts ignore riot shields. */
   ignoreShield = false;
   gunHit(att: Human, t: Human, dmg: number, nx: number, nz: number, heavy: boolean): boolean {
@@ -1326,7 +1327,7 @@ export class Humans {
       if (!h.active || h.role !== Role.Civ || h.ally || h.state !== St.Walk) continue;
       if ((h.x - x) ** 2 + (h.z - z) ** 2 > r * r) continue;
       h.fleeing = true;
-      if (shouters.length < 2 && Math.random() < 0.5) shouters.push(h);
+      if (shouters.length < 2 && rand01() < 0.5) shouters.push(h);
     }
     return shouters;
   }

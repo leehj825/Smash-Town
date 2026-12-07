@@ -1,6 +1,7 @@
 import { Beacon } from './beacon';
 import type { Game } from './game';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type P2 = { x: number; z: number };
 
@@ -59,9 +60,9 @@ export class DeliveryJob {
   private roadPoint(from: P2, minD: number, maxD: number): P2 | null {
     const segs = this.game.world.segments.filter((s) => s.len >= 34 && s.hw >= 5.5);
     for (let tries = 0; tries < 60; tries++) {
-      const s = segs[Math.floor(Math.random() * segs.length)];
+      const s = segs[Math.floor(rand01() * segs.length)];
       const d = Math.hypot(s.x - from.x, s.z - from.z);
-      if (d >= minD && d <= maxD) return { x: s.x + s.dx * (Math.random() - 0.5) * s.len * 0.4, z: s.z + s.dz * (Math.random() - 0.5) * s.len * 0.4 };
+      if (d >= minD && d <= maxD) return { x: s.x + s.dx * (rand01() - 0.5) * s.len * 0.4, z: s.z + s.dz * (rand01() - 0.5) * s.len * 0.4 };
     }
     return null;
   }

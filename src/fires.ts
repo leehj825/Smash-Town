@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 export interface Fire { x: number; z: number; t: number; out: boolean; size: number }
 
@@ -18,7 +19,7 @@ export class Fires {
 
   constructor(private game: Game) {
     game.bus.on('explosion', (e) => {
-      if (this.list.length < 6 && Math.random() < this.igniteChance) this.ignite(e.x + (Math.random() - 0.5) * 6, e.z + (Math.random() - 0.5) * 6);
+      if (this.list.length < 6 && rand01() < this.igniteChance) this.ignite(e.x + (rand01() - 0.5) * 6, e.z + (rand01() - 0.5) * 6);
     });
   }
 
@@ -36,6 +37,7 @@ export class Fires {
     const G = this.game;
     G.vfx.emitSmoke(f.x, 1, f.z, false, 8);
     G.popups.spawn(f.x, 3, f.z, bi('Fire out!', '불을 껐어요!'), '#5ec4ff');
+    G.townlife?.fireSaved(f.x, f.z);
   }
 
   nearest(x: number, z: number, r: number): Fire | null {
@@ -51,10 +53,10 @@ export class Fires {
     const G = this.game;
     const segs = G.world.segments.filter((s) => s.len >= 34 && s.hw >= 5.5);
     for (let tries = 0; tries < 40; tries++) {
-      const s = segs[Math.floor(Math.random() * segs.length)];
+      const s = segs[Math.floor(rand01() * segs.length)];
       const d = Math.hypot(s.x - G.focusX, s.z - G.focusZ);
       if (d < 120 || d > 320) continue;
-      const side = Math.random() < 0.5 ? 1 : -1;
+      const side = rand01() < 0.5 ? 1 : -1;
       return { x: s.x - s.dz * side * (s.hw + 1.8), z: s.z + s.dx * side * (s.hw + 1.8) };
     }
     return null;
@@ -65,7 +67,7 @@ export class Fires {
     if (G.state === 'play' && !G.inside && G.clock.auto && G.sideOpen) {
       this.timer -= dt * G.clock.trouble();
       if (this.timer <= 0) {
-        this.timer = 480 + Math.random() * 420;
+        this.timer = 480 + rand01() * 420;
         const p = this.randomSpot();
         if (p) this.ignite(p.x, p.z);
       }
@@ -74,11 +76,11 @@ export class Fires {
     for (const f of [...this.list]) {
       if (f.out) { this.list.splice(this.list.indexOf(f), 1); continue; }
       f.t -= dt;
-      if (f.t <= 0) { f.out = true; continue; }
+      if (f.t <= 0) { f.out = true; G.society.fireDamage(f.x, f.z); continue; }
       const near = Math.hypot(f.x - G.focusX, f.z - G.focusZ);
       if (near < 160 && this.flameT <= 0) {
         G.vfx.emitFire(f.x, 0.4, f.z, 3, 1.4);
-        if (Math.random() < 0.5) G.vfx.emitSmoke(f.x, 2.2, f.z, true, 1);
+        if (rand01() < 0.5) G.vfx.emitSmoke(f.x, 2.2, f.z, true, 1);
       }
       // standing in the flames hurts
       const p = G.humans.player;

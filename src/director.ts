@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { TRUCK_STAGE } from './progression';
+import { rand01 } from './rng';
 
 /**
  * The director. Nobody sees it. If the player has been driving or walking about for a minute and a half with nothing going on (no wanted level, no
@@ -29,7 +30,7 @@ export class Director {
     const stage = G.progression.stage();
     const pick = kind ?? ((): 'thief' | 'fire' | 'riot' | 'truck' | 'accident' | 'band' => {
       // a newcomer only meets small trouble; the cash truck waits for a name
-      const r = Math.random();
+      const r = rand01();
       if (stage < 2) return r < 0.35 ? 'thief' : r < 0.6 ? 'fire' : r < 0.8 ? 'accident' : 'band';
       if (stage < TRUCK_STAGE) return r < 0.3 ? 'thief' : r < 0.5 ? 'fire' : r < 0.7 ? 'accident' : r < 0.85 ? 'band' : 'riot';
       return r < 0.25 ? 'thief' : r < 0.45 ? 'fire' : r < 0.62 ? 'accident' : r < 0.75 ? 'band' : r < 0.88 ? 'riot' : 'truck';

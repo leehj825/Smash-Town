@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { ParticlePool } from './particles';
+import { rand01 } from './rng';
 
-const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
+const rnd = (a = 1) => (rand01() - 0.5) * 2 * a;
 
 /** All low-poly particle effects: dust, smoke, fire, sparks, water, debris, skid marks. */
 export class Vfx {
@@ -76,46 +77,46 @@ export class Vfx {
 
   emitDust(x: number, z: number, vx: number, vz: number, n = 1): void {
     for (let i = 0; i < n; i++) {
-      this.dust.emit(x + rnd(0.2), 0.2, z + rnd(0.2), vx * 0.15 + rnd(0.8), 0.8 + Math.random() * 1.4, vz * 0.15 + rnd(0.8),
-        0.5 + Math.random() * 0.5, 0.35 + Math.random() * 0.35, Math.random() < 0.5 ? 0xd8c9a8 : 0xbfb4a0);
+      this.dust.emit(x + rnd(0.2), 0.2, z + rnd(0.2), vx * 0.15 + rnd(0.8), 0.8 + rand01() * 1.4, vz * 0.15 + rnd(0.8),
+        0.5 + rand01() * 0.5, 0.35 + rand01() * 0.35, rand01() < 0.5 ? 0xd8c9a8 : 0xbfb4a0);
     }
   }
 
   /** Rising low-poly smoke. `dark` for heavily damaged vehicles. */
   emitSmoke(x: number, y: number, z: number, dark: boolean, n = 1): void {
     for (let i = 0; i < n; i++) {
-      this.smoke.emit(x + rnd(0.3), y, z + rnd(0.3), rnd(0.5), 2 + Math.random() * 1.5, rnd(0.5),
-        1.1 + Math.random() * 0.6, 0.7 + Math.random() * 0.6, dark ? 0x3a3a40 : 0xf2f2f5);
+      this.smoke.emit(x + rnd(0.3), y, z + rnd(0.3), rnd(0.5), 2 + rand01() * 1.5, rnd(0.5),
+        1.1 + rand01() * 0.6, 0.7 + rand01() * 0.6, dark ? 0x3a3a40 : 0xf2f2f5);
     }
   }
 
   emitFire(x: number, y: number, z: number, n = 1, spread = 0.5): void {
     for (let i = 0; i < n; i++) {
-      this.fire.emit(x + rnd(spread), y, z + rnd(spread), rnd(1), 2.5 + Math.random() * 2.5, rnd(1),
-        0.35 + Math.random() * 0.3, 0.45 + Math.random() * 0.5, Math.random() < 0.5 ? 0xff8c00 : 0xffd23a);
+      this.fire.emit(x + rnd(spread), y, z + rnd(spread), rnd(1), 2.5 + rand01() * 2.5, rnd(1),
+        0.35 + rand01() * 0.3, 0.45 + rand01() * 0.5, rand01() < 0.5 ? 0xff8c00 : 0xffd23a);
     }
   }
 
   /** A firework: a ball of coloured sparks flying out in every direction. */
   emitBurst(x: number, y: number, z: number, color: number, n = 30): void {
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, e = Math.acos(2 * Math.random() - 1), sp = 7 + Math.random() * 6;
-      this.sparks.emit(x, y, z, Math.sin(e) * Math.cos(a) * sp, Math.cos(e) * sp, Math.sin(e) * Math.sin(a) * sp, 1.1 + Math.random() * 0.6, 2.2, color);
+      const a = rand01() * Math.PI * 2, e = Math.acos(2 * rand01() - 1), sp = 7 + rand01() * 6;
+      this.sparks.emit(x, y, z, Math.sin(e) * Math.cos(a) * sp, Math.cos(e) * sp, Math.sin(e) * Math.sin(a) * sp, 1.1 + rand01() * 0.6, 2.2, color);
     }
   }
 
   emitSparks(x: number, y: number, z: number, n = 4): void {
-    for (let i = 0; i < n; i++) this.sparks.emit(x, y, z, rnd(5), 2 + Math.random() * 4, rnd(5), 0.4 + Math.random() * 0.3, 1, 0xffe14d);
+    for (let i = 0; i < n; i++) this.sparks.emit(x, y, z, rnd(5), 2 + rand01() * 4, rnd(5), 0.4 + rand01() * 0.3, 1, 0xffe14d);
   }
 
   emitWater(x: number, y: number, z: number, vx: number, vy: number, vz: number): void {
-    this.water.emit(x, y, z, vx, vy, vz, 1.4, 1, Math.random() < 0.5 ? 0x5ec4ff : 0xb6e6ff);
+    this.water.emit(x, y, z, vx, vy, vz, 1.4, 1, rand01() < 0.5 ? 0x5ec4ff : 0xb6e6ff);
   }
 
   emitDebris(x: number, y: number, z: number, vx: number, vz: number, color: number, n = 8): void {
     for (let i = 0; i < n; i++) {
-      this.debris.emit(x + rnd(0.3), y + Math.random() * 0.5, z + rnd(0.3), vx * 0.4 + rnd(4), 3 + Math.random() * 5, vz * 0.4 + rnd(4),
-        1.6 + Math.random(), 0.5 + Math.random() * 0.8, color);
+      this.debris.emit(x + rnd(0.3), y + rand01() * 0.5, z + rnd(0.3), vx * 0.4 + rnd(4), 3 + rand01() * 5, vz * 0.4 + rnd(4),
+        1.6 + rand01(), 0.5 + rand01() * 0.8, color);
     }
   }
 

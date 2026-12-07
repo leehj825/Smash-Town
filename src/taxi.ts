@@ -1,6 +1,7 @@
 import { Beacon } from './beacon';
 import type { Game } from './game';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type Phase = 'idle' | 'pickup' | 'ride';
 
@@ -44,9 +45,9 @@ export class TaxiJob {
     const fx = G.focusX, fz = G.focusZ;
     const segs = G.world.segments.filter((s) => s.len >= 34 && s.hw >= 5.5);
     for (let tries = 0; tries < 60; tries++) {
-      const s = segs[Math.floor(Math.random() * segs.length)];
+      const s = segs[Math.floor(rand01() * segs.length)];
       const d = Math.hypot(s.x - fx, s.z - fz);
-      if (d >= minD && d <= maxD) return { x: s.x + s.dx * (Math.random() - 0.5) * s.len * 0.5, z: s.z + s.dz * (Math.random() - 0.5) * s.len * 0.5 };
+      if (d >= minD && d <= maxD) return { x: s.x + s.dx * (rand01() - 0.5) * s.len * 0.5, z: s.z + s.dz * (rand01() - 0.5) * s.len * 0.5 };
     }
     return null;
   }
@@ -72,7 +73,7 @@ export class TaxiJob {
       if (this.cooldown > 0 || G.stars > 0 || G.gigs.active || G.range.running || G.race.active || G.delivery.active) return;
       const p = this.roadPoint(60, 160);
       if (!p) { this.cooldown = 5; return; }
-      const r = Math.random();
+      const r = rand01();
       this.kind = r < 0.5 ? 'normal' : r < 0.7 ? 'rush' : r < 0.85 ? 'vip' : 'group';
       this.from = p; this.phase = 'pickup';
       this.pick.setPosition(p.x, p.z); this.pick.visible = true;

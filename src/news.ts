@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { bi, getLang } from './i18n';
+import { rand01 } from './rng';
 
 type Kind = 'murder' | 'hurt' | 'wanted3' | 'wanted5' | 'escaped' | 'heist' | 'police' | 'race' | 'bounty' | 'blackout' | 'festival' | 'explosion' | 'turf' | 'fire' | 'theft' | 'riot' | 'crossfire' | 'truck' | 'rumor' | 'recap';
 const HEADLINES: Record<Kind, [string, string][]> = {
@@ -107,7 +108,7 @@ export class News {
   report(kind: Kind, force = false, index?: number, text?: [string, string]): void {
     if (this.cooldown > 0 && !force) return;
     const list = HEADLINES[kind];
-    const [en, ko] = text ?? list[index !== undefined ? Math.max(0, Math.min(list.length - 1, index)) : Math.floor(Math.random() * list.length)];
+    const [en, ko] = text ?? list[index !== undefined ? Math.max(0, Math.min(list.length - 1, index)) : Math.floor(rand01() * list.length)];
     this.cooldown = 30;
     this.log.push({ kind, en });
     this.el.innerHTML = `<b>${kind === 'recap' ? bi('MORNING NEWS', '아침 뉴스') : kind === 'rumor' ? bi('ON THE RADIO', '라디오') : bi('BREAKING NEWS', '속보')}</b> ${bi(en, ko)}`;

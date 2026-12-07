@@ -3,6 +3,7 @@ import { Beacon } from './beacon';
 import type { Game } from './game';
 import { bi } from './i18n';
 import { MeshBuilder, paletteMaterial } from './geo';
+import { rand01 } from './rng';
 
 export interface RangeTarget { x: number; z: number; alive: boolean; mesh: THREE.Mesh }
 
@@ -62,14 +63,14 @@ export class RangeGig {
     // eight bullseyes 10-26 m down the road either way, on open ground
     let tries = 0;
     while (this.targets.length < 8 && tries++ < 200) {
-      const along = 10 + Math.random() * 16, side = (Math.random() - 0.5) * 9;
-      const dir = Math.random() < 0.5 ? 1 : -1;
+      const along = 10 + rand01() * 16, side = (rand01() - 0.5) * 9;
+      const dir = rand01() < 0.5 ? 1 : -1;
       const x = s.x + s.dx * along * dir + -s.dz * side, z = s.z + s.dz * along * dir + s.dx * side;
       if (G.world.boxes.some((b) => x > b.minX - 1 && x < b.maxX + 1 && z > b.minZ - 1 && z < b.maxZ + 1)) continue;
       if (this.targets.some((t) => Math.hypot(t.x - x, t.z - z) < 4)) continue;
       const mesh = new THREE.Mesh(this.geo, this.mat);
       mesh.position.set(x, 0.1, z);
-      mesh.rotation.y = Math.atan2(s.dx * -dir, s.dz * -dir) + (Math.random() - 0.5) * 0.4;
+      mesh.rotation.y = Math.atan2(s.dx * -dir, s.dz * -dir) + (rand01() - 0.5) * 0.4;
       G.scene.add(mesh);
       this.targets.push({ x, z, alive: true, mesh });
     }

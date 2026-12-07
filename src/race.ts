@@ -4,6 +4,7 @@ import type { Game } from './game';
 import { bi } from './i18n';
 import { MeshBuilder } from './geo';
 import type { GameVehicle } from './vehicles';
+import { rand01 } from './rng';
 
 type Phase = 'idle' | 'count' | 'run';
 type P2 = { x: number; z: number };
@@ -133,13 +134,13 @@ export class StreetRace {
     for (let n = 0; n < 7; n++) {
       let best = null as null | P2, bd = Infinity;
       for (let tries = 0; tries < 30; tries++) {
-        const s = segs[Math.floor(Math.random() * segs.length)];
+        const s = segs[Math.floor(rand01() * segs.length)];
         const p = { x: s.x, z: s.z };
         const d = Math.hypot(p.x - cur.x, p.z - cur.z);
         if (d < 90 || d > 260 || this.cp.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 60)) continue;
         if (d < bd) { bd = d; best = p; }
       }
-      if (!best) { const s = segs[Math.floor(Math.random() * segs.length)]; best = { x: s.x, z: s.z }; }
+      if (!best) { const s = segs[Math.floor(rand01() * segs.length)]; best = { x: s.x, z: s.z }; }
       this.cp.push(best);
       cur = best;
     }

@@ -2,6 +2,7 @@ import type { Game } from './game';
 import type { DScript } from './dialogue';
 import { STORY_EXTRA } from './story';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 interface Beat { id: string; when: (G: Game) => boolean; script: DScript }
 
@@ -47,7 +48,7 @@ export class StoryBeats {
     // now and then the radio repeats a rumour about the stranger G (it gets warmer as the story goes on)
     this.rumorT -= 2;
     if (this.rumorT <= 0 && G.story.ch > STORY_EXTRA && !G.story.done) {
-      this.rumorT = 420 + Math.random() * 240;
+      this.rumorT = 420 + rand01() * 240;
       G.news.report('rumor', true, G.story.ch - STORY_EXTRA - 1);
       G.addClue('radio' + Math.min(3, G.story.ch - STORY_EXTRA - 1));
     }

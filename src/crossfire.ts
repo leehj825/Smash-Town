@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import { bi } from './i18n';
 import { Role } from './humans';
+import { rand01 } from './rng';
 
 interface Fight { t: number; shotT: number; blastT: number; told: boolean; cool: number }
 
@@ -49,8 +50,8 @@ export class Crossfire {
       // shots between the two sides
       f.shotT -= dt;
       if (f.shotT <= 0) {
-        f.shotT = 0.7 + Math.random() * 0.6;
-        const sx = z.x + (Math.random() - 0.5) * 24, sz = z.z + (Math.random() - 0.5) * 24;
+        f.shotT = 0.7 + rand01() * 0.6;
+        const sx = z.x + (rand01() - 0.5) * 24, sz = z.z + (rand01() - 0.5) * 24;
         G.bus.emit({ type: 'gunshot', x: sx, z: sz, ambient: true });
         G.vfx.emitSparks(sx, 1.2, sz, 5);
         if (G.nearPlayer(sx, sz, 90)) G.audio.gun('pistol');
@@ -59,8 +60,8 @@ export class Crossfire {
       // now and then something blows up
       f.blastT -= dt;
       if (f.blastT <= 0) {
-        f.blastT = 9 + Math.random() * 6;
-        const bx = z.x + (Math.random() - 0.5) * 20, bz = z.z + (Math.random() - 0.5) * 20;
+        f.blastT = 9 + rand01() * 6;
+        const bx = z.x + (rand01() - 0.5) * 20, bz = z.z + (rand01() - 0.5) * 20;
         G.vfx.explosion(bx, bz);
         G.bus.emit({ type: 'explosion', x: bx, z: bz, byPlayer: false });
         if (G.nearPlayer(bx, bz, 90)) { G.audio.explosion(); G.cameraRig.shake(0.4); }
@@ -82,6 +83,6 @@ export class Crossfire {
       const d = Math.hypot(h.x - x, h.z - z);
       if (d < bd) { bd = d; best = h; }
     }
-    if (best && Math.random() < 0.35) { best.leaving = true; best.leaveT = 7; }
+    if (best && rand01() < 0.35) { best.leaving = true; best.leaveT = 7; }
   }
 }

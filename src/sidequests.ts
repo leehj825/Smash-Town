@@ -3,6 +3,7 @@ import type { Game } from './game';
 import { St } from './combat';
 import { Role, type Human } from './humans';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type Spot = { x: number; z: number };
 
@@ -42,10 +43,10 @@ export class SideQuests {
   private spot(minD: number, maxD: number): Spot | null {
     const g = this.game, w = g.world;
     for (let tries = 0; tries < 80; tries++) {
-      const s = w.segments[Math.floor(Math.random() * w.segments.length)];
+      const s = w.segments[Math.floor(rand01() * w.segments.length)];
       if (s.hw < 5.5) continue;
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const along = (Math.random() - 0.5) * s.len * 0.7;
+      const side = rand01() < 0.5 ? -1 : 1;
+      const along = (rand01() - 0.5) * s.len * 0.7;
       const x = s.x + s.dx * along + -s.dz * side * (s.hw + 1.5);
       const z = s.z + s.dz * along + s.dx * side * (s.hw + 1.5);
       const d = Math.hypot(x - g.focusX, z - g.focusZ);
@@ -103,7 +104,7 @@ export class SideQuests {
         const pl = g.humans.player;
         const cands = g.humans.list.filter((h) => h.active && h.role === Role.Civ && h.state !== St.Down && h.freeT <= 0 && Math.hypot(h.x - pl.x, h.z - pl.z) > 35 && Math.hypot(h.x - pl.x, h.z - pl.z) < 110);
         if (!cands.length) { this.cool = 6; return; }
-        const h = cands[Math.floor(Math.random() * cands.length)];
+        const h = cands[Math.floor(rand01() * cands.length)];
         this.thief = h; this.mode = 'thief'; this.t = 80; this.next = 'taxi';
         h.freeT = 90; h.fleeing = true;
         this.beacon.setPosition(h.x, h.z); this.beacon.visible = true;

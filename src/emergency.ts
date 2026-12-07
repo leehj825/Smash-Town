@@ -5,6 +5,7 @@ import type { EventType, GameEvent } from './events';
 import type { StatKey } from './progress';
 import type { VehicleKind } from './vehicle';
 import type { GameVehicle } from './vehicles';
+import { rand01 } from './rng';
 
 type P2 = { x: number; z: number };
 export interface Call { x: number; z: number; t: number; held: number; beacon: Beacon; why: string; ref?: unknown }
@@ -92,9 +93,9 @@ export class EmergencyJob {
     const G = this.game;
     const segs = G.world.segments.filter((s) => s.len >= 34 && s.hw >= 5.5);
     for (let tries = 0; tries < 60; tries++) {
-      const s = segs[Math.floor(Math.random() * segs.length)];
+      const s = segs[Math.floor(rand01() * segs.length)];
       const d = Math.hypot(s.x - G.focusX, s.z - G.focusZ);
-      if (d >= minD && d <= maxD) return { x: s.x + s.dx * (Math.random() - 0.5) * s.len * 0.4, z: s.z + s.dz * (Math.random() - 0.5) * s.len * 0.4 };
+      if (d >= minD && d <= maxD) return { x: s.x + s.dx * (rand01() - 0.5) * s.len * 0.4, z: s.z + s.dz * (rand01() - 0.5) * s.len * 0.4 };
     }
     return null;
   }
@@ -148,7 +149,7 @@ export class EmergencyJob {
     if (this.off > 25) { this.end(bi('You left the vehicle - shift over', '차량을 떠나서 근무가 끝났어요'), this.done * 60); return; }
     this.nextCall -= dt;
     if (this.nextCall <= 0) {
-      this.nextCall = 14 + Math.random() * 14;
+      this.nextCall = 14 + rand01() * 14;
       const p = this.roadPoint(90, 320);
       if (p) { this.cfg.idleSpawn?.(G, p); this.addCall(p.x, p.z, bi(this.cfg.idleCall[0], this.cfg.idleCall[1])); }
     }

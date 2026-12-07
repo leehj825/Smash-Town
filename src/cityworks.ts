@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import type { CircleCollider } from './world';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 /**
  * The city's repair crew. Whatever gets smashed in the street (by you, by a car) is put back a few minutes later: out of sight it is simply fixed, but
@@ -37,7 +38,7 @@ export class CityWorks {
       this.game.reputation.add(c.x, c.z, -2);
       this.game.hud.toast(bi('The town hall is getting complaints about the damage.', '시청에 피해 민원이 쌓이고 있어요.'), 3200);
     }
-    this.queue.push({ c, due: this.t + 150 + Math.random() * 100 });
+    this.queue.push({ c, due: this.t + 150 + rand01() * 100 });
   }
 
   get pending(): number { return this.queue.length + this.crews.length; }

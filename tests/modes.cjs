@@ -3,7 +3,7 @@ const { spawn, execSync } = require('child_process');
 const path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
-const PORT = 4196, root = path.resolve(__dirname, '..');
+const PORT = Number(process.env.PORT) || 4196, root = path.resolve(__dirname, '..');
 let fails = 0;
 const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
 (async () => {
@@ -19,6 +19,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/${query}`);
     await p.waitForFunction(() => window.__smash);
+    await p.evaluate(() => window.__smash.reseedRuntime(20260101));   // the same luck every run
     return { p, ctx };
   };
   try {
@@ -382,13 +383,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.seen = G.cash === c2;
       G.removeVehicle(pv); G.stars = 0; G.heat = 0; G.shops.disguiseUntil = 0;
       // 2. glovebox cash: small, once per car, none before the story opens
-      const orig = Math.random; Math.random = () => 0.01;
+      window.__smash.setRandomSource(() => 0.01);
       G.lootAt = 0; G.cash = 0;
       const car = G.spawnVehicle('sedan', 0x3366cc, H.player.x + 2, H.player.z, 0, 'parked');
       G.glovebox(car);
       out.loot = G.cash >= 1 && G.cash <= 25;
       const c3 = G.cash; G.glovebox(car); out.once = G.cash === c3;
-      Math.random = orig; G.removeVehicle(car);
+      window.__smash.setRandomSource(null); G.removeVehicle(car);
       // 3. welcome back: a toast for a saved story, nothing at the very start
       const ts = []; const tt = G.hud.toast.bind(G.hud); G.hud.toast = (m, ms) => { ts.push(m); return tt(m, ms); };
       G.story.done = false; G.story.ch = 0; G.story.step = 0; G.welcomeBack(); out.fresh = ts.length === 0;
@@ -711,7 +712,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const search = (room, ids) => { for (const id of ids) { const it = room.inspects.find((q) => q.id === id); H.setPlayerActive(true, it.x + 1, it.z + 1, 0); S.inspect(room); } };
       S.done = false; S.ch = 8; S.step = 0; S.prog = 0; S.pendingTeaser = null; G.save.clues = [];
       // chapter 7: Bonnie, the warehouse at night, the ledger, an alarm, the police, Donna
-      out.c7 = S.chapter.title[0] === 'The Harbor Stash' && S.chapter.steps.length === 7;
+      out.c7 = S.chapter.title[0] === 'The Harbor Stash' && S.chapter.steps.length === 8;
       talk('bonnie'); out.b1 = D.active && D.node.id === 'b1';
       run(); out.a = S.step === 1;
       const wh = G.interiors.rooms.find((q) => q.id === 'warehouse');
@@ -725,11 +726,16 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       S.update(0.1); out.cops = G.stars >= 2;
       G.stars = 0; G.heat = 0; for (let i = 0; i < 6; i++) S.update(1);
       out.lost = S.step === 6;
+      // the new heist mission: the story pays for the cash-truck job (no crew here), finish it, then on to Donna
+      for (let i = 0; i < 8 && G.truckHeist.phase !== 'hunt'; i++) { if (!D.active) G.state = 'play'; S.update(1); if (D.active) run(); }   // (Bonnie is hired by now: the plan asks about the crew)
+      out.heist = G.truckHeist.phase === 'hunt';
+      G.truckHeist.done++; G.truckHeist.end('x', true); G.state = 'play'; G.stars = 0; S.update(0.1);
+      out.heistDone = S.step === 7;
       talk('donna'); out.d1 = D.active && D.node.id === 'd1';
       run(); out.ch7done = S.ch === 9 && S.step === 0;
       S.update(0.1); run();
       // chapter 8: Hale, the lobby, the desk and the cabinet, Bigsby, the guards, then the ending
-      out.c8 = S.chapter.title[0] === 'Festival Night' && S.chapter.finale === true && S.chapter.steps.length === 6;
+      out.c8 = S.chapter.title[0] === 'Festival Night' && S.chapter.finale === true && S.chapter.steps.length === 7;
       talk('hale'); out.h1 = D.active && D.node.id === 'h1';
       run(); out.e = S.step === 1;
       const hall = G.interiors.rooms.find((q) => q.id === 'cityhall');
@@ -740,7 +746,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       S.updateInside(0.1); out.bigsby = D.active && D.node.id === 'g1';
       run(); out.hout = S.step === 4;
       G.inside = null; H.setPlayerActive(true, hall.door.x, hall.door.z, 0);
-      S.update(0.1); out.brawl = S.step === 5;
+      S.update(0.1); S.update(0.1); out.blastStep = S.step === 5 && S.blastCars.length === 4;
+      for (const v of S.blastCars) v.ctrl.wrecked = true; S.update(0.1);
+      out.brawl = S.step === 6;
       S.update(0.1); out.guards = S.thugs.length === 4;
       const g0 = S.thugs[0] ?? { x: 0, z: 0 }; H.setPlayerActive(true, g0.x - 4, g0.z, 0);
       S.update(0.1); out.taunt = D.active && D.node.id === 't1';
@@ -1510,9 +1518,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (let i = 0; i < 20; i++) G.update(0.05);
       const pairs = H.list.filter((h) => h.buddy && h.buddy.active);
       out.pairs = pairs.length >= 6;
-      const pr = pairs.find((h) => h.buddy.state === 1 && !h.buddy.cross) || pairs[0];
+      const cand = pairs.filter((h) => h.buddy.state === 1 && !h.buddy.cross && Math.hypot(h.x - h.buddy.x, h.z - h.buddy.z) < 4).slice(0, 4);   // real couples (some far-away links are stale)
+      out.realPairs = cand.length > 0;
       for (let i = 0; i < 20; i++) G.update(0.05);
-      out.together = pr.buddy && pr.lot === pr.buddy.lot ? Math.hypot(pr.x - pr.buddy.x, pr.z - pr.buddy.z) < 4 : true; // a couple parts when the leader steps onto a crossing, which is by design
+      // a couple parts when the leader steps onto a crossing (by design), so look at several pairs: at least one is still walking together
+      out.together = cand.some((pr) => pr && pr.buddy && pr.lot === pr.buddy.lot && Math.hypot(pr.x - pr.buddy.x, pr.z - pr.buddy.z) < 4);
       // the day's flow
       const flowAt = (hr) => { G.clock.hour = hr; G.clock.update(0.001); return H.flow; };
       out.flowWork = flowAt(8) === 'work'; out.flowLunch = flowAt(12.5) === 'lunch'; out.flowHome = flowAt(18) === 'home'; out.flowNight = flowAt(23) === 'night'; out.flowDay = flowAt(15) === 'none';

@@ -3,6 +3,7 @@ import { Beacon } from './beacon';
 import { bi } from './i18n';
 import type { Game } from './game';
 import type { Room, CountryKind } from './interiors';
+import { rand01 } from './rng';
 
 type Spot = { x: number; z: number };
 /** The six farms of Willow Country (the same origins country.ts builds them at). */
@@ -117,7 +118,7 @@ export class CountryLife {
   }
   private near(s: Spot, rmin = 8, rmax = 26): Spot {
     for (let t = 0; t < 60; t++) {
-      const a = Math.random() * Math.PI * 2, r = rmin + Math.random() * (rmax - rmin);
+      const a = rand01() * Math.PI * 2, r = rmin + rand01() * (rmax - rmin);
       const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
       if (this.free(x, z)) return { x, z };
     }
@@ -140,7 +141,7 @@ export class CountryLife {
       job.need = 4; job.left = job.total = 150;
       G.hud.toast(bi('Miller: "A gust tore four planks off the mill! Gather them and nail them on." (brown markers, then the mill)', '방앗간 주인: "돌풍에 풍차 널빤지 네 장이 떨어졌어요! 모아서 박아 줘요." (갈색 표시, 그다음 풍차)'), 4600);
     } else if (kind === 'lunch') {
-      const farms = [...FARMS].sort((a, b) => Math.hypot(a.x - door.x, a.z - door.z) - Math.hypot(b.x - door.x, b.z - door.z)).slice(0, 4).sort(() => Math.random() - 0.5).slice(0, 3);
+      const farms = [...FARMS].sort((a, b) => Math.hypot(a.x - door.x, a.z - door.z) - Math.hypot(b.x - door.x, b.z - door.z)).slice(0, 4).sort(() => rand01() - 0.5).slice(0, 3);
       job.stops = farms.map((f) => this.near(f, 10, 30)); job.need = 3; job.left = job.total = 210;
       G.hud.toast(bi('Cook Wren: "Three lunch boxes for the farm hands! Hurry, it is getting cold." (gold marker)', '렌 요리사: "농장 일꾼들 도시락 세 개예요! 식기 전에 서둘러요." (금색 표시)'), 4200);
     } else if (kind === 'contest') {
@@ -270,7 +271,7 @@ export class CountryLife {
         G.hud.showGig(true, bi('CAMPFIRE STORY', '모닥불 이야기'), d < 6 ? bi(`Listening... ${Math.floor(j.at)}/${j.need} s`, `듣는 중... ${Math.floor(j.at)}/${j.need}초`) : bi('Go to the campsite fire', '캠핑장 모닥불로 가요'), t);
         if (d < 6) {
           j.at += dt; this.storyT -= dt;
-          if (this.storyT <= 0) { this.storyT = 5; const st = STORIES[Math.floor(Math.random() * STORIES.length)]; G.hud.toast(bi(st[0], st[1]), 3800); }
+          if (this.storyT <= 0) { this.storyT = 5; const st = STORIES[Math.floor(rand01() * STORIES.length)]; G.hud.toast(bi(st[0], st[1]), 3800); }
           if (j.at >= j.need) this.end(true);
         }
         break;

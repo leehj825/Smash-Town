@@ -3,6 +3,7 @@ import { St } from './combat';
 import { Role, type Human } from './humans';
 import type { GameVehicle } from './vehicles';
 import type { Fire } from './fires';
+import { rand01 } from './rng';
 
 interface Job {
   kind: 'medic' | 'fire';
@@ -85,7 +86,7 @@ export class Medics {
     // stop in the near lane, a little way from the centre line
     const side = ((at.x - s.x) * -s.dz + (at.z - s.z) * s.dx) >= 0 ? 1 : -1;
     j.spot = { x: s.x + s.dx * along + -s.dz * side * (s.hw * 0.5), z: s.z + s.dz * along + s.dx * side * (s.hw * 0.5) };
-    const sgn = Math.random() < 0.5 ? 1 : -1;
+    const sgn = rand01() < 0.5 ? 1 : -1;
     j.dir = { x: s.dx * sgn, z: s.dz * sgn };
     const startAlong = Math.max(-s.len / 2 + 1, Math.min(s.len / 2 - 1, along - sgn * (s.len / 2 - 2)));
     const sx = s.x + s.dx * startAlong + -s.dz * side * (s.hw * 0.5), sz = s.z + s.dz * startAlong + s.dx * side * (s.hw * 0.5);

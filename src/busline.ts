@@ -2,6 +2,7 @@ import type { Game } from './game';
 import type { GameVehicle } from './vehicles';
 import { Role, type Human } from './humans';
 import { St } from './combat';
+import { rand01 } from './rng';
 
 /**
  * Buses stop at the stops: a bus of the town's traffic that comes up to a bus shelter pulls up beside it, holds still with the doors open for a few seconds,
@@ -57,7 +58,7 @@ export class BusLine {
     const G = this.game;
     this.stops++;
     // passengers get off (the occupants system makes the seated people real people on the pavement)
-    const n = 1 + (Math.random() < 0.5 ? 1 : 0);
+    const n = 1 + (rand01() < 0.5 ? 1 : 0);
     for (let i = 0; i < n; i++) if (G.occupants.alight(v, v.boardSide)) this.alighted++;
     // the people waiting at the stop walk to the door
     let k = 0;
@@ -65,7 +66,7 @@ export class BusLine {
       if (k >= 3) break;
       if (!h.active || h.role !== Role.Civ || h.buddy || h.leads || h.ally || h.named || h.fleeing || h.boarding || h.freeT > 0 || h.state !== St.Walk) continue;
       if (Math.hypot(h.x - st.stop.sx, h.z - st.stop.sz) > 12) continue;
-      if (!(h.pauseT > 0) && Math.random() < 0.6) continue;
+      if (!(h.pauseT > 0) && rand01() < 0.6) continue;
       k++;
       h.boarding = { v, t: 0, done: () => { G.occupants.board(v); G.humans.board(h); this.boarded++; } };
     }

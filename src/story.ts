@@ -11,6 +11,7 @@ import { ENDING, ARRIVAL, PARK as PARK_SCRIPT, DONNA as DONNA_SCRIPT, AMBUSH, BO
 import type { DScript } from './dialogue';
 import { REWORK } from './chapters';
 import type { ShopKind, Room } from './interiors';
+import { rand01 } from './rng';
 
 type Pair = [string, string]; // [English, Korean]
 export type SpotKey = 'donna' | 'motel' | 'hall' | 'gate' | 'crate0' | 'crate1' | 'crate2' | 'door:arcade' | 'door:gun' | 'door:clothes' | 'door:warehouse' | 'door:cityhall';
@@ -43,7 +44,11 @@ type Step =
   /** A chase on foot: someone runs off with something (from Donna's shop, or `from`); `msg` is the line when it starts. */
   | { k: 'runner'; text: Pair; from?: SpotKey; msg?: Pair }
   /** The police are after you (`stars` of them): lose them. */
-  | { k: 'escape'; stars: number; text: Pair };
+  | { k: 'escape'; stars: number; text: Pair }
+  /** A cash-truck job paid for by the story: the plan asks whether to bring your crew, then wreck the truck, grab the bags and lose the police. */
+  | { k: 'heist'; text: Pair }
+  /** A row of `count`+1 parked cars stands at `at`: wreck one and let the blast chain take `count` of them. */
+  | { k: 'blast'; at: SpotKey; count: number; text: Pair };
 export interface Chapter { title: Pair; reward: number; finale?: boolean; intro?: boolean; /** The reward is paid in full in the story mode (the others are a fraction: see Game.scaled). */ fixed?: boolean; steps: Step[] }
 /** Chapters the story mode puts in front of the original eight (the opening and "Smash and Grab"). */
 export const STORY_EXTRA = 2;
@@ -245,6 +250,11 @@ export class StoryManager {
   private bonnieT = 0;
   private batAt: { x: number; z: number } | null = null;
   private monoStarted = false;
+  private heistAsked = false;
+  private heistStarted = false;
+  private heistRetry = 0;
+  private blastCars: GameVehicle[] = [];
+  private blastHint = 0;
   private carHint = false;
   private walkHint = false;
   private marks: THREE.Mesh[] = [];
@@ -357,11 +367,58 @@ export class StoryManager {
     this.base = null;
     this.removeBoss();
     this.monoStarted = false;
+    this.heistAsked = false; this.heistStarted = false; this.heistRetry = 0;
+    this.clearBlastCars();
     this.brawl = 'idle'; this.escapeT = 0; this.runnerT = 0; this.carHint = false; this.walkHint = false;
     this.game.delivery.untimed = false;
     this.game.delivery.stopsLimit = 3; this.game.delivery.payScale = 1; this.game.delivery.range = null; // Donna's small first job is over
     if (this.step >= c.steps.length) this.completeChapter(c);
     this.persist();
+  }
+
+  /** Take away the parked cars of a finished blast step that are still standing (wrecks are left to the usual clean-up). */
+  private clearBlastCars(): void {
+    for (const v of this.blastCars) if (!v.ctrl.wrecked && this.game.vehicles.includes(v)) { v.owned = false; this.game.removeVehicle(v); }
+    this.blastCars = []; this.blastHint = 0;
+  }
+
+  private heistUpdate(dt: number): void {
+    const g = this.game, th = g.truckHeist;
+    this.beacon.visible = false;
+    if (this.base === null) this.base = th.done;
+    if (th.done > this.base) { this.next(); return; }
+    if (this.heistStarted && th.phase === 'idle') {        // the job fell through (busted, wrecked or the truck left town)
+      this.heistStarted = false; this.heistAsked = false; this.heistRetry = 6;
+      g.hud.toast(bi('The job fell through. Get your head straight and try again.', '작전이 틀어졌어요. 정신 차리고 다시 해 보세요.'), 3400);
+    }
+    if (th.phase !== 'idle') { this.heistStarted = true; return; }
+    this.heistRetry -= dt;
+    if (!this.heistAsked && this.heistRetry <= 0 && g.state === 'play' && !g.dialogue.active && g.stars === 0 && !g.inside) {
+      this.heistAsked = true;
+      g.crew.clear();
+      g.crew.offer(() => { if (!th.start(true)) { this.heistAsked = false; this.heistRetry = 3; } });
+    }
+  }
+
+  private blastUpdate(dt: number, s: Extract<Step, { k: 'blast' }>): void {
+    const g = this.game;
+    this.beacon.visible = false;
+    if (!this.blastCars.length) {
+      if (g.state !== 'play' || g.inside) return;
+      const d = this.spot(s.at);
+      const dr = s.at.startsWith('door:') ? g.interiors.rooms.find((r) => r.id === s.at.slice(5)) : null;
+      const h0 = dr ? dr.door.h : 0;
+      for (let k = 0; k < s.count + 1; k++) {
+        const along = 9 + k * 4;
+        const v = g.spawnVehicle('sedan', 0x1a1a22, d.x + Math.cos(h0) * along, d.z - Math.sin(h0) * along, h0, 'parked');
+        v.owned = true; this.blastCars.push(v);
+      }
+      g.hud.toast(bi("The mayor's black cars are lined up by City Hall. Wreck one (ram it, shoot it) and let the blast take the rest!", '시장의 검은 차들이 시청 앞에 줄지어 서 있어요. 하나를 부수면(들이받거나 사격) 폭발이 나머지를 휩쓸 거예요!'), 4200);
+      return;
+    }
+    this.blastHint += dt;
+    if (this.blastHint > 40 && this.blastHint - dt <= 40) g.hud.toast(bi('Rockets and grenades work best. Or ram one hard and back away.', '로켓과 수류탄이 제일 좋아요. 아니면 세게 들이받고 물러나세요.'), 3600);
+    if (this.blastCars.filter((v) => v.ctrl.wrecked).length >= s.count) { g.hud.toast(bi('KABOOM! The whole row went up.', '쾅! 줄 전체가 날아갔어요.'), 3000); this.next(); }
   }
 
   private completeChapter(c: Chapter): void {
@@ -558,6 +615,8 @@ export class StoryManager {
         if (this.escapeT > 4 && g.stars === 0 && g.state === 'play') this.next();
         break;
       }
+      case 'heist': this.heistUpdate(dt); break;
+      case 'blast': this.blastUpdate(dt, s); break;
       case 'ride': {
         const gd = g.world.garages[0];
         if (gd?.door) { this.beacon.setPosition(gd.door.x, gd.door.z); this.beacon.visible = !g.driving; } else this.beacon.visible = false;
@@ -846,10 +905,10 @@ export class StoryManager {
   private fireworks(dt: number): void {
     const g = this.game;
     this.celebrateT -= dt;
-    if (Math.random() < dt * 7) {
+    if (rand01() < dt * 7) {
       const h = g.world.landmarks.story.hall;
-      const x = h.x + (Math.random() - 0.5) * 50, z = h.z + (Math.random() - 0.5) * 50, y = 16 + Math.random() * 12;
-      const color = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+      const x = h.x + (rand01() - 0.5) * 50, z = h.z + (rand01() - 0.5) * 50, y = 16 + rand01() * 12;
+      const color = FIREWORK_COLORS[Math.floor(rand01() * FIREWORK_COLORS.length)];
       g.vfx.emitDebris(x, y, z, 0, 0, color, 12);
       g.vfx.emitSparks(x, y, z, 6);
     }
@@ -895,6 +954,8 @@ export class StoryManager {
       case 'brawl': { const t0 = this.aliveThugs()[0]; return t0 ? { x: t0.x, z: t0.z, label } : null; }
       case 'runner': { const m = g.thieves.markers()[0]; return m ? { x: m.x, z: m.z, label } : null; }
       case 'escape': return null;
+      case 'heist': { const m = g.truckHeist.markers()[0]; return m ? { x: m.x, z: m.z, label } : null; }
+      case 'blast': { const v = this.blastCars.find((q) => !q.ctrl.wrecked); return v ? { x: v.x, z: v.z, label } : null; }
       case 'talk': { const h = g.npcs.humanOf(s.npc); const p = h ?? g.npcs.homeOf(s.npc); return p ? { x: p.x, z: p.z, label } : null; }
       case 'deliver': {
         if (this.batAt && !g.humans.batOwned) return { x: this.batAt.x, z: this.batAt.z, label: bi('Pick up the baseball bat', '야구방망이를 줍으세요') };
@@ -951,6 +1012,8 @@ export class StoryManager {
       case 'brawl': return { title, text: bi(s.text[0], s.text[1]) };
       case 'runner': return { title, text: bi(s.text[0], s.text[1]) };
       case 'escape': return { title, text: bi(s.text[0], s.text[1]) };
+      case 'heist': return { title, text: bi(s.text[0], s.text[1]) };
+      case 'blast': return { title, text: `${bi(s.text[0], s.text[1])} (${this.blastCars.filter((v) => v.ctrl.wrecked).length}/${s.count})` };
       case 'monologue': return { title, text: bi(s.text[0], s.text[1]) };
       case 'talk': return { title, text: bi(s.text[0], s.text[1]) };
       case 'deliver': return { title, text: this.batAt && !this.game.humans.batOwned ? bi('Pick up the baseball bat', '야구방망이를 줍으세요') : this.aliveThugs().length ? bi('Fight off the Bigsby thugs', '빅스비 패거리와 싸우세요') : bi(s.text[0], s.text[1]) };
@@ -981,6 +1044,8 @@ export class StoryManager {
     if (s.k === 'goto') { const p = this.spot(s.spot); push(p.x, p.z, '#ffd23a', false, 6.5); }
     else if (s.k === 'brawl') { for (const h of this.aliveThugs()) push(h.x, h.z, '#ffd23a', true, 6); }
     else if (s.k === 'runner') { for (const m of this.game.thieves.markers()) push(m.x, m.z, '#ffd23a', true, 6); }
+    else if (s.k === 'heist') { for (const m of this.game.truckHeist.markers()) push(m.x, m.z, '#ffd23a', true, 6); }
+    else if (s.k === 'blast') { for (const v of this.blastCars) if (!v.ctrl.wrecked) push(v.x, v.z, '#ffd23a', true, 6); }
     else if (s.k === 'talk') { const p = this.game.npcs.humanOf(s.npc) ?? this.game.npcs.homeOf(s.npc); if (p) push(p.x, p.z, '#ffd23a', false, 6.5); }
     else if (s.k === 'deliver') {
       for (const h of this.aliveThugs()) push(h.x, h.z, '#ffd23a', true, 6);

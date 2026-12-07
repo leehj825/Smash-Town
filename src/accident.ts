@@ -3,6 +3,7 @@ import { STATS } from './vehicle';
 import type { Game } from './game';
 import type { GameVehicle } from './vehicles';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 /**
  * A street accident, thrown by the director now and then: two cars stand crossed on a road, smoking, and a crowd gathers. Stay a few seconds
@@ -40,7 +41,7 @@ export class Accident {
     if (!best || bd > 90) return false;
     const x = best.x, z = best.z, h = Math.atan2(best.dx, best.dz);
     const kinds = ['sedan', 'taxi', 'sports', 'pickup', 'muscle'] as const;
-    const pick = (): (typeof kinds)[number] => kinds[Math.floor(Math.random() * kinds.length)];
+    const pick = (): (typeof kinds)[number] => kinds[Math.floor(rand01() * kinds.length)];
     const a = G.spawnVehicle(pick(), 0x6f7f9a, x - best.dx * 2.2, z - best.dz * 2.2, h + 0.15, 'parked', true);
     const b = G.spawnVehicle(pick(), 0xb8412f, x + best.dx * 1.2 + best.dz * 2.0, z + best.dz * 1.2 - best.dx * 2.0, h + Math.PI / 2 + 0.3, 'parked', true);
     for (const v of [a, b]) { v.ctrl.hp = 0.22; v.ctrl.vx = 0; v.ctrl.vz = 0; }

@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import { bi } from './i18n';
 import type { GameVehicle } from './vehicles';
+import { rand01 } from './rng';
 
 const SHOUTS: [string, string][] = [['Help!', '도와줘요!'], ['Call the police!', '경찰 불러요!'], ['Run!', '도망쳐!'], ['Oh no!', '이럴 수가!'], ['He is crazy!', '미쳤어요!'], ['Somebody stop him!', '누가 좀 말려요!']];
 
@@ -35,7 +36,7 @@ export class StreetLife {
   crowdReacts(x: number, z: number, r = 32): void {
     const G = this.game;
     for (const h of G.humans.panic(x, z, r)) {
-      const [en, ko] = SHOUTS[Math.floor(Math.random() * SHOUTS.length)];
+      const [en, ko] = SHOUTS[Math.floor(rand01() * SHOUTS.length)];
       G.popups.spawn(h.x, h.y + 2.6, h.z, bi(en, ko), '#ffffff');
     }
     if (this.clock - this.crowdT > 2.5) { this.crowdT = this.clock; if (G.nearPlayer(x, z, 45)) G.audio.scream(); }
@@ -65,11 +66,11 @@ export class StreetLife {
     // now and then a nearby driver leans on the horn, mostly when they are stuck behind something
     this.hornT -= dt;
     if (this.hornT <= 0 && !G.inside && G.state === 'play') {
-      this.hornT = 5 + Math.random() * 9;
-      const cands = G.vehicles.filter((v) => v.ai === 'traffic' && !v.isPolice && Math.hypot(v.x - G.focusX, v.z - G.focusZ) < 55 && (v.ctrl.speed < 1.5 || Math.random() < 0.15));
+      this.hornT = 5 + rand01() * 9;
+      const cands = G.vehicles.filter((v) => v.ai === 'traffic' && !v.isPolice && Math.hypot(v.x - G.focusX, v.z - G.focusZ) < 55 && (v.ctrl.speed < 1.5 || rand01() < 0.15));
       if (cands.length) {
-        const v = cands[Math.floor(Math.random() * cands.length)];
-        G.audio.horn(Math.hypot(v.x - G.focusX, v.z - G.focusZ), 0.9 + Math.random() * 0.3);
+        const v = cands[Math.floor(rand01() * cands.length)];
+        G.audio.horn(Math.hypot(v.x - G.focusX, v.z - G.focusZ), 0.9 + rand01() * 0.3);
       }
     }
   }

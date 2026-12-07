@@ -11,6 +11,7 @@ import { CIVILIAN_COLORS, CIVILIAN_KINDS } from './vehicle';
 import type { Game } from './game';
 import type { GameVehicle } from './vehicles';
 import type { BoxCollider, CircleCollider, Lot, World } from './world';
+import { rand01 } from './rng';
 
 /**
  * Pinewood Heights: a second, very different town behind the mountains west of the city. A road tunnel runs through the ridge; at the far end
@@ -782,7 +783,7 @@ export class Outskirts {
       a.wait -= dt;
       if (a.wait > 0) continue;
       const dx = a.tx - a.x, dz = a.tz - a.z, L = Math.hypot(dx, dz);
-      if (L < 0.6) { a.wait = 2 + Math.random() * 7; a.tx = a.rect.x0 + 3 + Math.random() * (a.rect.x1 - a.rect.x0 - 6); a.tz = a.rect.z0 + 3 + Math.random() * (a.rect.z1 - a.rect.z0 - 6); continue; }
+      if (L < 0.6) { a.wait = 2 + rand01() * 7; a.tx = a.rect.x0 + 3 + rand01() * (a.rect.x1 - a.rect.x0 - 6); a.tz = a.rect.z0 + 3 + rand01() * (a.rect.z1 - a.rect.z0 - 6); continue; }
       const sp = a.speed * (a.fleeT ? 5.5 : 1); a.x += (dx / L) * sp * dt; a.z += (dz / L) * sp * dt;
       a.g.position.set(a.x, 0, a.z);
       const want = Math.atan2(dx, dz); a.g.rotation.y += wrapA(want - a.g.rotation.y) * Math.min(1, dt * 3);

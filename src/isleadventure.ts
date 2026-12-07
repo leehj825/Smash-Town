@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Beacon } from './beacon';
 import { bi } from './i18n';
 import type { Game } from './game';
+import { rand01 } from './rng';
 
 export type DiveHit = { i: number; x: number; z: number };
 const AIR = 45;
@@ -54,7 +55,7 @@ export class IsleAdventure {
       mesh.position.set(x, 0.75, z); this.group.add(mesh); pts.push({ x, z, mesh, taken: false, chest });
     };
     for (let tries = 0; tries < 200 && pts.filter((q) => !q.chest).length < 8; tries++) {
-      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * d.reef.r;
+      const a = rand01() * Math.PI * 2, r = Math.sqrt(rand01()) * d.reef.r;
       const x = d.reef.x + Math.cos(a) * r, z = d.reef.z + Math.sin(a) * r;
       if (reg.land && reg.land(x, z)) continue;
       if (pts.some((q) => Math.hypot(q.x - x, q.z - z) < 4)) continue;

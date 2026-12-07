@@ -4,6 +4,7 @@ import { bi } from './i18n';
 import { MeshBuilder, paletteMaterial } from './geo';
 import { GUNS, GUN_ORDER } from './guns';
 import { GEAR_STAGE } from './progression';
+import { rand01 } from './rng';
 
 export type GearId = 'smoke' | 'c4' | 'spikes' | 'donut' | 'vest';
 /** The load (kg) the player carries without noticing. */
@@ -265,7 +266,7 @@ export class Gear {
       const c = this.clouds[i];
       c.t -= real;
       if (c.t <= 0) { this.clouds.splice(i, 1); continue; }
-      if (this.smokeT <= 0) G.vfx.emitSmoke(c.x + (Math.random() - 0.5) * 6, 1 + Math.random() * 2, c.z + (Math.random() - 0.5) * 6, false, 2);
+      if (this.smokeT <= 0) G.vfx.emitSmoke(c.x + (rand01() - 0.5) * 6, 1 + rand01() * 2, c.z + (rand01() - 0.5) * 6, false, 2);
       if (Math.hypot(c.x - G.focusX, c.z - G.focusZ) < 8 && G.stars > 0) G.coolHeat(14 * dt, 1);
     }
     if (this.smokeT <= 0) this.smokeT = 0.25;

@@ -3,7 +3,7 @@ const { spawn, execSync } = require('child_process');
 const path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
-const PORT = 4198, root = path.resolve(__dirname, '..');
+const PORT = Number(process.env.PORT) || 4198, root = path.resolve(__dirname, '..');
 let fails = 0;
 const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
 (async () => {
@@ -282,13 +282,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const cop = 41; T.addBond(cop, 7); put(cop, 3);
       G.stars = 2; G.heat = 100; const before = G.stars; G.state = 'play'; S.update(0.1); out.cop = G.heat < 100; out.heat = G.heat; void before;
       put(2, 4); G.state = 'play'; G.stars = 0; T.update(0.1); out.icon = T.icons.get(2)?.visible === true;
-      T.clock += 80; const n0 = G.popups.list?.length ?? 0; T.update(0.1); out.mutter = true; void n0;
+      const vis = () => G.popups.group.children.filter((c) => c.visible).length;
+      for (const c of G.popups.group.children) c.visible = false;
+      const hh = T.bound.get(2); if (hh) { hh.state = 1; hh.fleeing = false; }
+      T.muttered.clear(); T.clock += 80; T.update(0.1); out.mutter = vis() > 0;
       return out;
     });
     ok(r9.absent && r9.arrived, 'a newcomer moves into town every fourth day', JSON.stringify(r9));
     ok(r9.prices, 'shops charge more in a struggling district and less in a booming one', JSON.stringify(r9));
     ok(r9.ask && r9.asked && r9.taken && r9.delivered, 'a friend asks you to carry a message to somebody close to them', JSON.stringify(r9));
     ok(r9.gangAsk && r9.left, 'a gang-member friend can be helped to leave the gang', JSON.stringify(r9));
+    ok(r9.mutter, 'a citizen mutters a line in a speech bubble', JSON.stringify(r9));
     ok(r9.icon, 'a citizen shows an icon for what they are doing', JSON.stringify(r9));
     ok(r9.cop, 'a police officer who is your friend looks the other way while you are wanted', JSON.stringify(r9));
     const r10 = await p.evaluate(() => {

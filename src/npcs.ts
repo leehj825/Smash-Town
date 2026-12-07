@@ -2,6 +2,7 @@ import type { Game } from './game';
 import * as THREE from 'three';
 import type { Human } from './humans';
 import { bi } from './i18n';
+import { rand01 } from './rng';
 
 type P2 = { x: number; z: number };
 type Tier = 'friendly' | 'neutral' | 'hostile';
@@ -265,7 +266,7 @@ export class Npcs {
       const p = n.def.where();
       if (!p) continue;
       n.pos = p;
-      n.human = G.humans.spawnNamed(p.x, p.z, Math.random() * 6.28, { ...n.def.look, shoe: 0x333333, cap: false, model: n.def.model });
+      n.human = G.humans.spawnNamed(p.x, p.z, rand01() * 6.28, { ...n.def.look, shoe: 0x333333, cap: false, model: n.def.model });
     }
   }
 
@@ -305,7 +306,7 @@ export class Npcs {
     const delivering = tier !== 'hostile' && this.errand?.to === id;
     // or one to offer?
     const others = this.list.filter((q) => q.def.id !== id && q.human);
-    const offer = G.sideOpen && tier !== 'hostile' && !this.errand && !delivering && this.clock > this.errandCd && others.length > 0 ? others[Math.floor(Math.random() * others.length)] : null;
+    const offer = G.sideOpen && tier !== 'hostile' && !this.errand && !delivering && this.clock > this.errandCd && others.length > 0 ? others[Math.floor(rand01() * others.length)] : null;
     if (delivering) lines = [[`Ah, the parcel from ${this.list.find((q) => q.def.id === this.errand!.from)!.def.name[0]}! Thank you so much. Here is something for your trouble.`, `${this.list.find((q) => q.def.id === this.errand!.from)!.def.name[1]}에게서 온 소포군요! 정말 고마워요. 수고비예요.`]];
     else if (offer) lines = [...lines, [`Could you take this parcel to ${offer.def.name[0]} (${offer.def.job[0]})? I will make it worth your while.`, `이 소포를 ${offer.def.name[1]}(${offer.def.job[1]})에게 전해 줄래요? 사례는 할게요.`]];
     const ready = this.clock - rec.last > [300, 180, 90][lvl];
@@ -324,7 +325,7 @@ export class Npcs {
           return;
         }
         if (offer) {
-          this.errand = { from: id, to: offer.def.id, reward: 200 + Math.floor(Math.random() * 100) };
+          this.errand = { from: id, to: offer.def.id, reward: 200 + Math.floor(rand01() * 100) };
           G.hud.toast(bi(`Errand: take the parcel to ${offer.def.name[0]} (blue marker).`, `심부름: ${offer.def.name[1]}에게 소포를 전해 주세요 (파란 마커).`), 3600);
         }
         if (tier === 'hostile' || !ready || !n.def.act) return;

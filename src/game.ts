@@ -1,4 +1,5 @@
 import { Errands } from './errands';
+import { openGarageMenu } from './garageui';
 import { ValleyLife } from './valleylife';
 import { CountryLife } from './countrylife';
 import { AnimalPlay } from './farmplay';
@@ -56,6 +57,7 @@ import { Police, POLICE_PAY } from './police';
 import { Gangs } from './gangs';
 import { EmergencyJob } from './emergency';
 import { Fires } from './fires';
+import { TownLife } from './townlife';
 import { Thieves } from './thieves';
 import { Factions } from './factions';
 import { Insides } from './insides';
@@ -65,7 +67,9 @@ import { Riots } from './riots';
 import { Crossfire } from './crossfire';
 import { Witnesses } from './witness';
 import { TruckHeist } from './truckheist';
-import { Gear, type GearId } from './gear';
+import { Crew } from './crew';
+import { Chaos } from './chaos';
+import { Gear } from './gear';
 import { Escapes } from './escapes';
 import { Phone } from './phone';
 import { Director } from './director';
@@ -114,8 +118,8 @@ import { Transit } from './transit';
 import { Fishing } from './fishing';
 import { settings } from './settings';
 import { Mood } from './mood';
-import { GUN_ORDER, GUNS, GUN_UP_PRICE, GUN_UP_TIER, Guns, type GunDef, type GunId } from './guns';
-import { BODY_KEYS, BODY_PRICES, MAX_LEVEL, NEONS, NEON_PRICE, PAINTS, PAINT_PRICE, UP_KEYS, UP_PRICES, emptyBody, emptyCar, fineFor, resprayCost, type BodyProgress, type CarProgress } from './upgrades';
+import { GUN_ORDER, GUNS, Guns, type GunDef, type GunId } from './guns';
+import { MAX_LEVEL, NEONS, PAINTS, UP_KEYS, emptyBody, emptyCar, fineFor, resprayCost, type BodyProgress, type CarProgress } from './upgrades';
 import type { Blip, GarageModel, Hud } from './hud';
 import type { Input } from './input';
 import { bi, t, tf } from './i18n';
@@ -127,6 +131,7 @@ import { CIVILIAN_COLORS, CIVILIAN_KINDS, PLAYER_ROSTER, STATS, VehicleFactory, 
 import { GameVehicle, type AIMode, type VehicleEvents } from './vehicles';
 import type { Vfx } from './vfx';
 import type { CircleCollider, World } from './world';
+import { rand01 } from './rng';
 
 /** Three save slots. Slot 1 uses the original key, so saves from before slots existed are slot 1. */
 export const SLOT_KEY = 'smashtown.slot';
@@ -253,6 +258,7 @@ export class Game {
   firefighter!: EmergencyJob;
   patrol!: EmergencyJob;
   fires!: Fires;
+  townlife!: TownLife;
   thieves!: Thieves;
   factions!: Factions;
   readonly insides = new Insides(this);
@@ -262,6 +268,8 @@ export class Game {
   crossfire!: Crossfire;
   witnesses!: Witnesses;
   truckHeist!: TruckHeist;
+  crew!: Crew;
+  chaos!: Chaos;
   gear!: Gear;
   escapes!: Escapes;
   phone!: Phone;
@@ -476,6 +484,8 @@ export class Game {
     this.riots = new Riots(this);
     this.crossfire = new Crossfire(this);
     this.witnesses = new Witnesses(this);
+    this.crew = new Crew(this);
+    this.chaos = new Chaos(this);
     this.truckHeist = new TruckHeist(this);
     this.gear = new Gear(this);
     this.escapes = new Escapes(this);
@@ -504,6 +514,7 @@ export class Game {
     this.npcs = new Npcs(this);
     this.townsfolk = new Townsfolk(this);
     this.society = new Society(this);
+    this.townlife = new TownLife(this);
     this.skills = new Skills(this);
     this.buddy = new Buddy(this);
     this.transit = new Transit(this);
@@ -530,6 +541,7 @@ export class Game {
     this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); if (Math.hypot(e.x - this.focusX, e.z - this.focusZ) < 28) this.cinematic(0.55); });
     this.sideQuests = new SideQuests(this);
     this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
+    this.progress.incomeMul = (id) => { const r = this.interiors?.rooms.find((q) => q.id === id); if (r && this.society?.shopShut(r)) return 0; return r?.street && this.streetShops?.employee(id) ? 1.25 : 1; };
     this.mood = new Mood(this);
     this.applyOutfit(this.save.outfit ?? 0);
     this.applyHair(this.save.street?.hair ?? 0);
@@ -1073,7 +1085,7 @@ export class Game {
         if (v.isPolice || !this.occupants.hijack(v)) this.humans.ejectDriver(v.x, v.z, v.ctrl.heading, v.isPolice);
         v.ctrl.vx *= 0.2; v.ctrl.vz *= 0.2; // the car rolls to a stop as the driver bails out
       }
-      if (!v.owned && !v.isGigTarget && v.ai === 'parked' && !v.isPolice && !hadDriver && !(this.mode === 'story' && !this.sideOpen) && Math.random() < (this.mode === 'story' ? 0.1 : 0.3)) this.bus.emit({ type: 'carAlarm', vehicle: v });
+      if (!v.owned && !v.isGigTarget && v.ai === 'parked' && !v.isPolice && !hadDriver && !(this.mode === 'story' && !this.sideOpen) && rand01() < (this.mode === 'story' ? 0.1 : 0.3)) this.bus.emit({ type: 'carAlarm', vehicle: v });
       v.ai = 'player';
       v.ensureFull();
       this.driving = v;
@@ -1126,23 +1138,23 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ garage (Pay & Spray)
-  private carProg(k: VehicleKind): CarProgress {
+  carProg(k: VehicleKind): CarProgress {
     this.save.cars ??= {};
     return (this.save.cars[k] ??= emptyCar());
   }
   paintOf(k: VehicleKind): number { return this.save.cars?.[k]?.paint || STATS[k].color; }
-  private applyLook(v: GameVehicle): void {
+  applyLook(v: GameVehicle): void {
     const p = this.carProg(v.kind);
     v.ctrl.setUpgrades(p.up);
     v.setNeon(p.neon);
     v.setMods(p.up.reduce((a, b) => a + b, 0));
   }
-  private applyBody(): void {
+  applyBody(): void {
     const b = (this.save.body ??= emptyBody());
     this.humans.setBody(b.health, b.power, b.speed);
   }
   /** Re-skin the car the player is driving after a paint change. */
-  private repaintCurrent(): void {
+  repaintCurrent(): void {
     const old = this.driving;
     if (!old) return;
     const hp = old.ctrl.hp, nitro = old.ctrl.nitro;
@@ -1155,7 +1167,7 @@ export class Game {
     this.cameraRig.snap();
   }
 
-  private garageModel(): GarageModel {
+  garageModel(): GarageModel {
     const d = this.driving;
     const k = this.save.selected;
     const cp = this.carProg(k);
@@ -1189,108 +1201,7 @@ export class Game {
   }
 
   openGarage(mode: 'garage' | 'arms' = 'garage'): void {
-    this.state = 'garage';
-    // inside the garage building the menu slides to the side so you can watch the car change
-    document.getElementById('garage')?.classList.toggle('in-garage', this.inside?.id === 'garage');
-    const d = this.driving;
-    if (d && mode === 'garage') d.ctrl.vx = d.ctrl.vz = 0;
-    const refresh = () => this.hud.refreshGarage(this.garageModel());
-    this.hud.openGarage(this.garageModel(), {
-      onRepair: () => {
-        const m = this.garageModel();
-        if (this.driving!.ctrl.hp >= 0.999 && !this.driving!.flat) { this.hud.toast(bi('Already in perfect shape', '이미 완벽한 상태예요')); return; }
-        if (!this.pay(m.repairCost)) return;
-        this.driving!.ctrl.hp = 1;
-        if (this.driving!.flat) { this.driving!.fixTire(); this.applyLook(this.driving!); }
-        this.hud.toast(t('ui.toast.repaired'));
-        refresh();
-      },
-      onRegister: () => {
-        const v = this.driving;
-        if (!v || v.owned || !this.pay(200)) return;
-        v.owned = true; this.lastDriven = v;
-        this.popups.spawn(v.x, 3, v.z, bi('Yours now!', '이제 내 차예요!'), '#3dff8a');
-        this.hud.toast(bi('New plates: this car is yours. It stays where you park it, and you can save and repair it.', '번호판을 바꿨어요: 이 차는 이제 당신 차예요. 세워 둔 곳에 그대로 있고 수리와 보관이 돼요.'), 3600);
-        refresh();
-      },
-      onRespray: () => {
-        const m = this.garageModel();
-        if (m.respray.state === 'none') return;
-        if (m.respray.state === 'police') { this.hud.toast(bi('Police are too close - lose them first!', '경찰이 너무 가까워요 - 먼저 따돌리세요!')); return; }
-        if (!this.pay(m.respray.cost)) return;
-        this.clearWanted();
-        this.hud.toast(bi('Fresh paint - heat cleared!', '새 도색 - 수배 해제!'));
-        refresh();
-      },
-      onBuy: (k) => {
-        if (!this.pay(STATS[k].price)) return;
-        this.save.unlocked.push(k);
-        this.hud.toast(t('ui.toast.unlocked'));
-        this.selectVehicle(k);
-        refresh();
-      },
-      onSelect: (k) => { this.selectVehicle(k); refresh(); },
-      onUpgrade: (i) => {
-        const cp = this.carProg(this.save.selected);
-        const lv = cp.up[i];
-        if (lv >= MAX_LEVEL || !this.pay(UP_PRICES[UP_KEYS[i]][lv])) return;
-        cp.up[i] = lv + 1;
-        if (this.driving) this.applyLook(this.driving);
-        refresh();
-      },
-      onPaint: (color) => {
-        const cp = this.carProg(this.save.selected);
-        if (cp.paint === color) return;
-        if (color !== 0 && !this.pay(PAINT_PRICE)) return;
-        cp.paint = color;
-        this.repaintCurrent();
-        refresh();
-      },
-      onNeon: (color) => {
-        const cp = this.carProg(this.save.selected);
-        if (cp.neon === color) return;
-        if (color !== 0 && !this.pay(NEON_PRICE)) return;
-        cp.neon = color;
-        this.driving?.setNeon(color);
-        refresh();
-      },
-      onBody: (i) => {
-        const key = BODY_KEYS[i];
-        const b = (this.save.body ??= emptyBody());
-        const lv = b[key];
-        if (lv >= MAX_LEVEL || !this.pay(BODY_PRICES[key][lv])) return;
-        b[key] = lv + 1;
-        this.applyBody();
-        refresh();
-      },
-      onBuyGun: (id) => {
-        if (this.guns.has(id)) return;
-        if (!this.progression.allows(GUN_STAGE[id])) { this.progression.refuse(GUN_STAGE[id]); return; }
-        if (!this.pay(GUNS[id].price)) return;
-        this.guns.buyGun(id);
-        this.humans.guns = this.guns.flags();
-        this.hud.toast(bi('New weapon! Press its number key on foot.', '새 무기! 도보에서 숫자 키로 선택하세요.'));
-        refresh();
-      },
-      onGunUp: (id, which) => {
-        const lv = this.guns.up[id][which];
-        const tier = GUN_UP_TIER[id];
-        if (!this.guns.has(id) || lv >= 3 || tier === 0 || (which === 1 && (id === 'rocket' || id === 'grenade'))) return;
-        if (!this.pay(Math.round(GUN_UP_PRICE[which][lv] * tier))) return;
-        this.guns.up[id][which] = lv + 1;
-        refresh();
-      },
-      onBuyAmmo: (id) => {
-        const d = GUNS[id];
-        if (!this.guns.has(id) || d.infinite) return;
-        if (this.guns.reserve[id] >= d.pack * 6) { this.hud.toast(bi('Ammo is full', '탄약이 가득 찼어요')); return; }
-        if (!this.pay(d.packPrice)) return;
-        this.guns.addAmmo(id, d.pack);
-        refresh();
-      },
-      onBuyGear: (id) => { this.gear.buy(id as GearId); refresh(); },
-      onClose: () => this.closeGarage(),
-    }, mode === 'arms' ? ['arms'] : undefined);
+    openGarageMenu(this, mode);
   }
 
   closeGarage(): void {
@@ -1303,7 +1214,7 @@ export class Game {
     this.flushSave();
   }
 
-  private selectVehicle(k: VehicleKind): void {
+  selectVehicle(k: VehicleKind): void {
     this.save.selected = k;
     this.saveDirty = true;
     const old = this.driving;
@@ -1494,7 +1405,7 @@ export class Game {
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
@@ -1733,9 +1644,9 @@ export class Game {
     if (this.mode !== 'story' || !this.sideOpen || v.owned || v.isGigTarget || v.isPolice || this.looted.has(v)) return;
     this.looted.add(v);
     const now = performance.now() / 1000;
-    if (now < this.lootAt || Math.random() > 0.25) return;
+    if (now < this.lootAt || rand01() > 0.25) return;
     this.lootAt = now + 40;
-    const n = this.scaled(5 + Math.floor(Math.random() * 16), 1);
+    const n = this.scaled(5 + Math.floor(rand01() * 16), 1);
     this.addCash(n, 'other');
     this.popups.spawn(this.focusX, 3, this.focusZ, bi(`Glovebox: +$${n}`, `글러브박스: +$${n}`), '#3dff8a');
   }
@@ -1846,11 +1757,11 @@ export class Game {
       },
       onPlayerHurt: () => { this.cameraRig.shake(0.35); this.audio.thump(); this.input.rumble(0.9, 0.6, 180); },
       onCopDown: (h) => {
-        if (this.stars >= 2 && Math.random() < 0.3) this.cinematic(0.4);
+        if (this.stars >= 2 && rand01() < 0.3) this.cinematic(0.4);
         this.addCash(POLICE_PAY.copKO, 'police');
         this.progress.add('copsKO');
         this.bus.emit({ type: 'copDown', total: this.humans.copsDefeated });
-        if (Math.random() < 0.55) this.pickups.drop(h.x, h.z, (['cash', 'health', 'ammo'] as const)[Math.floor(Math.random() * 3)], POLICE_PAY.dropCash);
+        if (rand01() < 0.55) this.pickups.drop(h.x, h.z, (['cash', 'health', 'ammo'] as const)[Math.floor(rand01() * 3)], POLICE_PAY.dropCash);
         this.addHeat(15);
         this.vfx.emitFire(h.x, 1, h.z, 4, 0.3);
       },
@@ -1960,6 +1871,7 @@ export class Game {
         v.markWrecked();
         this.vfx.explosion(v.x, v.z);
         this.bus.emit({ type: 'explosion', x: v.x, z: v.z, byPlayer: false });
+        this.chaos.carBlew(v.x, v.z, this.chaos.depthOf(v));
         if (this.nearPlayer(v.x, v.z, 70)) { this.audio.explosion(); this.cameraRig.shake(0.5); }
         if (v === this.driving) continue; // handled by the state machine
         if (v.ai === 'police') {
@@ -2009,7 +1921,7 @@ export class Game {
       }
       // recycle faraway AI (police are removed instead of being moved back into the city)
       if (v.ai === 'traffic' && this.outskirts?.isOurs(v)) { /* the valley's own cars are kept by outskirts.ts */ }
-      else if (v.ai === 'traffic' && !this.nearPlayer(v.x, v.z, 200)) {
+      else if (v.ai === 'traffic' && !v.isGigTarget && !this.nearPlayer(v.x, v.z, 200)) {   // (a job's target, like the moving convoy, is not moved out from under the player)
         if (v.isPolice) { this.removeVehicle(v); continue; }
         this.relocate(v);
       }
@@ -2052,7 +1964,7 @@ export class Game {
     else if (hr >= 17 && hr < 22) { spots = lots('plaza', 'park'); }
     if (!spots.length) return;
     const p = this.humans.player; let best: { x: number; z: number } | null = null, bd = 90 * 90;
-    for (const b of spots) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd && d > 12 * 12 && Math.random() < 0.55) { bd = d; best = b; } }
+    for (const b of spots) { const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (d < bd && d > 12 * 12 && rand01() < 0.55) { bd = d; best = b; } }
     if (best) this.humans.gather(best.x, best.z, 3, 50, secs, pick);
   }
 
@@ -2161,7 +2073,7 @@ export class Game {
     this.state = 'busted';
     this.stateTimer = 2.8;
     // the station: usually you pay bail, sometimes the officer takes a bribe instead (half), and now and then you are let off with a warning
-    const roll = this.bustRoll ?? Math.random();
+    const roll = this.bustRoll ?? rand01();
     let fine = fineFor(this.cash, 0.1, 2500); // bail: 10% of cash, free under $500
     let note = '';
     if (fine > 0 && roll < 0.2) { fine = 0; note = bi(' - The officer lets you off with a warning.', ' - 경찰이 경고만 주고 풀어줬어요.'); }
@@ -2432,6 +2344,7 @@ export class Game {
       for (const m of this.riots.markers()) this.pushBlip(m.x, m.z, '#ff4a4a', true, 5);
       for (const m of this.npcs.markers()) this.pushBlip(m.x, m.z, '#7fe0ff', true, 4.5);
       for (const m of this.townsfolk.markers()) this.pushBlip(m.x, m.z, '#7fe0ff', true, 4.5);
+      for (const m of this.townlife.markers()) this.pushBlip(m.x, m.z, m.color, true, 4.5);
     }
     for (const t of this.thieves.markers()) this.pushBlip(t.x, t.z, '#ffe14d', true, 4.5);
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);

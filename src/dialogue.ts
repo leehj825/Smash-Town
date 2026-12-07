@@ -38,6 +38,8 @@ export class Dialogue {
     game.hud.onDialogChoice = (i) => this.choose(i);
   }
 
+  /** The id of the last line shown (stays after the talk ends; a done-callback can tell which choice was picked). */
+  lastId = '';
   /** The line on screen (for tests). */
   get node(): DNode | null { return this.cur; }
 
@@ -70,7 +72,7 @@ export class Dialogue {
   private go(id: string): void {
     const n = this.script[id];
     if (!n) { this.end(); return; }
-    this.cur = n;
+    this.cur = n; this.lastId = id;
     this.fx(n.fx);
     const G = this.game;
     G.hud.showDialog(

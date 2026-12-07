@@ -8,7 +8,9 @@ export class Progress {
   ach: string[] = [];
   daily: DailyState;
   owned: OwnableShop[] = [];
-  pending: Record<OwnableShop, number> = { donut: 0, motel: 0, arcade: 0 };
+  pending = Object.fromEntries(Object.keys(OWNABLE).map((k) => [k, 0])) as Record<OwnableShop, number>;
+  /** Income multiplier per shop (0 while it is closed); set by the game. */
+  incomeMul: (id: OwnableShop) => number = () => 1;
 
   constructor(saved: ProgressSave | undefined, private notify: (msg: string) => void, private reward: (n: number) => number, private dirty: () => void, private hold: () => boolean = () => false) {
     for (const k of Object.keys(this.stats) as StatKey[]) { const v = Number(saved?.stats?.[k]); if (Number.isFinite(v) && v > 0) this.stats[k] = v; }
@@ -59,7 +61,7 @@ export class Progress {
     this.add('playSec', dt);
     for (const id of this.owned) {
       const max = OWNABLE[id].perMin * INCOME_CAP_MIN;
-      this.pending[id] = Math.min(max, this.pending[id] + (OWNABLE[id].perMin / 60) * dt);
+      this.pending[id] = Math.min(max, this.pending[id] + (OWNABLE[id].perMin / 60) * dt * this.incomeMul(id));
     }
     const day = todayKey();
     if (day !== this.daily.day) { this.daily = this.newDay(day); this.dirty(); }
