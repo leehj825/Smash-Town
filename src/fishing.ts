@@ -84,6 +84,7 @@ export class Fishing {
     const v = fish.v + Math.floor(rand01() * fish.v * 0.3);
     G.addCash(v, 'other');
     G.progress.add('fish');
+    const fl = (G.save.flags ??= {}); fl.fishKept = Math.min(9, (fl.fishKept ?? 0) + 1);
     this.catches++;
     const pl = G.humans.player, boat = G.driving?.ctrl.boat && !G.onFoot ? G.driving : null;
     G.popups.spawn(boat ? boat.x : pl.x, 3, boat ? boat.z : pl.z, `+$${v}`, '#5ec4ff');

@@ -33,6 +33,8 @@ export type GameEvent =
   | { type: 'helped'; x: number; z: number; amount: number }
   /** Something caught fire in the street. */
   | { type: 'fire'; x: number; z: number }
+  /** The casino safe (the arcade's back room) was cleaned out. */
+  | { type: 'casinoRobbed'; x: number; z: number }
   /** The jewel store's display case was cleaned out. */
   | { type: 'jewelRobbed'; x: number; z: number }
   /** A heist ended with the player away clean: quiet (two stars at most all the way) or loud. */

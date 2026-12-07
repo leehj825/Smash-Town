@@ -9,6 +9,8 @@ import type { Lot } from './world';
 import type { DScript } from './dialogue';
 import { CAST, CITIZENS, hash, type Citizen } from './citizendata';
 import { rand01 } from './rng';
+import { Role, type Human } from './humans';
+import { St } from './combat';
 
 const BOARD_KEY = 'smashtown.board.v1';
 const cx = (l: Lot): number => (l.x0 + l.x1) / 2, cz = (l: Lot): number => (l.z0 + l.z1) / 2;
@@ -34,7 +36,7 @@ export function figure(look: Pick<Look, 'shirt' | 'pants' | 'skin' | 'hair'>, sc
 
 export interface BoardItem { day: number; en: string; ko: string }
 interface Feud { day: number; a: number; b: number; lot: Lot; told: boolean; done: boolean }
-interface Match { day: number; lot: Lot; told: boolean; cheered: boolean; kind: 'match' | 'fair'; from: number; to: number; ids: number[] }
+interface Match { day: number; lot: Lot; told: boolean; cheered: boolean; kind: 'match' | 'fair' | 'funeral'; from: number; to: number; ids: number[] }
 interface Favour { day: number; from: number; to: number; stage: 'offer' | 'carry' | 'done'; asked: boolean }
 
 const CHAT: Record<string, [string, string][]> = {
@@ -61,7 +63,7 @@ export class TownLife {
   match: Match | null = null;
   favour: Favour | null = null;
   readonly group = new THREE.Group();
-  private inFigs: { g: THREE.Group; id: number; x: number; z: number }[] = [];
+  private inFigs: { g: THREE.Group | null; h: Human | null; id: number; x: number; z: number; ry: number }[] = [];
   private inKey = '';
   private day = -1;
   private pulseHour = -1;
@@ -76,11 +78,14 @@ export class TownLife {
     try { const raw = localStorage.getItem(BOARD_KEY); const a = raw ? JSON.parse(raw) : null; if (Array.isArray(a)) this.board = a.filter((b: BoardItem) => b && typeof b.en === 'string' && typeof b.ko === 'string' && Number.isFinite(b.day)).slice(0, 12); } catch { /* a board that cannot be read starts empty */ }
     const bus = G.bus, at = (x: number, z: number): Room | null => this.shopAt(x, z, 20);
     bus.on('truckRobbed', () => this.post('The armoured truck was cleaned out in broad daylight.', '장갑 수송차가 대낮에 털렸어요.'));
+    bus.on('casinoRobbed', () => this.post('The arcade safe was emptied overnight. The owner is not smiling.', '오락실 금고가 밤새 비었어요. 주인은 웃지 못해요.'));
     bus.on('jewelRobbed', () => this.post('A jeweller found its display case empty.', '보석상 진열장이 텅 비었어요.'));
     bus.on('cleanGetaway', (e) => this.post(e.quiet ? 'Nobody saw a thing: the job was clean and quiet.' : 'The getaway left half a street in ruins.', e.quiet ? '아무도 못 봤어요: 조용하고 깔끔한 작업이었어요.' : '도주 길에 거리 절반이 엉망이 됐어요.'));
     bus.on('heist', () => this.post('The bank vault was cracked. Everyone is talking about it.', '은행 금고가 털렸어요. 온 마을이 그 얘기예요.'));
     bus.on('panic', () => this.post('A chain of explosions sent the street running.', '연쇄 폭발에 거리가 아수라장이 됐어요.'));
     bus.on('turfCaptured', () => this.post('A gang block changed hands. The corner is quieter now.', '갱 구역 하나의 주인이 바뀌었어요. 골목이 조용해졌어요.'));
+    for (const k of ['truckRobbed', 'jewelRobbed', 'casinoRobbed', 'heist'] as const) bus.on(k, () => this.suspect(1));
+    bus.on('cleanGetaway', (e) => { if (!e.quiet) this.suspect(1); });
     bus.on('explosion', (e) => { if (!e.byPlayer) return; const r = at(e.x, e.z); if (r) this.damaged(r); });
   }
 
@@ -150,6 +155,7 @@ export class TownLife {
       if (d % 3 === 0) out.push([k, 'Market day on Main Street (9-15h)', '메인 스트리트 장날 (9-15시)']);
       if (d % 4 === 1) out.push([k, 'Neighbourhood football in the park (16-18h)', '공원 동네 축구 (16-18시)']);
       if (d % 5 === 0) out.push([k, 'Morning marathon (7-8h)', '아침 마라톤 (7-8시)']);
+      if (d % 11 === 6) out.push([k, 'A memorial at the plaza (15-17h)', '광장 추모식 (15-17시)']);
       if (d % 9 === 4) out.push([k, 'School fair at the plaza (10-13h)', '광장 학교 바자회 (10-13시)']);
       if (d % 7 === 3) out.push([k, 'Plaza festival (17-19h)', '광장 축제 (17-19시)']);
       if (d % 7 === 0) out.push([k, 'Fire drill at the fire house (14h)', '소방서 훈련 (14시)']);
@@ -195,23 +201,41 @@ export class TownLife {
     const key = room ? `${G.interiors.rooms.indexOf(room)}:${G.clock.day}:${Math.floor(G.clock.hour / 2)}` : '';
     if (key === this.inKey) return;
     this.inKey = key;
-    for (const f of this.inFigs) this.group.remove(f.g);
+    for (const f of this.inFigs) { if (f.g) this.group.remove(f.g); if (f.h) this.release(f.h); }
     this.inFigs = [];
     if (!room || !room.street) return;
     const slots: [number, number][] = [[room.ox - 2.6, room.oz + 1.4], [room.ox + 2.2, room.oz + 2.4], [room.ox - 0.4, room.oz + 3.2]];
     this.regulars(room).forEach((c, i) => {
-      const g = figure(c.look, c.scale), s = slots[i];
-      g.position.set(s[0], 0, s[1]); g.rotation.y = Math.PI * (0.9 + i * 0.3); this.group.add(g);
-      this.inFigs.push({ g, id: c.id, x: s[0], z: s[1] });
+      const s = slots[i], ry = Math.PI * (0.9 + i * 0.3), h = this.borrow(c);
+      if (h) { this.inFigs.push({ g: null, h, id: c.id, x: s[0], z: s[1], ry }); return; }         // a real person from the street, wearing the citizen's own model
+      const g = figure(c.look, c.scale);                                                               // (no free passer-by: a box figure stands in)
+      g.position.set(s[0], 0, s[1]); g.rotation.y = ry; this.group.add(g);
+      this.inFigs.push({ g, h: null, id: c.id, x: s[0], z: s[1], ry });
     });
   }
-  private regularNear(): { g: THREE.Group; id: number } | null {
+  /** Take a free pedestrian from the crowd (the town is paused while you are inside) and dress them as this citizen. */
+  private borrow(c: Citizen): Human | null {
+    const G = this.G, used = new Set(this.inFigs.map((f) => f.h));
+    const h = G.humans.list.find((q) => q.active && q.role === Role.Civ && !q.named && q.citizen < 0 && !q.ally && !q.gang && !q.thief && !q.fleeing && !q.cross && !q.buddy && !q.ride && !q.seated && !q.shelter && q.state === St.Walk && !used.has(q));
+    if (!h) return null;
+    G.townsfolk.bind(c, h);
+    return h;
+  }
+  private release(h: Human): void { h.pauseT = 0; h.vx = h.vz = h.mvx = h.mvz = 0; }
+  /** Keep the borrowed people standing where they sit in the shop. */
+  private hold(): void {
+    for (const f of this.inFigs) {
+      const h = f.h; if (!h) continue;
+      h.x = f.x; h.z = f.z; h.heading = f.ry; h.pauseT = 60; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0;
+    }
+  }
+  private regularNear(): { g: THREE.Group | null; id: number } | null {
     const pl = this.G.humans.player;
     return this.inFigs.find((f) => Math.hypot(f.x - pl.x, f.z - pl.z) < 1.9) ?? null;
   }
   /** Called each frame while the player is inside a room. Returns a prompt for a nearby regular. */
   insideTick(room: Room): string | null {
-    this.syncInside(room);
+    this.syncInside(room); this.hold();
     const r = this.regularNear(); if (!r) return null;
     const c = CITIZENS[r.id];
     return bi(`[F] Chat with ${c.name[0]} (${c.job[0]})`, `[F] ${c.name[1]}(${c.job[1]})와(과) 대화`);
@@ -248,6 +272,7 @@ export class TownLife {
   private newDay(day: number): void {
     const G = this.G, T = G.townsfolk;
     this.homeTold.clear(); this.chatted.clear();
+    if (day % 3 === 0 && (G.save.flags?.inv ?? 0) > 0) { G.save.flags!.inv -= 1; G.saveDirty = true; }
     if (this.feud && !this.feud.done) {
       const a = CITIZENS[this.feud.a], b = CITIZENS[this.feud.b];
       this.post(`${a.name[0]} and ${b.name[0]} are not speaking to each other any more.`, `${a.name[1]}와(과) ${b.name[1]}은(는) 이제 서로 말을 안 해요.`);
@@ -272,6 +297,7 @@ export class TownLife {
     const crowd = (k: number): number[] => { const ok = CITIZENS.filter((c) => c.id < CAST && T.available(c.id)); return Array.from({ length: Math.min(8, ok.length) }, (_, i) => ok[Math.floor(hash(day * 17 + i * 3 + k) * ok.length)].id); };
     if (park && day % 4 === 1) this.match = { day, lot: park, told: false, cheered: false, kind: 'match', from: 16, to: 18, ids: crowd(1) };
     else if (plaza && day % 9 === 4) this.match = { day, lot: plaza, told: false, cheered: false, kind: 'fair', from: 10, to: 13, ids: crowd(2) };
+    else if (plaza && day % 11 === 6) this.match = { day, lot: plaza, told: false, cheered: false, kind: 'funeral', from: 15, to: 17, ids: crowd(3) };
     // a favour between two neighbours
     this.favour = null;
     const pool = CITIZENS.filter((c) => c.id < CAST && T.available(c.id));
@@ -308,6 +334,8 @@ export class TownLife {
   // ------------------------------------------------------------------ walking up to people
   private proximity(): void {
     const G = this.G, pl = G.humans.player, h = G.clock.hour;
+    // the detective, when the trail is long enough and nobody is chasing you
+    if (this.suspicion >= 3 && G.stars === 0) { this.detective(); return; }
     // someone in trouble at home
     const trl = this.troubleLot();
     if (trl && inLot(trl, pl.x, pl.z, 10)) { this.troubleTalk(); return; }
@@ -371,6 +399,13 @@ export class TownLife {
       G.society.add('plaza', 0.02);
       return;
     }
+    if (ma.kind === 'funeral') {
+      const dead = CITIZENS[Math.floor(hash(ma.day * 5 + 7) * CAST)];
+      G.hud.toast(bi(`You stand quietly at the memorial for a longtime neighbour, ${dead.name[0]}'s old friend. People nod to you: your name is a little warmer in town.`, `${dead.name[1]}의 오랜 이웃 친구를 위한 추모식에 조용히 서 있어요. 사람들이 고개를 끄덕여요: 마을에서 당신 평판이 조금 올랐어요.`), 4200);
+      G.reputation.add(G.humans.player.x, G.humans.player.z, 6);
+      this.post('The plaza fell silent at the memorial. A stranger stood with the family till the end.', '광장이 추모식에서 조용해졌어요. 낯선 이가 끝까지 유족 곁을 지켰어요.');
+      return;
+    }
     const win = hash(ma.day * 3 + 9) < 0.5;
     G.addCash(G.scaled(30, 0.5), 'other');
     G.hud.toast(bi(`You cheer at the park match. The ${win ? 'blues' : 'reds'} take it; a fan buys you a drink (+$30).`, `공원 축구 경기를 응원해요. ${win ? '파랑' : '빨강'}팀이 이겼고, 팬이 한잔 사 줘요 (+$30).`), 3600);
@@ -395,6 +430,62 @@ export class TownLife {
     G.townsfolk.addBond(fv.from, 1); G.townsfolk.addBond(fv.to, 1);
     G.hud.toast(bi(`${b.name[0]} takes the parcel from ${a.name[0]} with a smile: +$${pay}.`, `${b.name[1]}이(가) ${a.name[1]}의 소포를 웃으며 받아요: +$${pay}.`), 3600);
     this.post(`${a.name[0]} got a parcel to ${b.name[0]} on time, thanks to a helpful passer-by.`, `${a.name[1]}의 소포가 지나가던 사람 덕에 ${b.name[1]}에게 제시간에 도착했어요.`);
+  }
+
+  // ------------------------------------------------------------------ the detective: jobs leave a trail
+  /** Suspicion (flag `inv`): each job adds to it, a quiet stretch lets it fall. At 3 or more a detective comes to talk. */
+  private suspect(n: number): void { const f = (this.G.save.flags ??= {}); f.inv = Math.min(8, (f.inv ?? 0) + n); this.G.saveDirty = true; }
+  get suspicion(): number { return this.G.save.flags?.inv ?? 0; }
+  private detective(): void {
+    const G = this.G, f = (G.save.flags ??= {}); this.begin();
+    const who: [string, string] = ['Detective Ruiz', '루이스 형사'];
+    const s: DScript = {
+      s: { id: 's', who, text: ['"We keep finding the same fingerprints on very expensive messes. I am sure it is a coincidence. $800 would help me forget the whole thing."', '"아주 비싼 사건 현장마다 같은 지문이 나와요. 우연이겠죠. $800이면 다 잊을 수 있을 것 같은데."'],
+        choices: [{ label: ['Pay $800', '$800을 준다'], next: 'pay' }, { label: ['Deny everything', '전부 부인한다'], next: 'deny' }] },
+      pay: { id: 'pay', who, text: ['"What fingerprints? Have a nice day."', '"무슨 지문요? 좋은 하루 보내요."'] },
+      deny: { id: 'deny', who, text: ['"Of course. We will see."', '"그렇겠죠. 두고 봅시다."'] },
+    };
+    G.dialogue.start(s, 's', null, () => {
+      if (G.dialogue.lastId === 'pay' && G.pay(800)) { f.inv = 0; this.post('A detective closed a file quietly this week.', '형사 한 명이 이번 주 사건 하나를 조용히 덮었대요.'); }
+      else if (rand01() < 0.55) { f.inv = 1; G.hud.toast(bi('The detective shrugs and walks away: for now.', '형사가 어깨를 으쓱하고 돌아가요: 일단은.'), 3000); }
+      else { f.inv = 2; while (G.stars < 2) G.addHeat(30); G.hud.toast(bi('The detective does not buy it: two cruisers pull up!', '형사가 믿지 않아요: 순찰차 두 대가 달려와요!'), 3600); }
+      G.saveDirty = true;
+    });
+  }
+
+  // ------------------------------------------------------------------ the photo album
+  /** Called when a picture is saved in photo mode: whatever is in view and close counts for the album. Returns how many new subjects there were. */
+  photo(cam: THREE.Camera): number {
+    const G = this.G, f = (G.save.flags ??= {}), v = new THREE.Vector3();
+    const seen = (x: number, y: number, z: number, max: number): boolean => { v.set(x, y, z); if (v.distanceTo(cam.position) > max) return false; v.project(cam); return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; };
+    const keys = new Set<string>();
+    for (const [id, h] of G.townsfolk.bound) if (seen(h.x, 1.2, h.z, 40)) keys.add('c' + id);
+    for (const r of G.interiors.rooms) if (r.door && seen(r.door.x, 2, r.door.z, 60)) keys.add('s' + r.id);
+    for (const veh of G.vehicles) if (seen(veh.x, 1, veh.z, 50)) keys.add('v' + veh.kind);
+    for (const fi of G.fires.list) if (!fi.out && seen(fi.x, 1, fi.z, 60)) keys.add('fire');
+    const d = G.humans.lotNear(G.humans.player.x, G.humans.player.z)?.district; if (d) keys.add('d' + d);
+    let fresh = 0;
+    for (const k of keys) if (!f['ph_' + k]) { f['ph_' + k] = 1; fresh++; }
+    const total = this.photos();
+    const marks = [5, 10, 20, 40, 80], got = f.phr ?? 0, next = marks.find((m) => total >= m && m > got);
+    if (fresh) G.saveDirty = true;
+    if (next) { f.phr = next; const pay = G.scaled(next * 20, 0.5); G.addCash(pay, 'other'); G.audio.cash(); G.hud.toast(bi(`Album: ${total} different subjects! +$${pay}`, `앨범: 서로 다른 피사체 ${total}개! +$${pay}`), 3600); }
+    else if (fresh) G.hud.toast(bi(`Album: ${fresh} new subject${fresh > 1 ? 's' : ''} (${total} in all)`, `앨범: 새 피사체 ${fresh}개 (총 ${total}개)`), 2600);
+    return fresh;
+  }
+  photos(): number { const f = this.G.save.flags ?? {}; return Object.keys(f).filter((k) => k.startsWith('ph_') && f[k]).length; }
+  albumInfo(): void {
+    const f = this.G.save.flags ?? {}, n = (p: string): number => Object.keys(f).filter((k) => k.startsWith('ph_' + p) && f[k]).length;
+    this.G.hud.toast(bi(`Album: ${this.photos()} subjects - ${n('c')} people, ${n('s')} places, ${n('v')} vehicles, ${n('d')} districts. Take pictures in photo mode (H, then Enter).`, `앨범: 피사체 ${this.photos()}개 - 사람 ${n('c')}, 장소 ${n('s')}, 탈것 ${n('v')}, 구역 ${n('d')}. 사진 모드(H, 그다음 Enter)로 찍어요.`), 4200);
+  }
+
+  // ------------------------------------------------------------------ cooking the catch
+  grill(): boolean {
+    const G = this.G, f = (G.save.flags ??= {}), pl = G.humans.player;
+    if (!(f.fishKept > 0)) { G.hud.toast(bi('You have no fish to grill: catch some first.', '구울 물고기가 없어요: 먼저 낚아 보세요.'), 2400); return false; }
+    f.fishKept -= 1; pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.5); G.saveDirty = true;
+    G.popups.spawn(pl.x, 3, pl.z, bi('Grilled fish! +50% HP', '생선구이! 체력 +50%'), '#ffb347');
+    return true;
   }
 
   // ------------------------------------------------------------------ money: turf tribute, a bank loan and its collectors

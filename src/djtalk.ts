@@ -41,6 +41,7 @@ const STORY_DONE: Line = ['Sunset Bay is saved, and nobody can say who we have t
 /** What the DJs say about the things you do: each is the DJ talking about "somebody" (they never name you). */
 const REACT: Record<string, Line[]> = {
   truck: [["Did you hear? An armoured truck got hit on the avenue. Whoever did it left a lot of bags behind.", '들으셨어요? 큰길에서 장갑 수송차가 털렸대요. 범인은 돈 가방을 꽤 흘리고 갔답니다.']],
+  casino: [['The arcade back room is wide open and the safe is empty. That is not a break-in, that is a statement.', '오락실 뒷방이 활짝 열렸고 금고는 텅 비었어요. 이건 도둑질이 아니라 선언이에요.']],
   quiet: [['They are calling it the quietest job in years: nobody heard a thing until the cash was gone. A professional, the police say, through gritted teeth.', '몇 년 만에 가장 조용한 작업이래요. 돈이 사라질 때까지 아무도 소리를 못 들었대요. 경찰은 이를 갈며 프로의 솜씨라고 하네요.']],
   loud: [['Sirens, smoke and a trail of wrecked cars: the getaway was the loudest thing this town has heard all year, and somehow they still got away.', '사이렌과 연기, 부서진 차들의 행렬: 올해 이 마을에서 가장 요란한 도주였는데, 그래도 어떻게든 빠져나갔대요.']],
   jewel: [['Glass everywhere at the jeweller. Whoever did it was in and out like a ghost, and the police are fuming.', '보석상이 유리 조각투성이예요. 범인은 유령처럼 들어왔다 나갔고, 경찰은 분통을 터뜨리고 있어요.']],
@@ -68,6 +69,7 @@ export class DjTalk {
     bus.on('truckRobbed', () => this.queue('truck'));
     bus.on('heist', () => this.queue('bank'));
     bus.on('jewelRobbed', () => this.queue('jewel'));
+    bus.on('casinoRobbed', () => this.queue('casino'));
     bus.on('cleanGetaway', (e) => this.queue(e.quiet ? 'quiet' : 'loud'));
     bus.on('panic', () => this.queue('panic'));
     bus.on('crewBetrayed', () => this.queue('betray'));

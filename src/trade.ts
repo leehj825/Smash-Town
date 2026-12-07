@@ -1,14 +1,16 @@
 import { Beacon } from './beacon';
 import { bi } from './i18n';
 import type { Game } from './game';
+import { rand01 } from './rng';
 
-export type GoodId = 'spice' | 'parts' | 'shells';
+export type GoodId = 'spice' | 'parts' | 'shells' | 'contraband';
 export const GOODS: Record<GoodId, { en: string; ko: string; base: number }> = {
   spice: { en: 'Desert spice', ko: '사막 향신료', base: 100 },
   parts: { en: 'Machine parts', ko: '기계 부품', base: 120 },
   shells: { en: 'Shell crafts', ko: '조개 공예품', base: 90 },
+  contraband: { en: 'Smuggled goods', ko: '밀수품', base: 190 },
 };
-const IDS: GoodId[] = ['spice', 'parts', 'shells'];
+const IDS: GoodId[] = ['spice', 'parts', 'shells', 'contraband'];
 export type TradeHit = { i: number; x: number; z: number };
 
 /**
@@ -47,6 +49,18 @@ export class Trade {
     return null;
   }
 
+  /** Phone, at a trading post: buy a crate of smuggled goods from the back door. Pays best at another post, but a sale can be raided (one in five). */
+  smuggle(): boolean {
+    const G = this.G, h = this.near();
+    if (!h) { G.hud.toast(bi('Stand at a trading post first: the contact only meets you at the back door.', '먼저 교역소에 서 있어요: 접선은 뒷문에서만 해요.'), 2600); return false; }
+    if (this.load >= this.capacity) { G.hud.toast(bi(`You cannot carry more (${this.capacity}).`, `더 못 실어요 (${this.capacity}).`), 2200); return false; }
+    const price = this.buyPrice(this.posts[h.i].id, 'contraband');
+    if (!G.pay(price)) return false;
+    this.flags['gd_contraband'] = this.carried('contraband') + 1; G.saveDirty = true;
+    G.popups.spawn(h.x, 3, h.z, bi(`+1 ${GOODS.contraband.en} (${this.load}/${this.capacity})`, `+1 ${GOODS.contraband.ko} (${this.load}/${this.capacity})`), '#c46bff');
+    return true;
+  }
+
   private sellable(post: { id: string; sells: GoodId }): GoodId[] { return IDS.filter((g) => g !== post.sells && this.carried(g) > 0); }
 
   prompt(h: TradeHit): string {
@@ -61,6 +75,13 @@ export class Trade {
 
   act(h: TradeHit): void {
     const G = this.G, m = this.posts[h.i], f = this.flags, sell = this.sellable(m);
+    if (sell.length && sell.includes('contraband') && rand01() < 0.2) {            // a raid: the smuggled goods are seized
+      f['gd_contraband'] = 0; G.saveDirty = true;
+      while (G.stars < 2) G.addHeat(30);
+      G.hud.toast(bi('A raid! The smuggled goods are seized and the police are on you.', '단속이에요! 밀수품을 압수당하고 경찰이 쫓아와요.'), 3600);
+      G.bus.emit({ type: 'theft', x: h.x, z: h.z });
+      return;
+    }
     if (sell.length) {
       let total = 0, boughtFor = 0;
       for (const g of sell) { const n = this.carried(g); total += n * this.sellPrice(m.id, g); boughtFor += n * Math.round(GOODS[g].base * 0.45); f['gd_' + g] = 0; }

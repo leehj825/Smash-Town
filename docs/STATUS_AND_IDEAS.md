@@ -1002,3 +1002,14 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Turf tribute: each night every block you own pays $80 (scaled).
 - Quiet or loud jobs: `TruckHeist.peak` tracks the highest wanted level; a clean getaway emits `cleanGetaway` (quiet = two stars at most); the DJ and the board talk about it (this applies to every job kind, including the story's chapter-7 heist).
 - Not done: smuggling routes, a casino job, post-ending repeat jobs with tougher security, photo-album goals, cooking and selling the catch, funerals, a detective who hunts you, skinned models for the shop regulars.
+
+## §99 Late-game extras (done; `tests/extras.cjs`)
+- Casino safe (`heistplan.ts`, `truckheist.ts`): fourth job, $1,500, stage 4 only, at the arcade's back room: 10 s of cracking, $3,500-5,500, one star more than the jewel store; DJ and board talk about it (`casinoRobbed`).
+- After an ending (`save.ending` set) every job is tighter: +1 star, +40% money.
+- Smuggling (`trade.ts`): phone "Contact: a crate of smuggled goods" at a trading post buys one; any other post pays about 2.5x, but one sale in five is a raid (goods seized, 2 stars).
+- Detective (`townlife.ts`): each job (truck, jewel, casino, bank, a loud getaway) raises suspicion; at 3 a detective talks to you when nobody is chasing you: $800 clears it, denying works 45% of the time and otherwise brings two cruisers. Suspicion falls by one every third day.
+- Memorial at the plaza every eleventh day, 15-17 h (stand there: +6 reputation).
+- Photo album: saving a picture in photo mode (H, Enter) records what is in frame and close (named people, shop fronts, vehicle kinds, fires, districts); rewards at 5, 10, 20, 40 and 80 subjects; phone "Photo album" shows the counts. (Animals are not counted.)
+- Fish: every catch keeps one fish; phone "Grill a fish" heals 50%.
+- Shop regulars are now real pedestrians dressed as the citizen (borrowed from the crowd while you are inside and held in place); if no free pedestrian exists a box figure stands in. NOT checked by eye: only by test and by reading the person's state (placed at the slot, rendered, bound). They do not sit down.
+- Still not done: a casino of its own (the arcade stands in), retries with tougher security as a separate mission list, cooking that sells, moving house for citizens.
