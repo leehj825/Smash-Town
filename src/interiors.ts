@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shopDetail, styleOf, moodLight } from './shopdetail';
 import { Beacon } from './beacon';
 import { bi } from './i18n';
 import { MeshBuilder, paletteMaterial } from './geo';
@@ -134,14 +135,17 @@ export class Interiors {
       b.box(T, H, D, ox - W / 2 - T / 2, H / 2, oz, d.wall);
       b.box(T, H, D, ox + W / 2 + T / 2, H / 2, oz, d.wall);
       // counter and a colourful sign above it
-      b.box(6, 1.1, 1.1, ox, 0.55, oz - 3.4, 0x8b5a2b);
+      const st = styleOf(d.id);
+      b.box(6, 1.1, 1.1, ox, 0.55, oz - 3.4, st.counter ?? 0x8b5a2b);
       b.box(6.2, 0.12, 1.3, ox, 1.16, oz - 3.4, 0xe9d8b4);
       b.box(5, 0.9, 0.12, ox, 3.0, oz - D / 2 + 0.1, d.color);
       // shelves along the side walls with coloured goods (not in the halls: the cinema, the gym and the karaoke bar)
       const hall = d.id === 'cinema' || d.id === 'gym' || d.id === 'karaoke' || d.id === 'tea';
       if (!hall) for (const sx of [-1, 1]) {
-        b.box(0.6, 2.0, 7, ox + sx * (W / 2 - 0.5), 1.0, oz + 0.2, 0x6b4a2e);
-        for (let i = 0; i < 7; i++) b.box(0.4, 0.4, 0.7, ox + sx * (W / 2 - 0.6), 1.25 + (i % 2) * 0.55, oz - 2.8 + i, [d.color, 0xffffff, 0xffd23a][i % 3]);
+        b.box(0.6, 2.0, 7, ox + sx * (W / 2 - 0.5), 1.0, oz + 0.2, st.wood ?? 0x6b4a2e);
+        for (let sh = 0; sh < 3; sh++) b.box(0.62, 0.05, 7.05, ox + sx * (W / 2 - 0.5), 0.5 + sh * 0.6, oz + 0.2, 0x3b2a1c);
+        const gd = st.goods ?? [d.color, 0xffffff, 0xffd23a];
+        for (let i = 0; i < 7; i++) { b.box(0.4, 0.3 + (i % 3) * 0.1, 0.5 + (i % 2) * 0.15, ox + sx * (W / 2 - 0.6), 0.7 + (i % 3) * 0.6, oz - 2.8 + i, gd[i % gd.length]); }
       }
       // a rug at the door and a themed machine
       b.box(3, 0.04, 1.6, ox, 0.03, oz + D / 2 - 1.2, 0x884444);
@@ -230,6 +234,7 @@ export class Interiors {
       }
       if (d.id === 'clothes') for (let i = 0; i < 4; i++) b.box(0.7, 1.8, 0.5, ox - 4.5 + i * 3, 0.9, oz + 2.8, [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b][i]);
       this.streetDecor(b, d.id, d.color, ox, oz, W, D);
+      shopDetail(b, d.id, ox, oz, W, D, H);
       const mesh = new THREE.Mesh(b.build(), mat);
       this.group.add(mesh);
       const light = this.roomLight;
@@ -595,12 +600,16 @@ export class Interiors {
 
   /** Light the room the player has just walked into (null: dark again). */
   lightRoom(room: Room | null): void {
-    if (!room) { this.roomLight.intensity = 0; return; }
+    if (!room) { this.roomLight.intensity = 0; this.moodId = ''; return; }
     this.roomLight.position.set(room.ox, 3.2, room.oz);
-    this.roomLight.intensity = 1.4;
+    this.moodId = room.id; this.moodT = 0; moodLight(this.roomLight, room.id, 0);
   }
 
-  update(dt: number): void { for (const r of this.rooms) r.beacon.update(dt); }
+  private moodId = ''; private moodT = 0;
+  update(dt: number): void {
+    for (const r of this.rooms) r.beacon.update(dt);
+    if (this.roomLight.intensity > 0 && this.moodId) { this.moodT += dt; moodLight(this.roomLight, this.moodId, this.moodT); }
+  }
   roomAt(x: number, z: number, r: number): Room | null {
     for (const room of this.rooms) {
       if (room.story && !this.open.has(room.id)) continue;

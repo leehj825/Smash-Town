@@ -238,7 +238,7 @@ export class TownLife {
     if (this.dealer) { this.group.remove(this.dealer); this.dealer = null; }
     if (room && room.id === 'casino') {
       const d = figure({ shirt: 0xf2f2f2, pants: 0x14141c, skin: 0xd8a77a, hair: 0x1c1c1c }, 1);
-      d.position.set(room.ox - 3.2, 0, room.oz + 3.1); d.rotation.y = Math.PI; this.group.add(d); this.dealer = d;
+      d.position.set(room.ox - 3.2, 0, room.oz + 1.2 - 1.95); d.rotation.y = 0; this.group.add(d); this.dealer = d;
     }
     if (!room || !room.street) return;
     const slots: [number, number][] = [[room.ox - 2.6, room.oz + 1.4], [room.ox + 2.2, room.oz + 2.4], [room.ox - 0.4, room.oz + 3.2]];

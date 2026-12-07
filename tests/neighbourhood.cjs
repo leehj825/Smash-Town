@@ -69,6 +69,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         let fnd = null; for (const room of G.interiors.rooms.filter((q) => q.street && q.hours)) for (let h = 9; h < 22 && !fnd; h += 2) { if (L.regulars(room, h, G.clock.day).length >= 2) fnd = { room, h }; }
         if (fnd) { G.clock.hour = fnd.h; G.inside = fnd.room; L.insideTick(fnd.room); out.stools = L.inFigs.filter((f) => f.stool && f.h && f.h.seated).length >= 1; G.inside = null; L.update(0.1); out.stoolsGone = L.inFigs.length === 0; }
         const cas = G.interiors.rooms.find((q) => q.id === 'casino'); G.inside = cas; L.insideTick(cas); out.dealer = !!L.dealer; G.inside = null; L.update(0.1); out.dealerGone = !L.dealer;
+        // every shop kind has its own mood: its own light colour, and the camera goes up inside
+        const cols = new Set(); for (const q of G.interiors.rooms) { G.interiors.lightRoom(q); G.interiors.update(0.1); cols.add(G.interiors.roomLight.color.getHex()); }
+        G.interiors.lightRoom(null); out.mood = cols.size >= 15 && G.interiors.roomLight.intensity === 0;
       } catch (e) { out.err = String(e.stack).slice(0, 500); }
       return out;
     });
@@ -93,6 +96,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.milestone && r.milestoneOnce, 'notebook milestones pay a reward once', J);
     ok(r.stools === undefined || (r.stools && r.stoolsGone), 'two regulars sit on stools and the stools go when you leave', J);
     ok(r.dealer && r.dealerGone, 'the casino has a croupier at the roulette table', J);
+    ok(r.mood, 'every shop kind has its own light colour', J);
     ok(r.oldSave, 'a save from the middle of the old opening still loads (tour or quiet day)', J);
     ok(r.donna === undefined || (r.donna && r.once), 'Donna has a quiet morning scene once a day', J);
     ok(r.park === undefined || r.park, 'Mr. Park has one on the other days', J);

@@ -1034,3 +1034,10 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Regulars: the first two in a shop sit on a stool (`h.seated`, plain cylinder mesh); the casino has a croupier (box figure) at the roulette table.
 - Checked by eye (screenshots): the tour HUD text with its counter, the map marker ring, the croupier. NOT seen: the seated regulars (the shop camera was behind a shelf); only their state is tested.
 - Not done: moving house still does not change window lights.
+
+## §102 Shops with a mood of their own (done; checked by screenshots)
+- `src/shopdetail.ts`: every shop kind has a `Style`: a floor pattern (checker, planks, stripes, tiles, carpet), a painted lower wall with baseboard, chair rail and crown trim, framed pictures on the side walls, a window with curtains and/or a menu board on the back wall, hanging lamps or white tubes, potted plants, and its own light colour and strength. Cinema and lodge/pizza flicker, the karaoke bar cycles colours, the arcade and casino pulse (`moodLight`, driven by `Interiors.update`).
+- The generic shell now takes its counter colour, shelf wood and shelf goods from the style, and the shelves have planks.
+- Inside a shop the camera is a high dollhouse view over the open-topped walls (`CameraRig.indoor`, set in `Insides.enter/leave`, turned to face the counter); before, the low chase camera hid the room behind the shelves.
+- Regulars sit on stools (see §101); the casino croupier stands behind the roulette table.
+- Not done: moving parts (the barber pole does not spin, the cinema screen shows no picture), and Pinewood/Willow/oasis shops share the generic style details with only colours and props that differ. Only eight shops were looked at by eye (books, pizza, barber, cinema, karaoke, donut, mart, casino); the rest are built the same way but unseen.

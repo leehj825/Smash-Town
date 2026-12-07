@@ -38,6 +38,10 @@ export class CameraRig {
   aimMode: 0 | 1 | 2 = 0;
   private aimBlend = 0;
   private wasFoot = false;
+  /** Inside a shop: a high dollhouse view over the open-topped walls, so the room can be seen (the walls and shelves would hide it from a low camera). */
+  indoor = false;
+  /** Turn the foot camera to this yaw at once (the way you walk into a shop: facing the counter). */
+  setYaw(y: number): void { this.footYaw = y; this.lookIdle = 2; }
   /** While two people talk: the point to look toward (the other person). The camera slides to an over-the-shoulder shot and back. */
   dialogFocus: { x: number; z: number } | null = null;
   private dlgBlend = 0;
@@ -67,10 +71,10 @@ export class CameraRig {
       const d = Math.atan2(Math.sin(f.heading - this.footYaw), Math.cos(f.heading - this.footYaw));
       this.footYaw += d * (1 - Math.exp(-dt * 1.6));
     }
-    const dist = 4.8 - ab * 2.1;
-    const side = 0.5 + ab * 0.45;
-    const hor = dist * Math.cos(this.footPitch);
-    const ver = 1.2 + ab * 0.35 + dist * Math.sin(this.footPitch);
+    const dist = this.indoor ? 8.2 : 4.8 - ab * 2.1;
+    const side = this.indoor ? 0 : 0.5 + ab * 0.45;
+    const hor = this.indoor ? 8.4 : dist * Math.cos(this.footPitch);
+    const ver = this.indoor ? 9.4 + Math.max(-0.12, this.footPitch) * 3 : 1.2 + ab * 0.35 + dist * Math.sin(this.footPitch);
     const sy = Math.sin(this.footYaw), cy = Math.cos(this.footYaw);
     this.right.set(-cy, 0, sy);
     const desired = this.tmp.set(
@@ -82,7 +86,7 @@ export class CameraRig {
     const tx = f.position.x, tz = f.position.z;
     const fullX = desired.x - tx, fullZ = desired.z - tz;
     let frac = 1;
-    while (frac > 0.4 && this.blocked(tx + fullX * frac, tz + fullZ * frac)) frac -= 0.1;
+    while (!this.indoor && frac > 0.4 && this.blocked(tx + fullX * frac, tz + fullZ * frac)) frac -= 0.1;
     desired.x = tx + fullX * frac;
     desired.z = tz + fullZ * frac;
     desired.y += (1 - frac) * 1.6;
@@ -102,14 +106,14 @@ export class CameraRig {
     }
     if (!this.initialised) { this.pos.copy(desired); this.initialised = true; }
     else this.pos.lerp(desired, 1 - Math.exp(-dt * 12));
-    this.look.set(f.position.x + this.right.x * side, f.position.y + 1.45 + ab * 0.05, f.position.z + this.right.z * side);
+    this.look.set(f.position.x + this.right.x * side + (this.indoor ? sy * 2.4 : 0), f.position.y + (this.indoor ? 0.4 : 1.45 + ab * 0.05), f.position.z + this.right.z * side + (this.indoor ? cy * 2.4 : 0));
     if (df && db > 0) this.look.set(this.look.x + ((f.position.x + df.x) / 2 - this.look.x) * db, f.position.y + 1.45, this.look.z + ((f.position.z + df.z) / 2 - this.look.z) * db);
     this.shakeTime += dt;
     this.shakeAmp *= Math.exp(-dt * 6);
     const sh = this.shakeAmp * Math.sin(this.shakeTime * 60);
     this.camera.position.set(this.pos.x + sh * 0.12, this.pos.y + sh * 0.1, this.pos.z + sh * 0.12);
     this.camera.lookAt(this.look);
-    this.camera.fov += (58 - ab * 14 + settings.fov - this.camera.fov) * (1 - Math.exp(-dt * 6));
+    this.camera.fov += (58 + (this.indoor ? 8 : 0) - ab * 14 + settings.fov - this.camera.fov) * (1 - Math.exp(-dt * 6));
     this.camera.updateProjectionMatrix();
   }
 
