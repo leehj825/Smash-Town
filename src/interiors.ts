@@ -15,7 +15,7 @@ export type CountryKind = 'general' | 'diner' | 'bait' | 'bakery' | 'feed' | 'lo
 export const COUNTRY_KINDS: CountryKind[] = ['general', 'diner', 'bait', 'bakery', 'feed', 'lodge'];
 export type RegionShopKind = 'oasis' | 'aircafe' | 'reefshop';
 export const REGION_KINDS: RegionShopKind[] = ['oasis', 'aircafe', 'reefshop'];
-export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind | ValleyKind | RegionShopKind | CountryKind;
+export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'casino' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind | ValleyKind | RegionShopKind | CountryKind;
 export interface Room {
   id: ShopKind;
   en: string; ko: string;
@@ -88,6 +88,8 @@ const DEFS: { id: ShopKind; en: string; ko: string; color: number; css: string; 
   { id: 'oasis', en: 'Dusty Oasis Store', ko: '더스티 오아시스 가게', color: 0x2f9ad1, css: '#2f9ad1', floor: 0xd9c08a, wall: 0xb5603a, frac: -9 },
   { id: 'aircafe', en: 'Skyline Cafe', ko: '스카이라인 카페', color: 0x4b6a99, css: '#4b6a99', floor: 0xe9e4d6, wall: 0x7a8fb0, frac: -9 },
   { id: 'reefshop', en: 'Reef Shack', ko: '산호 오두막', color: 0x1fb8a8, css: '#1fb8a8', floor: 0xedd9a3, wall: 0x2a8f9a, frac: -9 },
+  // (appended last on purpose: saved shop flags are keyed by the position in this list)
+  { id: 'casino', en: 'Golden Ace Casino', ko: '골든 에이스 카지노', color: 0xff3d6e, css: '#ff3d6e', floor: 0x2b1020, wall: 0x5a1a3a, frac: 0.93 },
 ];
 
 /** What can be examined in the story rooms (offsets from the room centre). */
@@ -106,7 +108,7 @@ const INSPECTS: Partial<Record<ShopKind, { id: string; dx: number; dz: number; e
 };
 
 /** When the street shops are open (the clock's hour): [opens, closes]; closes before it opens means it stays open past midnight. */
-const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18], oasis: [6, 22], aircafe: [5, 23], reefshop: [8, 21], general: [7, 20], diner: [6, 21], bait: [5, 19], bakery: [6, 16], feed: [7, 17], lodge: [7, 23] };
+const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18], oasis: [6, 22], aircafe: [5, 23], reefshop: [8, 21], general: [7, 20], diner: [6, 21], bait: [5, 19], bakery: [6, 16], feed: [7, 17], lodge: [7, 23], casino: [18, 30] };
 
 export class Interiors {
   readonly group = new THREE.Group();
@@ -145,6 +147,11 @@ export class Interiors {
       b.box(3, 0.04, 1.6, ox, 0.03, oz + D / 2 - 1.2, 0x884444);
       const ownable = d.id === 'donut' || d.id === 'motel' || d.id === 'arcade' || d.id === 'bank' || STREET_KINDS.includes(d.id as StreetKind);
       if (ownable) { b.box(1.9, 0.95, 0.9, ox + 4.6, 0.48, oz - 3.8, 0x3b3f55); b.box(0.7, 0.08, 0.5, ox + 4.6, 1.0, oz - 3.8, 0xffd23a); }
+      if (d.id === 'casino') {
+        b.cylinder(1.5, 1.5, 0.9, 20, ox - 3.2, 0.45, oz + 1.2, 0x0f6b3a); b.cylinder(1.6, 1.6, 0.08, 20, ox - 3.2, 0.92, oz + 1.2, 0x7a1f2b);                         // a roulette table
+        for (let i = 0; i < 4; i++) b.box(0.9, 1.9, 0.8, ox + 0.5 + i * 1.4, 0.95, oz + 3.2, [0xffd23a, 0xff3d6e, 0x35e0ff, 0x7dff6a][i]);                               // slot machines
+        b.box(1.6, 1.8, 1.2, ox - 5.0, 0.9, oz - 4.3, 0x3a3d46); b.box(0.9, 0.9, 0.06, ox - 5.0, 1.0, oz - 3.66, 0xffd23a);                                              // the safe in the back
+      }
       if (d.id === 'arcade') for (let i = 0; i < 4; i++) b.box(1.0, 2.0, 0.9, ox - 4.5 + i * 3, 1.0, oz + 2.8, [0xff4d6d, 0x35e0ff, 0xffd23a, 0x7dff6a][i]);
       // little extras that make each shop feel lived in (nothing here blocks the way)
       if (d.id === 'donut') {

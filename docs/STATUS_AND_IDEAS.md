@@ -1013,3 +1013,10 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Fish: every catch keeps one fish; phone "Grill a fish" heals 50%.
 - Shop regulars are now real pedestrians dressed as the citizen (borrowed from the crowd while you are inside and held in place); if no free pedestrian exists a box figure stands in. NOT checked by eye: only by test and by reading the person's state (placed at the slot, rendered, bound). They do not sit down.
 - Still not done: a casino of its own (the arcade stands in), retries with tougher security as a separate mission list, cooking that sells, moving house for citizens.
+
+## §100 What was left over from §99 (done; `tests/extras.cjs`)
+- A casino of its own: "Golden Ace Casino" (`interiors.ts`, appended last in DEFS because saved shop flags are keyed by list position), open 18-06 h, with a roulette table, slot machines and a back-room safe. `[F]` plays roulette ($200 on red pays $400, 47%). The casino safe job now targets it (quietest by day, when it is shut).
+- Daily contracts after an ending (`townlife.ts`, phone "Contract board"): a job kind and a way to do it (quiet = two stars at most; fast = within 150 s; solo = no crew); done as stated it pays a bonus ($1,200 jewel, $1,800 truck or convoy, $3,000 casino), once a day. `cleanGetaway` now carries kind, seconds and crew.
+- Citizens move house every seventh day (flag `hm<id>` = lot index + 1; applied again on load), with a board line and, for friends, a toast with the new address.
+- Kept fish can be sold to the pier cook (phone "Sell the fish you kept", $45 each) or grilled.
+- Not done: shop regulars still stand (no sitting); the casino has no dealer figure; moving house does not change the window lights.

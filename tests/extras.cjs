@@ -35,7 +35,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         const c0 = G.cash;
         out.start = TH.start(false, 'casino', false) && TH.kind === 'casino' && TH.phase === 'hunt';
         out.paid = c0 - G.cash === 1500;
-        const room = TH.jewelRoom; out.arcade = room && room.id === 'arcade';
+        const room = TH.jewelRoom; out.arcade = room && room.id === 'casino';
         for (let h = 0; h < 24; h++) if (!G.interiors.isOpen(room, h)) { G.clock.hour = h; break; }
         G.humans.setPlayerActive(true, room.door.x, room.door.z, 0);
         step(60); out.notYet = TH.phase === 'hunt';              // six seconds are not enough
@@ -82,11 +82,31 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         G.trade.smuggle(); S.setRandomSource(() => 0.05); G.stars = 0; const cr = G.cash; G.trade.act({ i: 0, x: pl.x, z: pl.z });
         out.raid = G.trade.carried('contraband') === 0 && G.stars >= 2 && G.cash === cr;
         S.setRandomSource(null);
+        // the casino is a building of its own, open at night, with roulette
+        const cas = G.interiors.rooms.find((q) => q.id === 'casino');
+        out.casinoRoom = !!cas && cas.door.x < 1e5 && !!cas.hours && cas.desk === undefined;
+        G.cash = 1000; S.setRandomSource(() => 0.1); G.shops.action(cas); out.roulette = G.cash > 1000;
+        G.cash = 1000; S.setRandomSource(() => 0.9); G.shops.action(cas); out.houseWins = G.cash < 1000; S.setRandomSource(null);
+        // after an ending the town posts a daily contract; doing it the stated way pays a bonus
+        G.save.ending = undefined; out.noContract = L.contract(24) === null; G.save.ending = 'law';
+        G.clock.day = 24; const ct = L.contract(24); out.contract = !!ct && ct.kind === 'jewel' && ct.cond === 'quiet';
+        G.cash = 1000; G.bus.emit({ type: 'cleanGetaway', quiet: true, kind: 'truck', secs: 10, crew: false }); out.wrongKind = G.cash === 1000;
+        G.bus.emit({ type: 'cleanGetaway', quiet: false, kind: 'jewel', secs: 10, crew: false }); out.loudNo = G.cash === 1000;
+        G.bus.emit({ type: 'cleanGetaway', quiet: true, kind: 'jewel', secs: 10, crew: false }); out.paidBonus = G.cash === 1000 + ct.bonus && G.save.flags.ctd === 24;
+        const cb2 = G.cash; G.bus.emit({ type: 'cleanGetaway', quiet: true, kind: 'jewel', secs: 10, crew: false }); out.onceADay = G.cash === cb2;
+        G.save.ending = undefined;
+        // a citizen moves house, and it is remembered
+        const T = G.townsfolk, before = T.life.map((x) => x.home);
+        L.moveHouse(5); const mv = T.life.findIndex((x, i) => x.home !== before[i]);
+        out.moved = mv >= 0 && G.save.flags['hm' + mv] > 0 && /moved to/.test(L.board[0].en);
+        if (mv >= 0) { const nh = T.life[mv].home; T.life[mv].home = before[mv]; L.applyMoves(); out.movedKept = T.life[mv].home === nh; }
+        // the kept fish can be sold as well
+        G.save.flags.fishKept = 3; const cf = G.cash; out.sell = L.sellFish() && G.cash > cf && G.save.flags.fishKept === 0;
       } catch (e) { out.err = String(e.stack).slice(0, 500); }
       return out;
     });
     const J = JSON.stringify(r);
-    ok(r.planQ && r.pick && r.start && r.paid && r.arcade, 'the planning table offers the casino safe at the arcade for $1,500', J);
+    ok(r.planQ && r.pick && r.start && r.paid && r.arcade, 'the planning table offers the casino safe at the casino for $1,500', J);
     ok(r.notYet && r.hit && r.stars >= 3, 'the safe takes ten seconds, pays $3,500+ and trips a heavy alarm', J);
     ok(r.hard, 'after an ending the same job has one more star and pays 40% more', J);
     ok(r.inv && r.detective && r.bribed && r.fades, 'a trail of jobs brings a detective; a bribe clears it, and quiet days fade it', J);
@@ -94,6 +114,10 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.photo && r.photoOnce && r.albumPay, 'photos of people, places and vehicles fill an album that pays out', J);
     ok(r.grill && r.grillNone, 'a kept fish can be grilled for health', J);
     ok(r.buy && r.sold && r.raid, 'smuggled goods are bought at a post, pay well elsewhere, and a raid can seize them', J);
+    ok(r.casinoRoom && r.roulette && r.houseWins, 'the casino is a building of its own, with roulette', J);
+    ok(r.noContract && r.contract && r.wrongKind && r.loudNo && r.paidBonus && r.onceADay, 'after an ending the town posts a daily contract that pays a bonus when done as stated', J);
+    ok(r.moved && r.movedKept, 'a citizen moves house and the new home is remembered', J);
+    ok(r.sell, 'kept fish can be sold to the pier cook', J);
     ok(!r.err, 'no exception', r.err);
     ok(errs.length === 0, 'no page errors', errs.join(' | '));
   } finally { await b.close(); srv.kill(); }

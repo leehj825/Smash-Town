@@ -7,7 +7,7 @@ Browser 3D arcade open-world sandbox. Three.js r187, TypeScript (strict), Vite. 
 
 ## Size and quality gates
 - `src/`: about 150 files, about 32,000 lines (biggest: `game.ts`, `humans.ts`, `world.ts`, `story.ts`, `townsfolk.ts`).
-- 27 headless Playwright tests in `tests/`, all listed in `npm test` (10+ minutes on SwiftShader). CI: `.github/workflows/test.yml` (typecheck + full suite).
+- 29 headless Playwright tests in `tests/`, all listed in `npm test` (10+ minutes on SwiftShader). CI: `.github/workflows/test.yml` (typecheck + full suite).
 - Save: 3 slots (`smashtown.save.v1`, `.v1.s2`, `.v1.s3`), versioned migration in `saveMigrate.ts`.
 - Nobody dies in any mode; everyone is knocked out and recovers. Kids Mode is a separate no-pedestrian mode.
 

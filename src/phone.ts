@@ -52,6 +52,8 @@ export class Phone {
       { id: 'repay', en: 'Bank: repay the loan', ko: '은행: 대출 갚기', cost: 0, need: '*', run: () => G.townlife.repayLoan() ? undefined : false },
       { id: 'smuggle', en: 'Contact: a crate of smuggled goods (at a trading post)', ko: '접선: 밀수품 한 상자 (교역소에서)', cost: 0, need: '*', run: () => G.trade.smuggle() ? undefined : false },
       { id: 'grill', en: 'Grill a fish you kept (+50% health)', ko: '남겨 둔 물고기 굽기 (체력 +50%)', cost: 0, need: '*', run: () => G.townlife.grill() ? undefined : false },
+      { id: 'contract', en: 'Contract board (after the ending)', ko: '의뢰 게시판 (엔딩 이후)', cost: 0, need: '*', run: () => G.townlife.readContract() },
+      { id: 'sellfish', en: 'Sell the fish you kept', ko: '남겨 둔 물고기 팔기', cost: 0, need: '*', run: () => G.townlife.sellFish() ? undefined : false },
       { id: 'album', en: 'Photo album', ko: '사진 앨범', cost: 0, need: '*', run: () => G.townlife.albumInfo() },
       { id: 'party', en: 'Host a plaza party ($600)', ko: '광장 파티 열기($600)', cost: 600, need: '*', run: () => G.society.hostParty() ? undefined : false },
       { id: 'survival', en: 'Challenge: five-star survival', ko: '도전: 5성 생존', cost: 0, need: '*', run: () => G.challenge.startSurvival() },

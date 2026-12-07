@@ -22,7 +22,7 @@ export function planHeist(G: Game, done: (job: { kind: JobKind; prep: boolean } 
       choices: [{ label: ['Moving convoy', '달리는 호송차'], next: 'convoy' }, { label: ['Casino safe', '카지노 금고'], next: 'casino' }] },
     truck: { id: 'truck', who: PLAN, text: ['A parked armoured truck. Wreck it, grab the bags, get away.', '주차된 장갑 수송차예요. 부수고 가방을 줍고 달아나요.'] },
     convoy: { id: 'convoy', who: PLAN, text: ['It never stops. Catch it, wreck it, and the bags are worth half again as much.', '멈추지 않아요. 따라잡아 부수면 가방 값이 절반 더 나가요.'] },
-    casino: { id: 'casino', who: PLAN, text: ['Ten seconds at the back-room safe of the arcade. Heavy security, heavy money.', '오락실 뒷방 금고에서 10초. 경비도 돈도 무거워요.'] },
+    casino: { id: 'casino', who: PLAN, text: ['Ten seconds at the back-room safe of the Golden Ace. Heavy security, heavy money. It is quietest by day, when the casino is shut.', '골든 에이스 뒷방 금고에서 10초. 경비도 돈도 무거워요. 카지노가 닫힌 낮이 가장 조용해요.'] },
     jewel: { id: 'jewel', who: PLAN, text: ['Crack the display case at the shop door. Quiet at night, loud by day.', '가게 문 앞 진열장을 따요. 밤엔 조용하고 낮엔 시끄러워요.'] },
   };
   G.dialogue.start(job, 'start', null, () => {

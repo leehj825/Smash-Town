@@ -69,6 +69,7 @@ export class TownLife {
   private pulseHour = -1;
   private t = 0;
   private busy = 0;
+  private moved = false;
   private shut = new Map<string, number>();
   private homeTold = new Set<number>();
   private chatted = new Set<number>();
@@ -78,8 +79,9 @@ export class TownLife {
     try { const raw = localStorage.getItem(BOARD_KEY); const a = raw ? JSON.parse(raw) : null; if (Array.isArray(a)) this.board = a.filter((b: BoardItem) => b && typeof b.en === 'string' && typeof b.ko === 'string' && Number.isFinite(b.day)).slice(0, 12); } catch { /* a board that cannot be read starts empty */ }
     const bus = G.bus, at = (x: number, z: number): Room | null => this.shopAt(x, z, 20);
     bus.on('truckRobbed', () => this.post('The armoured truck was cleaned out in broad daylight.', '장갑 수송차가 대낮에 털렸어요.'));
-    bus.on('casinoRobbed', () => this.post('The arcade safe was emptied overnight. The owner is not smiling.', '오락실 금고가 밤새 비었어요. 주인은 웃지 못해요.'));
+    bus.on('casinoRobbed', () => this.post('The Golden Ace safe was emptied. The manager is not smiling.', '골든 에이스 금고가 비었어요. 지배인은 웃지 못해요.'));
     bus.on('jewelRobbed', () => this.post('A jeweller found its display case empty.', '보석상 진열장이 텅 비었어요.'));
+    bus.on('cleanGetaway', (e) => this.contractDone(e));
     bus.on('cleanGetaway', (e) => this.post(e.quiet ? 'Nobody saw a thing: the job was clean and quiet.' : 'The getaway left half a street in ruins.', e.quiet ? '아무도 못 봤어요: 조용하고 깔끔한 작업이었어요.' : '도주 길에 거리 절반이 엉망이 됐어요.'));
     bus.on('heist', () => this.post('The bank vault was cracked. Everyone is talking about it.', '은행 금고가 털렸어요. 온 마을이 그 얘기예요.'));
     bus.on('panic', () => this.post('A chain of explosions sent the street running.', '연쇄 폭발에 거리가 아수라장이 됐어요.'));
@@ -260,6 +262,7 @@ export class TownLife {
     this.leftRoom();
     this.t += dt; if (this.busy > 0) this.busy -= dt;
     const day = G.clock.day;
+    if (!this.moved) this.applyMoves();
     if (day !== this.day) { this.day = day; this.newDay(day); }
     const h = Math.floor(G.clock.hour);
     if (h !== this.pulseHour) { this.pulseHour = h; if ([7, 12, 15, 18, 23].includes(h) && G.sideOpen) { const p = this.pulse(h); G.hud.toast(bi(p.en, p.ko), 2600); } }
@@ -309,6 +312,7 @@ export class TownLife {
     // a trouble that runs for days in one life
     this.advanceTrouble(day);
     this.money(day);
+    if (day % 7 === 5) this.moveHouse(day);
   }
 
   /** Real citizens take part: during a quarrel or a gathering the people involved are sent to the spot (Townsfolk.plan asks this). */
@@ -430,6 +434,62 @@ export class TownLife {
     G.townsfolk.addBond(fv.from, 1); G.townsfolk.addBond(fv.to, 1);
     G.hud.toast(bi(`${b.name[0]} takes the parcel from ${a.name[0]} with a smile: +$${pay}.`, `${b.name[1]}이(가) ${a.name[1]}의 소포를 웃으며 받아요: +$${pay}.`), 3600);
     this.post(`${a.name[0]} got a parcel to ${b.name[0]} on time, thanks to a helpful passer-by.`, `${a.name[1]}의 소포가 지나가던 사람 덕에 ${b.name[1]}에게 제시간에 도착했어요.`);
+  }
+
+  // ------------------------------------------------------------------ contracts after an ending
+  /** After an ending the town posts a contract each day: a kind of job and a way to do it. Done right, it pays a bonus on top of the take. */
+  contract(day = this.G.clock.day): { kind: 'jewel' | 'convoy' | 'truck' | 'casino'; cond: 'quiet' | 'fast' | 'solo'; bonus: number } | null {
+    if (!this.G.save.ending) return null;
+    const kinds = ['jewel', 'convoy', 'truck', 'casino'] as const, conds = ['quiet', 'fast', 'solo'] as const;
+    const kind = kinds[day % 4], cond = conds[Math.floor(day / 2) % 3];
+    return { kind, cond, bonus: kind === 'casino' ? 3000 : kind === 'jewel' ? 1200 : 1800 };
+  }
+  contractText(): [string, string] {
+    const c = this.contract(); if (!c) return ['No contracts yet: the town only posts them once the story has ended.', '아직 의뢰가 없어요: 스토리가 끝난 뒤에야 마을이 의뢰를 올려요.'];
+    const K = { jewel: ['the jewel store', '보석상'], convoy: ['the moving convoy', '달리는 호송차'], truck: ['the cash truck', '현금 수송차'], casino: ['the casino safe', '카지노 금고'] }[c.kind];
+    const C = { quiet: ['without going above two stars', '별 2개를 넘기지 않고'], fast: ['within two and a half minutes', '2분 30초 안에'], solo: ['without a crew', '팀 없이'] }[c.cond];
+    const done = this.G.save.flags?.ctd === this.G.clock.day;
+    return [`Today's contract: ${K[0]}, ${C[0]}. Bonus $${c.bonus}.${done ? ' (done)' : ''}`, `오늘의 의뢰: ${K[1]}, ${C[1]}. 보너스 $${c.bonus}.${done ? ' (완료)' : ''}`];
+  }
+  readContract(): void { const t = this.contractText(); this.G.hud.toast(bi(t[0], t[1]), 4800); }
+  private contractDone(e: { quiet: boolean; kind: string; secs: number; crew: boolean }): void {
+    const G = this.G, c = this.contract(), f = (G.save.flags ??= {});
+    if (!c || f.ctd === G.clock.day || c.kind !== e.kind) return;
+    const good = c.cond === 'quiet' ? e.quiet : c.cond === 'fast' ? e.secs <= 150 : !e.crew;
+    if (!good) return;
+    f.ctd = G.clock.day; G.addCash(c.bonus, 'other'); G.audio.cash(); G.saveDirty = true;
+    G.hud.toast(bi(`Contract fulfilled: +$${c.bonus} bonus!`, `의뢰 완수: 보너스 +$${c.bonus}!`), 4000);
+    this.post('Somebody fulfilled the day\'s contract to the letter.', '누군가 오늘의 의뢰를 정확히 해냈어요.');
+  }
+
+  // ------------------------------------------------------------------ citizens move house
+  private applyMoves(): void {
+    const f = this.G.save.flags ?? {}, lots = this.G.humans.walkable, L = this.G.townsfolk.life;
+    for (let id = 0; id < CAST; id++) { const k = f['hm' + id]; if (k > 0 && lots[k - 1] && L[id]) L[id].home = lots[k - 1]; }
+    this.moved = true;
+  }
+  private moveHouse(day: number): void {
+    const G = this.G, T = G.townsfolk, f = (G.save.flags ??= {}), lots = G.humans.walkable;
+    const pool = CITIZENS.filter((c) => c.id < CAST && T.available(c.id) && T.life[c.id]?.home);
+    if (!pool.length || lots.length < 4) return;
+    const c = pool[Math.floor(hash(day * 19 + 4) * pool.length)], from = T.life[c.id].home;
+    const opts = lots.map((l, i) => ({ l, i })).filter((o) => o.l.district !== from.district && o.l.district !== 'park' && o.l.district !== 'beach');
+    if (!opts.length) return;
+    const to = opts[Math.floor(hash(day * 19 + 5) * opts.length)];
+    T.life[c.id].home = to.l; f['hm' + c.id] = to.i + 1; G.saveDirty = true;
+    const N: Record<string, [string, string]> = { suburb: ['the suburbs', '교외'], oldtown: ['Old Town', '올드타운'], downtown: ['Downtown', '시내'], plaza: ['the plaza area', '광장 근처'] };
+    const nm = N[to.l.district as string] ?? ['another part of town', '다른 동네'];
+    this.post(`${c.name[0]} (${c.job[0]}) moved to ${nm[0]}. The old flat has a "for rent" sign.`, `${c.name[1]}(${c.job[1]})이(가) ${nm[1]}(으)로 이사했어요. 옛집에는 '임대' 팻말이 붙었어요.`);
+    if (T.bond(c.id) >= 3) G.hud.toast(bi(`${c.name[0]} moved to ${nm[0]} and sends you the new address.`, `${c.name[1]}이(가) ${nm[1]}(으)로 이사하면서 새 주소를 보내 왔어요.`), 3400);
+  }
+
+  // ------------------------------------------------------------------ selling the fish
+  sellFish(): boolean {
+    const G = this.G, f = (G.save.flags ??= {}), n = f.fishKept ?? 0;
+    if (n <= 0) { G.hud.toast(bi('You have no kept fish to sell.', '팔 물고기가 없어요.'), 2200); return false; }
+    const pay = G.scaled(n * 45, 0.5); f.fishKept = 0; G.addCash(pay, 'other'); G.audio.cash(); G.saveDirty = true;
+    G.hud.toast(bi(`The cook at the pier takes your ${n} fish for fish plates: +$${pay}.`, `부두의 요리사가 물고기 ${n}마리를 생선 요리용으로 사 가요: +$${pay}.`), 3200);
+    return true;
   }
 
   // ------------------------------------------------------------------ the detective: jobs leave a trail
