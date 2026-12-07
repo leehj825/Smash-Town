@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
-import { patchSurface, worldMaterial } from './surface';
+import { patchSurface, setDistrictMap, worldMaterial } from './surface';
 import { REGIONS } from './regiondefs';
 import { rand01 } from './rng';
 
@@ -685,6 +685,8 @@ export function buildWorld(): World {
     m.receiveShadow = true;
     group.add(m);
   }
+
+  setDistrictMap(lots, bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ);
 
   // ================================================================ buildings
   const tex = windowTextures();

@@ -592,7 +592,22 @@ export class VehicleFactory {
   /** The paint of a body: a little metal and gloss, and the shared grain. */
   private static bodyMat: THREE.MeshStandardMaterial | null = null;
   private static paintMat(): THREE.MeshStandardMaterial {
-    if (!this.bodyMat) this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.46, metalness: 0.22, map: grain() });
+    if (!this.bodyMat) {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.46, metalness: 0.22, map: grain() });
+      // paint with a sky sheen at glancing angles, a few flakes of metal, and road dirt on the lower body
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = position;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vLP;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(0.66, 0.58, 0.48), vec3(1.0), smoothstep(0.2, 0.75, vLP.y));')
+          .replace('#include <opaque_fragment>', `float vFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+            outgoingLight += vec3(0.55, 0.7, 0.95) * vFr * 0.24;
+            outgoingLight += vec3(step(0.993, fract(sin(dot(floor(vLP * 70.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453)) * 0.3);
+            #include <opaque_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'carpaint';
+      this.bodyMat = m;
+    }
     return this.bodyMat;
   }
   /** Tinted window glass for the open cabins. */

@@ -1052,3 +1052,10 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Used by: the city's ground, sand, slabs, buildings (`windowMaterial`) and mountains (`world.ts`), props, lights, transit, shop props (`interiors.ts`), and the outskirts, country, mountain and region ground, walkways and roads (not the painted road lines). NOT used on vehicles, characters, animals or water.
 - Looked at: Old Town, plaza, downtown, suburbs, valley, Willow Creek, desert, airfield runway, Frostpeak. Not looked at: harbor, forest, the island and the reef.
 - Not done: textures on building walls from images (the bricks are the same everywhere; no per-district styles), vehicles, and per-building detail like doors and signage textures.
+
+## §105 District wall styles + car paint (done)
+- `surface.ts`: `setDistrictMap(lots, …)` (called from `world.ts` before the buildings) bakes a 4 m R8 district-id texture (`uDM`/`uDR`); `wallStyle()` picks a wall per district: beach stucco, harbor corrugated metal, old town brick, downtown concrete panels, suburb/park/outside clapboard, plaza stone blocks, forest planks.
+- After user feedback ("walls too messy") every wall pattern, the stain/grime streaks and the wood-board term were turned down to low contrast (about ±5–10 %).
+- `vehicle.ts` `paintMat()`: lower-body dirt gradient, sky fresnel sheen, fixed metal flakes (`customProgramCacheKey = 'carpaint'`).
+- Checked by eye only: old town, downtown, plaza/suburb/beach shots. Harbor and forest walls, and the car paint in motion, were not viewed. Real-GPU cost not measured.
+- `modes.cjs` crew/rain tests are timing-flaky under SwiftShader (different one fails per run, also without the car-paint patch; rerun passes).
