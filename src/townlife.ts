@@ -20,11 +20,19 @@ const scene = (who: P2, line: P2, ask: P2, reply: P2, fx: import('./dialogue').D
   n2: { id: 'n2', who, text: reply },
   n3: { id: 'n3', who, text: ['Anytime, kid.', '언제든지, 얘야.'] },
 });
-const MORNING: Record<'donna' | 'park', DScript[]> = {
+const MORNING: Record<'donna' | 'park' | 'donnaLate' | 'parkLate', DScript[]> = {
   donna: [
     scene(['Donna', '도나'], ['First batch is out. Smell that? That is Tuesday, every day of the week.', '첫 반죽이 나왔어. 이 냄새 맡아 봐. 요일이 뭐든 이게 우리 가게의 아침이야.'], ['Help her carry the trays', '쟁반 나르는 걸 돕는다'], ['Thanks, kid. Here, for your trouble.', '고마워, 얘야. 수고비야.'], { cash: 12 }),
     scene(['Donna', '도나'], ["You know everyone on this street by now? Sooner or later they all come in for a donut.", '이제 이 거리 사람들 다 알겠지? 결국엔 다들 도넛 사러 들르거든.'], ['Ask her about the neighbours', '이웃들 이야기를 물어본다'], ["The baker next door never sleeps. The mechanic never pays on time. And I love them all.", '옆집 제빵사는 잠도 안 자고, 정비사는 외상을 안 갚지. 그래도 다들 좋아.'], { friend: ['donna', 1] }),
     scene(['Donna', '도나'], ['Take one. No, take one, I made too many again.', '하나 가져가. 아니, 가져가라니까. 또 너무 많이 만들었어.'], ['Take a donut', '도넛을 받는다'], ['There. Now go and look around town. It is a good day for it.', '자, 이제 동네 구경이나 해. 오늘 같은 날 딱이야.'], { gift: 'donut' }),
+  ],
+  donnaLate: [
+    scene(['Donna', '도나'], ["Everyone on this street talks about you now. Good things, mostly. I made sure of it.", '이제 이 거리에서 다들 네 얘기를 해. 대부분 좋은 얘기야. 내가 그렇게 되도록 했거든.'], ['Thank her', '고맙다고 한다'], ['Come by any time. The back table is yours.', '언제든 들러. 안쪽 테이블은 네 자리야.'], { cash: 30 }),
+    scene(['Donna', '도나'], ["When you got here you had twenty bucks and a look. Now look at you. Old Town suits you.", '네가 처음 왔을 땐 20달러랑 표정 하나뿐이었는데. 이젠 올드타운이 잘 어울려.'], ['Smile and pour the coffee', '웃으며 커피를 따른다'], ['Coffee is on the house. So is the donut.', '커피는 서비스야. 도넛도.'], { gift: 'donut' }),
+  ],
+  parkLate: [
+    scene(['Mr. Park', '미스터 박'], ['You say hello to everybody now. That is how a stranger becomes a neighbour.', '이제 누구한테나 인사하네. 그렇게 낯선 사람이 이웃이 되는 거야.'], ['Tip your cap', '모자를 살짝 든다'], ['Take this. Rent was never the point of this motel.', '이거 받아. 이 모텔은 원래 방세가 목적이 아니었어.'], { cash: 40 }),
+    scene(['Mr. Park', '미스터 박'], ['I used to think this town was dying. Then you came along and it started to hum again.', '이 동네가 죽어 간다고 생각했어. 그런데 네가 오고 나서 다시 웅성거리기 시작했지.'], ['Say it was the neighbours', '이웃들 덕이라고 한다'], ['Modest, too. Good. Now go on, the day is waiting.', '겸손하기도 하군. 좋아. 이제 가 봐, 하루가 기다려.'], { friend: ['park', 1] }),
   ],
   park: [
     scene(['Mr. Park', '미스터 박'], ['Slept badly. The motel sign hums all night. Still, it is my sign.', '잠을 설쳤어. 모텔 간판이 밤새 웅웅대거든. 그래도 내 간판이지.'], ['Sit with him a minute', '잠깐 옆에 앉아 준다'], ['Good company beats good coffee. Take this for the road.', '좋은 말동무는 좋은 커피보다 낫지. 가는 길에 쓰렴.'], { cash: 20 }),
@@ -83,7 +91,9 @@ export class TownLife {
   match: Match | null = null;
   favour: Favour | null = null;
   readonly group = new THREE.Group();
-  private inFigs: { g: THREE.Group | null; h: Human | null; id: number; x: number; z: number; ry: number }[] = [];
+  private inFigs: { g: THREE.Group | null; h: Human | null; id: number; x: number; z: number; ry: number; stool?: THREE.Mesh }[] = [];
+  /** The croupier at the casino's roulette table. */
+  private dealer: THREE.Group | null = null;
   private inKey = '';
   private day = -1;
   private pulseHour = -1;
@@ -223,13 +233,23 @@ export class TownLife {
     const key = room ? `${G.interiors.rooms.indexOf(room)}:${G.clock.day}:${Math.floor(G.clock.hour / 2)}` : '';
     if (key === this.inKey) return;
     this.inKey = key;
-    for (const f of this.inFigs) { if (f.g) this.group.remove(f.g); if (f.h) this.release(f.h); }
+    for (const f of this.inFigs) { if (f.g) this.group.remove(f.g); if (f.stool) this.group.remove(f.stool); if (f.h) this.release(f.h); }
     this.inFigs = [];
+    if (this.dealer) { this.group.remove(this.dealer); this.dealer = null; }
+    if (room && room.id === 'casino') {
+      const d = figure({ shirt: 0xf2f2f2, pants: 0x14141c, skin: 0xd8a77a, hair: 0x1c1c1c }, 1);
+      d.position.set(room.ox - 3.2, 0, room.oz + 3.1); d.rotation.y = Math.PI; this.group.add(d); this.dealer = d;
+    }
     if (!room || !room.street) return;
     const slots: [number, number][] = [[room.ox - 2.6, room.oz + 1.4], [room.ox + 2.2, room.oz + 2.4], [room.ox - 0.4, room.oz + 3.2]];
     this.regulars(room).forEach((c, i) => {
       const s = slots[i], ry = Math.PI * (0.9 + i * 0.3), h = this.borrow(c);
-      if (h) { this.inFigs.push({ g: null, h, id: c.id, x: s[0], z: s[1], ry }); return; }         // a real person from the street, wearing the citizen's own model
+      if (h) {
+        // the first two regulars sit on a stool; the third stands
+        let stool: THREE.Mesh | undefined;
+        if (i < 2) { stool = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.4, 12), new THREE.MeshLambertMaterial({ color: 0x6b4a2b })); stool.position.set(s[0], 0.2, s[1]); this.group.add(stool); h.sitT = 0; }
+        this.inFigs.push({ g: null, h, id: c.id, x: s[0], z: s[1], ry, stool }); return;
+      }         // a real person from the street, wearing the citizen's own model
       const g = figure(c.look, c.scale);                                                               // (no free passer-by: a box figure stands in)
       g.position.set(s[0], 0, s[1]); g.rotation.y = ry; this.group.add(g);
       this.inFigs.push({ g, h: null, id: c.id, x: s[0], z: s[1], ry });
@@ -243,12 +263,13 @@ export class TownLife {
     G.townsfolk.bind(c, h);
     return h;
   }
-  private release(h: Human): void { h.pauseT = 0; h.vx = h.vz = h.mvx = h.mvz = 0; }
+  private release(h: Human): void { h.seated = false; h.pauseT = 0; h.vx = h.vz = h.mvx = h.mvz = 0; }
   /** Keep the borrowed people standing where they sit in the shop. */
   private hold(): void {
     for (const f of this.inFigs) {
       const h = f.h; if (!h) continue;
       h.x = f.x; h.z = f.z; h.heading = f.ry; h.pauseT = 60; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0;
+      if (f.stool) { h.seated = true; h.state = St.Idle; }
     }
   }
   private regularNear(): { g: THREE.Group | null; id: number } | null {
@@ -370,16 +391,32 @@ export class TownLife {
     const G = this.G, f = (G.save.flags ??= {});
     if (!this.tourRooms().includes(room)) return false;
     const isNew = !f['ks_' + room.id];
-    if (isNew) { f['ks_' + room.id] = 1; G.saveDirty = true; G.hud.toast(bi(`New place in your notebook: ${room.en} (${this.known()}/${this.total()})`, `수첩에 새 장소: ${room.ko} (${this.known()}/${this.total()})`), 2600); }
+    if (isNew) { f['ks_' + room.id] = 1; G.saveDirty = true; G.hud.toast(bi(`New place in your notebook: ${room.en} (${this.known()}/${this.total()})`, `수첩에 새 장소: ${room.ko} (${this.known()}/${this.total()})`), 2600); this.milestone(); }
     if (this.tip === room && f.tipd !== G.clock.day && G.townOpen) {
       f.tipd = G.clock.day; G.addCash(25, 'other'); G.audio.cash(); G.saveDirty = true;
       G.hud.toast(bi(`Today's tip paid off: +$25 for visiting ${room.en}!`, `오늘의 추천 장소 도착: ${room.ko} 방문 보상 +$25!`), 3200);
     }
     return isNew;
   }
+  /** Knowing the town pays: a small reward at each milestone, once. */
+  private milestone(): void {
+    const G = this.G, f = (G.save.flags ??= {}), k = this.known(), tiers: [number, number, string, string][] = [
+      [10, 150, 'You are getting to know the place.', '이제 동네가 낯익어요.'],
+      [20, 300, 'Shopkeepers wave when you pass.', '지나가면 가게 주인들이 손을 흔들어요.'],
+      [30, 500, 'People say you belong here now.', '이제 여기 사람이라고들 해요.'],
+      [45, 800, 'Everybody knows your name.', '모두가 당신 이름을 알아요.'],
+    ];
+    for (let i = (f.nbm ?? 0); i < tiers.length; i++) {
+      const [need, pay, en, ko] = tiers[i]; if (k < need) break;
+      f.nbm = i + 1; G.addCash(pay, 'other'); G.audio.cash(); G.saveDirty = true;
+      G.hud.toast(bi(`Notebook milestone (${need}): ${en} +$${pay}`, `수첩 이정표 (${need}): ${ko} +$${pay}`), 4200);
+      this.post(`Somebody new is becoming a fixture in Old Town (${need} things known).`, `새 얼굴이 올드타운의 붙박이가 되어 가요 (${need}가지를 알게 됨).`);
+    }
+  }
   /** A neighbour met for the first time (Townsfolk.talk). */
   metPerson(c: Citizen): void {
     this.G.hud.toast(bi(`New neighbour in your notebook: ${c.name[0]}, ${c.job[0]} (${this.known()}/${this.total()})`, `수첩에 새 이웃: ${c.name[1]}, ${c.job[1]} (${this.known()}/${this.total()})`), 2600);
+    this.milestone();
   }
   /** The nearest place you have not been to (for the tour's marker). */
   nearestUnknown(x: number, z: number): Room | null {
@@ -406,7 +443,7 @@ export class TownLife {
     const who = day % 2 === 0 ? 'donna' : 'park', npc = G.npcs.humanOf(who), pl = G.humans.player;
     if (!npc || Math.hypot(npc.x - pl.x, npc.z - pl.z) > 7) return false;
     f.ds = day; G.saveDirty = true; this.busy = 3;
-    const v = MORNING[who as 'donna' | 'park']; G.dialogue.start(v[Math.floor(day / 2) % v.length], 'n1', npc);
+    const v = [...MORNING[who as 'donna' | 'park'], ...(this.known() >= 15 ? MORNING[(who + 'Late') as 'donnaLate' | 'parkLate'] : [])]; G.dialogue.start(v[Math.floor(day / 2) % v.length], 'n1', npc);
     return true;
   }
 

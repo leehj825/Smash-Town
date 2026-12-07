@@ -1029,4 +1029,8 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Daily tip: one place per day (preferring ones you do not know), a light-blue marker on the map, +$25 for the first visit that day.
 - Quiet morning scenes (6-11 h, once a day, when you walk up to them): Donna on even days, Mr. Park on odd days, three small scenes each with a small gift.
 - Old saves keep working: settle steps are appended at the end of chapters, and old opening steps map onto the new ones.
-- Not checked by eye: the tour marker and the settle texts in the HUD.
+- Settle steps wait `days x 8` GAME hours (a game hour is a real minute; a whole 24-minute day felt like waiting), at most 12 hours longer if the town is not known well enough.
+- Notebook milestones (flag `nbm`): 10, 20, 30, 45 things known pay $150, $300, $500, $800 once, with a board line. From 15 known, Donna and Mr. Park have two more morning scenes each.
+- Regulars: the first two in a shop sit on a stool (`h.seated`, plain cylinder mesh); the casino has a croupier (box figure) at the roulette table.
+- Checked by eye (screenshots): the tour HUD text with its counter, the map marker ring, the croupier. NOT seen: the seated regulars (the shop camera was behind a shelf); only their state is tested.
+- Not done: moving house still does not change window lights.

@@ -92,6 +92,8 @@ const INTRO: Chapter = {
 };
 /** From this step of the opening on, the town's own life (board, calendar, regulars, tips) is open. */
 const TOWN_OPEN_STEP = 4;
+/** A settle step waits this many game hours per "day" (a day is 24 real minutes: a whole one would feel like waiting). */
+const SETTLE_HOURS = 8;
 
 /** The second chapter: a run of set pieces at Donna's (a phone call, a brawl, a chase on foot). */
 const SMASHGRAB: Chapter = {
@@ -362,6 +364,7 @@ export class StoryManager {
   }
 
   /** Whether the town's own life is open: right after the arrival day's shop tour (the story's side jobs follow two chapters later). */
+  private clockHours(): number { return Math.floor(this.game.clock.day * 24 + this.game.clock.hour); }
   get townOpen(): boolean { return this.done || this.ch >= 1 || (this.ch === 0 && this.step >= TOWN_OPEN_STEP); }
   toSave(): StorySave { return { ch: this.ch, step: this.step, prog: this.prog }; }
   private get chapter(): Chapter | null { return this.ch < CHAPTERS.length ? CHAPTERS[this.ch] : null; }
@@ -646,9 +649,9 @@ export class StoryManager {
       }
       case 'settle': {
         this.beacon.visible = false;
-        if (this.prog === 0) { this.prog = g.clock.day + 1; this.persist(); }
-        const d = g.clock.day - (this.prog - 1);
-        if (g.state === 'play' && g.stars === 0 && d >= s.days && (g.townlife.known() >= s.need || d >= s.days + 3)) this.next();
+        if (this.prog === 0) { this.prog = this.clockHours() + 1; this.persist(); }
+        const d = this.clockHours() - (this.prog - 1);   // game hours since the stretch began (a game hour is a real minute)
+        if (g.state === 'play' && g.stars === 0 && d >= s.days * SETTLE_HOURS && (g.townlife.known() >= s.need || d >= s.days * SETTLE_HOURS + 12)) this.next();
         break;
       }
       case 'heist': this.heistUpdate(dt); break;
@@ -1057,7 +1060,7 @@ export class StoryManager {
       case 'runner': return { title, text: bi(s.text[0], s.text[1]) };
       case 'escape': return { title, text: bi(s.text[0], s.text[1]) };
       case 'tour': return { title, text: `${bi(s.text[0], s.text[1])} (${Math.min(s.count, Math.max(0, this.game.townlife.knownShops() - (this.base ?? this.game.townlife.knownShops())))}/${s.count})` };
-      case 'settle': return { title, text: `${bi(s.text[0], s.text[1])} (${bi('known', '아는 곳·사람')} ${this.game.townlife.known()}/${s.need}, ${bi('day', '일')} ${Math.min(s.days, Math.max(0, this.game.clock.day - (this.prog - 1)))}/${s.days})` };
+      case 'settle': return { title, text: `${bi(s.text[0], s.text[1])} (${bi('known', '아는 곳·사람')} ${this.game.townlife.known()}/${s.need}, ${bi('time', '시간')} ${Math.min(s.days * SETTLE_HOURS, Math.max(0, this.clockHours() - (this.prog - 1)))}/${s.days * SETTLE_HOURS}h)` };
       case 'heist': return { title, text: bi(s.text[0], s.text[1]) };
       case 'blast': return { title, text: `${bi(s.text[0], s.text[1])} (${this.blastCars.filter((v) => v.ctrl.wrecked).length}/${s.count})` };
       case 'monologue': return { title, text: bi(s.text[0], s.text[1]) };

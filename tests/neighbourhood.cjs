@@ -26,6 +26,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         G.state = 'play'; G.inside = null; G.onFoot = true; G.stars = 0; G.heat = 0; G.clock.auto = false; G.clock.hour = 14; G.clock.day = 3;
         const rooms = G.interiors.rooms.filter((q) => q.door.x < 1e5 && !q.valley && !q.country);
         const kinds = () => S.stepKind();
+        const setAbs = (a) => { G.clock.day = Math.floor(a / 24); G.clock.hour = a % 24; };
         const tick = (n = 3) => { for (let i = 0; i < n; i++) { if (G.state !== 'dialog') G.state = 'play'; S.update(0.1); } };
         // the first minutes: the town's life is closed, the tour opens it
         S.ch = 0; S.step = 0; out.closed = !G.townOpen;
@@ -41,13 +42,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         const v = G.spawnVehicle('scooter', 0x2fb87a, G.humans.player.x + 2, G.humans.player.z, 0, 'parked'); G.boardVehicle(v); tick();
         G.removeVehicle(v); G.driving = null; G.onFoot = true;
         out.settle = kinds() === 'settle' && S.ch === 0;
-        G.clock.day = 3; tick(5); out.waits = S.ch === 0 && kinds() === 'settle';
+        setAbs(3 * 24 + 14); tick(5); out.waits = S.ch === 0 && kinds() === 'settle';
         L.visit(rooms[3]); L.visit(rooms[4]); tick(); out.sameDay = S.ch === 0;
-        G.clock.day = 4; tick(); out.nextChapter = S.ch === 1 && kinds() === 'monologue';
+        setAbs(3 * 24 + 23); tick(); out.nextChapter = S.ch === 1 && kinds() === 'monologue';
         // a chapter's quiet stretch waits for the day AND for knowing people - but never forever
         S.ch = 7; S.step = S.chapter.steps.findIndex((q) => q.k === 'settle'); S.prog = 0; tick(); out.settle2 = kinds() === 'settle' && S.ch === 7;
-        G.clock.day += 1; tick(); out.needMore = S.ch === 7 && L.known() < 26;
-        G.clock.day += 4; tick(); out.cap = S.ch === 8;
+        setAbs(4 * 24 + 9); tick(); out.needMore = S.ch === 7 && L.known() < 26;
+        setAbs(4 * 24 + 22); tick(); out.cap = S.ch === 8;
         // the day's tip: first visit pays $25, once
         L.tip = null; G.clock.day = 12; L.update(0.1); out.tip = !!L.tip;
         const t = L.tip; G.save.flags.tipd = 0; G.cash = 100; L.visit(t); out.tipPaid = G.cash === 125; L.visit(t); out.tipOnce = G.cash === 125;
@@ -61,16 +62,38 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         G.clock.day = 21; const pk = G.npcs.humanOf('park');
         if (pk) { pl.x = pk.x + 2; pl.z = pk.z; L.proximity(); out.park = D.active; }
         n = 0; while (D.active && n++ < 8) D.advance(); G.state = 'play';
+        // milestones pay once; regulars sit on stools; the casino has a croupier
+        G.save.flags.nbm = 0; for (const q of rooms) L.visit(q); for (let i = 0; i < 12; i++) G.save.flags['tm' + i] = 1;
+        const cm = G.cash; L.visit(rooms[0]); L.metPerson({ name: ['A', 'A'], job: ['b', 'b'] }); out.milestone = G.cash > cm && G.save.flags.nbm >= 2;
+        const cm2 = G.cash; L.metPerson({ name: ['A', 'A'], job: ['b', 'b'] }); out.milestoneOnce = G.cash === cm2;
+        let fnd = null; for (const room of G.interiors.rooms.filter((q) => q.street && q.hours)) for (let h = 9; h < 22 && !fnd; h += 2) { if (L.regulars(room, h, G.clock.day).length >= 2) fnd = { room, h }; }
+        if (fnd) { G.clock.hour = fnd.h; G.inside = fnd.room; L.insideTick(fnd.room); out.stools = L.inFigs.filter((f) => f.stool && f.h && f.h.seated).length >= 1; G.inside = null; L.update(0.1); out.stoolsGone = L.inFigs.length === 0; }
+        const cas = G.interiors.rooms.find((q) => q.id === 'casino'); G.inside = cas; L.insideTick(cas); out.dealer = !!L.dealer; G.inside = null; L.update(0.1); out.dealerGone = !L.dealer;
       } catch (e) { out.err = String(e.stack).slice(0, 500); }
       return out;
     });
-    const J = JSON.stringify(r);
+    // a save made in the middle of the old opening (storyV 4) still loads: the old sirens step is now the tour, the old ride is now the quiet day
+    const old = [];
+    for (const step of [4, 6]) {
+      const c2 = await b.newContext({ viewport: { width: 800, height: 480 } });
+      await c2.addInitScript((st) => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); localStorage.setItem('smashtown.save.v1', JSON.stringify({ cash: 55, unlocked: ['sports'], selected: 'sports', storyV: 4, story: { ch: 0, step: st, prog: 0 } })); }, step);
+      const pg = await c2.newPage(); pg.on('pageerror', (e) => errs.push(e.message));
+      await pg.goto(`http://localhost:${PORT}/?mode=story`); await pg.waitForFunction(() => window.__smash);
+      old.push(await pg.evaluate(async () => { const G = window.__smash.game; await window.__smash.startGame(); for (let i = 0; i < 5; i++) G.update(0.05); return { ch: G.story.ch, k: G.story.stepKind(), open: G.townOpen, side: G.sideOpen }; }));
+      await c2.close();
+    }
+    r.oldSave = old[0].ch === 0 && old[0].k === 'tour' && old[0].open && !old[0].side && old[1].ch === 0 && old[1].k === 'settle';
+    const J = JSON.stringify(r) + JSON.stringify(old);
     ok(r.closed && r.tourStep && r.rooms, 'the town life opens at the shop tour, before the side jobs', J);
     ok(r.notYet && r.toured, 'the tour needs three different shops', J);
     ok(r.known, 'the notebook counts places and neighbours', J);
     ok(r.settle && r.waits && r.sameDay && r.nextChapter, 'the arrival day has to be lived (a day passes) before chapter two begins', J);
     ok(r.settle2 && r.needMore && r.cap, 'a quiet stretch waits for knowing the town, but never for ever', J);
     ok(r.tip && r.tipPaid && r.tipOnce && r.marker, "the day's tip pays $25 once", J);
+    ok(r.milestone && r.milestoneOnce, 'notebook milestones pay a reward once', J);
+    ok(r.stools === undefined || (r.stools && r.stoolsGone), 'two regulars sit on stools and the stools go when you leave', J);
+    ok(r.dealer && r.dealerGone, 'the casino has a croupier at the roulette table', J);
+    ok(r.oldSave, 'a save from the middle of the old opening still loads (tour or quiet day)', J);
     ok(r.donna === undefined || (r.donna && r.once), 'Donna has a quiet morning scene once a day', J);
     ok(r.park === undefined || r.park, 'Mr. Park has one on the other days', J);
     ok(!r.err, 'no exception', r.err);
