@@ -639,6 +639,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const shops = ['oasis', 'aircafe', 'reefshop'].map((k) => G.interiors.rooms.find((q) => q.id === k));
       out.doors = shops.every((q) => q && q.door.x < 1e5 && q.country && q.hours);
       out.fronts = G.world.out.regions.every((r) => r.fronts.length === 1);
+      G.progress.daily.done = [...G.progress.daily.ids];   // (a daily challenge paying out mid-purchase would hide the price)
       let healed = 0;
       for (const q of shops) {
         go(q.door.x, q.door.z + 1);
