@@ -28,7 +28,7 @@ export class Insides {
       if (room.id === 'home') G.trophies.refresh(room);
       if (room.id === 'garage') G.hideouts.parkCarInBay(room);
       G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2.2, Math.PI);
-      G.cameraRig.ignore = null;
+      G.cameraRig.ignore = null; G.cameraRig.indoor = true; G.cameraRig.setYaw(Math.PI);
       G.syncFoot();
       G.cameraRig.snap();
       G.hud.toast(`${bi(room.en, room.ko)}`, 1800);
@@ -41,7 +41,7 @@ export class Insides {
     G.fadeThen(() => {
       const r = G.ret;
       const car = G.inside?.id === 'garage' ? G.hideouts.returnCarToStreet() : null;
-      G.inside = null;
+      G.inside = null; G.cameraRig.indoor = false;
       G.interiors.lightRoom(null);
       document.body.classList.remove('can-rob');
       G.humans.setPlayerActive(true, r.x, r.z, r.h);

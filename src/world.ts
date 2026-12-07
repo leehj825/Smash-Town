@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
+import { patchSurface, setDistrictMap, worldMaterial } from './surface';
 import { REGIONS } from './regiondefs';
 import { rand01 } from './rng';
 
@@ -428,7 +429,7 @@ export function buildWorld(): World {
   // ================================================================ ground, sea, backdrop
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xa9b894, roughness: 1 }),
+    patchSurface(new THREE.MeshStandardMaterial({ color: 0xa9b894, roughness: 1 }), { grass: true }),
   );
   ground.position.set(W / 2, 0, D / 2);
   ground.receiveShadow = true;
@@ -436,7 +437,7 @@ export function buildWorld(): World {
 
   const sand = new THREE.Mesh(
     new THREE.PlaneGeometry(W + 700, 44).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xedd9a3, roughness: 1 }),
+    patchSurface(new THREE.MeshStandardMaterial({ color: 0xedd9a3, roughness: 1 }), { sand: true }),
   );
   sand.position.set(W / 2, 0.01, D + 32);
   sand.receiveShadow = true;
@@ -475,7 +476,7 @@ export function buildWorld(): World {
     };
     for (let n = 0; n < 30; n++) farPeak(fr(-200, 1100), fr(-1100, -850));         // far north, behind the desert
     for (let n = 0; n < 16; n++) farPeak(fr(1560, 1850), fr(-200, 700));          // far east, behind the airfield
-    const mm = new THREE.Mesh(mb.build(), paletteMaterial());
+    const mm = new THREE.Mesh(mb.build(), worldMaterial());
     group.add(mm);
   }
 
@@ -680,17 +681,19 @@ export function buildWorld(): World {
   shimmerMesh.position.y = 0.04; shimmerMesh.frustumCulled = false; shimmerMesh.renderOrder = 1;
   group.add(shimmerMesh);
   for (const sb of slabChunks.values()) {
-    const m = new THREE.Mesh(sb.build(), paletteMaterial());
+    const m = new THREE.Mesh(sb.build(), worldMaterial());
     m.receiveShadow = true;
     group.add(m);
   }
 
+  setDistrictMap(lots, bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ);
+
   // ================================================================ buildings
   const tex = windowTextures();
-  const windowMaterial = new THREE.MeshStandardMaterial({
+  const windowMaterial = patchSurface(new THREE.MeshStandardMaterial({
     vertexColors: true, flatShading: true, roughness: 0.85,
     map: tex.map, emissiveMap: tex.emissive, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0,
-  });
+  }));
   let bld = new MeshBuilder();
   const TILE_W = 8;
   const TILE_H = 7;
@@ -1302,7 +1305,7 @@ export function buildWorld(): World {
       for (let k = 0; k < 6; k++) fx(-3.4 + k * 1.36, 0.1, 0.65, 0.2, 0.3, k % 2 ? 0xffd23a : 0x222222);  // hazard strip
       boxes.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, h });
       spot.door = { x: s.x + nx * (s.hw + 0.3), z: s.z + nz * (s.hw + 0.3), h: Math.atan2(nx, nz) };
-      const m = new THREE.Mesh(gb.build(), paletteMaterial());
+      const m = new THREE.Mesh(gb.build(), worldMaterial());
       m.castShadow = true; m.receiveShadow = true;
       group.add(m);
       break;

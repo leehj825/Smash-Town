@@ -156,6 +156,12 @@ export class Shops {
         this.G.flushSave();
         this.G.hud.toast(bi('Rested and saved', '쉬었고 저장했어요'), 2000);
         break;
+      case 'casino': {
+        if (!this.G.pay(200)) return;
+        if (rand01() < 0.47) { this.G.addCash(400, 'other'); this.G.popups.spawn(pl.x, 3, pl.z, bi('Red! +$400', '빨강! +$400'), '#ffd23a'); }
+        else this.G.popups.spawn(pl.x, 3, pl.z, bi('Black. The house wins.', '검정. 하우스가 이겼어요.'), '#9aa0ad');
+        break;
+      }
       case 'arcade': {
         if (!this.G.pay(50)) return;
         const roll = rand01();
@@ -287,6 +293,7 @@ export class Shops {
       switch (room.id) {
         case 'donut': return this.G.mood.saved ? bi('[F] Buy a donut - $5 (hero discount!)', '[F] 도넛 구매 - $5 (영웅 할인!)') : bi('[F] Buy a donut - $10 (full HP)', '[F] 도넛 구매 - $10 (체력 회복)');
         case 'motel': return bi('[F] Rest and save - $40', '[F] 휴식 및 저장 - $40');
+        case 'casino': return bi('[F] Roulette - $200 on red (pays $400, a little under half the time)', '[F] 룰렛 - 빨강에 $200 (이기면 $400, 확률은 절반 약간 아래)');
         case 'arcade': return this.bowl ? bi('Press [H] to throw!', '[H]를 눌러 던지세요!') : bi('[F] Slots - $50   [H] Bowling - $80', '[F] 게임기 - $50   [H] 볼링 - $80');
         case 'clothes': return this.G.stars > 0 ? bi('[F] Disguise - $100 (halves the heat)', '[F] 변장 - $100 (수배 절반)') : bi('[F] Try a new outfit - $100', '[F] 새 옷 입어보기 - $100');
         case 'bank': return bi('[F] Deposit all cash (safe from busts, +1%/min)', '[F] 전액 입금 (체포 안전, 분당 +1%)');

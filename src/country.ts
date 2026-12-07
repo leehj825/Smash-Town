@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBuilder, makeRng } from './geo';
+import { patchSurface } from './surface';
 import { bi } from './i18n';
 import { ribbon, disc, sampleCurve, signTexture, type P } from './outhelp';
 import { MTN } from './mountain';
@@ -534,12 +535,12 @@ export function buildCountry(world: World, e: CountryEnv): CountryOut {
   for (const m of winB.values()) { if (m.isEmpty) continue; const mesh = new THREE.Mesh(m.build(), e.winMat); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); }
   for (const map of [palB, treeB]) for (const m of map.values()) { if (m.isEmpty) continue; const mesh = new THREE.Mesh(m.build(), e.palMat); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); }
   const plain = (b: MeshBuilder, mat: THREE.Material, shadow = false) => { if (b.isEmpty) return; const m = new THREE.Mesh(b.build(), mat); m.castShadow = shadow; m.receiveShadow = true; group.add(m); };
-  const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const roadMat = patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   world.roadMaterials.push(roadMat);
   plain(roadB, roadMat);
-  plain(walkB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  plain(walkB, patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
   plain(lineB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-  plain(groundB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }));
+  plain(groundB, patchSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
   plain(rockB, e.rockMat, true);
   for (const s of signs) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.w / 4), new THREE.MeshBasicMaterial({ map: s.tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));

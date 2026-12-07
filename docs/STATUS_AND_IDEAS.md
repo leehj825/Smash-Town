@@ -1002,3 +1002,60 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Turf tribute: each night every block you own pays $80 (scaled).
 - Quiet or loud jobs: `TruckHeist.peak` tracks the highest wanted level; a clean getaway emits `cleanGetaway` (quiet = two stars at most); the DJ and the board talk about it (this applies to every job kind, including the story's chapter-7 heist).
 - Not done: smuggling routes, a casino job, post-ending repeat jobs with tougher security, photo-album goals, cooking and selling the catch, funerals, a detective who hunts you, skinned models for the shop regulars.
+
+## §99 Late-game extras (done; `tests/extras.cjs`)
+- Casino safe (`heistplan.ts`, `truckheist.ts`): fourth job, $1,500, stage 4 only, at the arcade's back room: 10 s of cracking, $3,500-5,500, one star more than the jewel store; DJ and board talk about it (`casinoRobbed`).
+- After an ending (`save.ending` set) every job is tighter: +1 star, +40% money.
+- Smuggling (`trade.ts`): phone "Contact: a crate of smuggled goods" at a trading post buys one; any other post pays about 2.5x, but one sale in five is a raid (goods seized, 2 stars).
+- Detective (`townlife.ts`): each job (truck, jewel, casino, bank, a loud getaway) raises suspicion; at 3 a detective talks to you when nobody is chasing you: $800 clears it, denying works 45% of the time and otherwise brings two cruisers. Suspicion falls by one every third day.
+- Memorial at the plaza every eleventh day, 15-17 h (stand there: +6 reputation).
+- Photo album: saving a picture in photo mode (H, Enter) records what is in frame and close (named people, shop fronts, vehicle kinds, fires, districts); rewards at 5, 10, 20, 40 and 80 subjects; phone "Photo album" shows the counts. (Animals are not counted.)
+- Fish: every catch keeps one fish; phone "Grill a fish" heals 50%.
+- Shop regulars are now real pedestrians dressed as the citizen (borrowed from the crowd while you are inside and held in place); if no free pedestrian exists a box figure stands in. NOT checked by eye: only by test and by reading the person's state (placed at the slot, rendered, bound). They do not sit down.
+- Still not done: a casino of its own (the arcade stands in), retries with tougher security as a separate mission list, cooking that sells, moving house for citizens.
+
+## §100 What was left over from §99 (done; `tests/extras.cjs`)
+- A casino of its own: "Golden Ace Casino" (`interiors.ts`, appended last in DEFS because saved shop flags are keyed by list position), open 18-06 h, with a roulette table, slot machines and a back-room safe. `[F]` plays roulette ($200 on red pays $400, 47%). The casino safe job now targets it (quietest by day, when it is shut).
+- Daily contracts after an ending (`townlife.ts`, phone "Contract board"): a job kind and a way to do it (quiet = two stars at most; fast = within 150 s; solo = no crew); done as stated it pays a bonus ($1,200 jewel, $1,800 truck or convoy, $3,000 casino), once a day. `cleanGetaway` now carries kind, seconds and crew.
+- Citizens move house every seventh day (flag `hm<id>` = lot index + 1; applied again on load), with a board line and, for friends, a toast with the new address.
+- Kept fish can be sold to the pier cook (phone "Sell the fish you kept", $45 each) or grilled.
+- Not done: shop regulars still stand (no sitting); the casino has no dealer figure; moving house does not change the window lights.
+
+## §101 A slower story: getting to know the neighbourhood (done; `tests/neighbourhood.cjs`)
+- The opening is an arrival day: no sirens or chase any more. After the deliveries comes a shop tour (`tour` step: three different shops, a marker on the nearest one not yet visited), then the ride, then a `settle` step.
+- `settle` steps close the opening, "Smash and Grab" and every main chapter except the finales (`SETTLES` in `story.ts`). They wait for a day to pass AND for `TownLife.known()` (places + neighbours met) to reach a per-chapter number, but never longer than three more days. `window.__noSettle` skips them (the old step-by-step tests use it).
+- The town's own life (board, calendar, regulars, tips; `Game.townOpen`) opens at the shop tour instead of after chapter two; the side jobs (`sideOpen`) still open as before.
+- Neighbourhood notebook (phone): flags `ks_<room>` for places and the existing `tm<id>` for neighbours; a toast for each new one.
+- Daily tip: one place per day (preferring ones you do not know), a light-blue marker on the map, +$25 for the first visit that day.
+- Quiet morning scenes (6-11 h, once a day, when you walk up to them): Donna on even days, Mr. Park on odd days, three small scenes each with a small gift.
+- Old saves keep working: settle steps are appended at the end of chapters, and old opening steps map onto the new ones.
+- Settle steps wait `days x 8` GAME hours (a game hour is a real minute; a whole 24-minute day felt like waiting), at most 12 hours longer if the town is not known well enough.
+- Notebook milestones (flag `nbm`): 10, 20, 30, 45 things known pay $150, $300, $500, $800 once, with a board line. From 15 known, Donna and Mr. Park have two more morning scenes each.
+- Regulars: the first two in a shop sit on a stool (`h.seated`, plain cylinder mesh); the casino has a croupier (box figure) at the roulette table.
+- Checked by eye (screenshots): the tour HUD text with its counter, the map marker ring, the croupier. NOT seen: the seated regulars (the shop camera was behind a shelf); only their state is tested.
+- Not done: moving house still does not change window lights.
+
+## §102 Shops with a mood of their own (done; checked by screenshots)
+- `src/shopdetail.ts`: every shop kind has a `Style`: a floor pattern (checker, planks, stripes, tiles, carpet), a painted lower wall with baseboard, chair rail and crown trim, framed pictures on the side walls, a window with curtains and/or a menu board on the back wall, hanging lamps or white tubes, potted plants, and its own light colour and strength. Cinema and lodge/pizza flicker, the karaoke bar cycles colours, the arcade and casino pulse (`moodLight`, driven by `Interiors.update`).
+- The generic shell now takes its counter colour, shelf wood and shelf goods from the style, and the shelves have planks.
+- Inside a shop the camera is a high dollhouse view over the open-topped walls (`CameraRig.indoor`, set in `Insides.enter/leave`, turned to face the counter); before, the low chase camera hid the room behind the shelves.
+- Regulars sit on stools (see §101); the casino croupier stands behind the roulette table.
+- Not done: moving parts (the barber pole does not spin, the cinema screen shows no picture), and Pinewood/Willow/oasis shops share the generic style details with only colours and props that differ. Only eight shops were looked at by eye (books, pizza, barber, cinema, karaoke, donut, mart, casino); the rest are built the same way but unseen.
+
+## §103 Textures for the shop rooms (done; looked at by eye: pizza, books, barber, casino, lodge)
+- `src/shoptextures.ts`: textures painted on small canvases in code (no image files; seeded, cached by pattern and colours): floors (wood planks with grain, tile with grout and shine, checker, carpet with a border, stained concrete) and walls (plaster, brick, wallpaper with stripes and dots, damask, wood panelling, log wall, small wall tiles). Each shop kind has its own pair (`FLOOR_OF`, `WALL_OF`, colours from its style). They lie on thin planes over the floor, the three inner walls, the lower wall and the outside of the front wall; UVs repeat every two metres.
+- The old thin-box floor patterns and wainscot boxes were removed; the trim (baseboard, chair rail, crown) stays as boxes.
+- Not done: textures on the shops' props (counters, shelves keep flat colours), on the building's outside walls, or on the rooms' outer sides other than the front.
+
+## §104 Surface detail for the whole world (done; looked at by eye in 12 places)
+- `src/surface.ts`: `patchSurface(material)` / `worldMaterial()` add detail in the shader from the world position (no image files, no UVs). What a surface is comes from its vertex colour and direction: grass (patches and blades), sand (dunes and ripples), snow (soft drifts), wood (boards and grain, also logs), light grey flat ground (paving slabs), upright walls (brick courses, rain stains, dirt at the foot), flat tops (gravel), and a fine grain on everything. Detail fades with distance. Glass in the window texture is kept free of bricks (`dWall`).
+- Used by: the city's ground, sand, slabs, buildings (`windowMaterial`) and mountains (`world.ts`), props, lights, transit, shop props (`interiors.ts`), and the outskirts, country, mountain and region ground, walkways and roads (not the painted road lines). NOT used on vehicles, characters, animals or water.
+- Looked at: Old Town, plaza, downtown, suburbs, valley, Willow Creek, desert, airfield runway, Frostpeak. Not looked at: harbor, forest, the island and the reef.
+- Not done: textures on building walls from images (the bricks are the same everywhere; no per-district styles), vehicles, and per-building detail like doors and signage textures.
+
+## §105 District wall styles + car paint (done)
+- `surface.ts`: `setDistrictMap(lots, …)` (called from `world.ts` before the buildings) bakes a 4 m R8 district-id texture (`uDM`/`uDR`); `wallStyle()` picks a wall per district: beach stucco, harbor corrugated metal, old town brick, downtown concrete panels, suburb/park/outside clapboard, plaza stone blocks, forest planks.
+- After user feedback ("walls too messy") every wall pattern, the stain/grime streaks and the wood-board term were turned down to low contrast (about ±5–10 %).
+- `vehicle.ts` `paintMat()`: lower-body dirt gradient, sky fresnel sheen, fixed metal flakes (`customProgramCacheKey = 'carpaint'`).
+- Checked by eye only: old town, downtown, plaza/suburb/beach shots. Harbor and forest walls, and the car paint in motion, were not viewed. Real-GPU cost not measured.
+- `modes.cjs` crew/rain tests are timing-flaky under SwiftShader (different one fails per run, also without the car-paint patch; rerun passes).

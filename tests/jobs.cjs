@@ -28,7 +28,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // the planning table: job, then prep
       let pick = 'none'; S.planHeist(G, (j) => { pick = j; });
       out.q1 = D.active && D.node.choices.length === 2;
-      D.choose(1); D.choose(1); D.advance();                 // something else > jewel store
+      D.choose(1); D.choose(0); D.advance();                 // something else > jewel store
       out.q2 = D.active && /Scout/.test(D.node.text[0]);
       D.choose(0); D.advance();                              // scout and prepare
       out.pick = pick && pick.kind === 'jewel' && pick.prep === true;

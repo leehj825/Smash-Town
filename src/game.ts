@@ -694,6 +694,8 @@ export class Game {
   readonly earned: Record<EarnSrc, number> = { props: 0, stars: 0, gigs: 0, story: 0, police: 0, other: 0 };
 
   /** Side jobs, street events and everything that is not the story open up once the story's opening is over (always open in the other modes). */
+  /** The town's own life (board, calendar, regulars, tips) opens right after the arrival day, a little before the side jobs do. */
+  get townOpen(): boolean { return this.mode !== 'story' || this.story.townOpen; }
   get sideOpen(): boolean { return this.mode !== 'story' || this.story.done || this.story.ch >= STORY_EXTRA; }
 
   /** Until the opening is over the side-job markers stay dark (their beacons are switched off here, the systems themselves do not run). */

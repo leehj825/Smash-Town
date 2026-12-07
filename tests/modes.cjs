@@ -14,7 +14,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
   const errs = [];
   const open = async (query) => {
     const ctx = await b.newContext({ viewport: { width: 800, height: 480 } });
-    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); window.g = () => window.__smash.game; });
+    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); window.g = () => window.__smash.game; window.__noSettle = true; });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/${query}`);
@@ -197,20 +197,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       for (let i = 0; i < 5; i++) { G.delivery.update(0.1); S.update(0.1); }
       out.delivered = G.delivery.completed >= 1 && G.delivery.stopsLimit === 3 && G.delivery.payScale === 1;
       out.paid = G.cash > 0 && G.cash < 600;
-      // sirens: somebody called the police about the fight; lose them
-      const D = G.dialogue;
-      for (let i = 0; i < 4 && !(D.active && D.node.id === 'z0'); i++) S.update(0.1);
-      out.sirens = (D.active && D.node.id === 'z1') || S.stepKind() === 'escape';
-      for (let i = 0; i < 6 && D.active; i++) D.advance(); G.state = 'play';
-      S.update(0.1); out.escape = S.stepKind() === 'escape' && (G.stars === 1 || S.escapeT > 0);
-      G.clearWanted(); S.update(5); out.escaped = S.stepKind() === 'ride';
+      // the shop tour: three different shops (no chase any more), then the ride
+      out.tour = S.stepKind() === 'tour' && G.townOpen && !G.sideOpen;
+      S.update(0.1); const rooms = G.interiors.rooms.filter((q) => q.door.x < 1e5 && !q.valley && !q.country);
+      let seen = 0; for (const q of rooms) { if (seen >= 3) break; if (G.townlife.visit(q)) seen++; }
+      S.update(0.1); out.toured = S.stepKind() === 'ride' && G.stars === 0;
       const cash0 = G.cash; const v = G.spawnVehicle('scooter', 0x2fb87a, H.player.x + 2, H.player.z, 0, 'parked'); G.boardVehicle(v); S.update(0.1);
       out.done = S.ch === 1 && S.step === 0 && G.cash - cash0 === 100;
       out.next = S.stepKind() === 'monologue';
       G.removeVehicle(v); G.driving = null; G.onFoot = true; G.skills.off = false;
       return out;
     });
-    ok(r.bat && r.delivered && r.paid && r.sirens && r.escape && r.escaped && r.done && r.next, 'pick up the bat, finish the delivery for modest pay, escape the sirens, get a ride, and the next chapter begins', JSON.stringify(r));
+    ok(r.bat && r.delivered && r.paid && r.tour && r.toured && r.done && r.next, 'pick up the bat, finish the delivery for modest pay, tour three shops (the town opens up), get a ride, and the next chapter begins', JSON.stringify(r));
     await ctx.close();
 
     // chapter two, "Smash and Grab": a phone call, a brawl at Donna's, a chase on foot, thanks (and a call from a stranger)
@@ -576,7 +574,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const run = (max = 12) => { for (let i = 0; i < max && D.active; i++) { if (D.node && D.node.choices) D.choose(0); else D.advance(); } G.state = 'play'; D.active = false; };
       S.done = false; S.ch = 2; S.step = 0; S.prog = 0; S.pendingTeaser = null; G.cash = 0;
       // chapter 1: Donna, four piles of junk, Donna again
-      out.c1 = S.chapter.title[0] === 'Welcome to Sunset Bay' && S.chapter.steps.length === 3 && S.chapter.steps[0].k === 'talk';
+      out.c1 = S.chapter.title[0] === 'Welcome to Sunset Bay' && S.chapter.steps.length === 4 && S.chapter.steps[0].k === 'talk';
       out.who = S.questNpc() === 'donna';
       talk('donna'); out.d1 = D.active && D.node.id === 'a1';
       run(); out.s1 = S.step === 1;
@@ -585,7 +583,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       talk('donna'); out.d2 = D.active && D.node.id === 'b1';
       run(); out.ch1done = S.ch === 3 && S.step === 0 && G.cash > 0;
       // chapter 2: Mr. Park outside, the meeting indoors, the petition, crates, Deputy Hale
-      out.c2 = S.chapter.title[0] === 'Smash for Good' && S.chapter.steps.length === 7;
+      out.c2 = S.chapter.title[0] === 'Smash for Good' && S.chapter.steps.length === 8;
       talk('park'); out.p1 = D.active && D.node.id === 'p1';
       run(); out.s3 = S.step === 1;
       const room = G.interiors.rooms.find((q) => q.id === 'motel');
@@ -616,7 +614,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const run = (max = 12) => { for (let i = 0; i < max && D.active; i++) { if (D.node && D.node.choices) D.choose(0); else D.advance(); } G.state = 'play'; D.active = false; };
       S.done = false; S.ch = 4; S.step = 0; S.prog = 0; S.pendingTeaser = null;
       // chapter 3: Kane, the limo, the gate, then out of the car to Captain Lou
-      out.c3 = S.chapter.title[0] === 'Inside Job' && S.chapter.steps.length === 4 && S.chapter.steps[0].k === 'talk';
+      out.c3 = S.chapter.title[0] === 'Inside Job' && S.chapter.steps.length === 5 && S.chapter.steps[0].k === 'talk';
       talk('kane'); out.k1 = D.active && D.node.id === 'k1';
       run(); out.s1 = S.step === 1;
       S.update(0.1);
@@ -631,7 +629,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       run(); out.ch3done = S.ch === 5 && S.step === 0;
       S.update(0.1); out.teaser = D.active; run(); // the stranger rings after the chapter
       // chapter 4: the warehouse, four things to search, voices, out, a fight, Deputy Hale
-      out.c4 = S.chapter.title[0] === 'The Big Shipment' && S.chapter.steps.length === 6;
+      out.c4 = S.chapter.title[0] === 'The Big Shipment' && S.chapter.steps.length === 7;
       const wh = G.interiors.rooms.find((q) => q.id === 'warehouse');
       S.update(0.1); out.open = !!G.interiors.roomAt(wh.door.x, wh.door.z, 2.6);
       G.inside = wh; H.setPlayerActive(true, wh.exit.x, wh.exit.z - 2.2, Math.PI);
@@ -677,7 +675,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       run(); out.ch5done = S.ch === 7 && S.step === 0;
       S.update(0.1); run(); // the stranger's call
       // chapter 6: Kane, the arcade, the courier, Kane again
-      out.c6 = S.chapter.title[0] === 'Arcade Rumors' && S.chapter.steps.length === 6;
+      out.c6 = S.chapter.title[0] === 'Arcade Rumors' && S.chapter.steps.length === 7;
       talk('kane'); out.k1 = D.active && D.node.id === 'k1';
       run(); out.b = S.step === 1;
       const room = G.interiors.rooms.find((q) => q.id === 'arcade');
@@ -712,7 +710,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const search = (room, ids) => { for (const id of ids) { const it = room.inspects.find((q) => q.id === id); H.setPlayerActive(true, it.x + 1, it.z + 1, 0); S.inspect(room); } };
       S.done = false; S.ch = 8; S.step = 0; S.prog = 0; S.pendingTeaser = null; G.save.clues = [];
       // chapter 7: Bonnie, the warehouse at night, the ledger, an alarm, the police, Donna
-      out.c7 = S.chapter.title[0] === 'The Harbor Stash' && S.chapter.steps.length === 8;
+      out.c7 = S.chapter.title[0] === 'The Harbor Stash' && S.chapter.steps.length === 9;
       talk('bonnie'); out.b1 = D.active && D.node.id === 'b1';
       run(); out.a = S.step === 1;
       const wh = G.interiors.rooms.find((q) => q.id === 'warehouse');
@@ -1526,6 +1524,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // the day's flow
       const flowAt = (hr) => { G.clock.hour = hr; G.clock.update(0.001); return H.flow; };
       out.flowWork = flowAt(8) === 'work'; out.flowLunch = flowAt(12.5) === 'lunch'; out.flowHome = flowAt(18) === 'home'; out.flowNight = flowAt(23) === 'night'; out.flowDay = flowAt(15) === 'none';
+      (G.save.flags ??= {}).ds = G.clock.day; G.clock.auto = false;
       G.clock.hour = 8; G.clock.update(0.001); const m0 = H.migrations;
       for (let i = 0; i < 160; i++) { G.clock.hour = 8; G.update(0.05); }
       out.moved = H.migrations > m0;

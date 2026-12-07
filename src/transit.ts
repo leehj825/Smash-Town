@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
-import { MeshBuilder, paletteMaterial } from './geo';
+import { MeshBuilder,  } from './geo';
+import { worldMaterial } from './surface';
 import { bi } from './i18n';
 import { GATE } from './regiondefs';
 import { AREA_NAMES, type Area } from './reputation';
@@ -67,7 +68,7 @@ export class Transit {
       b.box(0.2, 3.4, 0.2, st.x, 1.7, st.z - 1.2, 0x4a4e58); b.box(1.8, 0.9, 0.15, st.x, 3.3, st.z - 1.2, 0x2f6b4a); b.box(1.5, 0.5, 0.17, st.x, 3.3, st.z - 1.2, 0xfff7e0);
       b.box(2.6, 0.12, 1.4, st.x, 2.5, st.z - 0.5, 0x2f6b4a); b.box(0.12, 2.4, 0.12, st.x - 1.2, 1.2, st.z + 0.1, 0x4a4e58); b.box(0.12, 2.4, 0.12, st.x + 1.2, 1.2, st.z + 0.1, 0x4a4e58);
     }
-    const mesh = new THREE.Mesh(b.build(), paletteMaterial());
+    const mesh = new THREE.Mesh(b.build(), worldMaterial());
     mesh.frustumCulled = false;
     G.scene.add(mesh);
   }
@@ -103,7 +104,7 @@ export class Transit {
       b.box(1.2, 0.8, 0.12, x, 3.3, z, 0xffffff); b.box(0.9, 0.5, 0.14, x, 3.3, z, 0x8e44ad);
       b.box(2.4, 0.04, 2.0, x, 0.26, z, 0x15151a);
     }
-    const mesh = new THREE.Mesh(b.build(), paletteMaterial());
+    const mesh = new THREE.Mesh(b.build(), worldMaterial());
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
     G.scene.add(mesh);
   }

@@ -37,6 +37,8 @@ export class TruckHeist {
   private offering = false;
   /** The highest wanted level seen during this job (a quiet job stays at two stars or less). */
   peak = 0;
+  /** When the job started (page clock), for the speed contracts. */
+  private startedAt = 0;
   kind: JobKind = 'truck';
   /** The job was scouted: the alarm trips a star late and there is time to spare. */
   scouted = false;
@@ -45,6 +47,8 @@ export class TruckHeist {
   private breakT = 0;
   private getaway: GameVehicle | null = null;
   private valueMul = 1;
+  /** After an ending the town has tightened security: one more star, but 40% more money. */
+  private hard = 0;
   done = 0;
   private bagGeo: THREE.BufferGeometry;
 
@@ -92,8 +96,8 @@ export class TruckHeist {
     const G = this.game;
     if (this.phase !== 'idle') return false;
     let room: Room | null = null, p: { x: number; z: number; heading: number } | null = null;
-    if (kind === 'jewel') {
-      const rooms = G.interiors.rooms.filter((r) => r.street && r.hours && r.door && !G.society.shopShut(r) && Math.hypot(r.door.x - G.focusX, r.door.z - G.focusZ) > 90);
+    if (kind === 'jewel' || kind === 'casino') {
+      const rooms = G.interiors.rooms.filter((r) => (kind === 'casino' ? r.id === 'casino' : r.street && r.hours) && r.door && !G.society.shopShut(r) && Math.hypot(r.door.x - G.focusX, r.door.z - G.focusZ) > 90);
       room = rooms.length ? rooms[Math.floor(rand01() * rooms.length)] : null;
       if (!room) return false;
     } else {
@@ -104,7 +108,7 @@ export class TruckHeist {
     if (cost && G.cash < cost + (prep ? PREP_COST : 0)) { G.hud.toast(bi(`The crew wants $${cost + (prep ? PREP_COST : 0)} up front.`, `팀이 선금 $${cost + (prep ? PREP_COST : 0)}을 원해요.`), 2600); return false; }
     if (cost && !G.pay(cost)) return false;
     if (prep && !free && !G.pay(PREP_COST)) return false;
-    this.kind = kind; this.cost = cost; this.scouted = prep && !free; this.valueMul = kind === 'convoy' ? 1.5 : 1; this.breakT = 0;
+    this.kind = kind; this.cost = cost; this.scouted = prep && !free; this.hard = G.save.ending ? 1 : 0; this.valueMul = (kind === 'convoy' ? 1.5 : 1) * (this.hard ? 1.4 : 1); this.breakT = 0;
     this.jewelRoom = room; this.truck = null;
     if (p) {
       const v = G.spawnVehicle('armored', 0xd8c25a, p.x, p.z, p.heading, kind === 'convoy' ? 'traffic' : 'parked');
@@ -117,12 +121,13 @@ export class TruckHeist {
       g.owned = true; this.getaway = g;
     }
     if (G.crew.members.length) G.hud.toast(bi(`Your crew is in: ${G.crew.describe()}.`, `팀이 합류했어요: ${G.crew.describe()}.`), 3600);
-    this.peak = 0;
+    this.peak = 0; this.startedAt = G.time;
     this.phase = 'hunt'; this.t = kind === 'truck' ? 240 : 200; this.hot = 0; this.paid = !free;
-    this.label = kind === 'jewel' ? ['JEWEL HEIST', '보석상 강도'] : kind === 'convoy' ? ['CONVOY', '호송차'] : ['CASH TRUCK', '현금 수송차'];
+    this.label = kind === 'casino' ? ['CASINO SAFE', '카지노 금고'] : kind === 'jewel' ? ['JEWEL HEIST', '보석상 강도'] : kind === 'convoy' ? ['CONVOY', '호송차'] : ['CASH TRUCK', '현금 수송차'];
     G.hud.toast(kind === 'jewel'
       ? bi('The plan is set: the jeweller is marked on the map (blue). Crack the display case at its door, then get away!', '계획 완료: 보석상이 지도에 파란색으로 표시돼요. 문 앞 진열장을 따고 달아나세요!')
       : bi(`The plan is set: the ${kind === 'convoy' ? 'moving convoy' : 'armoured truck'} is on the map (gold marker). Wreck it, grab the cash, and get away!`, `계획 완료: ${kind === 'convoy' ? '달리는 호송차' : '현금 수송 장갑차'}가 지도에 표시돼요(금색). 부수고, 돈을 줍고, 달아나세요!`), 5000);
+    if (this.hard) G.hud.toast(bi('Since the ending, security is tighter: one more star on the job, but 40% more money.', '엔딩 이후 경비가 강화됐어요: 별이 하나 더 붙지만 보수는 40% 늘어요.'), 4200);
     if (this.scouted) G.hud.toast(bi('Scouted: the alarm will trip late, and a fast car waits near you.', '답사 완료: 경보가 늦게 울리고 근처에 빠른 차가 대기해요.'), 3600);
     G.audio.tink();
     return true;
@@ -147,7 +152,7 @@ export class TruckHeist {
     this.bags = [];
     if (this.truck && !this.truck.ctrl.wrecked) G.removeVehicle(this.truck);
     if (this.truck) this.truck.isGigTarget = false;
-    this.truck = null; this.jewelRoom = null; this.kind = 'truck'; this.scouted = false; this.valueMul = 1;
+    this.truck = null; this.jewelRoom = null; this.kind = 'truck'; this.scouted = false; this.valueMul = 1; this.hard = 0;
     if (this.getaway) { this.getaway.owned = false; if (G.driving !== this.getaway && G.vehicles.includes(this.getaway)) G.removeVehicle(this.getaway); this.getaway = null; }
     this.hot = 0;
     G.hud.toast(msg, ok ? 5000 : 3600);
@@ -168,7 +173,7 @@ export class TruckHeist {
     }
     const hack = G.crew.has('hacker') || this.scouted;
     this.phase = 'loot'; this.t = 75 + (hack ? 20 : 0);
-    while (G.stars < (hack ? 2 : 3)) G.addHeat(30);
+    while (G.stars < Math.min(5, (hack ? 2 : 3) + this.hard)) G.addHeat(30);
     if (G.crew.has('gunner')) G.humans.armor = Math.min(100, G.humans.armor + 40);
     G.bus.emit({ type: 'truckRobbed', x: tx, z: tz });
     G.hud.toast(bi('The truck is open! Grab the bags - the alarm is on!', '수송차가 열렸어요! 돈 가방을 주우세요 - 경보가 울려요!'), 3600);
@@ -179,12 +184,13 @@ export class TruckHeist {
     const G = this.game;
     const open = G.interiors.isOpen(r, G.clock.hour);
     const quiet = this.scouted || G.crew.has('hacker');
-    const stars = Math.max(1, (open ? 3 : 2) - (quiet ? 1 : 0));
-    this.hot = Math.round((1200 + rand01() * 800) * this.valueMul);
+    const casino = this.kind === 'casino';
+    const stars = Math.min(5, Math.max(1, (open ? 3 : 2) - (quiet ? 1 : 0) + (casino ? 1 : 0) + this.hard));
+    this.hot = Math.round((casino ? 3500 + rand01() * 2000 : 1200 + rand01() * 800) * this.valueMul);
     this.phase = 'escape';
     while (G.stars < stars) G.addHeat(30);
     if (G.crew.has('gunner')) G.humans.armor = Math.min(100, G.humans.armor + 40);
-    G.bus.emit({ type: 'jewelRobbed', x: r.door.x, z: r.door.z });
+    G.bus.emit(casino ? { type: 'casinoRobbed', x: r.door.x, z: r.door.z } : { type: 'jewelRobbed', x: r.door.x, z: r.door.z });
     G.popups.spawn(G.focusX, 3, G.focusZ, `$${this.hot}`, '#9ee8ff'); G.audio.cash();
     G.hud.toast(bi(`The case is open! $${this.hot} in jewels. ${open ? 'The alarm is screaming - run!' : 'The night alarm is quiet, but it is on - get away!'}`, `진열장이 열렸어요! 보석 $${this.hot}. ${open ? '경보가 요란해요 - 뛰어요!' : '밤 경보는 조용하지만 울렸어요 - 달아나세요!'}`), 4200);
   }
@@ -223,14 +229,14 @@ export class TruckHeist {
     if (G.state !== 'play') return;
     this.t -= dt;
     const px = G.focusX, pz = G.focusZ;
-    if (this.phase === 'hunt' && this.kind === 'jewel' && this.jewelRoom) {
+    if (this.phase === 'hunt' && (this.kind === 'jewel' || this.kind === 'casino') && this.jewelRoom) {
       const r = this.jewelRoom, d = Math.hypot(r.door.x - px, r.door.z - pz);
       if (this.t <= 0) { this.end(bi('You hesitated too long: the shop is not worth it now. The crew keeps your deposit.', '너무 망설였어요. 이제 소용없어요. 팀이 선금을 챙겼어요.'), false); return; }
       if (d < 3.2 && G.onFoot) {
         this.breakT += dt;
-        if (this.breakT >= 6) { this.jewelHit(r); return; }
+        if (this.breakT >= (this.kind === 'casino' ? 10 : 6)) { this.jewelHit(r); return; }
       } else this.breakT = Math.max(0, this.breakT - dt * 1.5);
-      G.hud.showGig(true, bi('JEWEL HEIST', '보석상 강도'), d < 3.2 ? `${bi('Cracking the case', '진열장을 따는 중')} ${Math.round(this.breakT)}/6s` : `${bi('Go to the jeweller (blue marker) on foot', '보석상(파란 표시)으로 걸어가세요')} · ${Math.round(d)} m`, `${Math.max(0, Math.ceil(this.t))}s`);
+      G.hud.showGig(true, this.kind === 'casino' ? bi('CASINO SAFE', '카지노 금고') : bi('JEWEL HEIST', '보석상 강도'), d < 3.2 ? `${bi('Cracking the case', '금고를 따는 중')} ${Math.round(this.breakT)}/${this.kind === 'casino' ? 10 : 6}s` : `${this.kind === 'casino' ? bi('Go to the casino (blue marker) on foot', '카지노(파란 표시)로 걸어가세요') : bi('Go to the jeweller (blue marker) on foot', '보석상(파란 표시)으로 걸어가세요')} · ${Math.round(d)} m`, `${Math.max(0, Math.ceil(this.t))}s`);
       return;
     }
     if (this.phase === 'hunt') {
@@ -275,7 +281,7 @@ export class TruckHeist {
     G.addCash(total, 'other');
     G.progress.add('heists');
     this.done++;
-    G.bus.emit({ type: 'cleanGetaway', quiet: this.peak <= 2 });
+    G.bus.emit({ type: 'cleanGetaway', quiet: this.peak <= 2, kind: this.kind, secs: G.time - this.startedAt, crew: G.crew.members.length > 0 });
     G.popups.spawn(G.focusX, 3, G.focusZ, `+$${total}`, '#ffd23a');
     G.audio.cash();
     this.end(bi(`You got away clean! Your take: $${split.keep}${bonus > 1 ? ' (Bonnie helped carry: +25%)' : ''} ${refund ? ` + $${refund} back` : ''}.${split.note ? ' ' + split.note + '.' : ''}`, `깨끗하게 달아났어요! 내 몫 $${split.keep}${bonus > 1 ? ' (보니가 거들어서 +25%)' : ''}${refund ? ` + 선금 $${refund} 환급` : ''}.${split.note ? ' ' + split.note + '.' : ''}`), true);

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { shopDetail, styleOf, moodLight } from './shopdetail';
+import { shopSurfaces } from './shoptextures';
 import { Beacon } from './beacon';
 import { bi } from './i18n';
-import { MeshBuilder, paletteMaterial } from './geo';
+import { MeshBuilder,  } from './geo';
+import { worldMaterial } from './surface';
 import type { BoxCollider, World } from './world';
 
 // Enterable shops. Each room is a small set built far outside the city (a "hidden pocket"); stepping through a door fades out and
@@ -15,7 +18,7 @@ export type CountryKind = 'general' | 'diner' | 'bait' | 'bakery' | 'feed' | 'lo
 export const COUNTRY_KINDS: CountryKind[] = ['general', 'diner', 'bait', 'bakery', 'feed', 'lodge'];
 export type RegionShopKind = 'oasis' | 'aircafe' | 'reefshop';
 export const REGION_KINDS: RegionShopKind[] = ['oasis', 'aircafe', 'reefshop'];
-export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind | ValleyKind | RegionShopKind | CountryKind;
+export type ShopKind = 'donut' | 'gun' | 'clothes' | 'arcade' | 'casino' | 'motel' | 'bank' | 'garage' | 'home' | 'warehouse' | 'cityhall' | 'hospital' | 'police' | 'firehouse' | 'cafe' | StreetKind | ValleyKind | RegionShopKind | CountryKind;
 export interface Room {
   id: ShopKind;
   en: string; ko: string;
@@ -88,6 +91,8 @@ const DEFS: { id: ShopKind; en: string; ko: string; color: number; css: string; 
   { id: 'oasis', en: 'Dusty Oasis Store', ko: '더스티 오아시스 가게', color: 0x2f9ad1, css: '#2f9ad1', floor: 0xd9c08a, wall: 0xb5603a, frac: -9 },
   { id: 'aircafe', en: 'Skyline Cafe', ko: '스카이라인 카페', color: 0x4b6a99, css: '#4b6a99', floor: 0xe9e4d6, wall: 0x7a8fb0, frac: -9 },
   { id: 'reefshop', en: 'Reef Shack', ko: '산호 오두막', color: 0x1fb8a8, css: '#1fb8a8', floor: 0xedd9a3, wall: 0x2a8f9a, frac: -9 },
+  // (appended last on purpose: saved shop flags are keyed by the position in this list)
+  { id: 'casino', en: 'Golden Ace Casino', ko: '골든 에이스 카지노', color: 0xff3d6e, css: '#ff3d6e', floor: 0x2b1020, wall: 0x5a1a3a, frac: 0.93 },
 ];
 
 /** What can be examined in the story rooms (offsets from the room centre). */
@@ -106,7 +111,7 @@ const INSPECTS: Partial<Record<ShopKind, { id: string; dx: number; dz: number; e
 };
 
 /** When the street shops are open (the clock's hour): [opens, closes]; closes before it opens means it stays open past midnight. */
-const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18], oasis: [6, 22], aircafe: [5, 23], reefshop: [8, 21], general: [7, 20], diner: [6, 21], bait: [5, 19], bakery: [6, 16], feed: [7, 17], lodge: [7, 23] };
+const HOURS: Partial<Record<ShopKind, [number, number]>> = { books: [9, 20], pizza: [11, 24], barber: [9, 19], flowers: [9, 19], cinema: [12, 26], gym: [6, 23], karaoke: [18, 28], post: [8, 18], tea: [9, 21], noodles: [10, 22], hardware: [8, 19], farmstand: [7, 18], oasis: [6, 22], aircafe: [5, 23], reefshop: [8, 21], general: [7, 20], diner: [6, 21], bait: [5, 19], bakery: [6, 16], feed: [7, 17], lodge: [7, 23], casino: [18, 30] };
 
 export class Interiors {
   readonly group = new THREE.Group();
@@ -120,7 +125,7 @@ export class Interiors {
   constructor(world: World, scene: THREE.Scene) {
     scene.add(this.group);
     this.group.add(this.roomLight);
-    const mat = paletteMaterial();
+    const mat = worldMaterial();
     DEFS.forEach((d, k) => {
       const ox = 3000 + k * 80, oz = 3000;
       const b = new MeshBuilder();
@@ -132,19 +137,27 @@ export class Interiors {
       b.box(T, H, D, ox - W / 2 - T / 2, H / 2, oz, d.wall);
       b.box(T, H, D, ox + W / 2 + T / 2, H / 2, oz, d.wall);
       // counter and a colourful sign above it
-      b.box(6, 1.1, 1.1, ox, 0.55, oz - 3.4, 0x8b5a2b);
+      const st = styleOf(d.id);
+      b.box(6, 1.1, 1.1, ox, 0.55, oz - 3.4, st.counter ?? 0x8b5a2b);
       b.box(6.2, 0.12, 1.3, ox, 1.16, oz - 3.4, 0xe9d8b4);
       b.box(5, 0.9, 0.12, ox, 3.0, oz - D / 2 + 0.1, d.color);
       // shelves along the side walls with coloured goods (not in the halls: the cinema, the gym and the karaoke bar)
       const hall = d.id === 'cinema' || d.id === 'gym' || d.id === 'karaoke' || d.id === 'tea';
       if (!hall) for (const sx of [-1, 1]) {
-        b.box(0.6, 2.0, 7, ox + sx * (W / 2 - 0.5), 1.0, oz + 0.2, 0x6b4a2e);
-        for (let i = 0; i < 7; i++) b.box(0.4, 0.4, 0.7, ox + sx * (W / 2 - 0.6), 1.25 + (i % 2) * 0.55, oz - 2.8 + i, [d.color, 0xffffff, 0xffd23a][i % 3]);
+        b.box(0.6, 2.0, 7, ox + sx * (W / 2 - 0.5), 1.0, oz + 0.2, st.wood ?? 0x6b4a2e);
+        for (let sh = 0; sh < 3; sh++) b.box(0.62, 0.05, 7.05, ox + sx * (W / 2 - 0.5), 0.5 + sh * 0.6, oz + 0.2, 0x3b2a1c);
+        const gd = st.goods ?? [d.color, 0xffffff, 0xffd23a];
+        for (let i = 0; i < 7; i++) { b.box(0.4, 0.3 + (i % 3) * 0.1, 0.5 + (i % 2) * 0.15, ox + sx * (W / 2 - 0.6), 0.7 + (i % 3) * 0.6, oz - 2.8 + i, gd[i % gd.length]); }
       }
       // a rug at the door and a themed machine
       b.box(3, 0.04, 1.6, ox, 0.03, oz + D / 2 - 1.2, 0x884444);
       const ownable = d.id === 'donut' || d.id === 'motel' || d.id === 'arcade' || d.id === 'bank' || STREET_KINDS.includes(d.id as StreetKind);
       if (ownable) { b.box(1.9, 0.95, 0.9, ox + 4.6, 0.48, oz - 3.8, 0x3b3f55); b.box(0.7, 0.08, 0.5, ox + 4.6, 1.0, oz - 3.8, 0xffd23a); }
+      if (d.id === 'casino') {
+        b.cylinder(1.5, 1.5, 0.9, 20, ox - 3.2, 0.45, oz + 1.2, 0x0f6b3a); b.cylinder(1.6, 1.6, 0.08, 20, ox - 3.2, 0.92, oz + 1.2, 0x7a1f2b);                         // a roulette table
+        for (let i = 0; i < 4; i++) b.box(0.9, 1.9, 0.8, ox + 0.5 + i * 1.4, 0.95, oz + 3.2, [0xffd23a, 0xff3d6e, 0x35e0ff, 0x7dff6a][i]);                               // slot machines
+        b.box(1.6, 1.8, 1.2, ox - 5.0, 0.9, oz - 4.3, 0x3a3d46); b.box(0.9, 0.9, 0.06, ox - 5.0, 1.0, oz - 3.66, 0xffd23a);                                              // the safe in the back
+      }
       if (d.id === 'arcade') for (let i = 0; i < 4; i++) b.box(1.0, 2.0, 0.9, ox - 4.5 + i * 3, 1.0, oz + 2.8, [0xff4d6d, 0x35e0ff, 0xffd23a, 0x7dff6a][i]);
       // little extras that make each shop feel lived in (nothing here blocks the way)
       if (d.id === 'donut') {
@@ -223,6 +236,8 @@ export class Interiors {
       }
       if (d.id === 'clothes') for (let i = 0; i < 4; i++) b.box(0.7, 1.8, 0.5, ox - 4.5 + i * 3, 0.9, oz + 2.8, [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b][i]);
       this.streetDecor(b, d.id, d.color, ox, oz, W, D);
+      shopDetail(b, d.id, ox, oz, W, D, H);
+      for (const m of shopSurfaces(d.id, ox, oz, W, D, H, d.floor, d.wall)) this.group.add(m);
       const mesh = new THREE.Mesh(b.build(), mat);
       this.group.add(mesh);
       const light = this.roomLight;
@@ -588,12 +603,16 @@ export class Interiors {
 
   /** Light the room the player has just walked into (null: dark again). */
   lightRoom(room: Room | null): void {
-    if (!room) { this.roomLight.intensity = 0; return; }
+    if (!room) { this.roomLight.intensity = 0; this.moodId = ''; return; }
     this.roomLight.position.set(room.ox, 3.2, room.oz);
-    this.roomLight.intensity = 1.4;
+    this.moodId = room.id; this.moodT = 0; moodLight(this.roomLight, room.id, 0);
   }
 
-  update(dt: number): void { for (const r of this.rooms) r.beacon.update(dt); }
+  private moodId = ''; private moodT = 0;
+  update(dt: number): void {
+    for (const r of this.rooms) r.beacon.update(dt);
+    if (this.roomLight.intensity > 0 && this.moodId) { this.moodT += dt; moodLight(this.roomLight, this.moodId, this.moodT); }
+  }
   roomAt(x: number, z: number, r: number): Room | null {
     for (const room of this.rooms) {
       if (room.story && !this.open.has(room.id)) continue;
