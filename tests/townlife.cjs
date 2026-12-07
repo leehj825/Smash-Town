@@ -53,14 +53,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         // the quarrel: day 3 is a quarrel day
         G.clock.day = 3; L.day = 3; L.newDay(3); G.clock.hour = 12; G.clock.auto = false;
         out.feud = !!L.feud; const fe = L.feud;
-        tick(1); out.feudFigs = L.figs.length === 2;
+        tick(1); out.feudFigs = G.townsfolk.plan(fe.a, 12).lot === fe.lot && G.townsfolk.plan(fe.b, 12).lot === fe.lot;
         pl.x = (fe.lot.x0 + fe.lot.x1) / 2 + 3; pl.z = (fe.lot.z0 + fe.lot.z1) / 2; G.onFoot = true; G.inside = null;
         tick(2); out.quarrel = D.active;
         const ba = G.townsfolk.bond(fe.a); pick(0);
         out.calmed = fe.done && G.townsfolk.bond(fe.a) === ba + 2 && G.save.flags.fdr === 3;
         // the park match on day 5
         G.clock.day = 5; L.day = 5; L.newDay(5); G.clock.hour = 17;
-        out.match = !!L.match; tick(1); out.matchFigs = L.figs.length === 10;
+        out.match = !!L.match; tick(1); out.matchFigs = L.match.ids.length >= 6 && L.match.ids.every((i) => G.townsfolk.plan(i, 17).lot === L.match.lot);
         pl.x = (L.match.lot.x0 + L.match.lot.x1) / 2; pl.z = (L.match.lot.z0 + L.match.lot.z1) / 2; G.busyOff = 0; L.busy = 0;
         const c0 = G.cash; tick(2); out.cheered = G.cash > c0 && L.match.cheered;
         // a favour between neighbours (odd day)
@@ -82,6 +82,28 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
           G.clock.day = 10; L.day = 10; const c2 = G.cash; L.newDay(10);
           out.repaid = G.save.flags['sg' + id] === 4 && G.cash === c2 + 300 && G.save.flags.sgc === 0;
         }
+        // the school fair (day 22: 22 % 9 = 4) gathers people at the plaza in the morning
+        G.clock.day = 22; L.day = 22; L.feud = null; L.newDay(22); G.clock.hour = 11; L.busy = 0;
+        out.fair = !!L.match && L.match.kind === 'fair';
+        if (out.fair) { pl.x = (L.match.lot.x0 + L.match.lot.x1) / 2; pl.z = (L.match.lot.z0 + L.match.lot.z1) / 2; const c3 = G.cash; tick(2); out.fairPaid = G.cash > c3; }
+        // the board is kept between visits
+        L.post('Kept headline', '남는 기사'); out.kept = JSON.parse(localStorage.getItem('smashtown.board.v1'))[0].en === 'Kept headline';
+        // a failed shop gets a new owner when it reopens
+        const sh = G.interiors.rooms.find((q) => q.street && q.door && q.id !== 'mart');
+        const o1 = L.ownerOf(sh).id; L.shopReopened(sh, true); out.owner = L.ownerOf(sh).id !== o1 && /takes over/.test(L.board[0].en);
+        // rain brings more people into the shops
+        G.weatherKind = 'clear'; const sh2 = G.interiors.rooms.filter((q) => q.street && q.hours);
+        let more = false; for (const q of sh2) for (let h = 9; h < 22; h += 2) { G.weatherKind = 'clear'; const a = L.regulars(q, h, 20).length; G.weatherKind = 'rain'; const b = L.regulars(q, h, 20).length; if (a > 0 && b > a) more = true; }
+        G.weatherKind = 'clear'; out.rain = more;
+        // a loan grows, collectors come after three days, and it can be repaid
+        G.cash = 5000; G.save.flags.loan = 0; const l0 = G.cash; out.loan = L.takeLoan() && G.cash === l0 + 2000;
+        out.loanTwice = L.takeLoan() === false;
+        const d0 = G.clock.day; for (let k = 1; k <= 4; k++) { G.clock.day = d0 + k; L.day = d0 + k; L.newDay(d0 + k); }
+        out.collected = G.save.flags.loan < 2000 * 1.08 ** 4 && G.cash < 7000;
+        G.cash = 99999; out.repaid2 = L.repayLoan() && G.save.flags.loan === 0;
+        // a clean quiet job is something the DJ and the board talk about
+        const dj = S.dj; const n1 = L.board.length; G.bus.emit({ type: 'cleanGetaway', quiet: true });
+        out.quiet = /clean and quiet/.test(L.board[0].en);
         // you wreck the shop front: the shop shuts for the day and the board says so
         const room = G.interiors.rooms.find((q) => q.street && q.door);
         const bn = L.board.length; G.bus.emit({ type: 'explosion', x: room.door.x, z: room.door.z, byPlayer: true });
@@ -96,6 +118,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.match && r.matchFigs && r.cheered, 'a football match fills the park in the afternoon', J);
     ok(r.favour && r.asked && r.carrying && r.delivered, 'a neighbour asks you to carry a parcel and pays for it', J);
     ok(r.trouble && r.askHelp && r.lent && r.repaid, 'a trouble in one life runs for days and pays off', J);
+    ok(r.fair && r.fairPaid, 'a school fair fills the plaza in the morning', J);
+    ok(r.kept, 'the town board is kept between visits', J);
+    ok(r.owner, 'a shop that fails gets a new owner when it reopens', J);
+    ok(r.rain, 'bad weather drives more people into the shops', J);
+    ok(r.loan && r.loanTwice && r.collected && r.repaid2, 'a bank loan grows, collectors come, and it can be repaid', J);
+    ok(r.quiet, 'a quiet clean job goes on the board', J);
     ok(r.shut, 'blowing up a shop front closes it and the board remembers', J);
     ok(!r.err, 'no exception', r.err);
     ok(errs.length === 0, 'no page errors', errs.join(' | '));

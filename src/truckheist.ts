@@ -35,6 +35,8 @@ export class TruckHeist {
   private label: [string, string] = ['CASH TRUCK', '현금 수송차'];
   private cooldown = 6;
   private offering = false;
+  /** The highest wanted level seen during this job (a quiet job stays at two stars or less). */
+  peak = 0;
   kind: JobKind = 'truck';
   /** The job was scouted: the alarm trips a star late and there is time to spare. */
   scouted = false;
@@ -115,6 +117,7 @@ export class TruckHeist {
       g.owned = true; this.getaway = g;
     }
     if (G.crew.members.length) G.hud.toast(bi(`Your crew is in: ${G.crew.describe()}.`, `팀이 합류했어요: ${G.crew.describe()}.`), 3600);
+    this.peak = 0;
     this.phase = 'hunt'; this.t = kind === 'truck' ? 240 : 200; this.hot = 0; this.paid = !free;
     this.label = kind === 'jewel' ? ['JEWEL HEIST', '보석상 강도'] : kind === 'convoy' ? ['CONVOY', '호송차'] : ['CASH TRUCK', '현금 수송차'];
     G.hud.toast(kind === 'jewel'
@@ -188,6 +191,7 @@ export class TruckHeist {
 
   update(dt: number): void {
     const G = this.game;
+    if (this.phase !== 'idle') this.peak = Math.max(this.peak, G.stars);
     this.ensureSpot();
     this.pad.update(dt);
     for (const b of this.bags) if (!b.taken) b.mesh.rotation.y += dt * 1.5;
@@ -271,6 +275,7 @@ export class TruckHeist {
     G.addCash(total, 'other');
     G.progress.add('heists');
     this.done++;
+    G.bus.emit({ type: 'cleanGetaway', quiet: this.peak <= 2 });
     G.popups.spawn(G.focusX, 3, G.focusZ, `+$${total}`, '#ffd23a');
     G.audio.cash();
     this.end(bi(`You got away clean! Your take: $${split.keep}${bonus > 1 ? ' (Bonnie helped carry: +25%)' : ''} ${refund ? ` + $${refund} back` : ''}.${split.note ? ' ' + split.note + '.' : ''}`, `깨끗하게 달아났어요! 내 몫 $${split.keep}${bonus > 1 ? ' (보니가 거들어서 +25%)' : ''}${refund ? ` + 선금 $${refund} 환급` : ''}.${split.note ? ' ' + split.note + '.' : ''}`), true);

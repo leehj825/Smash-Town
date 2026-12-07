@@ -116,6 +116,8 @@ export class Townsfolk {
     const outdoor = OUTDOOR.has(id % JOBS.length);
     const ev = this.eventFor(id, hour);
     if (ev) return { doing: 'party', lot: ev };
+    const gl = this.G.townlife?.lotFor(id, hour);
+    if (gl) return { doing: 'party', lot: gl };
     const cw = this.G.society?.crowd;
     if (cw && hour >= cw.from && hour < cw.to && !this.sick.has(id)) return { doing: 'party', lot: cw.lot };
     const inv = this.G.society?.inviteFor(id, hour);

@@ -990,4 +990,15 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Favours: every other day a neighbour asks you to carry a parcel to another citizen's home ($150, both +1).
 - A trouble that runs for days: a citizen loses their job (pink marker at their home); lend $200 and two days later they pay $300 back and gossip about it; ignore it for two days and they leave town for a while.
 - Shop owners: every street shop has a named owner; a fire you put out earns their thanks (+2, district +3%); blowing up their front shuts the shop for the day (-2).
-- Not done: moving house / new shops opening from the citizens' own lives, funerals and school events, quarrels and favours at the home front door itself (they use the lot's area), a saved board.
+
+## §98 Real people at gatherings, a living board, money (done; `townlife.ts`, `tests/townlife.cjs`)
+- About the people models: the hero, the named people, gangs, police and the nearer pedestrians use the textured skinned models (`avatars.ts`); far people, and any model that has not loaded yet, use the box rig. The shop clerks (`interiors.ts`) and the regulars sitting in the shops (`townlife.ts`) are still static box figures: a skinned model needs the rig and pose pipeline of `Humans`, which does not run inside the shop rooms.
+- Outdoor gatherings now use REAL citizens (the box figures from §97 were dropped): `Townsfolk.plan` asks `TownLife.lotFor`, so the two quarrelling neighbours and the eight match/fair guests walk to the plaza or park as ordinary named citizens (they wander off again after a while).
+- New gathering: school fair at the plaza every ninth day, 10-13 h (raffle prize $40). The calendar lists it.
+- The town board is kept in `localStorage` (`smashtown.board.v1`, separate from the main save).
+- A shop that failed and reopens gets a NEW owner (flag `ow<i>`), announced on the board.
+- Bad weather (rain, storm, snow) puts one more regular in each shop.
+- Bank loan (phone: borrow $2,000, repay): grows 8% a day; after three days collectors take 40% of the debt from your cash each night.
+- Turf tribute: each night every block you own pays $80 (scaled).
+- Quiet or loud jobs: `TruckHeist.peak` tracks the highest wanted level; a clean getaway emits `cleanGetaway` (quiet = two stars at most); the DJ and the board talk about it (this applies to every job kind, including the story's chapter-7 heist).
+- Not done: smuggling routes, a casino job, post-ending repeat jobs with tougher security, photo-album goals, cooking and selling the catch, funerals, a detective who hunts you, skinned models for the shop regulars.

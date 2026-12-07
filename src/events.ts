@@ -35,6 +35,8 @@ export type GameEvent =
   | { type: 'fire'; x: number; z: number }
   /** The jewel store's display case was cleaned out. */
   | { type: 'jewelRobbed'; x: number; z: number }
+  /** A heist ended with the player away clean: quiet (two stars at most all the way) or loud. */
+  | { type: 'cleanGetaway'; quiet: boolean }
   /** A heist crew member double-crossed the player. */
   | { type: 'crewBetrayed' }
   /** A chain of blasts sent the crowd into mass panic. */

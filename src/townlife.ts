@@ -10,6 +10,7 @@ import type { DScript } from './dialogue';
 import { CAST, CITIZENS, hash, type Citizen } from './citizendata';
 import { rand01 } from './rng';
 
+const BOARD_KEY = 'smashtown.board.v1';
 const cx = (l: Lot): number => (l.x0 + l.x1) / 2, cz = (l: Lot): number => (l.z0 + l.z1) / 2;
 const inLot = (l: Lot, x: number, z: number, m: number): boolean => x > l.x0 - m && x < l.x1 + m && z > l.z0 - m && z < l.z1 + m;
 
@@ -33,7 +34,7 @@ export function figure(look: Pick<Look, 'shirt' | 'pants' | 'skin' | 'hair'>, sc
 
 export interface BoardItem { day: number; en: string; ko: string }
 interface Feud { day: number; a: number; b: number; lot: Lot; told: boolean; done: boolean }
-interface Match { day: number; lot: Lot; told: boolean; cheered: boolean }
+interface Match { day: number; lot: Lot; told: boolean; cheered: boolean; kind: 'match' | 'fair'; from: number; to: number; ids: number[] }
 interface Favour { day: number; from: number; to: number; stage: 'offer' | 'carry' | 'done'; asked: boolean }
 
 const CHAT: Record<string, [string, string][]> = {
@@ -60,8 +61,6 @@ export class TownLife {
   match: Match | null = null;
   favour: Favour | null = null;
   readonly group = new THREE.Group();
-  private figs: { g: THREE.Group; ax: number; az: number; role: string }[] = [];
-  private figKey = '';
   private inFigs: { g: THREE.Group; id: number; x: number; z: number }[] = [];
   private inKey = '';
   private day = -1;
@@ -71,13 +70,14 @@ export class TownLife {
   private shut = new Map<string, number>();
   private homeTold = new Set<number>();
   private chatted = new Set<number>();
-  private matchT = 0;
 
   constructor(private G: Game) {
     G.scene.add(this.group);
+    try { const raw = localStorage.getItem(BOARD_KEY); const a = raw ? JSON.parse(raw) : null; if (Array.isArray(a)) this.board = a.filter((b: BoardItem) => b && typeof b.en === 'string' && typeof b.ko === 'string' && Number.isFinite(b.day)).slice(0, 12); } catch { /* a board that cannot be read starts empty */ }
     const bus = G.bus, at = (x: number, z: number): Room | null => this.shopAt(x, z, 20);
     bus.on('truckRobbed', () => this.post('The armoured truck was cleaned out in broad daylight.', '장갑 수송차가 대낮에 털렸어요.'));
     bus.on('jewelRobbed', () => this.post('A jeweller found its display case empty.', '보석상 진열장이 텅 비었어요.'));
+    bus.on('cleanGetaway', (e) => this.post(e.quiet ? 'Nobody saw a thing: the job was clean and quiet.' : 'The getaway left half a street in ruins.', e.quiet ? '아무도 못 봤어요: 조용하고 깔끔한 작업이었어요.' : '도주 길에 거리 절반이 엉망이 됐어요.'));
     bus.on('heist', () => this.post('The bank vault was cracked. Everyone is talking about it.', '은행 금고가 털렸어요. 온 마을이 그 얘기예요.'));
     bus.on('panic', () => this.post('A chain of explosions sent the street running.', '연쇄 폭발에 거리가 아수라장이 됐어요.'));
     bus.on('turfCaptured', () => this.post('A gang block changed hands. The corner is quieter now.', '갱 구역 하나의 주인이 바뀌었어요. 골목이 조용해졌어요.'));
@@ -88,6 +88,7 @@ export class TownLife {
   post(en: string, ko: string): void {
     this.board.unshift({ day: this.G.clock.day, en, ko });
     if (this.board.length > 12) this.board.length = 12;
+    try { localStorage.setItem(BOARD_KEY, JSON.stringify(this.board)); } catch { /* storage full or blocked: the board just is not kept */ }
   }
   /** Read the board (a short run of dialogue lines, newest first). */
   readBoard(): void {
@@ -99,7 +100,7 @@ export class TownLife {
   }
 
   // ------------------------------------------------------------------ owners and shops
-  ownerOf(room: Room): Citizen { const i = Math.max(0, this.G.interiors.rooms.indexOf(room)); return CITIZENS[Math.floor(hash(i * 17 + 3) * CAST)]; }
+  ownerOf(room: Room): Citizen { const i = Math.max(0, this.G.interiors.rooms.indexOf(room)), n = this.G.save.flags?.['ow' + i] ?? 0; return CITIZENS[Math.floor(hash(i * 17 + 3 + n * 101) * CAST)]; }
   private shopAt(x: number, z: number, r: number): Room | null {
     let best: Room | null = null, bd = r;
     for (const room of this.G.interiors.rooms) { if (!room.street || !room.door) continue; const d = Math.hypot(room.door.x - x, room.door.z - z); if (d < bd) { bd = d; best = room; } }
@@ -128,7 +129,14 @@ export class TownLife {
     const o = this.ownerOf(room);
     this.post(why === 'fire' ? `${o.name[0]}'s ${room.en.toLowerCase()} burned out. It will reopen in two days.` : `${o.name[0]}'s ${room.en.toLowerCase()} has closed: not enough customers.`, why === 'fire' ? `${o.name[1]}의 ${room.ko}이(가) 불에 탔어요. 이틀 뒤 다시 열어요.` : `${o.name[1]}의 ${room.ko}이(가) 문을 닫았어요: 손님이 너무 적어요.`);
   }
-  shopReopened(room: Room): void {
+  shopReopened(room: Room, trade = false): void {
+    const G = this.G, i = G.interiors.rooms.indexOf(room), f = (G.save.flags ??= {});
+    if (trade && i >= 0) {                                   // a shop that failed gets a new owner
+      const old = this.ownerOf(room); f['ow' + i] = (f['ow' + i] ?? 0) + 1;
+      const o = this.ownerOf(room);
+      this.post(`${o.name[0]} (${o.job[0]}) takes over the ${room.en.toLowerCase()} from ${old.name[0]}, with a new sign on the door.`, `${o.name[1]}(${o.job[1]})이(가) ${old.name[1]}에게서 ${room.ko}을(를) 넘겨받고 새 간판을 달았어요.`);
+      return;
+    }
     const o = this.ownerOf(room);
     this.post(`${o.name[0]} reopens the ${room.en.toLowerCase()} with a fresh coat of paint.`, `${o.name[1]}이(가) 새로 칠하고 ${room.ko}을(를) 다시 열었어요.`);
   }
@@ -142,6 +150,7 @@ export class TownLife {
       if (d % 3 === 0) out.push([k, 'Market day on Main Street (9-15h)', '메인 스트리트 장날 (9-15시)']);
       if (d % 4 === 1) out.push([k, 'Neighbourhood football in the park (16-18h)', '공원 동네 축구 (16-18시)']);
       if (d % 5 === 0) out.push([k, 'Morning marathon (7-8h)', '아침 마라톤 (7-8시)']);
+      if (d % 9 === 4) out.push([k, 'School fair at the plaza (10-13h)', '광장 학교 바자회 (10-13시)']);
       if (d % 7 === 3) out.push([k, 'Plaza festival (17-19h)', '광장 축제 (17-19시)']);
       if (d % 7 === 0) out.push([k, 'Fire drill at the fire house (14h)', '소방서 훈련 (14시)']);
       if (d % 10 === 5) out.push([k, 'Election day', '선거일']);
@@ -175,7 +184,8 @@ export class TownLife {
     const owner = this.ownerOf(room).id;
     const pool = CITIZENS.filter((c) => c.id < CAST && c.id !== owner && T.available(c.id) && T.life[c.id]?.shop?.district === dist);
     const seed = ri * 31 + day * 7 + Math.floor(hour / 2) * 3;
-    const n = pool.length ? 1 + Math.floor(hash(seed) * 2) : 0;
+    const wet = G.weatherKind === 'rain' || G.weatherKind === 'storm' || G.weatherKind === 'snow';   // bad weather drives people indoors
+    const n = pool.length ? 1 + Math.floor(hash(seed) * 2) + (wet ? 1 : 0) : 0;
     const out: Citizen[] = [];
     for (let k = 0; k < n; k++) { const c = pool[Math.floor(hash(seed + k * 5 + 1) * pool.length)]; if (c && !out.includes(c)) out.push(c); }
     return out;
@@ -188,7 +198,7 @@ export class TownLife {
     for (const f of this.inFigs) this.group.remove(f.g);
     this.inFigs = [];
     if (!room || !room.street) return;
-    const slots: [number, number][] = [[room.ox - 2.6, room.oz + 1.4], [room.ox + 2.2, room.oz + 2.4]];
+    const slots: [number, number][] = [[room.ox - 2.6, room.oz + 1.4], [room.ox + 2.2, room.oz + 2.4], [room.ox - 0.4, room.oz + 3.2]];
     this.regulars(room).forEach((c, i) => {
       const g = figure(c.look, c.scale), s = slots[i];
       g.position.set(s[0], 0, s[1]); g.rotation.y = Math.PI * (0.9 + i * 0.3); this.group.add(g);
@@ -229,8 +239,6 @@ export class TownLife {
     if (day !== this.day) { this.day = day; this.newDay(day); }
     const h = Math.floor(G.clock.hour);
     if (h !== this.pulseHour) { this.pulseHour = h; if ([7, 12, 15, 18, 23].includes(h) && G.sideOpen) { const p = this.pulse(h); G.hud.toast(bi(p.en, p.ko), 2600); } }
-    this.syncOutdoor();
-    this.animate(dt);
     if (this.t < 0.5) return;
     this.t = 0;
     if (G.state !== 'play' || !G.onFoot || G.dialogue.active || this.busy > 0 || !G.sideOpen) return;
@@ -260,8 +268,10 @@ export class TownLife {
       }
     }
     // neighbourhood football
-    const park = G.humans.walkable.find((l) => l.district === 'park');
-    if (park && day % 4 === 1) this.match = { day, lot: park, told: false, cheered: false };
+    const park = G.humans.walkable.find((l) => l.district === 'park'), plaza = G.humans.walkable.find((l) => l.district === 'plaza');
+    const crowd = (k: number): number[] => { const ok = CITIZENS.filter((c) => c.id < CAST && T.available(c.id)); return Array.from({ length: Math.min(8, ok.length) }, (_, i) => ok[Math.floor(hash(day * 17 + i * 3 + k) * ok.length)].id); };
+    if (park && day % 4 === 1) this.match = { day, lot: park, told: false, cheered: false, kind: 'match', from: 16, to: 18, ids: crowd(1) };
+    else if (plaza && day % 9 === 4) this.match = { day, lot: plaza, told: false, cheered: false, kind: 'fair', from: 10, to: 13, ids: crowd(2) };
     // a favour between two neighbours
     this.favour = null;
     const pool = CITIZENS.filter((c) => c.id < CAST && T.available(c.id));
@@ -272,48 +282,23 @@ export class TownLife {
     }
     // a trouble that runs for days in one life
     this.advanceTrouble(day);
+    this.money(day);
   }
 
-  // figures outdoors: the quarrel, the match
-  private syncOutdoor(): void {
-    const G = this.G, h = G.clock.hour;
-    const fe = this.feud && !this.feud.done && h >= 10 && h < 20 ? this.feud : null;
-    const ma = this.match && h >= 16 && h < 18 ? this.match : null;
-    const key = `${fe ? 'f' + fe.day : ''}|${ma ? 'm' + ma.day : ''}`;
-    if (key === this.figKey) return;
-    this.figKey = key;
-    for (const f of this.figs) this.group.remove(f.g);
-    this.figs = [];
-    if (fe) {
-      const a = CITIZENS[fe.a], b = CITIZENS[fe.b], x = cx(fe.lot), z = cz(fe.lot);
-      for (const [c, dx, ry] of [[a, -1.1, Math.PI / 2], [b, 1.1, -Math.PI / 2]] as [Citizen, number, number][]) {
-        const g = figure(c.look, c.scale); g.position.set(x + dx, 0, z); g.rotation.y = ry; this.group.add(g); this.figs.push({ g, ax: x + dx, az: z, role: 'arg' });
-      }
-    }
-    if (ma) {
-      const x = cx(ma.lot), z = cz(ma.lot);
-      for (let i = 0; i < 10; i++) {
-        const team = i % 2, shirt = team ? 0xd94f4f : 0x4f8fd9;
-        const g = figure({ shirt, pants: 0x222222, skin: 0xe0ac69, hair: 0x2a1a10 }, 0.95);
-        const sx = Math.max(4, Math.min(18, ma.lot.x1 - ma.lot.x0 - 10)), sz = Math.max(4, Math.min(12, ma.lot.z1 - ma.lot.z0 - 10));
-        const px = x + (hash(i * 3) - 0.5) * sx, pz = z + (hash(i * 3 + 1) - 0.5) * sz;
-        g.position.set(px, 0, pz); this.group.add(g); this.figs.push({ g, ax: px, az: pz, role: 'play' });
-      }
-    }
+  /** Real citizens take part: during a quarrel or a gathering the people involved are sent to the spot (Townsfolk.plan asks this). */
+  lotFor(id: number, hour: number): Lot | null {
+    const fe = this.feud;
+    if (fe && !fe.done && (id === fe.a || id === fe.b) && hour >= 10 && hour < 20) return fe.lot;
+    const m = this.match;
+    if (m && m.ids.includes(id) && hour >= m.from && hour < m.to) return m.lot;
+    return null;
   }
-  private animate(dt: number): void {
-    const t = this.G.time;
-    this.matchT += dt;
-    for (const f of this.figs) {
-      if (f.role === 'arg') f.g.position.y = Math.abs(Math.sin(t * 6 + f.ax)) * 0.08;
-      else if (f.role === 'play') { f.g.position.x = f.ax + Math.sin(t * 0.9 + f.az) * 3; f.g.position.z = f.az + Math.cos(t * 0.7 + f.ax) * 2.5; f.g.rotation.y = t * 0.9 + f.az; f.g.position.y = Math.abs(Math.sin(t * 5 + f.az)) * 0.1; }
-    }
-  }
+
   /** Markers on the map for what is going on (the quarrel, the match, a neighbour in trouble, a favour). */
   markers(): { x: number; z: number; color: string }[] {
     const out: { x: number; z: number; color: string }[] = [], h = this.G.clock.hour;
     if (this.feud && !this.feud.done && h >= 10 && h < 20) out.push({ x: cx(this.feud.lot), z: cz(this.feud.lot), color: '#ff9f3a' });
-    if (this.match && h >= 16 && h < 18) out.push({ x: cx(this.match.lot), z: cz(this.match.lot), color: '#5ec46b' });
+    if (this.match && h >= this.match.from && h < this.match.to) out.push({ x: cx(this.match.lot), z: cz(this.match.lot), color: '#5ec46b' });
     const tr = this.troubleLot(); if (tr) out.push({ x: cx(tr), z: cz(tr), color: '#ff7fb0' });
     const f = this.favour;
     if (f && f.stage !== 'done') { const l = this.G.townsfolk.life[f.stage === 'offer' ? f.from : f.to]?.home; if (l) out.push({ x: cx(l), z: cz(l), color: '#ffe14d' }); }
@@ -331,7 +316,7 @@ export class TownLife {
     if (fe && !fe.done && !fe.told && h >= 10 && h < 20 && Math.hypot(pl.x - cx(fe.lot), pl.z - cz(fe.lot)) < 7) { fe.told = true; this.quarrel(fe); return; }
     // the match
     const ma = this.match;
-    if (ma && !ma.cheered && h >= 16 && h < 18 && Math.hypot(pl.x - cx(ma.lot), pl.z - cz(ma.lot)) < 16) { this.cheer(ma); return; }
+    if (ma && !ma.cheered && h >= ma.from && h < ma.to && Math.hypot(pl.x - cx(ma.lot), pl.z - cz(ma.lot)) < 16) { this.cheer(ma); return; }
     // a favour
     const fv = this.favour;
     if (fv && fv.stage !== 'done') {
@@ -373,13 +358,19 @@ export class TownLife {
       if (id === 'calm') { T.addBond(fe.a, 2); T.addBond(fe.b, 2); G.addCash(G.scaled(60, 0.5), 'other'); this.post(`${a.name[0]} and ${b.name[0]} made up at the plaza, thanks to a stranger.`, `${a.name[1]}와(과) ${b.name[1]}은(는) 낯선 이의 도움으로 광장에서 화해했어요.`); }
       else if (id === 'a') { T.addBond(fe.a, 3); T.addBond(fe.b, -3); this.post(`${a.name[0]} won the argument with ${b.name[0]}. Somebody backed them up.`, `${a.name[1]}이(가) ${b.name[1]}과(와)의 다툼에서 이겼어요. 누군가 편을 들어 줬대요.`); }
       else { T.addBond(fe.b, 3); T.addBond(fe.a, -3); this.post(`${b.name[0]} won the argument with ${a.name[0]}. Somebody backed them up.`, `${b.name[1]}이(가) ${a.name[1]}과(와)의 다툼에서 이겼어요. 누군가 편을 들어 줬대요.`); }
-      this.figKey = '';
     });
   }
 
   // the match
   private cheer(ma: Match): void {
     const G = this.G; ma.cheered = true;
+    if (ma.kind === 'fair') {
+      G.addCash(G.scaled(40, 0.5), 'other');
+      G.hud.toast(bi('The school fair is in full swing: you win a raffle prize (+$40) and buy a cake for charity.', '학교 바자회가 한창이에요: 추첨에 당첨됐어요 (+$40). 케이크도 기부 삼아 샀어요.'), 3800);
+      this.post('The school fair raised a record amount for new books.', '학교 바자회가 새 책을 살 기금을 기록적으로 모았어요.');
+      G.society.add('plaza', 0.02);
+      return;
+    }
     const win = hash(ma.day * 3 + 9) < 0.5;
     G.addCash(G.scaled(30, 0.5), 'other');
     G.hud.toast(bi(`You cheer at the park match. The ${win ? 'blues' : 'reds'} take it; a fan buys you a drink (+$30).`, `공원 축구 경기를 응원해요. ${win ? '파랑' : '빨강'}팀이 이겼고, 팬이 한잔 사 줘요 (+$30).`), 3600);
@@ -404,6 +395,43 @@ export class TownLife {
     G.townsfolk.addBond(fv.from, 1); G.townsfolk.addBond(fv.to, 1);
     G.hud.toast(bi(`${b.name[0]} takes the parcel from ${a.name[0]} with a smile: +$${pay}.`, `${b.name[1]}이(가) ${a.name[1]}의 소포를 웃으며 받아요: +$${pay}.`), 3600);
     this.post(`${a.name[0]} got a parcel to ${b.name[0]} on time, thanks to a helpful passer-by.`, `${a.name[1]}의 소포가 지나가던 사람 덕에 ${b.name[1]}에게 제시간에 도착했어요.`);
+  }
+
+  // ------------------------------------------------------------------ money: turf tribute, a bank loan and its collectors
+  get debt(): number { return this.G.save.flags?.loan ?? 0; }
+  private money(day: number): void {
+    const G = this.G, f = (G.save.flags ??= {});
+    const blocks = G.gangs?.ownedCount ?? 0;
+    if (blocks > 0 && G.sideOpen) {
+      const pay = G.scaled(blocks * 80, 0.5); G.addCash(pay, 'other');
+      G.hud.toast(bi(`Tribute from your ${blocks} block${blocks > 1 ? 's' : ''}: +$${pay}.`, `${blocks}개 구역에서 상납금이 들어왔어요: +$${pay}.`), 3200);
+      this.post(`Your blocks sent up $${pay} in tribute overnight.`, `당신 구역들이 밤새 상납금 $${pay}을(를) 올렸어요.`);
+    }
+    if (f.loan > 0) {
+      f.loan = Math.round(f.loan * 1.08);
+      if (day - (f.loand ?? day) >= 3) {
+        const take = Math.min(G.cash, Math.round(f.loan * 0.4));
+        if (take > 0 && G.pay(take)) { f.loan -= take; G.hud.toast(bi(`Two men from the bank call: $${take} taken against your loan ($${f.loan} left).`, `은행에서 두 사람이 찾아와 대출금 $${take}을(를) 가져가요 (남은 빚 $${f.loan}).`), 4200); this.post('Collectors were seen visiting a certain borrower.', '채권 추심원들이 어떤 채무자를 찾아갔대요.'); }
+      }
+      G.saveDirty = true;
+    }
+  }
+  /** Phone: take out a loan of $2,000 (only one at a time; it grows 8% a day and collectors come after three days). */
+  takeLoan(): boolean {
+    const G = this.G, f = (G.save.flags ??= {});
+    if ((f.loan ?? 0) > 0) { G.hud.toast(bi(`You still owe $${f.loan}.`, `아직 빚이 $${f.loan} 남았어요.`), 2400); return false; }
+    f.loan = 2000; f.loand = G.clock.day; G.addCash(2000, 'other'); G.saveDirty = true;
+    G.hud.toast(bi('The bank lends you $2,000. It grows 8% a day; repay it from the phone.', '은행이 $2,000을 빌려줘요. 하루 8%씩 늘어나요. 폰으로 갚을 수 있어요.'), 3600);
+    return true;
+  }
+  repayLoan(): boolean {
+    const G = this.G, f = (G.save.flags ??= {});
+    if (!(f.loan > 0)) { G.hud.toast(bi('You owe the bank nothing.', '은행에 빚이 없어요.'), 2200); return false; }
+    const pay = Math.min(G.cash, f.loan);
+    if (pay <= 0 || !G.pay(pay)) { G.hud.toast(bi('You have no cash to repay with.', '갚을 현금이 없어요.'), 2200); return false; }
+    f.loan -= pay; G.saveDirty = true;
+    G.hud.toast(f.loan > 0 ? bi(`Repaid $${pay}; $${f.loan} left.`, `$${pay} 갚았어요. 남은 빚 $${f.loan}.`) : bi('The loan is repaid in full.', '대출을 모두 갚았어요.'), 3000);
+    return true;
   }
 
   // ------------------------------------------------------------------ a trouble that runs for days

@@ -48,6 +48,8 @@ export class Phone {
       } },
       { id: 'board', en: 'Read the town board', ko: '마을 게시판 읽기', cost: 0, need: '*', run: () => G.townlife.readBoard() },
       { id: 'calendar', en: 'Town calendar', ko: '마을 달력', cost: 0, need: '*', run: () => G.townlife.readCalendar() },
+      { id: 'loan', en: 'Bank: borrow $2,000 (8% a day)', ko: '은행: $2,000 대출 (하루 8%)', cost: 0, need: '*', run: () => G.townlife.takeLoan() ? undefined : false },
+      { id: 'repay', en: 'Bank: repay the loan', ko: '은행: 대출 갚기', cost: 0, need: '*', run: () => G.townlife.repayLoan() ? undefined : false },
       { id: 'party', en: 'Host a plaza party ($600)', ko: '광장 파티 열기($600)', cost: 600, need: '*', run: () => G.society.hostParty() ? undefined : false },
       { id: 'survival', en: 'Challenge: five-star survival', ko: '도전: 5성 생존', cost: 0, need: '*', run: () => G.challenge.startSurvival() },
       { id: 'chaos-rockets', en: `Chaos: endless rockets (${G.challenge.chaos.rockets ? 'ON' : 'off'})`, ko: `카오스: 무한 로켓 (${G.challenge.chaos.rockets ? '켜짐' : '꺼짐'})`, cost: 0, need: '*', run: () => G.challenge.toggleChaos('rockets') },

@@ -256,7 +256,7 @@ export class Society {
       if (f['hd_' + d] >= 3) {
         const i = rooms.findIndex((_, k) => inD(k) && f['cs' + k]);
         f['hd_' + d] = 0;
-        if (i >= 0) { f['cs' + i] = 0; G.townlife?.shopReopened(rooms[i]); G.hud.toast(bi(`A shop in ${DNAME[d][0]} reopens: business is good!`, `${DNAME[d][1]}의 가게 하나가 다시 문을 열었어요: 장사가 잘돼요!`), 3600); }
+        if (i >= 0) { f['cs' + i] = 0; G.townlife?.shopReopened(rooms[i], true); G.hud.toast(bi(`A shop in ${DNAME[d][0]} reopens: business is good!`, `${DNAME[d][1]}의 가게 하나가 다시 문을 열었어요: 장사가 잘돼요!`), 3600); }
       }
     }
     // days in town
