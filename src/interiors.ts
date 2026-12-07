@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shopDetail, styleOf, moodLight } from './shopdetail';
+import { shopSurfaces } from './shoptextures';
 import { Beacon } from './beacon';
 import { bi } from './i18n';
 import { MeshBuilder, paletteMaterial } from './geo';
@@ -235,6 +236,7 @@ export class Interiors {
       if (d.id === 'clothes') for (let i = 0; i < 4; i++) b.box(0.7, 1.8, 0.5, ox - 4.5 + i * 3, 0.9, oz + 2.8, [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b][i]);
       this.streetDecor(b, d.id, d.color, ox, oz, W, D);
       shopDetail(b, d.id, ox, oz, W, D, H);
+      for (const m of shopSurfaces(d.id, ox, oz, W, D, H, d.floor, d.wall)) this.group.add(m);
       const mesh = new THREE.Mesh(b.build(), mat);
       this.group.add(mesh);
       const light = this.roomLight;

@@ -89,18 +89,10 @@ export function moodLight(light: THREE.PointLight, id: string, t: number): void 
 export function shopDetail(b: MeshBuilder, id: string, ox: number, oz: number, W: number, D: number, H: number): void {
   const s = styleOf(id), hall = id === 'cinema' || id === 'gym' || id === 'karaoke' || id === 'tea';
   const backBusy = ['cinema', 'gym', 'karaoke', 'bank', 'barber', 'hospital', 'police', 'cityhall', 'pizza', 'cafe'].includes(id);
-  // ---- the floor
-  const y = 0.018;
-  if (s.fl === 'checker') { for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2 === 0) b.box(2, 0.03, 2, ox - W / 2 + 1 + i * 2, y, oz - D / 2 + 1 + j * 2, s.fa); }
-  else if (s.fl === 'planks') { for (let i = 0; i < 10; i++) b.box(0.05, 0.03, D, ox - W / 2 + 0.7 + i * 1.4, y, oz, s.fa); for (let j = 0; j < 6; j++) b.box(1.4, 0.03, 0.05, ox - W / 2 + 0.7 + (j % 2) * 0.7 + j * 2.1, y, oz - D / 2 + 1 + j * 1.6, s.fa); }
-  else if (s.fl === 'stripes') { for (let i = 0; i < 4; i++) b.box(1.75, 0.03, D, ox - W / 2 + 0.875 + i * 3.5, y, oz, s.fa); }
-  else if (s.fl === 'tiles') { for (let i = 0; i <= 7; i++) b.box(0.05, 0.03, D, ox - W / 2 + i * 2, y, oz, s.fa); for (let j = 0; j <= 5; j++) b.box(W, 0.03, 0.05, ox, y, oz - D / 2 + j * 2, s.fa); }
-  else if (s.fl === 'carpet') { b.box(W - 1.4, 0.03, 0.5, ox, y, oz - D / 2 + 0.7, s.fa); b.box(W - 1.4, 0.03, 0.5, ox, y, oz + D / 2 - 0.7, s.fa); b.box(0.5, 0.03, D - 1.4, ox - W / 2 + 0.7, y, oz, s.fa); b.box(0.5, 0.03, D - 1.4, ox + W / 2 - 0.7, y, oz, s.fa); b.box(2.4, 0.03, D - 1.4, ox, y + 0.005, oz, s.fa); }
+  // (the floor and the walls themselves are textured planes: shoptextures.ts)
   // ---- the walls: a painted lower wall, a baseboard, a chair rail and a crown moulding
   const ww = 0.1;
-  if (s.wain !== null) {
-    b.box(W, 1.0, ww, ox, 0.5, oz - D / 2 + ww / 2, s.wain);
-    b.box(ww, 1.0, D, ox - W / 2 + ww / 2, 0.5, oz, s.wain); b.box(ww, 1.0, D, ox + W / 2 - ww / 2, 0.5, oz, s.wain);
+  if (s.wain !== null) {   // the chair rail where the lower wall meets the upper wall
     b.box(W, 0.07, ww + 0.04, ox, 1.03, oz - D / 2 + ww / 2, s.trim);
     b.box(ww + 0.04, 0.07, D, ox - W / 2 + ww / 2, 1.03, oz, s.trim); b.box(ww + 0.04, 0.07, D, ox + W / 2 - ww / 2, 1.03, oz, s.trim);
   }

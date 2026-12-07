@@ -1041,3 +1041,8 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Inside a shop the camera is a high dollhouse view over the open-topped walls (`CameraRig.indoor`, set in `Insides.enter/leave`, turned to face the counter); before, the low chase camera hid the room behind the shelves.
 - Regulars sit on stools (see §101); the casino croupier stands behind the roulette table.
 - Not done: moving parts (the barber pole does not spin, the cinema screen shows no picture), and Pinewood/Willow/oasis shops share the generic style details with only colours and props that differ. Only eight shops were looked at by eye (books, pizza, barber, cinema, karaoke, donut, mart, casino); the rest are built the same way but unseen.
+
+## §103 Textures for the shop rooms (done; looked at by eye: pizza, books, barber, casino, lodge)
+- `src/shoptextures.ts`: textures painted on small canvases in code (no image files; seeded, cached by pattern and colours): floors (wood planks with grain, tile with grout and shine, checker, carpet with a border, stained concrete) and walls (plaster, brick, wallpaper with stripes and dots, damask, wood panelling, log wall, small wall tiles). Each shop kind has its own pair (`FLOOR_OF`, `WALL_OF`, colours from its style). They lie on thin planes over the floor, the three inner walls, the lower wall and the outside of the front wall; UVs repeat every two metres.
+- The old thin-box floor patterns and wainscot boxes were removed; the trim (baseboard, chair rail, crown) stays as boxes.
+- Not done: textures on the shops' props (counters, shelves keep flat colours), on the building's outside walls, or on the rooms' outer sides other than the front.
