@@ -28,7 +28,7 @@ export class Insides {
       if (room.id === 'home') G.trophies.refresh(room);
       if (room.id === 'garage') G.hideouts.parkCarInBay(room);
       G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2.2, Math.PI);
-      G.cameraRig.ignore = null; G.cameraRig.indoor = true; G.cameraRig.setYaw(Math.PI);
+      G.cameraRig.ignore = null;
       G.syncFoot();
       G.cameraRig.snap();
       G.hud.toast(`${bi(room.en, room.ko)}`, 1800);
