@@ -1059,3 +1059,7 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - `vehicle.ts` `paintMat()`: lower-body dirt gradient, sky fresnel sheen, fixed metal flakes (`customProgramCacheKey = 'carpaint'`).
 - Checked by eye only: old town, downtown, plaza/suburb/beach shots. Harbor and forest walls, and the car paint in motion, were not viewed. Real-GPU cost not measured.
 - `modes.cjs` crew/rain tests are timing-flaky under SwiftShader (different one fails per run, also without the car-paint patch; rerun passes).
+
+## §106 Set pieces for the bare shops (done)
+- Looked at all 37 rooms from the dollhouse camera; 16 still had empty floors. `shopExtras()` in `shopdetail.ts` (called after `shopDetail` in `interiors.ts`) adds big pieces: gun shop display tables/target/ammo, garage lift with a car + tool chest + tyres, warehouse pallet racks + forklift, fire station engine + helmets, police bench/water cooler/case board, clinic reception/waiting chairs/IV stand, city hall benches/monument/rope, motel wardrobe/vending machine/luggage, bait shop fish/buckets/net, feed store hay/sacks/tyre, oasis cacti/fridge/rug, reef shack surfboards/shells/tiki, sky cafe model plane/departures board/suitcases, tea house floor seating/bamboo/tins, clothes mirror/booth, home bookcase/rug/table.
+- Items near the front wall are hidden by it in the dollhouse view, so most pieces sit at z ≤ +3. Decorative only (no colliders).
