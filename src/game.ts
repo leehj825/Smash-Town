@@ -58,6 +58,7 @@ import { Gangs } from './gangs';
 import { EmergencyJob } from './emergency';
 import { Fires } from './fires';
 import { TownLife } from './townlife';
+import { ShopProps } from './shopprops';
 import { Thieves } from './thieves';
 import { Factions } from './factions';
 import { Insides } from './insides';
@@ -259,6 +260,7 @@ export class Game {
   patrol!: EmergencyJob;
   fires!: Fires;
   townlife!: TownLife;
+  shopprops!: ShopProps;
   thieves!: Thieves;
   factions!: Factions;
   readonly insides = new Insides(this);
@@ -515,6 +517,7 @@ export class Game {
     this.townsfolk = new Townsfolk(this);
     this.society = new Society(this);
     this.townlife = new TownLife(this);
+    this.shopprops = new ShopProps(this);
     this.skills = new Skills(this);
     this.buddy = new Buddy(this);
     this.transit = new Transit(this);

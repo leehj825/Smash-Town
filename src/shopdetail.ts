@@ -142,3 +142,102 @@ export function shopDetail(b: MeshBuilder, id: string, ox: number, oz: number, W
     b.add(new THREE.IcosahedronGeometry(0.32, 0), 0x56b865, new THREE.Matrix4().makeTranslation(px + 0.18, 1.35, pz - 0.05));
   }
 }
+
+/** Big set pieces for the rooms that were still bare floor: each shop gets things that say what it is. Same room box as shopDetail. */
+export function shopExtras(b: MeshBuilder, id: string, ox: number, oz: number, _W: number, D: number, _H: number): void {
+  const bx = (w: number, h: number, d: number, x: number, y: number, z: number, c: number): void => { b.box(w, h, d, ox + x, y, oz + z, c); };
+  const cy = (r: number, h: number, x: number, y: number, z: number, c: number, seg = 10): void => { b.cylinder(r, r, h, seg, ox + x, y, oz + z, c); };
+  const backZ = -D / 2 + 0.2;
+  const table = (x: number, z: number, c: number): void => { bx(1.6, 0.08, 0.9, x, 0.85, z, c); for (const sx of [-0.7, 0.7]) for (const sz of [-0.35, 0.35]) bx(0.08, 0.85, 0.08, x + sx, 0.42, z + sz, 0x2a2018); };
+  const bench = (x: number, z: number, w: number, c: number): void => { bx(w, 0.1, 0.5, x, 0.5, z, c); bx(w, 0.5, 0.08, x, 0.8, z - 0.25, c); bx(0.1, 0.5, 0.4, x - w / 2 + 0.1, 0.25, z, 0x2a2018); bx(0.1, 0.5, 0.4, x + w / 2 - 0.1, 0.25, z, 0x2a2018); };
+  const sack = (x: number, z: number, c: number): void => { bx(0.7, 0.9, 0.5, x, 0.45, z, c); bx(0.5, 0.2, 0.4, x, 0.95, z, c); };
+  const cactus = (x: number, z: number): void => { cy(0.3, 0.4, x, 0.2, z, 0xb0603a); cy(0.17, 1.2, x, 0.95, z, 0x4f9a55, 8); bx(0.5, 0.12, 0.12, x + 0.2, 1.0, z, 0x4f9a55); bx(0.12, 0.45, 0.12, x + 0.42, 1.2, z, 0x4f9a55); };
+  switch (id) {
+    case 'gun':
+      for (const x of [-3.2, 2.4]) { table(x, 1.4, 0x3b4252); bx(0.5, 0.06, 0.16, x - 0.3, 0.92, 1.4, 0x23252b); bx(0.14, 0.12, 0.3, x - 0.4, 0.92, 1.48, 0x23252b); bx(0.4, 0.2, 0.3, x + 0.4, 0.98, 1.4, 0x4a5a3a); }
+      bx(1.3, 1.6, 0.06, 3.2, 1.6, backZ + 0.1, 0xf2f2f2); for (const r of [0.55, 0.35, 0.15]) cy(r, 0.04, 3.2, 1.6, backZ + 0.15, r > 0.4 ? 0xd62d3a : 0x222222, 14);   // a target board
+      for (let i = 0; i < 4; i++) bx(0.5, 0.3, 0.35, 5.0, 0.15 + (i % 2) * 0.3, 2.4 + (i >> 1) * 0.45, 0x4a5a3a);      // ammo crates
+      bx(0.6, 1.0, 0.4, -5.6, 1.0, 3.6, 0x3a3f4a); cy(0.16, 0.2, -5.6, 1.6, 3.6, 0xd8b090, 8); break;              // a body-armour dummy
+    case 'garage':
+      bx(1.4, 1.1, 0.7, 4.6, 0.55, 1.2, 0xd62d3a); bx(1.4, 0.1, 0.7, 4.6, 1.15, 1.2, 0x9aa3b2);                  // a tool chest
+      for (let k = 0; k < 4; k++) cy(0.4, 0.28, 5.4, 0.15 + k * 0.28, 3.4, 0x1c1c20, 12);                      // tyre stack
+      cy(0.4, 1.0, -5.6, 0.5, 3.6, 0x2a5aa8); cy(0.4, 1.0, -4.8, 0.5, 3.8, 0xd62d3a); break;                  // oil drums
+    case 'warehouse':
+      for (const z of [-0.2, 1.8]) { for (const x of [-1, 1]) bx(0.12, 2.6, 0.12, 4.6 + x * 1.2, 1.3, z, 0x3a5a9a); for (const y of [0.4, 1.4, 2.4]) bx(2.5, 0.1, 0.12, 4.6, y, z, 0xe08a30); for (let i = 0; i < 3; i++) bx(0.9, 0.7, 0.8, 4.2 + i * 0.6, 0.8 + (i % 2) * 1.0, z, 0xa8854a); }   // pallet racks
+      bx(1.3, 0.2, 1.3, -1.8, 0.12, 3.0, 0x9a7a4a); bx(1.1, 1.0, 1.1, -1.8, 0.7, 3.0, 0x8a6a3a);                        // a pallet with a load
+      bx(1.0, 0.8, 1.6, 1.8, 0.5, 3.0, 0xf2b400); bx(0.1, 2.0, 0.1, 2.2, 1.4, 2.4, 0x444); cy(0.2, 0.2, 1.4, 0.2, 3.9, 0x222, 10); break;   // a forklift
+    case 'firehouse':
+      bx(3.6, 0.9, 1.7, -4.2, 0.7, 1.5, 0xd62d3a); bx(1.5, 0.9, 1.7, -1.8, 0.9, 1.5, 0xd62d3a); bx(1.3, 0.55, 0.06, -1.8, 1.1, 2.37, 0x9bd8ee);   // a little fire engine
+      bx(3.4, 0.08, 0.2, -4.2, 1.3, 1.5, 0xf2f2f2); for (const x of [-5.4, -3.0]) cy(0.32, 0.25, x, 0.32, 2.4, 0x222, 12); cy(0.32, 0.25, -0.9, 0.32, 2.4, 0x222, 12);
+      for (let i = 0; i < 4; i++) { cy(0.2, 0.18, 4.4 + i * 0.0, 0.55 + i * 0.28, -2.0, 0xffd23a, 10); } bx(1.4, 0.1, 0.5, 4.4, 0.3, -2.0, 0x6b4a2e); break;   // helmets on a bench
+    case 'police':
+      bench(-4.6, 0.6, 2.4, 0x6b7280); table(-2.2, 2.0, 0x4a3b2e); bx(0.5, 0.3, 0.4, -2.2, 1.05, 2.0, 0x23252b);
+      cy(0.25, 0.7, 5.2, 0.35, 3.6, 0x9bd8ee, 10); cy(0.3, 0.3, 5.2, 0.85, 3.6, 0xf4f4f4, 10);                     // a water cooler
+      bx(3.0, 1.6, 0.06, -2.0, 2.3, backZ + 0.1, 0x6b4a2e); for (let i = 0; i < 6; i++) bx(0.5, 0.35, 0.04, -3.0 + (i % 3) * 0.9, 2.65 - (i >> 1) * 0.45, backZ + 0.16, [0xf2f2f2, 0xffe68a, 0xf2f2f2][i % 3]); break; // a case board
+    case 'hospital':
+      bx(3.0, 1.0, 0.9, -3.4, 0.5, 2.0, 0xf4f4f4); bx(3.2, 0.1, 1.0, -3.4, 1.05, 2.0, 0x6bb6e8);                  // reception desk
+      for (let i = 0; i < 4; i++) { bx(0.7, 0.1, 0.6, 3.2 + i * 0.8, 0.5, 3.8, 0x3a7ac8); bx(0.7, 0.5, 0.1, 3.2 + i * 0.8, 0.8, 4.1, 0x3a7ac8); }   // waiting chairs
+      cy(0.04, 1.9, 5.8, 0.95, 0.8, 0xc8ccd6, 6); bx(0.3, 0.45, 0.1, 5.8, 1.7, 0.8, 0xbfe8ff); bx(0.6, 0.05, 0.6, 5.8, 0.05, 0.8, 0x555b66);     // an IV stand
+      bx(0.9, 1.7, 0.5, -6.0, 0.85, -0.4, 0xdfe7ec); bx(0.5, 0.4, 0.04, 2.0, 2.5, backZ + 0.1, 0x7ac88a); break;
+    case 'cityhall':
+      bench(-4.6, 2.4, 2.6, 0x6b4a2e); bench(4.6, 2.6, 2.6, 0x6b4a2e);
+      cy(0.5, 0.9, -1.8, 0.45, 3.4, 0xb8b09c, 12); cy(0.22, 1.3, -1.8, 1.5, 3.4, 0xcfc6b0, 8); b.add(new THREE.IcosahedronGeometry(0.4, 0), 0xd8c36a, new THREE.Matrix4().makeTranslation(ox - 1.8, 2.5, oz + 3.4));   // a monument
+      bx(2.2, 1.4, 0.06, -4.0, 2.4, backZ + 0.1, 0x6b4a2e); for (let i = 0; i < 4; i++) bx(0.6, 0.45, 0.04, -4.6 + (i % 2) * 1.2, 2.7 - (i >> 1) * 0.6, backZ + 0.16, 0xf2f2f2);
+      for (const x of [-1.9, 1.9]) { cy(0.05, 0.9, x, 0.45, 0.6, 0xd8c36a, 6); } bx(3.8, 0.04, 0.04, 0, 0.85, 0.6, 0xc8334a); break;  // velvet rope
+    case 'motel':
+      bx(0.9, 2.0, 0.6, -5.6, 1.0, 0.6, 0x6b4a2e); bx(0.7, 0.7, 0.04, -5.6, 1.4, 0.92, 0x4a2e1e);                // a wardrobe
+      bx(1.1, 1.6, 0.8, 5.6, 0.8, 3.6, 0xd62d3a); bx(0.8, 0.5, 0.04, 5.6, 1.2, 4.02, 0x35e0ff);                   // a vending machine
+      bx(1.2, 0.5, 0.8, -3.2, 0.25, 3.2, 0x4a5a8a); bx(1.1, 0.35, 0.7, -3.2, 0.67, 3.2, 0x8b5a2b);               // luggage
+      for (let k = 0; k < 6; k++) bx(0.12, 0.2, 0.04, 3.4 + k * 0.2, 2.4, backZ + 0.14, 0xffd23a); break;          // key rack
+    case 'bait':
+      for (let i = 0; i < 3; i++) { bx(0.9 - i * 0.12, 0.3, 0.06, -4.6 + i * 1.2, 2.5, backZ + 0.14, [0x7ec8e8, 0xe0a030, 0xd8e8f0][i]); bx(0.3, 0.2, 0.06, -4.2 + i * 1.2, 2.5, backZ + 0.15, 0xd8e8f0); } // fish on the wall
+      for (let k = 0; k < 3; k++) cy(0.3, 0.5, 3.2 + k * 0.7, 0.25, 0.2, [0xd62d3a, 0x2f7fd1, 0xe0a030][k], 10);   // buckets
+      bx(2.4, 1.6, 0.06, 5.8, 1.4, 1.6, 0x5a8aa0); bx(2.0, 0.04, 0.5, 4.6, 0.9, 0.2, 0x8b6a3a); break;            // a net and a counter shelf
+    case 'feed':
+      for (let i = 0; i < 6; i++) bx(1.2, 0.5, 0.7, -4.6 + (i % 3) * 1.3, 0.25 + (i >> 2) * 0.5, 1.2 + ((i >> 1) % 2) * 0.8, 0xd8bb58);   // hay bales
+      sack(3.6, 1.0, 0xe8dcb0); sack(4.4, 1.0, 0xb8a070); sack(5.2, 1.0, 0xe8dcb0); sack(4.0, 1.9, 0xb8a070);
+      cy(0.5, 0.35, 2.4, 0.2, 3.8, 0x1c1c20, 14); cy(0.05, 1.9, -5.8, 1.0, 0.4, 0x8b6a3a, 6); bx(0.6, 0.04, 0.3, -5.6, 1.9, 0.4, 0x6a7a8a); break;   // tractor tyre, a pitchfork
+    case 'oasis':
+      cactus(-5.2, 3.4); cactus(5.4, 3.6); bx(1.2, 1.7, 0.8, 4.8, 0.85, 0.4, 0x35c0e8); bx(0.9, 1.1, 0.04, 4.8, 0.95, 0.82, 0x9bd8ee);   // a cooler fridge
+      for (let k = 0; k < 6; k++) cy(0.1, 0.5, -3.5 + k * 0.2, 2.0, backZ + 0.2, [0xd62d3a, 0xffd23a][k % 2], 6);      // dried chillies
+      bx(2.4, 0.06, 1.4, -1.4, 0.04, 3.0, 0xc8503a); bx(2.0, 0.07, 1.0, -1.4, 0.06, 3.0, 0xe8c070); break;               // a desert rug
+    case 'reefshop':
+      for (let i = 0; i < 3; i++) { b.add(new THREE.CapsuleGeometry(0.28, 1.5, 4, 8), [0xffd23a, 0xff6b8a, 0x35e0e0][i], new THREE.Matrix4().makeTranslation(ox - 5.8 + i * 0.7, 1.0, oz + 0.2 + i * 0.2).multiply(new THREE.Matrix4().makeRotationZ(0.12))); }  // surfboards
+      for (let k = 0; k < 3; k++) { bx(0.3, 0.2, 0.3, 3.2 + k * 0.8, 0.1, 3.4, 0xf4d4c0); b.add(new THREE.IcosahedronGeometry(0.2, 0), 0xff9ab0, new THREE.Matrix4().makeTranslation(ox + 3.2 + k * 0.8, 0.35, oz + 3.4)); }   // shells
+      cy(0.12, 2.2, 5.0, 1.1, 0.4, 0x8b6a4a, 8); bx(1.3, 0.2, 1.3, 5.0, 2.3, 0.4, 0x4faa6a); bx(2.4, 0.05, 1.0, 2.0, 0.04, 2.6, 0x35c0b0); break;     // a tiki pole, grass roof, a mat
+    case 'aircafe':
+      bx(3.0, 0.2, 0.3, -2.0, 2.5, backZ + 0.14, 0xf2f2f2); bx(0.5, 0.15, 1.2, -2.0, 2.5, backZ + 0.7, 0xf2f2f2); bx(0.15, 0.5, 0.3, -3.3, 2.7, backZ + 0.14, 0x4b6a99);   // a model plane
+      bx(2.4, 1.1, 0.06, 5.4, 2.2, backZ + 0.1, 0x14202e); for (let k = 0; k < 4; k++) bx(1.6, 0.07, 0.04, 5.4, 2.55 - k * 0.25, backZ + 0.14, k % 2 ? 0x7fd8ff : 0xffd23a);   // departures board
+      for (let k = 0; k < 2; k++) { bx(0.7, 0.9, 0.35, -5.2 + k * 0.9, 0.5, 3.6, [0xd62d3a, 0x2a4a8a][k]); bx(0.06, 0.4, 0.06, -5.2 + k * 0.9, 1.1, 3.6, 0x222); }  // suitcases
+      break;
+    case 'tea':
+      for (const [x, z] of [[-4.4, 1.2], [-1.4, 2.6], [3.4, 1.4]]) { bx(1.4, 0.35, 1.4, x, 0.18, z, 0x6b4a2e); for (const s of [-1, 1]) bx(0.5, 0.12, 0.5, x + s * 1.1, 0.06, z, 0xb85a4a); cy(0.12, 0.1, x, 0.4, z, 0xf4f4f4, 8); }
+      for (let k = 0; k < 5; k++) cy(0.1, 2.3, 5.8, 1.15, 0.2 + k * 0.28, 0x4f9a55, 6);                          // bamboo
+      for (let i = 0; i < 6; i++) cy(0.14, 0.3, -5.6, 1.4 + (i % 3) * 0.5, -1.4 + (i >> 1) * 0.7, [0x7fc46a, 0xd8b070, 0x6b4a2e][i % 3], 8); break;   // tea tins
+    case 'clothes':
+      bx(0.12, 1.8, 1.0, -6.2, 1.1, 2.4, 0x9bd8ee); bx(0.2, 2.0, 1.2, -6.2, 1.0, 2.4, 0x6b4a2e);                 // a mirror
+      bx(1.6, 2.2, 0.1, 5.4, 1.1, 2.8, 0x8a6ad0); bx(1.6, 0.08, 1.4, 5.4, 2.2, 3.4, 0x8a6ad0); break;             // a fitting booth wall
+    case 'home':
+      bx(1.6, 2.0, 0.5, 5.8, 1.0, 1.6, 0x6b4a2e); for (let k = 0; k < 4; k++) bx(1.4, 0.3, 0.4, 5.8, 0.4 + k * 0.5, 1.64, [0xc9503a, 0x3a7ac8, 0xe8c04a, 0x4f9a55][k]);   // a bookcase
+      cy(0.8, 0.05, -2.0, 0.04, 2.6, 0xc8503a, 18); table(3.4, 2.8, 0x8b5a2b); break;                              // a round rug and a table
+    default: break;
+  }
+}
+
+/** The solid furniture of the shops (x, z from the room centre, width, depth): the centre aisle from the door to the counter stays free. */
+export const SOLIDS: Record<string, [number, number, number, number][]> = {
+  gun: [[-3.2, 1.4, 1.6, 0.9], [2.4, 1.4, 1.6, 0.9], [-5.6, 3.6, 0.6, 0.5]],
+  garage: [[4.6, 1.2, 1.4, 0.7], [5.4, 3.4, 0.8, 0.8], [-5.6, 3.6, 0.8, 0.8], [-4.8, 3.8, 0.8, 0.8]],
+  warehouse: [[4.6, -0.2, 2.6, 0.5], [4.6, 1.8, 2.6, 0.5], [-1.8, 3.0, 1.3, 1.3], [1.8, 3.0, 1.0, 1.6]],
+  firehouse: [[-3.5, 1.5, 5.0, 1.7]],
+  police: [[-4.6, 0.6, 2.4, 0.5], [-2.2, 2.0, 1.6, 0.9], [5.2, 3.6, 0.6, 0.6]],
+  hospital: [[-3.4, 2.0, 3.2, 1.0]],
+  cityhall: [[-4.6, 2.4, 2.6, 0.5], [4.6, 2.6, 2.6, 0.5], [-1.8, 3.4, 1.0, 1.0]],
+  motel: [[-5.6, 0.6, 0.9, 0.6], [5.6, 3.6, 1.1, 0.8], [-3.2, 3.2, 1.2, 0.8]],
+  feed: [[-3.3, 1.6, 3.8, 1.6], [4.4, 1.4, 2.0, 1.3]],
+  oasis: [[4.8, 0.4, 1.2, 0.8], [-5.2, 3.4, 0.6, 0.6], [5.4, 3.6, 0.6, 0.6]],
+  reefshop: [[5.0, 0.4, 0.5, 0.5]],
+  tea: [[-4.4, 1.2, 1.4, 1.4], [-1.4, 2.6, 1.4, 1.4], [3.4, 1.4, 1.4, 1.4]],
+  clothes: [[5.4, 2.8, 1.6, 0.3]],
+  home: [[5.8, 1.6, 1.6, 0.5], [3.4, 2.8, 1.6, 0.9]],
+};

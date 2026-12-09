@@ -73,8 +73,8 @@ export class CameraRig {
     }
     const dist = this.indoor ? 8.2 : 4.8 - ab * 2.1;
     const side = this.indoor ? 0 : 0.5 + ab * 0.45;
-    const hor = this.indoor ? 8.4 : dist * Math.cos(this.footPitch);
-    const ver = this.indoor ? 9.4 + Math.max(-0.12, this.footPitch) * 3 : 1.2 + ab * 0.35 + dist * Math.sin(this.footPitch);
+    const hor = this.indoor ? 8.0 : dist * Math.cos(this.footPitch);
+    const ver = this.indoor ? 7.4 + Math.max(-0.12, this.footPitch) * 3 : 1.2 + ab * 0.35 + dist * Math.sin(this.footPitch);
     const sy = Math.sin(this.footYaw), cy = Math.cos(this.footYaw);
     this.right.set(-cy, 0, sy);
     const desired = this.tmp.set(
@@ -113,7 +113,7 @@ export class CameraRig {
     const sh = this.shakeAmp * Math.sin(this.shakeTime * 60);
     this.camera.position.set(this.pos.x + sh * 0.12, this.pos.y + sh * 0.1, this.pos.z + sh * 0.12);
     this.camera.lookAt(this.look);
-    this.camera.fov += (58 + (this.indoor ? 8 : 0) - ab * 14 + settings.fov - this.camera.fov) * (1 - Math.exp(-dt * 6));
+    this.camera.fov += (58 + (this.indoor ? 4 : 0) - ab * 14 + settings.fov - this.camera.fov) * (1 - Math.exp(-dt * 6));
     this.camera.updateProjectionMatrix();
   }
 

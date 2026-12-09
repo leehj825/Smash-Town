@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shopDetail, styleOf, moodLight } from './shopdetail';
+import { shopDetail, shopExtras, SOLIDS, styleOf, moodLight } from './shopdetail';
 import { shopSurfaces } from './shoptextures';
 import { Beacon } from './beacon';
 import { bi } from './i18n';
@@ -126,6 +126,8 @@ export class Interiors {
     scene.add(this.group);
     this.group.add(this.roomLight);
     const mat = worldMaterial();
+    const frontWallMat0 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    const frontWallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, transparent: true, opacity: 0.2, depthWrite: false });
     DEFS.forEach((d, k) => {
       const ox = 3000 + k * 80, oz = 3000;
       const b = new MeshBuilder();
@@ -133,7 +135,6 @@ export class Interiors {
       b.box(W + 4, 0.2, D + 4, ox, -0.1, oz, d.floor);
       // walls (open top so the camera can look in)
       b.box(W + T * 2, H, T, ox, H / 2, oz - D / 2 - T / 2, d.wall);
-      b.box(W + T * 2, H, T, ox, H / 2, oz + D / 2 + T / 2, d.wall);
       b.box(T, H, D, ox - W / 2 - T / 2, H / 2, oz, d.wall);
       b.box(T, H, D, ox + W / 2 + T / 2, H / 2, oz, d.wall);
       // counter and a colourful sign above it
@@ -237,9 +238,24 @@ export class Interiors {
       if (d.id === 'clothes') for (let i = 0; i < 4; i++) b.box(0.7, 1.8, 0.5, ox - 4.5 + i * 3, 0.9, oz + 2.8, [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b][i]);
       this.streetDecor(b, d.id, d.color, ox, oz, W, D);
       shopDetail(b, d.id, ox, oz, W, D, H);
+      shopExtras(b, d.id, ox, oz, W, D, H);
       for (const m of shopSurfaces(d.id, ox, oz, W, D, H, d.floor, d.wall)) this.group.add(m);
       const mesh = new THREE.Mesh(b.build(), mat);
       this.group.add(mesh);
+      // the front wall (the one between the camera and the room) is a see-through pane, so the camera never loses the player behind it
+      // weather and closing-time dressing, shown only when it applies: a wet mat and an umbrella stand, a mop bucket with a wet-floor sign
+      const wb = new MeshBuilder();
+      wb.box(2.2, 0.03, 1.1, ox, 0.06, oz + D / 2 - 1.2, 0x2a3a52);
+      wb.cylinder(0.26, 0.26, 0.7, 10, ox + 2.6, 0.35, oz + D / 2 - 0.9, 0x555b66);
+      [0xd62d3a, 0x2a4a9a, 0xffd23a].forEach((uc, ui) => { wb.cylinder(0.025, 0.025, 1.0, 5, ox + 2.5 + ui * 0.1, 1.0, oz + D / 2 - 0.9 + (ui - 1) * 0.06, uc); wb.cylinder(0.05, 0.03, 0.2, 6, ox + 2.5 + ui * 0.1, 1.55, oz + D / 2 - 0.9 + (ui - 1) * 0.06, uc); });
+      const rainMesh = new THREE.Mesh(wb.build(), frontWallMat0); rainMesh.visible = false; this.group.add(rainMesh);
+      const mb = new MeshBuilder();
+      mb.cylinder(0.28, 0.22, 0.45, 10, ox - 2.6, 0.23, oz + D / 2 - 1.4, 0xf2c400); mb.cylinder(0.03, 0.03, 1.6, 6, ox - 2.4, 0.9, oz + D / 2 - 1.5, 0x8b6a3a); mb.box(0.5, 0.12, 0.25, ox - 2.1, 0.08, oz + D / 2 - 1.7, 0xd8d0b8);
+      mb.add(new THREE.ConeGeometry(0.35, 0.75, 4), 0xffd23a, new THREE.Matrix4().makeTranslation(ox - 1.4, 0.4, oz + D / 2 - 1.6));
+      const mopMesh = new THREE.Mesh(mb.build(), frontWallMat0); mopMesh.visible = false; this.group.add(mopMesh);
+      this.decor.set(d.id, { rain: rainMesh, mop: mopMesh });
+      const fb = new MeshBuilder(); fb.box(W + T * 2, H, T, ox, H / 2, oz + D / 2 + T / 2, d.wall);
+      const front = new THREE.Mesh(fb.build(), frontWallMat); front.renderOrder = 5; this.group.add(front);
       const light = this.roomLight;
       // wall colliders (in the shared list so ordinary movement code collides with them)
       const wall = (minX: number, maxX: number, minZ: number, maxZ: number): BoxCollider => { const c = { minX, maxX, minZ, maxZ }; world.boxes.push(c); return c; };
@@ -248,6 +264,7 @@ export class Interiors {
       wall(ox - W / 2 - T, ox - W / 2, oz - D / 2, oz + D / 2);
       wall(ox + W / 2, ox + W / 2 + T, oz - D / 2, oz + D / 2);
       wall(ox - 3, ox + 3, oz - 3.95, oz - 2.85); // counter
+      for (const [sx, sz, sw, sd] of SOLIDS[d.id] ?? []) wall(ox + sx - sw / 2, ox + sx + sw / 2, oz + sz - sd / 2, oz + sz + sd / 2);   // the big furniture
       if (ownable) wall(ox + 3.6, ox + 5.6, oz - 4.25, oz - 3.35); // desk
       if (STREET_KINDS.includes(d.id as StreetKind) || VALLEY_KINDS.includes(d.id as ValleyKind) || COUNTRY_KINDS.includes(d.id as CountryKind) || REGION_KINDS.includes(d.id as RegionShopKind)) wall(ox + 3.0, ox + 3.65, oz - 3.7, oz - 3.1); // the clerk
       const beacon = new Beacon(d.color, 3.2);
@@ -469,7 +486,43 @@ export class Interiors {
       shutter.visible = false;
       this.group.add(shutter);
       this.signs.push({ sprite, room: r, glow, shutter, k: 0, want: 0, near: false });
+      this.dressFront(r, s, signOff);
     });
+  }
+
+  private static frontMat: THREE.MeshStandardMaterial | null = null;
+  /** The outside of a shop says what it is: a striped awning in the shop's colour, two lit display windows and something on the pavement. */
+  private dressFront(r: Room, s: { x: number; z: number; h: number; span: number }, signOff: number): void {
+    const b = new MeshBuilder(), wz = signOff < 0 ? -1.8 : -1.6, col = r.color, dark = new THREE.Color(col).multiplyScalar(0.55).getHex(), pale = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.8).getHex();
+    const aw = Math.min(s.span * 0.5, 6.4), n = Math.max(4, Math.round(aw / 0.55)), sw = aw / n;
+    for (let i = 0; i < n; i++) b.add(new THREE.BoxGeometry(sw, 0.06, 1.5), i % 2 ? pale : col, new THREE.Matrix4().makeTranslation(-aw / 2 + sw * (i + 0.5), 3.0, wz + 0.8).multiply(new THREE.Matrix4().makeRotationX(0.3)));
+    b.box(aw, 0.22, 0.05, 0, 2.62, wz + 1.5, col);     // the valance
+    for (const sx of [-1, 1]) {
+      const x = sx * (aw / 2 + 0.2);
+      b.box(2.2, 1.35, 0.06, x + sx * 1.1, 1.55, wz + 0.06, 0xffe9b8); b.box(2.4, 0.1, 0.1, x + sx * 1.1, 0.82, wz + 0.1, dark); b.box(2.4, 0.1, 0.1, x + sx * 1.1, 2.25, wz + 0.1, dark);
+      for (let k = 0; k < 3; k++) b.box(0.5, 0.35 + (k % 2) * 0.2, 0.3, x + sx * (0.5 + k * 0.7), 0.95 + (0.35 + (k % 2) * 0.2) / 2, wz + 0.3, [col, 0xffffff, pale][k]);   // goods on the sill
+    }
+    const X = aw / 2 + 3.4, Z = wz + 1.5;
+    const id = r.id as string;
+    if (['cafe', 'tea', 'aircafe', 'diner', 'bakery', 'noodles', 'pizza'].includes(id)) {
+      b.cylinder(0.5, 0.5, 0.05, 12, X, 0.78, Z, 0xf2e8d0); b.cylinder(0.05, 0.05, 0.75, 6, X, 0.4, Z, 0x2a2018);
+      for (const sx of [-1, 1]) b.cylinder(0.2, 0.2, 0.45, 8, X + sx * 0.8, 0.22, Z, col);
+      b.cylinder(0.04, 0.04, 2.2, 6, X, 1.1, Z, 0x555b66); b.cylinder(0.05, 1.3, 0.35, 10, X, 2.25, Z, col);
+    } else if (id === 'flowers' || id === 'farmstand') {
+      for (let k = 0; k < 3; k++) { b.cylinder(0.3, 0.25, 0.5, 8, X + k * 0.7, 0.25, Z, 0x8a6a3a); b.add(new THREE.IcosahedronGeometry(0.34, 0), [0xff6b8a, 0xffd23a, 0xff9ac0][k], new THREE.Matrix4().makeTranslation(X + k * 0.7, 0.75, Z)); }
+    } else if (id === 'barber') {
+      b.cylinder(0.18, 0.18, 1.3, 10, X, 1.0, Z, 0xffffff); for (let k = 0; k < 4; k++) b.cylinder(0.185, 0.185, 0.16, 10, X, 0.55 + k * 0.32, Z, k % 2 ? 0x2a4a9a : 0xd62d3a);
+      b.cylinder(0.24, 0.24, 0.12, 10, X, 1.72, Z, 0x2a2018);
+    } else if (id === 'cinema' || id === 'karaoke') {
+      for (let k = 0; k < 2; k++) { b.box(1.0, 1.5, 0.08, X + k * 1.25, 1.1, Z, 0x2a2018); b.box(0.86, 1.36, 0.1, X + k * 1.25, 1.1, Z, k ? 0xff5db1 : 0x35e0ff); b.box(0.5, 0.5, 0.12, X + k * 1.25, 1.3, Z, 0xfff0a0); }
+    } else if (id === 'books' || id === 'post') {
+      b.box(1.5, 0.12, 0.7, X, 0.7, Z, 0x6b4a2e); for (const sx of [-0.6, 0.6]) b.box(0.08, 0.7, 0.6, X + sx, 0.35, Z, 0x6b4a2e);
+      for (let k = 0; k < 6; k++) b.box(0.18, 0.4, 0.4, X - 0.55 + k * 0.22, 0.96, Z, [0xd62d3a, 0x2a4a9a, 0xe8c04a, 0x4f9a55, col, 0xffffff][k]);
+    } else if (id === 'gym' || id === 'hardware' || id === 'feed' || id === 'general' || id === 'mart' || id === 'oasis' || id === 'bait' || id === 'reefshop') {
+      for (let k = 0; k < 4; k++) b.box(0.8, 0.6, 0.8, X + (k % 2) * 0.85, 0.3 + (k >> 1) * 0.6, Z, [0xa8854a, col, 0xa8854a, pale][k]);
+    }
+    const m = new THREE.Mesh(b.build(), Interiors.frontMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    m.position.set(s.x, 0, s.z); m.rotation.y = s.h; this.group.add(m);
   }
 
   private static shGeo: THREE.BoxGeometry | null = null;
@@ -609,9 +662,24 @@ export class Interiors {
   }
 
   private moodId = ''; private moodT = 0;
-  update(dt: number): void {
+  private readonly decor = new Map<string, { rain: THREE.Mesh; mop: THREE.Mesh }>();
+  /** What the weather and the hour add to the room the player is in: the lamp warms at night and greys in rain, a wet mat and umbrellas when it rains, a mop and a sign in the last hour before closing. */
+  update(dt: number, ctx?: { night: number; hour: number; wet: boolean; snow: boolean }): void {
     for (const r of this.rooms) r.beacon.update(dt);
-    if (this.roomLight.intensity > 0 && this.moodId) { this.moodT += dt; moodLight(this.roomLight, this.moodId, this.moodT); }
+    if (this.roomLight.intensity > 0 && this.moodId) {
+      this.moodT += dt; moodLight(this.roomLight, this.moodId, this.moodT);
+      if (ctx) {
+        const L = this.roomLight;
+        L.color.lerp(new THREE.Color(0xffa860), 0.28 * ctx.night); L.intensity *= 1 + 0.22 * ctx.night;
+        if (ctx.wet) { L.color.lerp(new THREE.Color(0xb8c8e0), 0.18); L.intensity *= 0.92; }
+      }
+      const d = this.decor.get(this.moodId), room = this.rooms.find((q) => q.id === this.moodId);
+      if (d && ctx) {
+        d.rain.visible = ctx.wet || ctx.snow;
+        const h = room?.hours, hh = ctx.hour, last = !!h && (((Math.floor(hh) + 24 - h[1] % 24) % 24) === 23);   // the hour before closing
+        d.mop.visible = last;
+      }
+    }
   }
   roomAt(x: number, z: number, r: number): Room | null {
     for (const room of this.rooms) {

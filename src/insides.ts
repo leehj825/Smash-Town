@@ -28,7 +28,7 @@ export class Insides {
       if (room.id === 'home') G.trophies.refresh(room);
       if (room.id === 'garage') G.hideouts.parkCarInBay(room);
       G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2.2, Math.PI);
-      G.cameraRig.ignore = null; G.cameraRig.indoor = true; G.cameraRig.setYaw(Math.PI);
+      G.cameraRig.ignore = null; G.audio.setRoom(room.id);
       G.syncFoot();
       G.cameraRig.snap();
       G.hud.toast(`${bi(room.en, room.ko)}`, 1800);
@@ -41,7 +41,7 @@ export class Insides {
     G.fadeThen(() => {
       const r = G.ret;
       const car = G.inside?.id === 'garage' ? G.hideouts.returnCarToStreet() : null;
-      G.inside = null; G.cameraRig.indoor = false;
+      G.inside = null; G.cameraRig.indoor = false; G.audio.setRoom('');
       G.interiors.lightRoom(null);
       document.body.classList.remove('can-rob');
       G.humans.setPlayerActive(true, r.x, r.z, r.h);
@@ -78,7 +78,8 @@ export class Insides {
     G.popups.update(dt);
     G.slash.update(dt);
     G.guns.tick(dt);
-    G.interiors.update(dt);
+    G.audio.tickRoom(dt);
+    G.interiors.update(dt, { night: G.env.night, hour: G.clock.hour, wet: G.weatherKind === 'rain' || G.weatherKind === 'storm', snow: G.weatherKind === 'snow' });
     if ((room.id === 'garage' || room.id === 'home') && G.stars > 0) G.hideouts.hideDecay(dt);
     if (room.id === 'bank') G.shops.updateHeist(dt, room);
     if (playing && (input.wasPressed('KeyF') || input.wasPressed('KeyE'))) {
@@ -88,6 +89,7 @@ export class Insides {
       else if (this.clerk()) G.townsfolk.talk(this.clerk()!);
       else if (G.townlife.insideAction()) { /* chatted with a regular */ }
       else if (G.story.inspectNear(room)) G.story.inspect(room);
+      else if (G.shopprops.use(room)) { /* used a piece of the shop */ }
       else if (G.shops.deskNear(room)) G.shops.deskAction(room);
       else if (Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4) G.shops.action(room);
     }
@@ -100,7 +102,7 @@ export class Insides {
     G.shops.updateBowling(dt, room);
     G.input.gunOut = false; G.cameraRig.aimMode = 0; G.guns.aimPoint = null; G.hud.setCrosshair(false); G.hud.setLockOn(false); G.hud.setGunOut(false);
     const ck = this.clerk();
-    G.hud.setPrompt(G.state === 'play' ? (ck ? G.townsfolk.prompt(ck) : null) ?? G.townlife.insideTick(room) ?? G.story.inspectPrompt(room) ?? G.shops.prompt(room) : null);
+    G.hud.setPrompt(G.state === 'play' ? (ck ? G.townsfolk.prompt(ck) : null) ?? G.townlife.insideTick(room) ?? G.story.inspectPrompt(room) ?? G.shopprops.prompt(room) ?? G.shops.prompt(room) : null);
     document.body.classList.toggle('can-rob', G.shops.canRob(room) && Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4);
     G.progress.tick(dt);
     G.updateLights();

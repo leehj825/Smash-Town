@@ -285,8 +285,33 @@ export class AudioEngine {
     o.start(); o.stop(ctx.currentTime + dur + 0.05);
   }
 
+  /** The room the player stands in ('' outside): every kind of shop has a sound of its own. */
+  setRoom(id: string): void { this.roomId = id; this.roomT = 1.5; }
+  private roomId = ''; private roomT = 0;
+  /** Called every frame while the player is inside a shop (the town's audio update does not run indoors). */
+  tickRoom(dt: number): void { if (this.ctx) this.roomSound(dt); }
+  private roomSound(dt: number): void {
+    const id = this.roomId; if (!id) return;
+    this.roomT -= dt; if (this.roomT > 0) return;
+    this.roomT = 2.2 + rand01() * 3.6;
+    const P = [0, 2, 4, 7, 9], pent = (oct: number): number => 330 * oct * Math.pow(2, P[Math.floor(rand01() * P.length)] / 12);
+    if (['cafe', 'diner', 'bakery', 'tea', 'noodles', 'pizza', 'aircafe', 'donut', 'oasis'].includes(id)) { this.pluck(2600 + rand01() * 600, 0.02); this.burst(0.35, 900, 0.03); }           // a cup on a saucer, a hiss
+    else if (id === 'gym') { this.burst(0.09, 1800, 0.22); this.pluck(180, 0.05); }                                                                                                       // a plate clanks
+    else if (id === 'cinema') this.burst(0.9, 260, 0.12);                                                                                                                              // a low rumble from the film
+    else if (id === 'karaoke') { this.pluck(pent(1), 0.05); window.setTimeout(() => this.pluck(pent(1), 0.05), 260); window.setTimeout(() => this.pluck(pent(1.5), 0.05), 520); }       // a wobbly tune
+    else if (id === 'arcade' || id === 'casino') { for (let k = 0; k < 3; k++) window.setTimeout(() => this.pluck(pent(2 + k * 0.5), 0.03), k * 90); }                                // machine bleeps
+    else if (id === 'police' || id === 'firehouse') { this.burst(0.12, 2300, 0.07); window.setTimeout(() => this.burst(0.18, 1800, 0.06), 190); }                                       // radio chatter
+    else if (id === 'hospital') this.pluck(880, 0.03);                                                                                                                                // a monitor beep
+    else if (id === 'garage' || id === 'warehouse' || id === 'hardware' || id === 'feed') { this.burst(0.06, 1400, 0.16); window.setTimeout(() => this.burst(0.3, 3000, 0.04), 160); } // a clank and a hiss
+    else if (id === 'barber') { this.burst(0.03, 7000, 0.08); window.setTimeout(() => this.burst(0.03, 7000, 0.08), 120); }                                                           // snip snip
+    else if (id === 'bank' || id === 'cityhall') this.burst(0.05, 1100, 0.08);                                                                                                         // a footstep echo
+    else if (id === 'books' || id === 'post') this.burst(0.08, 5200, 0.04);                                                                                                            // a page turns
+    else this.burst(0.05, 1000, 0.05);
+  }
+
   private ambience(dt: number, now: number): void {
     const a = this.ambArea, out = !this.ambInside;
+    if (!out) this.roomSound(dt);
     if (out && this.ambNight < 0.4) {                    // everyday sounds of a town in daylight: a dog in the parks and suburbs, a stop chime downtown
       this.lifeT -= dt;
       if (this.lifeT <= 0) {
