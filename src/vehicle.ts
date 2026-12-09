@@ -602,7 +602,7 @@ export class VehicleFactory {
           .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(0.66, 0.58, 0.48), vec3(1.0), smoothstep(0.2, 0.75, vLP.y));')
           .replace('#include <opaque_fragment>', `float vFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
             outgoingLight += vec3(0.55, 0.7, 0.95) * vFr * 0.24;
-            outgoingLight += vec3(step(0.993, fract(sin(dot(floor(vLP * 70.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453)) * 0.3);
+            outgoingLight *= 1.0 + step(0.998, fract(sin(dot(floor(vLP * 70.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453)) * 0.35;
             #include <opaque_fragment>`);
       };
       m.customProgramCacheKey = () => 'carpaint';

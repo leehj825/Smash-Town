@@ -154,13 +154,11 @@ export function shopExtras(b: MeshBuilder, id: string, ox: number, oz: number, _
   const cactus = (x: number, z: number): void => { cy(0.3, 0.4, x, 0.2, z, 0xb0603a); cy(0.17, 1.2, x, 0.95, z, 0x4f9a55, 8); bx(0.5, 0.12, 0.12, x + 0.2, 1.0, z, 0x4f9a55); bx(0.12, 0.45, 0.12, x + 0.42, 1.2, z, 0x4f9a55); };
   switch (id) {
     case 'gun':
-      for (const x of [-3.2, 0.2]) { table(x, 1.4, 0x3b4252); bx(0.5, 0.06, 0.16, x - 0.3, 0.92, 1.4, 0x23252b); bx(0.14, 0.12, 0.3, x - 0.4, 0.92, 1.48, 0x23252b); bx(0.4, 0.2, 0.3, x + 0.4, 0.98, 1.4, 0x4a5a3a); }
+      for (const x of [-3.2, 2.4]) { table(x, 1.4, 0x3b4252); bx(0.5, 0.06, 0.16, x - 0.3, 0.92, 1.4, 0x23252b); bx(0.14, 0.12, 0.3, x - 0.4, 0.92, 1.48, 0x23252b); bx(0.4, 0.2, 0.3, x + 0.4, 0.98, 1.4, 0x4a5a3a); }
       bx(1.3, 1.6, 0.06, 3.2, 1.6, backZ + 0.1, 0xf2f2f2); for (const r of [0.55, 0.35, 0.15]) cy(r, 0.04, 3.2, 1.6, backZ + 0.15, r > 0.4 ? 0xd62d3a : 0x222222, 14);   // a target board
       for (let i = 0; i < 4; i++) bx(0.5, 0.3, 0.35, 5.0, 0.15 + (i % 2) * 0.3, 2.4 + (i >> 1) * 0.45, 0x4a5a3a);      // ammo crates
       bx(0.6, 1.0, 0.4, -5.6, 1.0, 3.6, 0x3a3f4a); cy(0.16, 0.2, -5.6, 1.6, 3.6, 0xd8b090, 8); break;              // a body-armour dummy
     case 'garage':
-      bx(4.4, 0.25, 2.2, -2.4, 0.15, 1.6, 0x4a4f5a); bx(0.4, 2.0, 0.4, -4.4, 1.0, 1.6, 0x4a4f5a); bx(0.4, 2.0, 0.4, -0.4, 1.0, 1.6, 0x4a4f5a);   // a lift
-      bx(3.6, 0.6, 1.6, -2.4, 1.6, 1.6, 0x3dff8a); bx(2.0, 0.5, 1.4, -2.4, 2.1, 1.6, 0x9bd8ee); cy(0.35, 0.3, -3.8, 1.35, 2.5, 0x222222, 12); cy(0.35, 0.3, -1.0, 1.35, 2.5, 0x222222, 12);
       bx(1.4, 1.1, 0.7, 4.6, 0.55, 1.2, 0xd62d3a); bx(1.4, 0.1, 0.7, 4.6, 1.15, 1.2, 0x9aa3b2);                  // a tool chest
       for (let k = 0; k < 4; k++) cy(0.4, 0.28, 5.4, 0.15 + k * 0.28, 3.4, 0x1c1c20, 12);                      // tyre stack
       cy(0.4, 1.0, -5.6, 0.5, 3.6, 0x2a5aa8); cy(0.4, 1.0, -4.8, 0.5, 3.8, 0xd62d3a); break;                  // oil drums
@@ -169,11 +167,11 @@ export function shopExtras(b: MeshBuilder, id: string, ox: number, oz: number, _
       bx(1.3, 0.2, 1.3, -1.8, 0.12, 3.0, 0x9a7a4a); bx(1.1, 1.0, 1.1, -1.8, 0.7, 3.0, 0x8a6a3a);                        // a pallet with a load
       bx(1.0, 0.8, 1.6, 1.8, 0.5, 3.0, 0xf2b400); bx(0.1, 2.0, 0.1, 2.2, 1.4, 2.4, 0x444); cy(0.2, 0.2, 1.4, 0.2, 3.9, 0x222, 10); break;   // a forklift
     case 'firehouse':
-      bx(3.6, 0.9, 1.7, -2.6, 0.7, 1.5, 0xd62d3a); bx(1.5, 0.9, 1.7, -0.2, 0.9, 1.5, 0xd62d3a); bx(1.3, 0.55, 0.06, -0.2, 1.1, 2.37, 0x9bd8ee);   // a little fire engine
-      bx(3.4, 0.08, 0.2, -2.6, 1.3, 1.5, 0xf2f2f2); for (const x of [-3.8, -1.4]) cy(0.32, 0.25, x, 0.32, 2.4, 0x222, 12); cy(0.32, 0.25, 0.4, 0.32, 2.4, 0x222, 12);
+      bx(3.6, 0.9, 1.7, -4.2, 0.7, 1.5, 0xd62d3a); bx(1.5, 0.9, 1.7, -1.8, 0.9, 1.5, 0xd62d3a); bx(1.3, 0.55, 0.06, -1.8, 1.1, 2.37, 0x9bd8ee);   // a little fire engine
+      bx(3.4, 0.08, 0.2, -4.2, 1.3, 1.5, 0xf2f2f2); for (const x of [-5.4, -3.0]) cy(0.32, 0.25, x, 0.32, 2.4, 0x222, 12); cy(0.32, 0.25, -0.9, 0.32, 2.4, 0x222, 12);
       for (let i = 0; i < 4; i++) { cy(0.2, 0.18, 4.4 + i * 0.0, 0.55 + i * 0.28, -2.0, 0xffd23a, 10); } bx(1.4, 0.1, 0.5, 4.4, 0.3, -2.0, 0x6b4a2e); break;   // helmets on a bench
     case 'police':
-      bench(-4.6, 0.6, 2.4, 0x6b7280); table(-1.4, 2.0, 0x4a3b2e); bx(0.5, 0.3, 0.4, -1.4, 1.05, 2.0, 0x23252b);
+      bench(-4.6, 0.6, 2.4, 0x6b7280); table(-2.2, 2.0, 0x4a3b2e); bx(0.5, 0.3, 0.4, -2.2, 1.05, 2.0, 0x23252b);
       cy(0.25, 0.7, 5.2, 0.35, 3.6, 0x9bd8ee, 10); cy(0.3, 0.3, 5.2, 0.85, 3.6, 0xf4f4f4, 10);                     // a water cooler
       bx(3.0, 1.6, 0.06, -2.0, 2.3, backZ + 0.1, 0x6b4a2e); for (let i = 0; i < 6; i++) bx(0.5, 0.35, 0.04, -3.0 + (i % 3) * 0.9, 2.65 - (i >> 1) * 0.45, backZ + 0.16, [0xf2f2f2, 0xffe68a, 0xf2f2f2][i % 3]); break; // a case board
     case 'hospital':
@@ -183,7 +181,7 @@ export function shopExtras(b: MeshBuilder, id: string, ox: number, oz: number, _
       bx(0.9, 1.7, 0.5, -6.0, 0.85, -0.4, 0xdfe7ec); bx(0.5, 0.4, 0.04, 2.0, 2.5, backZ + 0.1, 0x7ac88a); break;
     case 'cityhall':
       bench(-4.6, 2.4, 2.6, 0x6b4a2e); bench(4.6, 2.6, 2.6, 0x6b4a2e);
-      cy(0.5, 0.9, 0, 0.45, 3.4, 0xb8b09c, 12); cy(0.22, 1.3, 0, 1.5, 3.4, 0xcfc6b0, 8); b.add(new THREE.IcosahedronGeometry(0.4, 0), 0xd8c36a, new THREE.Matrix4().makeTranslation(ox, 2.5, oz + 3.4));   // a monument
+      cy(0.5, 0.9, -1.8, 0.45, 3.4, 0xb8b09c, 12); cy(0.22, 1.3, -1.8, 1.5, 3.4, 0xcfc6b0, 8); b.add(new THREE.IcosahedronGeometry(0.4, 0), 0xd8c36a, new THREE.Matrix4().makeTranslation(ox - 1.8, 2.5, oz + 3.4));   // a monument
       bx(2.2, 1.4, 0.06, -4.0, 2.4, backZ + 0.1, 0x6b4a2e); for (let i = 0; i < 4; i++) bx(0.6, 0.45, 0.04, -4.6 + (i % 2) * 1.2, 2.7 - (i >> 1) * 0.6, backZ + 0.16, 0xf2f2f2);
       for (const x of [-1.9, 1.9]) { cy(0.05, 0.9, x, 0.45, 0.6, 0xd8c36a, 6); } bx(3.8, 0.04, 0.04, 0, 0.85, 0.6, 0xc8334a); break;  // velvet rope
     case 'motel':
@@ -221,7 +219,25 @@ export function shopExtras(b: MeshBuilder, id: string, ox: number, oz: number, _
       bx(1.6, 2.2, 0.1, 5.4, 1.1, 2.8, 0x8a6ad0); bx(1.6, 0.08, 1.4, 5.4, 2.2, 3.4, 0x8a6ad0); break;             // a fitting booth wall
     case 'home':
       bx(1.6, 2.0, 0.5, 5.8, 1.0, 1.6, 0x6b4a2e); for (let k = 0; k < 4; k++) bx(1.4, 0.3, 0.4, 5.8, 0.4 + k * 0.5, 1.64, [0xc9503a, 0x3a7ac8, 0xe8c04a, 0x4f9a55][k]);   // a bookcase
-      cy(0.8, 0.05, -2.0, 0.04, 2.6, 0xc8503a, 18); table(0.4, 2.8, 0x8b5a2b); break;                              // a round rug and a table
+      cy(0.8, 0.05, -2.0, 0.04, 2.6, 0xc8503a, 18); table(3.4, 2.8, 0x8b5a2b); break;                              // a round rug and a table
     default: break;
   }
 }
+
+/** The solid furniture of the shops (x, z from the room centre, width, depth): the centre aisle from the door to the counter stays free. */
+export const SOLIDS: Record<string, [number, number, number, number][]> = {
+  gun: [[-3.2, 1.4, 1.6, 0.9], [2.4, 1.4, 1.6, 0.9], [-5.6, 3.6, 0.6, 0.5]],
+  garage: [[4.6, 1.2, 1.4, 0.7], [5.4, 3.4, 0.8, 0.8], [-5.6, 3.6, 0.8, 0.8], [-4.8, 3.8, 0.8, 0.8]],
+  warehouse: [[4.6, -0.2, 2.6, 0.5], [4.6, 1.8, 2.6, 0.5], [-1.8, 3.0, 1.3, 1.3], [1.8, 3.0, 1.0, 1.6]],
+  firehouse: [[-3.5, 1.5, 5.0, 1.7]],
+  police: [[-4.6, 0.6, 2.4, 0.5], [-2.2, 2.0, 1.6, 0.9], [5.2, 3.6, 0.6, 0.6]],
+  hospital: [[-3.4, 2.0, 3.2, 1.0]],
+  cityhall: [[-4.6, 2.4, 2.6, 0.5], [4.6, 2.6, 2.6, 0.5], [-1.8, 3.4, 1.0, 1.0]],
+  motel: [[-5.6, 0.6, 0.9, 0.6], [5.6, 3.6, 1.1, 0.8], [-3.2, 3.2, 1.2, 0.8]],
+  feed: [[-3.3, 1.6, 3.8, 1.6], [4.4, 1.4, 2.0, 1.3]],
+  oasis: [[4.8, 0.4, 1.2, 0.8], [-5.2, 3.4, 0.6, 0.6], [5.4, 3.6, 0.6, 0.6]],
+  reefshop: [[5.0, 0.4, 0.5, 0.5]],
+  tea: [[-4.4, 1.2, 1.4, 1.4], [-1.4, 2.6, 1.4, 1.4], [3.4, 1.4, 1.4, 1.4]],
+  clothes: [[5.4, 2.8, 1.6, 0.3]],
+  home: [[5.8, 1.6, 1.6, 0.5], [3.4, 2.8, 1.6, 0.9]],
+};
