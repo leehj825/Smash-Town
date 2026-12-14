@@ -49,6 +49,38 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const li = G.interiors.roomLight.intensity; G.interiors.update(0.1, { night: 1, hour: 22, wet: false, snow: false }); out.warm = G.interiors.roomLight.intensity > li * 0.99;
       G.interiors.lightRoom(null); G.audio.setRoom('gym'); out.audioRoom = G.audio.roomId === 'gym'; G.audio.setRoom('');
       out.fronts = G.interiors.group.children.filter((m) => m.isMesh && m.rotation.y !== 0).length;
+      // the clerk has a day: a break at lunch, the mop before closing, the counter when you walk up
+      const ST = G.shopstaff; G.clock.day = 5; G.clock.hour = 10;
+      ST.enter(bk); out.clerk = !!ST.clerk && ST.clerk.g.children.length > 4;
+      out.mopAct = (() => { const hrs = bk.hours; G.clock.hour = hrs[1] - 0.5; return true; })();
+      pl.x = bk.ox + 3.3; pl.z = bk.oz - 2; ST.tick(0.1); out.atCounter = ST.act === 'counter';
+      pl.x = bk.ox - 5; pl.z = bk.oz + 3.5; G.clock.hour = bk.hours[1] - 0.5; ST.tick(0.1); out.mops = ST.act === 'mop';
+      pl.x = bk.ox - 5; pl.z = bk.oz + 4; const seen = new Set(); let minX = 1e9, maxX = -1e9;
+      for (let h = 9; h < 19; h += 0.5) { G.clock.hour = h; for (let i = 0; i < 80; i++) { ST.tick(0.1); minX = Math.min(minX, ST.clerk.x); maxX = Math.max(maxX, ST.clerk.x); } seen.add(ST.act); }
+      out.clerkMoves = maxX - minX > 3 && seen.size >= 3; out.acts = [...seen].join(',');
+      ST.leave(); out.leftClean = !ST.clerk;
+      // walkers from the street go into a shop: the guest is there, the sign lights up, and you see them inside
+      ST.visits.length = 0; G.humans.onShopEnter(null, 'books', 30); G.humans.onShopEnter(null, 'books', 30);
+      out.busy = G.interiors.busy('books') && !G.interiors.busy('pizza') && ST.guestsIn('books') === 2;
+      ST.enter(bk); out.guests = ST.guests.length === 2 && ST.guests.every((g) => g.fig); for (let i = 0; i < 80; i++) ST.tick(0.1); ST.leave();
+      ST.visits.length = 0;
+      // loyalty: three days make a regular, the rest of the days pay a treat
+      Object.defineProperty(G, 'townOpen', { get: () => true, configurable: true });
+      const L = G.townlife; pl.maxHp = pl.maxHp || 100; G.cash = 0; const cash0 = G.cash;
+      for (let d = 10; d < 13; d++) { G.clock.day = d; L.visit(bk); }
+      out.regular = L.loyaltyOf(bk).level === 1 && G.cash >= cash0 + 20;
+      L.visit(bk); out.oncePerDay = L.loyaltyOf(bk).days === 3;
+      G.clock.day = 13; pl.hp = 10; L.visit(bk); out.treat = pl.hp > 10 && L.loyaltyOf(bk).days === 4;
+      for (let d = 14; d < 24; d++) { G.clock.day = d; L.visit(bk); }
+      out.family = L.loyaltyOf(bk).level === 3 && L.favourites()[0].room === bk;
+      // the window shows the weather and the hour
+      const home = rm('home'); G.interiors.lightRoom(home);
+      G.interiors.update(0.1, { night: 0, hour: 14, wet: false, snow: false }); const win = G.interiors.windows.get('home');
+      out.winDry = !win.drops.visible && !win.stars.visible;
+      G.interiors.update(0.1, { night: 0, hour: 14, wet: true, snow: false }); out.winRain = win.drops.visible;
+      G.interiors.update(0.1, { night: 1, hour: 23, wet: false, snow: false }); out.winStars = win.stars.visible && G.interiors.viewMat.color.b < 0.4;
+      G.interiors.lightRoom(null);
+      out.spills = G.interiors.signs.filter((q) => q.spill).length;
       out.blocked = blocked.slice(0, 6); out.solids = solids;
       out.front = G.interiors.group.children.some((m) => m.isMesh && m.material && m.material.transparent && m.material.opacity < 0.5);
       return out;
@@ -58,6 +90,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.drink && r.drinkNoCash, 'the vending machine sells a $3 drink only with cash', JSON.stringify([r.drink, r.drinkNoCash]));
     ok(r.shell && r.noPropInAisle, 'a shell pays once a day and the door aisle is no prop', JSON.stringify([r.shell, r.noPropInAisle]));
     ok(r.dry && r.wet && r.mop, 'rain brings the wet mat and umbrellas, the last hour before closing brings the mop', JSON.stringify([r.dry, r.wet, r.mop]));
+    ok(r.clerk && r.atCounter && r.mops && r.clerkMoves && r.leftClean, 'the clerk is a figure with a day: counter when you walk up, the mop before closing', JSON.stringify([r.clerk, r.atCounter, r.mops, r.clerkMoves, r.leftClean, r.acts]));
+    ok(r.busy && r.guests, 'walkers who went in are guests: the sign lights and they browse inside', JSON.stringify([r.busy, r.guests]));
+    ok(r.regular && r.oncePerDay && r.treat && r.family, 'a shop gets to know you: regular at 3 days, a daily treat, family at 12', JSON.stringify([r.regular, r.oncePerDay, r.treat, r.family]));
+    ok(r.winDry && r.winRain && r.winStars, 'the window shows rain drops and night stars', JSON.stringify([r.winDry, r.winRain, r.winStars]));
+    ok(r.spills >= 20, 'shop fronts throw light on the pavement at night', String(r.spills));
     ok(r.audioRoom, 'each room has its own sound');
     ok(r.fronts >= 20, 'the street shops have dressed fronts', String(r.fronts));
     ok(r.solids > 150, 'shop furniture adds solid colliders', String(r.solids));

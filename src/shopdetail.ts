@@ -85,6 +85,13 @@ export function moodLight(light: THREE.PointLight, id: string, t: number): void 
   light.intensity = s.power * k;
 }
 
+/** Where the curtained window of a shop is on its back wall (null: this shop has none). */
+export function windowSpot(id: string, ox: number, oz: number, D: number): { x: number; y: number; z: number } | null {
+  const st = styleOf(id), backBusy = ['cinema', 'gym', 'karaoke', 'bank', 'barber', 'hospital', 'police', 'cityhall', 'pizza', 'cafe'].includes(id);
+  if (st.curtain === undefined || backBusy) return null;
+  return { x: ox + (id === 'home' || id === 'motel' ? 2.6 : -2.6), y: 2.1, z: oz - D / 2 + 0.08 + 0.07 };
+}
+
 /** Draw the shop's mood into its mesh. Room: centre (ox, oz), width W, depth D, wall height H. */
 export function shopDetail(b: MeshBuilder, id: string, ox: number, oz: number, W: number, D: number, H: number): void {
   const s = styleOf(id), hall = id === 'cinema' || id === 'gym' || id === 'karaoke' || id === 'tea';

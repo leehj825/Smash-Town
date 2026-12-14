@@ -59,6 +59,7 @@ import { EmergencyJob } from './emergency';
 import { Fires } from './fires';
 import { TownLife } from './townlife';
 import { ShopProps } from './shopprops';
+import { ShopStaff } from './shopstaff';
 import { Thieves } from './thieves';
 import { Factions } from './factions';
 import { Insides } from './insides';
@@ -261,6 +262,7 @@ export class Game {
   fires!: Fires;
   townlife!: TownLife;
   shopprops!: ShopProps;
+  shopstaff!: ShopStaff;
   thieves!: Thieves;
   factions!: Factions;
   readonly insides = new Insides(this);
@@ -518,6 +520,7 @@ export class Game {
     this.society = new Society(this);
     this.townlife = new TownLife(this);
     this.shopprops = new ShopProps(this);
+    this.shopstaff = new ShopStaff(this);
     this.skills = new Skills(this);
     this.buddy = new Buddy(this);
     this.transit = new Transit(this);
@@ -1400,6 +1403,7 @@ export class Game {
     this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
+    this.shopstaff.outdoor(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
     this.updateWanted(dt);
     this.updateHeli(dt);

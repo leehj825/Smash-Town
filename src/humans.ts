@@ -86,6 +86,8 @@ export class Human {
   /** Walking to a bus door to get on (see busline.ts): where, and what to do on arrival. */
   /** Running for cover from the rain: walks to (x, z) under a shop awning and waits there while it rains. */
   shelter: { x: number; z: number; t: number } | null = null;
+  /** Walking to a shop door to go in and browse (see shopstaff.ts): where, which shop and for how long they stay. */
+  shopGo: { x: number; z: number; room: string; stay: number; t: number } | null = null;
   boarding: { v: GameVehicle; done: () => void; t: number } | null = null;
   /** A walk across a street at a crosswalk: which one, from which end, and how far it has got (0 on the way to the curb, 1 waiting for the light, 2 crossing). */
   cross: { c: Crossing; from: 0 | 1; phase: 0 | 1 | 2; t: number } | null = null;
@@ -464,6 +466,8 @@ export class Humans {
   }
 
   /** A walker gets on a bus: gone from the street, back at a random lot a little later. */
+  /** Called when a walker steps through a shop door (the shop keeps a guest for a while). */
+  onShopEnter: ((h: Human, room: string, stay: number) => void) | null = null;
   board(h: Human, secs = 25): void { h.active = false; this.hide(h); h.buddy = null; if (h.role === Role.Civ) h.respawnT = secs + this.rng() * 15; }
 
   private hide(h: Human): void {
@@ -1427,6 +1431,16 @@ export class Humans {
       h.x += (tx - h.x) / d * 1.9 * dt; h.z += (tz - h.z) / d * 1.9 * dt;
       h.speed = 1.9; h.mvx = h.mvz = 0;
       return;
+    }
+    if (h.shopGo) {
+      const sg = h.shopGo; sg.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
+      const d = Math.hypot(sg.x - h.x, sg.z - h.z);
+      if (h.fleeing || h.freeT > 0 || sg.t > 40 || h.calling > 0) { h.shopGo = null; }
+      else if (d > 0.9) {
+        h.heading = Math.atan2(sg.x - h.x, sg.z - h.z);
+        h.x += (sg.x - h.x) / d * 1.9 * dt; h.z += (sg.z - h.z) / d * 1.9 * dt;
+        h.speed = 1.9; h.mvx = h.mvz = 0; return;
+      } else { h.shopGo = null; this.onShopEnter?.(h, sg.room, sg.stay); this.board(h, sg.stay); return; }
     }
     if (h.shelter) {
       const sh = h.shelter; sh.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
