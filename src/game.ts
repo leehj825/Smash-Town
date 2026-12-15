@@ -1862,7 +1862,7 @@ export class Game {
         const h = this.humans.hitByVehicle(v.x + fxv * off, v.z + fzv * off, c.collisionRadius, c.vx, c.vz);
         if (h && v === this.driving) {
           if (v.kind === 'bicycle' || (v.kind === 'scooter' && c.speed < 6)) { this.audio.thump(); continue; } // a bike brushing past is not a hit-and-run
-          this.addHeat((h.role === Role.Cop ? 20 : 15) + (h.state === St.Dead && h.role === Role.Civ ? 5 : 0));
+          this.addHeat(c.speed < 6 && h.state !== St.Dead ? 5 : (h.role === Role.Cop ? 20 : 15) + (h.state === St.Dead && h.role === Role.Civ ? 5 : 0)); // a slow bump is an accident, not an attack
           if (h.role === Role.Civ) this.bus.emit({ type: 'civRunOver', x: h.x, z: h.z, killed: h.state === St.Dead });
           this.audio.thump();
           this.vfx.emitDebris(h.x, 1, h.z, c.vx, c.vz, 0xe85a4f, 4);

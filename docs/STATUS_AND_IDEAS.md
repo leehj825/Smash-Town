@@ -1078,3 +1078,9 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Driving assist (Settings → "Driving assist (auto-brake)", `settings.driveAssist`, default on): the car eases off and brakes when a person is in a narrow lane within `4 + v²/26` m ahead, or a clearly slower vehicle is ahead. Never while nitro or handbrake is held, so the player can always override.
 - Tests: `tests/driving.cjs` (cap, soft flag, assist). `jobs.cjs` "quiet one-star alarm" failed once in a full run but passes alone, with and without these changes.
 - Next: stage 2 (crash results), 3 (pedestrians/witnesses), 4 (fighting rules), 5 (consequences and rewards).
+
+## §110 Crash results (stage 2)
+- The player's car (`soft`) only smashes heavy props (tree, pine, palm, lamp, bench, newsstand, hydrant: `HEAVY_PROPS` in `carController.ts`) at ≥14 m/s and light ones (bins, decor) at ≥6.5; below that it bounces off them (and loses speed when it does smash a heavy one). Walls rebound harder (restitution 0.4 vs 0.25).
+- Below 50 % health the car loses up to 30 % of its top speed (smoke and flames already showed from 60 %); the garage repair is the existing repair.
+- A person hit below 6 m/s is knocked down without losing hp (no kill) and costs 5 heat instead of 15–20 (`humans.hitByVehicle`, `collidePeds`).
+- Test: `tests/driving.cjs` slow-bump check.

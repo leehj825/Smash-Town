@@ -849,8 +849,10 @@ export class Humans {
       if (Math.abs(t.x - cx) > r + 0.7 || Math.abs(t.z - cz) > r + 0.7) continue;
       if (Math.hypot(t.x - cx, t.z - cz) > r + 0.45) continue;
       t.attack = null;
-      const fast = Math.hypot(vx, vz) > 9;
-      let killed = (t.role === Role.Cop || t.role === Role.Civ) && (t.hp -= fast || t.role === Role.Cop ? 40 : 12) <= 0;
+      const sp = Math.hypot(vx, vz), fast = sp > 9;
+      // a slow bump only knocks a person over; real harm needs real speed
+      const hurtBy = sp < 6 ? 0 : fast || t.role === Role.Cop ? 40 : 12;
+      let killed = (t.role === Role.Cop || t.role === Role.Civ) && (t.hp -= hurtBy) <= 0;
       t.state = killed ? St.Dead : St.Down;
       t.stateDur = t.stateT = killed ? (t.role === Role.Civ ? 9 : 2.4) : 2.0;
       const k = 1.05;

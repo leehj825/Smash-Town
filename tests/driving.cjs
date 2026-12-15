@@ -37,6 +37,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(a.assist === 1, 'a person right ahead makes the assist brake', JSON.stringify(a));
+    // stage 2: slow hits are gentle
+    const c = await p.evaluate(() => {
+      const G = window.__smash.game, v = G.driving, pl = G.humans.player, out = {};
+      const f = { x: Math.sin(v.ctrl.heading), z: Math.cos(v.ctrl.heading) };
+      // a person at walking-bump speed: knocked down, alive
+      const h = G.humans.list.find((q) => q.active && q !== pl && q.role === 1 /* civ */) || G.humans.list.find((q) => q.active && q !== pl);
+      const hp0 = h.hp; h.state = 0; h.x = v.x + f.x * 1.2; h.z = v.z + f.z * 1.2;
+      const r = G.humans.hitByVehicle(h.x, h.z, 1, f.x * 4, f.z * 4);
+      out.slowHit = !!r; out.slowAlive = h.hp === hp0 && h.state !== 4;
+      return out;
+    });
+    ok(c.slowHit && c.slowAlive, 'a slow bump knocks a person down without hurting them', JSON.stringify(c));
   } catch (e) { ok(false, 'ran', String(e)); }
   if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
   await b.close(); srv.kill(); process.exit(fails ? 1 : 0);

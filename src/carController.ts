@@ -21,6 +21,9 @@ import { Challenge } from './challenge';
 const GRAVITY = 24;
 
 /** Snappy arcade driving: decoupled forward/lateral velocity with tunable grip, drift on handbrake, ramps & jumps. */
+/** Props that only fall to a fast car (the player's car bounces off them below this). */
+const HEAVY_PROPS = new Set<string>(['tree', 'pine', 'palm', 'lamp', 'bench', 'newsstand', 'hydrant']);
+
 export class CarController {
   position = new THREE.Vector3();
   heading = Math.PI;
@@ -129,7 +132,8 @@ export class CarController {
     this.nitroActive = wantsNitro;
     if (wantsNitro) this.nitro = Math.max(0, this.nitro - (dt * 0.35) / this.nitroEff);
     else this.nitro = Math.min(1, this.nitro + dt * 0.12 * this.nitroEff);
-    const maxSpeed = (wantsNitro ? st.maxSpeed * 1.47 : st.maxSpeed * (this.soft ? this.cityNow : 1)) * (1 - 0.15 * this.cargo);
+    const hurt = this.soft ? 1 - 0.3 * Math.max(0, 0.5 - this.hp) / 0.5 : 1; // a badly damaged car loses top speed
+    const maxSpeed = (wantsNitro ? st.maxSpeed * 1.47 : st.maxSpeed * (this.soft ? this.cityNow : 1)) * (1 - 0.15 * this.cargo) * hurt;
 
     const grounded = !this.airborne;
 
@@ -438,10 +442,12 @@ export class CarController {
           if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
           const d = Math.hypot(dx, dz);
           if (d >= r || d < 1e-4) continue;
-          if (c.smash && this.speed > 3.5) {
+          if (c.smash && this.speed > (this.soft ? (HEAVY_PROPS.has(c.smash.type) ? 14 : 6.5) : 3.5)) {
+            // a heavy post or tree takes real speed to knock down, and it takes the speed with it
+            const k = this.soft && HEAVY_PROPS.has(c.smash.type) ? 0.86 : 0.96;
             this.events.onSmash(c, this.vx, this.vz, this.speed);
-            this.vx *= 0.96;
-            this.vz *= 0.96;
+            this.vx *= k;
+            this.vz *= k;
             continue;
           }
           this.push(dx / d, dz / d, r - d);
@@ -459,7 +465,7 @@ export class CarController {
   bounce(nx: number, nz: number): void {
     const vn = this.vx * nx + this.vz * nz;
     if (vn >= 0) return;
-    const e = 0.25;
+    const e = this.soft ? 0.4 : 0.25; // the player's car rebounds off a wall instead of grinding along it
     this.vx -= (1 + e) * vn * nx;
     this.vz -= (1 + e) * vn * nz;
     this.vx *= 0.985;
