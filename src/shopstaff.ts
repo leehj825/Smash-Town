@@ -1,38 +1,22 @@
 // The people of the shops: the clerk has a day (stocking shelves, sweeping, a break at lunch, mopping before closing and always back at the counter when
-// you walk up), and walkers from the street come in, browse and leave. Everything here is drawn only while the player is inside the room.
+// you walk up), and walkers from the street come in, browse and leave. They are real people with the town's own models (humans.ts `spawnShopPerson`);
+// only the broom, the box and the cup are little props that follow them. Everything is drawn only while the player is inside the room.
 import * as THREE from 'three';
 import type { Game } from './game';
 import type { Room } from './interiors';
-import { hash } from './citizendata';
-import { Role } from './humans';
+import { CITIZENS, hash } from './citizendata';
+import { Role, type Human } from './humans';
+import type { Look } from './characters';
 import { St } from './combat';
 
 const D = 10;
 
-interface Fig {
-  g: THREE.Group; armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group; held: THREE.Group;
-  x: number; z: number; ry: number; walk: number;
-}
+interface Fig { h: Human; x: number; z: number; ry: number }
 
-function part(parent: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, c: number): void {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, y, 0); parent.add(m);
-}
-function pivot(g: THREE.Group, x: number, y: number, w: number, h: number, c: number): THREE.Group {
-  const p = new THREE.Group(); p.position.set(x, y, 0); part(p, w, h, 0.2, 0, -h / 2, c); g.add(p); return p;
-}
-/** A box person with arms and legs that swing from the shoulder and hip. */
-function makeFig(shirt: number, pants: number, skin: number, hair: number, apron = false): Fig {
-  const g = new THREE.Group();
-  const legL = pivot(g, -0.17, 0.8, 0.26, 0.8, pants), legR = pivot(g, 0.17, 0.8, 0.26, 0.8, pants);
-  part(g, 0.7, 0.75, 0.32, 0, 1.18, shirt); if (apron) part(g, 0.74, 0.12, 0.34, 0, 1.5, 0xffffff);
-  const armL = pivot(g, -0.46, 1.52, 0.2, 0.7, shirt), armR = pivot(g, 0.46, 1.52, 0.2, 0.7, shirt);
-  part(g, 0.34, 0.36, 0.32, 0, 1.74, skin); part(g, 0.38, 0.14, 0.36, 0, 1.94, hair);
-  const held = new THREE.Group(); held.position.set(0, -0.7, 0.1); armR.add(held);
-  return { g, armL, armR, legL, legR, held, x: 0, z: 0, ry: 0, walk: 0 };
-}
-const broom = (): THREE.Group => { const b = new THREE.Group(); const m = (w: number, h: number, d: number, y: number, c: number): void => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); q.position.y = y; b.add(q); }; m(0.05, 1.5, 0.05, 0.1, 0x8b6a3a); m(0.5, 0.12, 0.2, -0.65, 0xd8b84a); return b; };
+const mk = (g: THREE.Group, w: number, h: number, d: number, y: number, c: number): void => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); q.position.y = y; g.add(q); };
+const broom = (): THREE.Group => { const b = new THREE.Group(); mk(b, 0.05, 1.5, 0.05, 0.1, 0x8b6a3a); mk(b, 0.5, 0.12, 0.2, -0.65, 0xd8b84a); return b; };
 const cup = (): THREE.Group => { const b = new THREE.Group(); const q = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.12, 8), new THREE.MeshLambertMaterial({ color: 0xf4f4f4 })); b.add(q); return b; };
-const box = (): THREE.Group => { const b = new THREE.Group(); const q = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.3), new THREE.MeshLambertMaterial({ color: 0xc89a5a })); q.position.y = 0.05; b.add(q); return b; };
+const box = (): THREE.Group => { const b = new THREE.Group(); mk(b, 0.4, 0.3, 0.3, 0, 0xc89a5a); return b; };
 
 export type StaffAct = 'counter' | 'stock' | 'sweep' | 'break' | 'mop';
 /** What the clerk of this shop is doing at this time of this day (the same for the same hour, so it can be tested). */
@@ -44,23 +28,28 @@ export function staffAct(room: Room, day: number, hour: number): StaffAct {
   return r < 0.5 ? 'counter' : r < 0.74 ? 'stock' : 'sweep';
 }
 
-interface Guest { id: number; left: number; fig: Fig | null; to: { x: number; z: number }; wait: number; shirt: number }
-interface Visit { room: string; left: number; shirt: number }
+interface Guest { id: number; left: number; fig: Fig | null; to: { x: number; z: number }; wait: number }
+interface Visit { room: string; left: number; look: Look; scale: number }
 
 export class ShopStaff {
   private clerk: Fig | null = null;
+  private clerkId = -2;
   private room: Room | null = null;
   private act: StaffAct = 'counter';
   private t = 0;
   private group = new THREE.Group();
+  private props: Record<'broom' | 'cup' | 'box', THREE.Group> = { broom: broom(), cup: cup(), box: box() };
   private guests: Guest[] = [];
-  /** Walkers who are inside a shop right now (the shop's guest list while nobody is looking): room id, seconds left. */
+  /** Walkers who are inside a shop right now (the shop's guest list while nobody is looking): room id, seconds left, how they look. */
   readonly visits: Visit[] = [];
   private timer = 6;
   constructor(private G: Game) {
     G.interiors.group.add(this.group);
+    for (const p of Object.values(this.props)) { p.visible = false; this.group.add(p); }
     G.interiors.busy = (id) => this.guestsIn(id) > 0;
-    G.humans.onShopEnter = (_h, room, stay) => { this.visits.push({ room, left: stay, shirt: [0xd93636, 0x3b82f6, 0x2fb87a, 0xf2a73b, 0x8a5cd6, 0xf4a7b9][Math.floor(Math.random() * 6)] }); };
+    G.humans.onShopEnter = (h, room, stay) => {
+      this.visits.push({ room, left: stay, look: h ? { ...h.look } : G.humans.lookFromSeed(Math.floor(Math.random() * 1e5)), scale: h?.scale ?? 1 });
+    };
   }
 
   /** How many guests this shop has right now. */
@@ -85,28 +74,37 @@ export class ShopStaff {
   }
 
   // ------------------------------------------------------------------ indoors
+  /** What the clerk looks like: the citizen who works here, else a stranger of the town in the shop's colour (a shirt of the shop's own). */
+  private clerkLook(room: Room): { look: Look; scale: number; id: number } {
+    const T = this.G.townsfolk, w = T.shop && T.shop.id >= 0 ? CITIZENS[T.shop.id] : null;
+    if (w) return { look: { ...w.look }, scale: w.scale, id: w.id };
+    return { look: { ...this.G.humans.lookFromSeed(Math.floor(room.ox)), shirt: room.color, tint: true }, scale: 1, id: -1 };
+  }
   enter(room: Room): void {
     this.leave();
     this.room = room; this.t = 0;
     const hasClerk = room.hours || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(room.id) || room.street || room.valley || room.country;
     if (hasClerk) {
-      const skin = [0xf1c7a0, 0xd9a273, 0xa8744a, 0x7a4d2e][(room.ox / 80 | 0) % 4];
-      const f = makeFig(room.color, 0x2a2f45, skin, 0x2a1a10, true);
-      this.clerk = f; this.group.add(f.g);
-      this.act = staffAct(room, this.G.clock.day, this.G.clock.hour);
-      const sp = this.spot(this.act, 0); f.x = sp.x; f.z = sp.z; f.ry = sp.ry; this.place(f);
-      this.setHeld();
+      const c = this.clerkLook(room), h = this.G.humans.spawnShopPerson(c.look, c.scale);
+      if (h) {
+        this.clerkId = c.id;
+        this.act = staffAct(room, this.G.clock.day, this.G.clock.hour);
+        const sp = this.spot(this.act, 0);
+        this.clerk = { h, x: sp.x, z: sp.z, ry: sp.ry }; this.place(this.clerk);
+      }
     }
-    // the walkers who went in from the street are browsing now
-    const mine = this.visits.filter((v) => v.room === room.id).slice(0, 3);
-    mine.forEach((v, i) => {
-      const f = makeFig(v.shirt, 0x3a3f55, [0xf1c7a0, 0xd9a273, 0xa8744a][i % 3], 0x2a1a10);
-      const x = room.ox - 4 + i * 4, z = room.oz + 1.5; f.x = x; f.z = z; f.ry = Math.PI; this.place(f); this.group.add(f.g);
-      this.guests.push({ id: i, left: v.left, fig: f, to: { x, z }, wait: 1 + i, shirt: v.shirt });
+    // the walkers who went in from the street are browsing now, in the clothes they came in
+    this.visits.filter((v) => v.room === room.id).slice(0, 3).forEach((v, i) => {
+      const h = this.G.humans.spawnShopPerson(v.look, v.scale); if (!h) return;
+      const x = room.ox - 4 + i * 4, z = room.oz + 1.5, f: Fig = { h, x, z, ry: Math.PI };
+      this.place(f); this.guests.push({ id: i, left: v.left, fig: f, to: { x, z }, wait: 1 + i });
     });
   }
   leave(): void {
-    for (const c of [...this.group.children]) this.group.remove(c);
+    const H = this.G.humans;
+    if (this.clerk) H.dismissShopPerson(this.clerk.h);
+    for (const g of this.guests) if (g.fig) H.dismissShopPerson(g.fig.h);
+    for (const p of Object.values(this.props)) p.visible = false;
     this.clerk = null; this.guests = []; this.room = null;
   }
 
@@ -121,24 +119,18 @@ export class ShopStaff {
       default: return { x: ox + 3.33, z: oz - 3.4, ry: 0 };
     }
   }
-  private setHeld(): void {
-    const c = this.clerk; if (!c) return;
-    for (const k of [...c.held.children]) c.held.remove(k);
-    if (this.act === 'sweep' || this.act === 'mop') c.held.add(broom());
-    else if (this.act === 'break') c.held.add(cup());
-    else if (this.act === 'stock') c.held.add(box());
-  }
-  private place(f: Fig): void { f.g.position.set(f.x, 0, f.z); f.g.rotation.y = f.ry; }
+  private place(f: Fig): void { f.h.x = f.x; f.h.z = f.z; f.h.heading = f.ry; }
+  private clip(f: Fig, name: string): void { if (f.h.clip !== name) f.h.clip = name; }
 
-  /** Move a figure toward a point and swing its legs. Returns the distance left. */
+  /** Move a person toward a point (walking clip on the way). Returns the distance left. */
   private step(f: Fig, tx: number, tz: number, speed: number, dt: number): number {
     const d = Math.hypot(tx - f.x, tz - f.z);
-    if (d > 0.08) {
-      const k = Math.min(1, speed * dt / d); f.x += (tx - f.x) * k; f.z += (tz - f.z) * k;
-      const want = Math.atan2(tx - f.x, tz - f.z); let da = want - f.ry; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; f.ry += da * Math.min(1, dt * 8);
-      f.walk += dt * speed * 3.2;
-      f.legL.rotation.x = Math.sin(f.walk) * 0.7; f.legR.rotation.x = -Math.sin(f.walk) * 0.7; f.armL.rotation.x = -Math.sin(f.walk) * 0.5;
-    } else { f.legL.rotation.x = f.legR.rotation.x = 0; f.armL.rotation.x *= 0.9; }
+    if (d > 0.1) {
+      const k = Math.min(1, speed * dt / d), want = Math.atan2(tx - f.x, tz - f.z);
+      f.x += (tx - f.x) * k; f.z += (tz - f.z) * k;
+      let da = want - f.ry; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; f.ry += da * Math.min(1, dt * 8);
+      this.clip(f, 'walkCalm');
+    }
     this.place(f);
     return d;
   }
@@ -149,34 +141,37 @@ export class ShopStaff {
     const G = this.G, p = G.humans.player; this.t += dt;
     const c = this.clerk;
     if (c) {
+      // the citizen who works the counter (Society names them once you are in): they take over the clerk's look
+      const sid = G.townsfolk.shop?.id ?? -1;
+      if (sid !== this.clerkId) { const L = this.clerkLook(room); this.clerkId = L.id; G.humans.dress(c.h, L.look, L.scale); }
       // somebody at the counter: the clerk is there; else the clerk's own work for the hour
       const near = Math.hypot(p.x - (room.ox + 3.33), p.z - (room.oz - 3.4)) < 5.2;
       const want: StaffAct = near && this.act !== 'mop' ? 'counter' : staffAct(room, G.clock.day, G.clock.hour);
-      if (want !== this.act) { this.act = want; this.setHeld(); }
-      const sp = this.spot(this.act, this.t), speed = this.act === 'counter' ? 2.4 : 1.1;
+      if (want !== this.act) this.act = want;
+      const sp = this.spot(this.act, this.t), speed = this.act === 'counter' ? 2.2 : 1.1;
       const d = this.step(c, sp.x, sp.z, speed, dt);
-      if (d <= 0.15 && (this.act === 'counter' || this.act === 'break' || this.act === 'stock')) c.ry += (sp.ry - c.ry) * Math.min(1, dt * 6);
-      // the arms: stock reaches up to the shelf, sweep/mop swing, counter rests with a small nod, break sips
-      if (d < 0.5 || this.act === 'sweep' || this.act === 'mop') {
-        const ph = this.t;
-        if (this.act === 'stock') { c.armR.rotation.x = -1.6 + 0.25 * Math.sin(ph * 2.2); c.armL.rotation.x = -1.2 + 0.2 * Math.sin(ph * 2.2 + 1); }
-        else if (this.act === 'sweep' || this.act === 'mop') { c.armR.rotation.x = -0.8; c.armR.rotation.z = 0.2 * Math.sin(ph * 3.5); c.armL.rotation.x = -0.6; c.held.rotation.z = 0.4 * Math.sin(ph * 3.5); }
-        else if (this.act === 'break') { c.armR.rotation.x = -1.5 + (Math.sin(ph * 0.8) > 0.8 ? -0.4 : 0); c.armL.rotation.x = 0; }
-        else { c.armR.rotation.x = 0.05 * Math.sin(ph * 1.5); c.armL.rotation.x = 0; }
-        if (this.act !== 'sweep' && this.act !== 'mop') { c.armR.rotation.z = 0; c.held.rotation.z = 0; }
-      }
-      c.g.position.y = this.act === 'counter' ? 0.02 * Math.sin(this.t * 1.7) : 0;
+      const there = d <= 0.15 && this.act !== 'sweep' && this.act !== 'mop';
+      if (there) {
+        let da = sp.ry - c.ry; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; c.ry += da * Math.min(1, dt * 6); this.place(c);
+        this.clip(c, this.act === 'stock' ? 'idleExamine' : this.act === 'break' ? 'idleHold' : 'idleEase');
+      } else if (d <= 0.15) this.clip(c, 'idleEase');
       if (G.townsfolk.shop) { G.townsfolk.shop.x = c.x; G.townsfolk.shop.z = c.z; }
+      // the little props that follow the clerk
+      const fx = Math.sin(c.ry), fz = Math.cos(c.ry), P = this.props, sw = Math.sin(this.t * 3.5);
+      P.broom.visible = !!(this.act === 'sweep' || this.act === 'mop'); P.cup.visible = this.act === 'break' && there; P.box.visible = this.act === 'stock' && there;
+      if (P.broom.visible) { P.broom.position.set(c.x + fx * 0.55 - fz * sw * 0.18, 0.75, c.z + fz * 0.55 + fx * sw * 0.18); P.broom.rotation.set(0.45 * fz, c.ry, -0.45 * fx); }
+      if (P.cup.visible) P.cup.position.set(c.x + fx * 0.3, 1.25, c.z + fz * 0.3);
+      if (P.box.visible) P.box.position.set(c.x + fx * 0.45, 1.2, c.z + fz * 0.45);
     }
     // the guests browse the shelves, then head for the door when their time is up
     for (const g of this.guests) {
       const f = g.fig; if (!f) continue;
       g.left -= dt;
-      if (g.left <= 0) { const d = this.step(f, room.ox, room.oz + D / 2 - 0.4, 1.8, dt); if (d < 0.5) { this.group.remove(f.g); g.fig = null; } continue; }
+      if (g.left <= 0) { const d = this.step(f, room.ox, room.oz + D / 2 - 0.4, 1.6, dt); if (d < 0.5) { G.humans.dismissShopPerson(f.h); g.fig = null; } continue; }
       const d = this.step(f, g.to.x, g.to.z, 1.2, dt);
       if (d < 0.2) {
-        g.wait -= dt; f.armR.rotation.x = -0.9 + 0.2 * Math.sin(this.t * 2 + g.id);
-        if (g.wait <= 0) { g.wait = 2 + Math.random() * 3; const side = Math.random() < 0.5 ? -1 : 1; g.to = { x: room.ox + side * (3.5 + Math.random() * 2.2), z: room.oz - 2 + Math.random() * 5 }; f.armR.rotation.x = 0; }
+        g.wait -= dt; this.clip(f, g.id % 2 ? 'idleLook' : 'idleExamine');
+        if (g.wait <= 0) { g.wait = 2 + Math.random() * 3; const side = Math.random() < 0.5 ? -1 : 1; g.to = { x: room.ox + side * (3.5 + Math.random() * 2.2), z: room.oz - 2 + Math.random() * 5 }; }
       }
     }
   }

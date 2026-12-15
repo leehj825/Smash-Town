@@ -1342,6 +1342,7 @@ export class Game {
     {
       const look = this.humans.player.look;
       for (const v of this.vehicles) v.ctrl.guard = v === this.driving ? this.skills.crashGuard : 1;
+      this.softDriving();
       for (const v of this.vehicles) if (v.isBike) v.setRider(v === this.driving && !this.onFoot, look.pants, look.shirt, look.skin);
     }
     // night and rain empty the streets: fewer people out walking
@@ -2305,6 +2306,27 @@ export class Game {
 
   /** Set by main: lowers the radio under sirens. */
   radioDuck: ((v: number) => void) | null = null;
+
+  /** The car the player drives handles softly; in the city its top speed is lower, and the assist brakes when somebody is right ahead. */
+  private softDriving(): void {
+    for (const v of this.vehicles) {
+      const mine = v === this.driving && !v.isBike && !v.ctrl.flight && !v.ctrl.boat;
+      v.ctrl.soft = mine;
+      if (!mine) { v.ctrl.cityTarget = 1; v.ctrl.assist = 0; continue; }
+      const w = this.world, inCity = v.x > 0 && v.z > 0 && v.x < w.width && v.z < w.depth && this.humans.lotNear(v.x, v.z)?.district !== 'forest';
+      v.ctrl.cityTarget = inCity ? 0.72 : 1;
+      // somebody right ahead (inside a narrow lane in front of the car, closer than it can stop in): the assist eases off the gas and brakes
+      let assist = 0;
+      const sp = v.ctrl.forwardSpeed;
+      if (settings.driveAssist && sp > 5 && !this.input.nitro && !this.input.handbrake) {
+        const fx = Math.sin(v.ctrl.heading), fz = Math.cos(v.ctrl.heading), reach = 4 + sp * sp / 26;
+        const ahead = (x: number, z: number, r: number): boolean => { const dx = x - v.x, dz = z - v.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); return along > 1 && along < reach && side < 1.5 + r; };
+        for (const h of this.humans.list) if (h.active && h !== this.humans.player && h.state !== St.Dead && h.grounded && ahead(h.x, h.z, 0.4)) { assist = 1; break; }
+        if (!assist) for (const o of this.vehicles) if (o !== v && !o.isBike && ahead(o.x, o.z, 1.2) && o.ctrl.speed < sp - 3) { assist = 0.8; break; }
+      }
+      v.ctrl.assist = assist;
+    }
+  }
 
   private updateAudio(dt: number): void {
     const d = this.driving;

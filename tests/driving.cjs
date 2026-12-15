@@ -1,0 +1,43 @@
+// City driving is calmer: speed cap in town, smoothed steering, driving assist brakes for people ahead. node tests/driving.cjs
+const { spawn, execSync } = require('child_process');
+const path = require('path');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
+const PORT = Number(process.env.PORT) || 4192, root = path.resolve(__dirname, '..');
+let fails = 0;
+const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
+(async () => {
+  if (!process.env.NO_BUILD) execSync('npm run build', { cwd: root, stdio: 'ignore' });
+  const srv = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 2500));
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const errs = [];
+  try {
+    const ctx = await b.newContext({ viewport: { width: 800, height: 480 } });
+    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(`http://localhost:${PORT}/`);
+    await p.waitForFunction(() => window.__smash);
+    await p.evaluate(async () => { await window.__smash.startGame(); });
+    await p.waitForTimeout(3000);
+    await p.keyboard.down('w');
+    await p.waitForTimeout(14000);
+    const r = await p.evaluate(() => { const v = window.__smash.game.driving; return { sp: v.ctrl.speed, max: v.ctrl.stats.maxSpeed, soft: v.ctrl.soft, tgt: v.ctrl.cityTarget }; });
+    await p.keyboard.up('w');
+    ok(r.soft && r.tgt < 1, 'the player\'s car is on soft handling with a city cap', JSON.stringify(r));
+    ok(r.sp <= r.max * r.tgt + 2, 'top speed in town stays under the cap', JSON.stringify(r));
+    const a = await p.evaluate(() => {
+      const G = window.__smash.game, v = G.driving, pl = G.humans.player; const out = {};
+      const f = { x: Math.sin(v.ctrl.heading), z: Math.cos(v.ctrl.heading) };
+      const h = G.humans.list.find((q) => q.active && q !== pl);
+      h.x = v.x + f.x * 12; h.z = v.z + f.z * 12; h.state = 0;
+      v.ctrl.vx = f.x * 18; v.ctrl.vz = f.z * 18;
+      G.update(0.05); out.assist = v.ctrl.assist;
+      return out;
+    });
+    ok(a.assist === 1, 'a person right ahead makes the assist brake', JSON.stringify(a));
+  } catch (e) { ok(false, 'ran', String(e)); }
+  if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
+  await b.close(); srv.kill(); process.exit(fails ? 1 : 0);
+})();

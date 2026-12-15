@@ -22,6 +22,8 @@ import { rand01 } from './rng';
 const N = 85;
 /** People sitting in vehicles (see occupants.ts): their own slots after the others, outside `list`, so nothing in the street ever treats them as a pedestrian. */
 const N_RIDERS = 16;
+/** People of the shops (the clerk and the guests you see inside a shop): slots of their own, with the same models as the street. */
+const N_SHOP = 8;
 /** How far below the top of a seat cushion a seated person's feet are (metres, for a person of size 1). */
 const SIT_DROP = 0.5;
 const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand', 'barrier', 'bollard', 'mailbox', 'planter', 'bikerack', 'sign']);
@@ -95,6 +97,8 @@ export class Human {
   /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
   /** Sitting on a bench (the sit-down clip, then the sitting loop) and for how long. */
   seated = false; sitT = 0;
+  /** A clip that is played whatever the person does (the people inside the shops: see shopstaff.ts). */
+  clip: string | null = null;
   /** Sitting in a vehicle: which one and which seat (the person is moved with it every frame). */
   ride: { v: GameVehicle; seat: Seat } | null = null;
   gawk: { x: number; z: number } | null = null; chatWith: Human | null = null; chatCheck = 0;
@@ -186,9 +190,10 @@ interface Pickup { active: boolean; x: number; z: number; t: number; mesh: THREE
 /** All humans: the player, foot cops and civilians, as pooled slots drawn through instanced rig parts. */
 export class Humans {
   readonly group = new THREE.Group();
-  readonly renderer = new CharacterRenderer(N + N_RIDERS);
+  readonly renderer = new CharacterRenderer(N + N_RIDERS + N_SHOP);
   /** The slots for people riding in vehicles. */
   readonly riders: Human[] = [];
+  readonly shopFolk: Human[] = [];
   private rideV = new THREE.Vector3();
   readonly list: Human[] = [];
   readonly player: Human;
@@ -269,6 +274,7 @@ export class Humans {
       this.list.push(h);
     }
     for (let i = N; i < N + N_RIDERS; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.riders.push(r); }
+    for (let i = N + N_RIDERS; i < N + N_RIDERS + N_SHOP; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.shopFolk.push(r); }
     this.player = this.list[0];
     this.player.role = Role.Player;
     this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false, model: 'player' };
@@ -1011,6 +1017,19 @@ export class Humans {
     this.updateRider(h, 0.016);
     return h;
   }
+  /** A person for the inside of a shop (null if all eight are taken): wears the given look, plays the clip you set, stays where you put them. */
+  spawnShopPerson(look: Look, scale = 1): Human | null {
+    const h = this.shopFolk.find((r) => !r.active);
+    if (!h) return null;
+    h.active = true; h.ko = false; h.leaving = false; h.hostile = false; h.fleeing = false; h.calling = 0; h.freeT = 0; h.named = false; h.gang = false; h.ally = false;
+    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0; h.y = GROUND; h.vy = 0;
+    h.seated = false; h.ride = null; h.clip = 'idleEase'; h.clipU = rand01(); h.scale = scale; h.look = look; h.heading = 0;
+    this.renderer.setLook(h.slot, h.look);
+    return h;
+  }
+  /** Send a shop person home (no trace). */
+  dismissShopPerson(h: Human): void { h.active = false; h.clip = null; this.hide(h); }
+
   /** Take a person out of their seat without a trace (the vehicle is far away). */
   unseat(h: Human): void { h.active = false; h.ride = null; h.seated = false; this.hide(h); }
   /** Where a person in a seat is now: the seat carried by the vehicle's body (so they lean and bounce with it), upright, facing the way it drives. */
@@ -1537,6 +1556,7 @@ export class Humans {
       this.animate(h, dt);
     }
     for (const r of this.riders) if (r.active && r.ride) this.updateRider(r, dt);
+    for (const f of this.shopFolk) if (f.active) this.animate(f, dt);
     // separate overlapping cops
     for (let i = COP_FIRST; i <= COP_LAST; i++) {
       const a = this.list[i];
@@ -1592,6 +1612,7 @@ export class Humans {
 
   private chooseClip(h: Human, dt: number): void {
     const civ = h.role === Role.Civ;
+    if (h.clip && CLIPS[h.clip]) { this.selName = h.clip; h.clipU += dt / CLIPS[h.clip].d; this.selU = h.clipU % 1; this.selFade = 0.2; return; }
     if (h.seated && h.state !== St.Idle) h.seated = false;   // knocked off the bench: a person like any other from here
     this.selFade = 0.15;
     switch (h.state) {

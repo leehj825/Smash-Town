@@ -51,14 +51,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.fronts = G.interiors.group.children.filter((m) => m.isMesh && m.rotation.y !== 0).length;
       // the clerk has a day: a break at lunch, the mop before closing, the counter when you walk up
       const ST = G.shopstaff; G.clock.day = 5; G.clock.hour = 10;
-      ST.enter(bk); out.clerk = !!ST.clerk && ST.clerk.g.children.length > 4;
+      ST.enter(bk); out.clerk = !!ST.clerk && ST.clerk.h.active && !!ST.clerk.h.look.model;
       out.mopAct = (() => { const hrs = bk.hours; G.clock.hour = hrs[1] - 0.5; return true; })();
       pl.x = bk.ox + 3.3; pl.z = bk.oz - 2; ST.tick(0.1); out.atCounter = ST.act === 'counter';
       pl.x = bk.ox - 5; pl.z = bk.oz + 3.5; G.clock.hour = bk.hours[1] - 0.5; ST.tick(0.1); out.mops = ST.act === 'mop';
       pl.x = bk.ox - 5; pl.z = bk.oz + 4; const seen = new Set(); let minX = 1e9, maxX = -1e9;
       for (let h = 9; h < 19; h += 0.5) { G.clock.hour = h; for (let i = 0; i < 80; i++) { ST.tick(0.1); minX = Math.min(minX, ST.clerk.x); maxX = Math.max(maxX, ST.clerk.x); } seen.add(ST.act); }
       out.clerkMoves = maxX - minX > 3 && seen.size >= 3; out.acts = [...seen].join(',');
-      ST.leave(); out.leftClean = !ST.clerk;
+      ST.leave(); out.leftClean = !ST.clerk && G.humans.shopFolk.every((q) => !q.active);
       // walkers from the street go into a shop: the guest is there, the sign lights up, and you see them inside
       ST.visits.length = 0; G.humans.onShopEnter(null, 'books', 30); G.humans.onShopEnter(null, 'books', 30);
       out.busy = G.interiors.busy('books') && !G.interiors.busy('pizza') && ST.guestsIn('books') === 2;

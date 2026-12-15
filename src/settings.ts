@@ -38,10 +38,12 @@ export interface Settings {
   colorSafe: boolean;
   /** A small box with frame rate, triangles and draw calls, for measuring how the game runs on a phone. */
   perfHud: boolean;
+  /** Driving assist: the car brakes by itself when a person or a car is right in front of it. */
+  driveAssist: boolean;
 }
 
 const KEY = 'smashtown.settings.v1';
-const DEFAULTS: Settings = { sens: 1, aimSens: 0.85, fov: 0, shake: 1, lines: 1, binds: {}, tutorialDone: false, bigUi: false, colorSafe: false, perfHud: false };
+const DEFAULTS: Settings = { sens: 1, aimSens: 0.85, fov: 0, shake: 1, lines: 1, binds: {}, tutorialDone: false, bigUi: false, colorSafe: false, perfHud: false, driveAssist: true };
 
 function load(): Settings {
   try {
@@ -56,7 +58,7 @@ function load(): Settings {
         fov: typeof s.fov === 'number' ? s.fov : 0,
         shake: typeof s.shake === 'number' ? s.shake : 1,
         lines: typeof s.lines === 'number' ? s.lines : 1,
-        binds, tutorialDone: !!s.tutorialDone, bigUi: !!s.bigUi, colorSafe: !!s.colorSafe, perfHud: !!s.perfHud,
+        binds, tutorialDone: !!s.tutorialDone, bigUi: !!s.bigUi, colorSafe: !!s.colorSafe, perfHud: !!s.perfHud, driveAssist: s.driveAssist !== false,
       };
     }
   } catch { /* storage unavailable */ }

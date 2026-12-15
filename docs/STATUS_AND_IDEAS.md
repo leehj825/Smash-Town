@@ -1071,3 +1071,10 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Windows (`Interiors` `windows`, `windowSpot()` in shopdetail): a live pane shows sky → dusk → night colour, rain drops running down the glass, stars and a moon at night; muffled rain sound indoors.
 - Night signs: a pool of light on the pavement in front of each open shop; cinema/casino/arcade breathe, motel/pizza/diner blink, karaoke/casino/arcade cycle colours; worn signs dim with their tube.
 - Not viewed by eye: the lunch break and stocking poses (only sweeping and a walking guest), window rain/stars, the blinking signs in motion. All are checked only through `tests/shopfurniture.cjs`.
+
+## §109 People in shops are custom models; calmer city driving (stages 0–1 of the careful-play plan)
+- Shop clerks and guests are real `Human`s (`spawnShopPerson` / `dismissShopPerson`, `shopFolk` pool of 8, `Human.clip` forces a mocap clip): guests use the pedestrian models, the clerk is the citizen's own look (or a seeded look tinted with the shop colour). §108's older box-figure clerks no longer exist.
+- Soft handling for the player's road car (`CarController.soft`, set in `Game.softDriving()`): steering input is smoothed and loses authority with speed, accel ×0.8, gentler braking and coasting, and a city speed cap of 72 % of the car's top speed (`cityTarget`; nitro and the forest/off-road release it).
+- Driving assist (Settings → "Driving assist (auto-brake)", `settings.driveAssist`, default on): the car eases off and brakes when a person is in a narrow lane within `4 + v²/26` m ahead, or a clearly slower vehicle is ahead. Never while nitro or handbrake is held, so the player can always override.
+- Tests: `tests/driving.cjs` (cap, soft flag, assist). `jobs.cjs` "quiet one-star alarm" failed once in a full run but passes alone, with and without these changes.
+- Next: stage 2 (crash results), 3 (pedestrians/witnesses), 4 (fighting rules), 5 (consequences and rewards).
