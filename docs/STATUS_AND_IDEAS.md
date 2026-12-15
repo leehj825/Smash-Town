@@ -1084,3 +1084,8 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Below 50 % health the car loses up to 30 % of its top speed (smoke and flames already showed from 60 %); the garage repair is the existing repair.
 - A person hit below 6 m/s is knocked down without losing hp (no kill) and costs 5 heat instead of 15–20 (`humans.hitByVehicle`, `collidePeds`).
 - Test: `tests/driving.cjs` slow-bump check.
+
+## §111 Pedestrians react; fists only shove (stages 3–4)
+- Crossings: nobody steps out in front of a fast car even on green (`stepCross`, car within 18 m at >5 m/s); people already crossing hurry (4.2 m/s). A run-over (`civRunOver`) draws a crowd (`humans.gather`, 6 s, 12 s if killed) and a scream within 40 m. Witness calls (`startWitnesses`) and the medic van existed already.
+- Fists: jab/cross/upper are now 12/16/28 damage with reach 1.25/1.35/1.45 (were 15/20/35, 1.4/1.5/1.6). A punch on a bystander (a civilian who is not a gang member, thief, hostile or ally, not a gun hit) is a *shove* (`applyHit`): 25 % damage, hp floors at 1, no knock-down. Kicks, bats and guns still hurt. An assault now draws a witness 80 % of the time and a scream.
+- Test: `tests/driving.cjs` twelve punches never kill a bystander.

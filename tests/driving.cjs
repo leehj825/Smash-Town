@@ -42,13 +42,25 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = window.__smash.game, v = G.driving, pl = G.humans.player, out = {};
       const f = { x: Math.sin(v.ctrl.heading), z: Math.cos(v.ctrl.heading) };
       // a person at walking-bump speed: knocked down, alive
-      const h = G.humans.list.find((q) => q.active && q !== pl && q.role === 1 /* civ */) || G.humans.list.find((q) => q.active && q !== pl);
-      const hp0 = h.hp; h.state = 0; h.x = v.x + f.x * 1.2; h.z = v.z + f.z * 1.2;
+      const h = G.humans.list.find((q) => q.active && q !== pl && q.role === 0) || G.humans.list.find((q) => q.active && q !== pl);
+      const hp0 = h.hp; h.state = 1; h.x = v.x + f.x * 1.2; h.z = v.z + f.z * 1.2;
       const r = G.humans.hitByVehicle(h.x, h.z, 1, f.x * 4, f.z * 4);
-      out.slowHit = !!r; out.slowAlive = h.hp === hp0 && h.state !== 4;
+      out.slowHit = !!r; out.slowAlive = h.hp === hp0 && h.state !== 8;
       return out;
     });
     ok(c.slowHit && c.slowAlive, 'a slow bump knocks a person down without hurting them', JSON.stringify(c));
+    // stage 4: fists on a bystander only shove
+    const d = await p.evaluate(() => {
+      const G = window.__smash.game, H = G.humans, pl = H.player, out = {};
+      const t = H.list.find((q) => q.active && q !== pl && q.role === 0 && !q.gang && !q.thief && !q.ally);
+      t.x = pl.x + 1; t.z = pl.z; t.state = 1; t.hp = t.maxHp = 30; t.hostile = false; t.invuln = 0; t.ko = false;
+      const jab = { kind: 'punch', dmg: 12, push: 2.5, up: 0, heavy: false, arc: 70, reach: 1.25 };
+      const upper = { kind: 'punch', dmg: 28, push: 7.5, up: 4, heavy: true, arc: 85, reach: 1.45 };
+      for (let i = 0; i < 12; i++) { t.invuln = 0; H.applyHit(pl, t, i % 3 === 2 ? upper : jab, 1, 0); }
+      out.hp = t.hp; out.alive = t.state !== 8 && t.hp > 0;
+      return out;
+    });
+    ok(d.alive, 'twelve punches on a bystander do not kill them', JSON.stringify(d));
   } catch (e) { ok(false, 'ran', String(e)); }
   if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
   await b.close(); srv.kill(); process.exit(fails ? 1 : 0);

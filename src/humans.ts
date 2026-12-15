@@ -352,10 +352,14 @@ export class Humans {
     } else if (cr.phase === 1) {                 // wait for the red light for the cars on the road ahead
       h.speed = 0; h.mvx = h.mvz = 0;
       h.heading += wrap(Math.atan2(ex - sx, ez - sz) - h.heading) * Math.min(1, dt * 6);
-      if (redLeft(c.b, c.a, c.axisZ) >= (c.len / 2.1) * 0.85) { cr.phase = 2; cr.t = 0; }
+      // even on green nobody steps out in front of a car that is coming fast
+      const cx0 = (sx + ex) / 2, cz0 = (sz + ez) / 2, carNear = this.ctx.playerCarSpeed > 5 && (cx0 - this.ctx.playerCarX) ** 2 + (cz0 - this.ctx.playerCarZ) ** 2 < 18 * 18;
+      if (!carNear && redLeft(c.b, c.a, c.axisZ) >= (c.len / 2.1) * 0.85) { cr.phase = 2; cr.t = 0; }
       else if (cr.t > 45) { h.cross = null; h.crossCd = 20; return false; }
     } else {                                     // across
-      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = h.citizen >= 0 && h.dest ? 1 : 30; }
+      // a car bearing down on the crossing: hurry to the far kerb
+      const rush = this.ctx.playerCarSpeed > 6 && (h.x - this.ctx.playerCarX) ** 2 + (h.z - this.ctx.playerCarZ) ** 2 < 14 * 14;
+      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : rush ? 4.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = h.citizen >= 0 && h.dest ? 1 : 30; }
     }
     return true;
   }
@@ -799,18 +803,21 @@ export class Humans {
     void landed;
   }
 
-  private applyHit(att: Human, t: Human, a: Attack, nx: number, nz: number): boolean {
+  applyHit(att: Human, t: Human, a: Attack, nx: number, nz: number): boolean {
     if (t.invuln > 0) { if (t.role === Role.Player) this.hooks.onWhiff(att); return false; }
     // a riot shield soaks most hits that come from the front
     const blocked = t.riot && !this.ignoreShield && Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz > 0.25;
-    const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1);
+    // a bare fist on somebody who does not want a fight is only a shove: they stagger and run, they are not beaten down
+    const shove = att.role === Role.Player && t.role === Role.Civ && a.kind === 'punch' && !a.gun && !t.gang && !t.thief && !t.hostile && !t.ally;
+    const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
     let take = dmg;
     if (t.role === Role.Player && this.armor > 0) { const a2 = Math.min(this.armor, take); this.armor -= a2; take -= a2; }
     t.hp -= take;
+    if (shove && t.hp < 1) t.hp = 1;
     t.flash = 0.14;
     if (t.gang) { t.hostile = true; this.provokeGang(t.x, t.z, 24); }
     let killed = t.hp <= 0;
-    const heavy = (a.heavy && !blocked) || killed;
+    const heavy = !shove && ((a.heavy && !blocked) || killed);
     t.attack = null; t.buffered = 0;
     // a bullet knocks you out the way it hit: facing the shooter, back turned, or from the side
     const faced = Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz;

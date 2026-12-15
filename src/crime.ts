@@ -19,7 +19,8 @@ export class Crime {
     });
     bus.on('civAssaulted', (e) => {
       const G = this.game;
-      if (G.stars === 0 && rand01() < 0.5) G.humans.startWitnesses(e.x, e.z, 22, 1);
+      if (G.stars === 0 && rand01() < 0.8) G.humans.startWitnesses(e.x, e.z, 22, 1);
+      if (Math.hypot(e.x - G.focusX, e.z - G.focusZ) < 30) G.audio.scream();
     });
     // blowing things up in the street counts as a crime if people are close enough to see it
     bus.on('explosion', (e) => {
@@ -30,6 +31,9 @@ export class Crime {
     bus.on('civRunOver', (e) => {
       const G = this.game;
       if (G.stars === 0) G.humans.startWitnesses(e.x, e.z, 30, 3);
+      // the accident draws a crowd: people a little way off stop and look, the ones right beside it cry out
+      G.humans.gather(e.x, e.z, 3, 24, e.killed ? 12 : 6);
+      if (Math.hypot(e.x - G.focusX, e.z - G.focusZ) < 40) G.audio.scream();
     });
   }
 }
