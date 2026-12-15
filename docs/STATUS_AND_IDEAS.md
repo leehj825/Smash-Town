@@ -1089,3 +1089,10 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Crossings: nobody steps out in front of a fast car even on green (`stepCross`, car within 18 m at >5 m/s); people already crossing hurry (4.2 m/s). A run-over (`civRunOver`) draws a crowd (`humans.gather`, 6 s, 12 s if killed) and a scream within 40 m. Witness calls (`startWitnesses`) and the medic van existed already.
 - Fists: jab/cross/upper are now 12/16/28 damage with reach 1.25/1.35/1.45 (were 15/20/35, 1.4/1.5/1.6). A punch on a bystander (a civilian who is not a gang member, thief, hostile or ally, not a gun hit) is a *shove* (`applyHit`): 25 % damage, hp floors at 1, no knock-down. Kicks, bats and guns still hurt. An assault now draws a witness 80 % of the time and a scream.
 - Test: `tests/driving.cjs` twelve punches never kill a bystander.
+
+## §112 Consequences and rewards (stage 5)
+- District reputation already existed (`reputation.ts`: assaults, kills, run-overs and blasts cost it where they happen). New: every prop the player smashes costs 0.4 in its district.
+- Safe driving: 60 s of town driving with no stars and no crash, hit or smash (`Game.cleanDriveT`, reset in `onImpact`, `smashProp`, `collidePeds`) pays $25 and +1 reputation in that district, with a green "Safe driving +$25" popup.
+- Lower-key crash effects: camera shake caps at 0.7 (shake = impact/30) and the hit-stop only comes at impacts above 14.
+- Not done: money repair bills for smashed props (the garage repairs the car as before; props are put back by the city works crew), safe-driving achievements.
+- Test: `tests/driving.cjs` (31 tests in total).

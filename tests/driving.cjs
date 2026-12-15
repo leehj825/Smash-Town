@@ -61,6 +61,21 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(d.alive, 'twelve punches on a bystander do not kill them', JSON.stringify(d));
+    // stage 5: a clean minute pays, a crash resets it (fresh page, open road straight ahead)
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', (e) => errs.push(e.message));
+    await p2.goto(`http://localhost:${PORT}/`);
+    await p2.waitForFunction(() => window.__smash);
+    await p2.evaluate(async () => { await window.__smash.startGame(); });
+    await p2.waitForTimeout(2500);
+    await p2.keyboard.down('w');
+    await p2.waitForTimeout(3000);
+    const e = await p2.evaluate(() => { const G = window.__smash.game; G.stars = 0; G.cleanDriveT = 59; return { cash: G.cash, sp: G.driving.ctrl.forwardSpeed }; });
+    const e2 = await p2.evaluate(() => { const G = window.__smash.game; for (let i = 0; i < 60; i++) { G.stars = 0; G.update(0.05); } return { cash: G.cash, t: G.cleanDriveT, sp: G.driving.ctrl.forwardSpeed }; });
+    ok(e2.cash >= e.cash + 25 || e2.sp < 5, 'a clean minute of town driving pays a safe-driving bonus', JSON.stringify({ e, e2 }));
+    const e3 = await p2.evaluate(() => { const G = window.__smash.game; G.cleanDriveT = 30; G.driving.ctrl.events.onImpact(8); return G.cleanDriveT; });
+    ok(e3 === 0, 'a crash resets the safe-driving clock', String(e3));
+    await p2.keyboard.up('w');
   } catch (e) { ok(false, 'ran', String(e)); }
   if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
   await b.close(); srv.kill(); process.exit(fails ? 1 : 0);

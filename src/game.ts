@@ -386,6 +386,8 @@ export class Game {
   // combo
   private comboCount = 0;
   private comboTimer = 0;
+  /** Seconds of careful driving in town since the last crash, hit or smash (a minute earns a safe-driving bonus). */
+  cleanDriveT = 0;
 
   // on foot
   private foot = { position: new THREE.Vector3(), heading: 0, lateralSpeed: 0, forwardSpeed: 0, speed: 0, nitroActive: false, camScale: 1, foot: true, sprinting: false };
@@ -798,9 +800,10 @@ export class Game {
     const c = v.ctrl;
     this.vfx.emitSparks(c.position.x, 0.8, c.position.z, Math.min(10, 2 + s * 0.4));
     if (v === this.driving) {
+      this.cleanDriveT = 0;
       this.input.rumble(Math.min(1, s / 18), 0.5, 140);
-      this.cameraRig.shake(Math.min(1, s / 22));
-      if (s > 9) this.hitStop = Math.max(this.hitStop, 0.03);
+      this.cameraRig.shake(Math.min(0.7, s / 30));
+      if (s > 14) this.hitStop = Math.max(this.hitStop, 0.03);
       this.audio.crash(s);
       this.damageTotal += s * 120;
     } else if (this.nearPlayer(c.position.x, c.position.z, 50)) {
@@ -820,6 +823,8 @@ export class Game {
     this.cityWorks.report(c);
     if (!byPlayer) return;
     this.smashTotal++;
+    this.cleanDriveT = 0;
+    this.reputation.add(c.x, c.z, -0.4);   // the street's own things: the neighbourhood notices
     this.progress.add('smashes');
     this.input.rumble(0.3, 0.7, 90);
     const quest = this.story.onSmash(); // clearing the junk for Donna is the quest: no heat for it
@@ -1342,7 +1347,7 @@ export class Game {
     {
       const look = this.humans.player.look;
       for (const v of this.vehicles) v.ctrl.guard = v === this.driving ? this.skills.crashGuard : 1;
-      this.softDriving();
+      this.softDriving(dt);
       for (const v of this.vehicles) if (v.isBike) v.setRider(v === this.driving && !this.onFoot, look.pants, look.shirt, look.skin);
     }
     // night and rain empty the streets: fewer people out walking
@@ -1864,6 +1869,7 @@ export class Game {
           if (v.kind === 'bicycle' || (v.kind === 'scooter' && c.speed < 6)) { this.audio.thump(); continue; } // a bike brushing past is not a hit-and-run
           this.addHeat(c.speed < 6 && h.state !== St.Dead ? 5 : (h.role === Role.Cop ? 20 : 15) + (h.state === St.Dead && h.role === Role.Civ ? 5 : 0)); // a slow bump is an accident, not an attack
           if (h.role === Role.Civ) this.bus.emit({ type: 'civRunOver', x: h.x, z: h.z, killed: h.state === St.Dead });
+          this.cleanDriveT = 0;
           this.audio.thump();
           this.vfx.emitDebris(h.x, 1, h.z, c.vx, c.vz, 0xe85a4f, 4);
           this.cameraRig.shake(0.25);
@@ -2308,7 +2314,19 @@ export class Game {
   radioDuck: ((v: number) => void) | null = null;
 
   /** The car the player drives handles softly; in the city its top speed is lower, and the assist brakes when somebody is right ahead. */
-  private softDriving(): void {
+  private softDriving(dt: number): void {
+    {
+      const d = this.driving, w = this.world;
+      if (d && !this.onFoot && !d.isBike && !d.ctrl.flight && !d.ctrl.boat && this.stars === 0 && d.ctrl.forwardSpeed > 5 && d.x > 0 && d.z > 0 && d.x < w.width && d.z < w.depth) {
+        this.cleanDriveT += dt;
+        if (this.cleanDriveT >= 60) {
+          this.cleanDriveT = 0;
+          this.addCash(25, 'other');
+          this.reputation.add(d.x, d.z, 1);
+          this.popups.spawn(d.x, 3, d.z, bi('Safe driving +$25', '안전운전 +$25'), '#7ee0a0');
+        }
+      } else if (!d || this.onFoot) this.cleanDriveT = 0;
+    }
     for (const v of this.vehicles) {
       const mine = v === this.driving && !v.isBike && !v.ctrl.flight && !v.ctrl.boat;
       v.ctrl.soft = mine;
