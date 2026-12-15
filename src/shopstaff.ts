@@ -8,6 +8,7 @@ import { CITIZENS, hash } from './citizendata';
 import { Role, type Human } from './humans';
 import type { Look } from './characters';
 import { St } from './combat';
+import { bi } from './i18n';
 
 const D = 10;
 
@@ -47,6 +48,7 @@ export class ShopStaff {
     G.interiors.group.add(this.group);
     for (const p of Object.values(this.props)) { p.visible = false; this.group.add(p); }
     G.interiors.busy = (id) => this.guestsIn(id) > 0;
+    G.interiors.lateOpen = (room) => (G.reputation.tier(room.door.x, room.door.z) === 'hostile' ? 1 : 0);
     G.humans.onShopEnter = (h, room, stay) => {
       this.visits.push({ room, left: stay, look: h ? { ...h.look } : G.humans.lookFromSeed(Math.floor(Math.random() * 1e5)), scale: h?.scale ?? 1 });
     };
@@ -57,12 +59,55 @@ export class ShopStaff {
 
   // ------------------------------------------------------------------ outdoors: walkers go in
   /** Every few seconds a stroller near an open shop door goes in to browse. */
+  private greetT = 0;
+  private evT = 0;
+  private evDone = new Set<string>();
+  /** Small happenings while you are inside: the clerk gives a regular a treat, calls closing time, or passes on a bit of town gossip. */
+  private events(dt: number, room: Room): void {
+    const G = this.G, c = this.clerk;
+    if (!c || G.state !== 'play') return;
+    this.evT -= dt; if (this.evT > 0) return;
+    this.evT = 20 + Math.random() * 25;
+    const say = (en: string, ko: string): void => G.popups.spawn(c.x, 2.6, c.z, bi(en, ko), '#ffd9a0');
+    const closes = room.hours ? room.hours[1] % 24 : -1, h = G.clock.hour;
+    if (closes >= 0 && !this.evDone.has('close') && ((closes - h + 24) % 24) < 0.5 && G.interiors.isOpen(room, h)) {
+      this.evDone.add('close'); say('We close soon!', '곧 문 닫아요!'); G.hud.toast(bi('The shop is about to close.', '가게가 곧 문을 닫아요.'), 2400); return;
+    }
+    const lv = G.townlife.loyaltyOf(room).level;
+    if (lv >= 1 && !this.evDone.has('treat') && Math.hypot(G.humans.player.x - (room.ox + 3.33), G.humans.player.z - (room.oz - 3.4)) < 6) {
+      this.evDone.add('treat'); G.humans.healPlayer(); say('On the house, regular!', '단골 서비스예요!');
+      G.hud.toast(bi('The clerk gives you a treat: health restored.', '점원이 서비스를 줬어요: 체력 회복.'), 2600); return;
+    }
+    if (!this.evDone.has('gossip')) {
+      this.evDone.add('gossip');
+      const tips: [string, string][] = [
+        ['They say the police go easy on drivers who stop right away.', '사고가 나도 바로 멈추면 경찰이 봐준대요.'],
+        ['Roads get slick in the rain. Slow down in town.', '비 오면 길이 미끄러워요. 시내에서는 천천히 가세요.'],
+        ['A district remembers how you treat it.', '동네는 당신이 어떻게 대했는지 기억해요.'],
+        ['Take care in the crosswalks: people wait for you.', '횡단보도에서는 조심하세요. 사람들이 기다려요.'],
+      ];
+      const t = tips[Math.floor(Math.random() * tips.length)]; say(t[0], t[1]);
+    }
+  }
+  /** In a district that likes you, now and then a passer-by nods and says hello. */
+  private greet(dt: number): void {
+    const G = this.G;
+    if (G.stars > 0 || G.inside) return;
+    const me = G.humans.player;
+    if (G.reputation.tier(me.x, me.z) !== 'friendly') return;
+    this.greetT -= dt; if (this.greetT > 0) return;
+    this.greetT = 14 + Math.random() * 14;
+    const h = G.humans.list.find((q) => q.active && q.role === Role.Civ && !q.fleeing && !q.thief && q.state === 1 && Math.hypot(q.x - me.x, q.z - me.z) < 6);
+    if (h) G.popups.spawn(h.x, 2.4, h.z, bi('Hi there!', '안녕하세요!'), '#9be3a5');
+  }
   outdoor(dt: number): void {
     const G = this.G;
+    this.greet(dt);
     for (const v of this.visits) v.left -= dt;
     for (let i = this.visits.length - 1; i >= 0; i--) if (this.visits[i].left <= 0) this.visits.splice(i, 1);
     this.timer -= dt; if (this.timer > 0 || G.inside) return;
-    this.timer = 7 + Math.random() * 8;
+    const feel = G.reputation.tier(G.humans.player.x, G.humans.player.z);
+    this.timer = (7 + Math.random() * 8) * (feel === 'hostile' ? 2.2 : feel === 'friendly' ? 0.7 : 1);   // a district that likes you fills its shops
     if (G.humans.list.filter((h) => h.shopGo).length >= 3) return;
     const hour = G.clock.hour, p = G.humans.player;
     const rooms = G.interiors.rooms.filter((r) => r.hours && r.door && r.door.x < 1e5 && G.interiors.isOpen(r, hour) && Math.hypot(r.door.x - p.x, r.door.z - p.z) < 70 && this.guestsIn(r.id) < 3);
@@ -83,6 +128,7 @@ export class ShopStaff {
   enter(room: Room): void {
     this.leave();
     this.room = room; this.t = 0;
+    this.evT = 25 + Math.random() * 35; this.evDone = new Set();
     const hasClerk = room.hours || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(room.id) || room.street || room.valley || room.country;
     if (hasClerk) {
       const c = this.clerkLook(room), h = this.G.humans.spawnShopPerson(c.look, c.scale);
@@ -139,6 +185,7 @@ export class ShopStaff {
   tick(dt: number): void {
     const room = this.room; if (!room) return;
     const G = this.G, p = G.humans.player; this.t += dt;
+    this.events(dt, room);
     const c = this.clerk;
     if (c) {
       // the citizen who works the counter (Society names them once you are in): they take over the clerk's look

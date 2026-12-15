@@ -154,7 +154,7 @@ export class CarController {
         if (vf < maxSpeed) vf += st.accel * (this.soft && !wantsNitro ? 0.8 : 1) * (1 - 0.4 * this.cargo) * (wantsNitro ? NITRO_BOOST : 1) * (1 - Math.max(0, vf) / (maxSpeed + 8)) * dt;
         else vf -= (vf - maxSpeed) * Math.min(1, dt * 2);
       } else if (throttle < 0) {
-        if (vf > 0.5) vf = Math.max(0, vf - (this.soft ? 32 : 46) * dt);
+        if (vf > 0.5) vf = Math.max(0, vf - (this.soft ? 32 * Math.min(1, 0.4 + 0.6 * CarController.gripMul * CarController.roadMul) : 46) * dt);
         else vf = Math.max(-REVERSE_MAX, vf - st.accel * 0.6 * dt);
       } else {
         vf *= Math.exp(-(this.soft ? 0.65 : 0.45) * dt);

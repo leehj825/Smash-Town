@@ -428,6 +428,8 @@ export class Interiors {
   // ---- the downtown shopping street: the street shops' doors sit on the shop fronts of the towers nearest the plaza, each with a name board
   /** Set by the shop staff: does this shop have guests right now (its sign lights up). */
   busy: (id: string) => boolean = () => false;
+  /** Hours a shop opens later than its sign says (set by the game: shopkeepers in a district that dislikes you are slow to open). */
+  lateOpen: (room: Room) => number = () => 0;
   private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite; spill?: THREE.Mesh; shutter?: THREE.Mesh; moving?: boolean; k: number; want: number; near: boolean }[] = [];
 
   private placeStreet(world: World): void {
@@ -585,7 +587,7 @@ export class Interiors {
   /** Is this room open at this hour of the clock (0-24)? */
   isOpen(room: Room, hour: number): boolean {
     if (!room.hours) return true;
-    const [a, b] = room.hours;
+    const [a0, b] = room.hours, a = Math.min(b - 1, a0 + this.lateOpen(room));
     return (hour >= a && hour < b) || (hour + 24 >= a && hour + 24 < b);
   }
 

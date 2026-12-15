@@ -1096,3 +1096,11 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Lower-key crash effects: camera shake caps at 0.7 (shake = impact/30) and the hit-stop only comes at impacts above 14.
 - Not done: money repair bills for smashed props (the garage repairs the car as before; props are put back by the city works crew), safe-driving achievements.
 - Test: `tests/driving.cjs` (31 tests in total).
+
+## §113 Police warnings, wet roads, reputation in the shops, accident scenes, shop happenings
+- Police warning (`Game.minorOffense`, `warnUpdate`): a small offence (bump, smashed prop, scrape with traffic) with a police car within 70 m and no stars gives "pull over" for 12 s instead of heat. Stopping 1.5 s ends it with a $40 fine; driving off turns it into 35 heat (one star). Without a cop in sight it is the old small heat.
+- Wet roads: braking power and the town speed cap follow `CarController.gripMul × roadMul` (rain 0.86, storm 0.76, snow 0.74), the assist looks further ahead, and a one-time "slippery road" toast shows.
+- Reputation in the shops: prices already followed it (`Game.pay`). New: in a hostile district shops open an hour late (`Interiors.lateOpen`) and fewer walk-in guests come; in a friendly one guests come more often and passers-by say hello (`ShopStaff.greet`).
+- Accident scene (`Game.crashScene`): after you knock someone down (alive) or scrape traffic, stopping within 30 m for 1.5 s inside 25 s pays compensation ($60 / $30), restores district reputation (+3 / +1) and cools heat.
+- Shop happenings (`ShopStaff.events`, every 20–45 s inside): "closing soon" near closing time, a regular's free treat (full health, once per visit) at the counter, a bit of gossip/advice.
+- Tests: `tests/driving.cjs` (warning, accident, late opening, wet cap), `tests/shopfurniture.cjs` (gossip, treat). 31/31.

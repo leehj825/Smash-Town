@@ -76,6 +76,46 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     const e3 = await p2.evaluate(() => { const G = window.__smash.game; G.cleanDriveT = 30; G.driving.ctrl.events.onImpact(8); return G.cleanDriveT; });
     ok(e3 === 0, 'a crash resets the safe-driving clock', String(e3));
     await p2.keyboard.up('w');
+    // police warning: a small offence in front of a cop is a warning; stopping ends it with a fine, driving off earns a star
+    const w = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving, out = {};
+      G.stars = 0; G.heat = 0; G.warnT = 0;
+      const cop = G.vehicles.find((v) => v.isPolice && v !== d) || G.spawnVehicle('police', 0xffffff, d.x + 20, d.z, 0, 'parked');
+      if (!cop) { out.nocop = true; return out; }
+      cop.x = d.x + 20; cop.z = d.z; cop.ai = 'parked';
+      G.minorOffense(10);
+      out.warned = G.warnT > 0 && G.heat === 0;
+      const c0 = G.cash; d.ctrl.vx = d.ctrl.vz = 0;
+      for (let i = 0; i < 60; i++) { cop.x = d.x + 20; cop.z = d.z; G.update(0.05); }
+      out.fined = G.warnT === 0 && G.cash < c0 && G.stars === 0;
+      G.minorOffense(10); out.again = G.warnT > 0;
+      for (let i = 0; i < 300 && G.warnT > 0; i++) { cop.x = d.x + 20; cop.z = d.z; d.ctrl.vx = Math.sin(d.ctrl.heading) * 12; d.ctrl.vz = Math.cos(d.ctrl.heading) * 12; G.update(0.05); }
+      out.star = G.stars >= 1;
+      return out;
+    });
+    ok(w.nocop || (w.warned && w.fined && w.again && w.star), 'a bump in front of a cop is a warning: stop and pay, or flee and get a star', JSON.stringify(w));
+    // stopping at the scene of an accident you caused makes it right
+    const acc = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving; G.stars = 0; G.cash = 500; G.warnT = 0;
+      const r0 = G.reputation.at(d.x, d.z);
+      G.crashScene = { x: d.x + 5, z: d.z, fee: 60, rep: 3, t: 25, still: 0, who: 'person' };
+      d.ctrl.vx = d.ctrl.vz = 0;
+      for (let i = 0; i < 50; i++) G.update(0.05);
+      return { cash: G.cash, r0, r1: G.reputation.at(d.x, d.z), gone: !G.crashScene };
+    });
+    ok(acc.cash === 440 && acc.r1 > acc.r0 && acc.gone, 'stopping at an accident pays compensation and wins back trust', JSON.stringify(acc));
+    // the district's feeling changes shop hours
+    const late = await p2.evaluate(() => {
+      const G = window.__smash.game, r = G.interiors.rooms.find((q) => q.hours && q.door && q.door.x < 1e5);
+      const h = r.hours[0]; G.save.rep = {}; const a0 = G.interiors.isOpen(r, h + 0.2);
+      G.save.rep[G.reputation.area(r.door.x, r.door.z)] = -60; const a1 = G.interiors.isOpen(r, h + 0.2);
+      G.save.rep = {};
+      return { a0, a1 };
+    });
+    ok(late.a0 && !late.a1, 'a district that dislikes you opens its shops an hour late', JSON.stringify(late));
+    // slippery roads: lower cap
+    const g = await p2.evaluate(() => { const C = window.__smash.game.driving.ctrl.constructor; const before = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 0.74; window.__smash.game.update(0.05); const after = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 1; return { before, after }; });
+    ok(g.after < g.before, 'a slippery road lowers the town speed cap', JSON.stringify(g));
   } catch (e) { ok(false, 'ran', String(e)); }
   if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
   await b.close(); srv.kill(); process.exit(fails ? 1 : 0);

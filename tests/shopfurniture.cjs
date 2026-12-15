@@ -63,6 +63,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       ST.visits.length = 0; G.humans.onShopEnter(null, 'books', 30); G.humans.onShopEnter(null, 'books', 30);
       out.busy = G.interiors.busy('books') && !G.interiors.busy('pizza') && ST.guestsIn('books') === 2;
       ST.enter(bk); out.guests = ST.guests.length === 2 && ST.guests.every((g) => g.fig); for (let i = 0; i < 80; i++) ST.tick(0.1); ST.leave();
+      // shop happenings: the clerk gossips, and treats a regular at the counter
+      G.state = 'play'; ST.visits.length = 0; ST.enter(bk); ST.evT = 0; ST.tick(0.1);
+      out.gossip = ST.evDone.has('gossip');
+      G.save.flags = G.save.flags || {}; G.save.flags['lv_' + bk.id] = 12; G.save.flags['lvd_' + bk.id] = -1;
+      G.humans.player.x = bk.ox + 3.3; G.humans.player.z = bk.oz - 3.4; G.humans.player.hp = 10;
+      ST.evT = 0; ST.tick(0.1);
+      out.treat = ST.evDone.has('treat') && G.humans.player.hp > 10;
+      delete G.save.flags['lv_' + bk.id]; delete G.save.flags['lvd_' + bk.id];
+      ST.leave();
       ST.visits.length = 0;
       // loyalty: three days make a regular, the rest of the days pay a treat
       Object.defineProperty(G, 'townOpen', { get: () => true, configurable: true });
@@ -97,6 +106,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.spills >= 20, 'shop fronts throw light on the pavement at night', String(r.spills));
     ok(r.audioRoom, 'each room has its own sound');
     ok(r.fronts >= 20, 'the street shops have dressed fronts', String(r.fronts));
+    ok(r.gossip && r.treat, 'the clerk gossips and treats a regular', JSON.stringify({ g: r.gossip, t: r.treat }));
     ok(r.solids > 150, 'shop furniture adds solid colliders', String(r.solids));
     ok(r.front, 'the front wall of the shops is see-through');
     ok(errs.length === 0, 'no page errors', errs.join(' | ').slice(0, 200));
