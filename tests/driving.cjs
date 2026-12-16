@@ -153,6 +153,41 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(cd.started && cd.paid && cd.ended, 'a friendly district holds a community day and joining it pays', JSON.stringify(cd));
+    // the morning paper reports what you did
+    const mp = await p2.evaluate(() => {
+      const G = window.__smash.game; G.bus.emit({ type: 'civAssaulted', x: 0, z: 0 }); G.bus.emit({ type: 'civAssaulted', x: 0, z: 0 });
+      const t = G.morningPaper.issue(); const t2 = G.morningPaper.issue();
+      return { t, t2 };
+    });
+    ok(/2/.test(mp.t) && /quiet|조용/.test(mp.t2), 'the morning paper counts yesterday and then reports a quiet day', JSON.stringify(mp));
+    // an accident holds up the street until it is cleared
+    const rb = await p2.evaluate(() => {
+      const G = window.__smash.game; G.state = 'play';
+      G.crashScene = { x: G.humans.player.x, z: G.humans.player.z, fee: 30, rep: 1, t: 25, still: 0, who: 'car' };
+      G.update(0.05); const during = G.roadBlocks.length; G.crashScene = null; G.update(0.05);
+      return { during, after: G.roadBlocks.length };
+    });
+    ok(rb.during === 1 && rb.after === 0, 'an accident scene holds up traffic until it is cleared', JSON.stringify(rb));
+    // the evening scoreboard
+    const sb = await p2.evaluate(() => {
+      const G = window.__smash.game; G.driveStats = { dist: 4200, crashes: 0, offences: 0, lastCrash: -9 };
+      const a = G.morningPaper.scoreboard(); G.driveStats = { dist: 100, crashes: 3, offences: 4, lastCrash: -9 };
+      const b = G.morningPaper.scoreboard(); return { a, b };
+    });
+    ok(/A/.test(sb.a) && /4\.2/.test(sb.a) && sb.b === '', 'the evening scoreboard grades the day (and skips a day without driving)', JSON.stringify(sb));
+    // a neighbour's request in a district that thinks well of you
+    const fv = await p2.evaluate(() => {
+      const G = window.__smash.game; G.state = 'play'; G.inside = null; G.stars = 0; G.clock.auto = false; G.clock.hour = 12;
+      const px = G.humans.player.x, pz = G.humans.player.z;
+      G.save.rep = {}; G.save.rep[G.reputation.area(px, pz)] = 15; (G.save.flags ??= {}).nf = -1;
+      const out = {};
+      for (let i = 0; i < 30 && !G.favours.active; i++) { G.favours.checkT = 0; G.favours.update(0.1); }
+      out.started = G.favours.active && G.favours.spot.kind === 2;
+      const s = G.favours.spot; if (s) { G.humans.player.x = s.x; G.humans.player.z = s.z; }
+      const c0 = G.cash; G.favours.update(0.1); out.paid = G.cash > c0 && !G.favours.active; G.save.rep = {};
+      return out;
+    });
+    ok(fv.started && fv.paid, 'a neighbour asks you to find something, and finding it pays', JSON.stringify(fv));
     // the district's feeling changes shop hours
     const late = await p2.evaluate(() => {
       const G = window.__smash.game, r = G.interiors.rooms.find((q) => q.hours && q.door && q.door.x < 1e5);
@@ -170,11 +205,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.humans.player.hp = 0; G.clock.auto = false; G.clock.hour = 10; const hour0 = G.clock.hour;
       const out = {}; let seen = false;
       for (let i = 0; i < 120; i++) { G.update(0.05); if (G.state === 'wasted') seen = true; }
-      out.seen = seen; out.state = G.state; out.inside = !!G.inside; out.hp = G.humans.player.hp; out.driving = !!G.driving;
+      out.seen = seen; out.state = G.state; out.inside = !!G.inside; out.room = G.inside && G.inside.id; out.hp = G.humans.player.hp; out.driving = !!G.driving;
       out.hour0 = hour0; out.hour1 = G.clock.hour;
+      G.shopstaff.leave(); G.inside = null; G.driving = G.lastDriven; G.onFoot = false; G.humans.setPlayerActive(false, 0, 0, 0); G.interiors.lightRoom(null);
       return out;
     });
-    ok(ko.seen && ko.state === 'play' && !ko.inside && ko.hp > 0 && ko.driving && Math.abs(ko.hour1 - 14) < 0.5, 'knocked out in a shop: you wake up outside with your car, four hours later', JSON.stringify(ko));
+    ok(ko.seen && ko.state === 'play' && ko.room === 'hospital' && ko.hp > 0 && Math.abs(ko.hour1 - 14) < 0.5, 'knocked out in a shop: you come round in the clinic, four hours later', JSON.stringify(ko));
     // the setting: classic handling brings back the old physics (no soft flag, no cap)
     const cl = await p2.evaluate(() => {
       const G = window.__smash.game; document.querySelector('button[data-a="softDrive"][data-v="0"]').click(); G.update(0.05);

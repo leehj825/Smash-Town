@@ -19,7 +19,7 @@ const broom = (): THREE.Group => { const b = new THREE.Group(); mk(b, 0.05, 1.5,
 const cup = (): THREE.Group => { const b = new THREE.Group(); const q = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.12, 8), new THREE.MeshLambertMaterial({ color: 0xf4f4f4 })); b.add(q); return b; };
 const box = (): THREE.Group => { const b = new THREE.Group(); mk(b, 0.4, 0.3, 0.3, 0, 0xc89a5a); return b; };
 
-export type StaffAct = 'counter' | 'stock' | 'sweep' | 'break' | 'mop';
+export type StaffAct = 'counter' | 'stock' | 'sweep' | 'break' | 'mop' | 'leave';
 /** What the clerk of this shop is doing at this time of this day (the same for the same hour, so it can be tested). */
 export function staffAct(room: Room, day: number, hour: number): StaffAct {
   const h = Math.floor(hour * 3) / 3, ri = room.ox;
@@ -61,6 +61,8 @@ export class ShopStaff {
   /** Every few seconds a stroller near an open shop door goes in to browse. */
   private greetT = 0;
   private evT = 0;
+  /** The clerk has gone home for the night (they do not come back until the next visit). */
+  clerkGone = false;
   private pick: { g: Guest; t: number } | null = null;
   private evDone = new Set<string>();
   /** Small happenings while you are inside: the clerk gives a regular a treat, calls closing time, or passes on a bit of town gossip. */
@@ -166,7 +168,7 @@ export class ShopStaff {
   enter(room: Room): void {
     this.leave();
     this.room = room; this.t = 0;
-    this.evT = 25 + Math.random() * 35; this.evDone = new Set(); this.pick = null;
+    this.evT = 25 + Math.random() * 35; this.evDone = new Set(); this.pick = null; this.clerkGone = false;
     const hasClerk = !this.G.npcs.list.some((n) => n.def.room === room.id) && (room.hours || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(room.id) || room.street || room.valley || room.country);
     if (hasClerk) {
       const c = this.clerkLook(room), h = this.G.humans.spawnShopPerson(c.look, c.scale);
@@ -200,6 +202,7 @@ export class ShopStaff {
       case 'sweep': return { x: ox + 3.2 * Math.sin(t * 0.45), z: oz + 2.4, ry: Math.cos(t * 0.45) > 0 ? Math.PI / 2 : -Math.PI / 2 };
       case 'mop': return { x: ox - 1.6 + 1.4 * Math.sin(t * 0.5), z: oz + 3.1, ry: Math.cos(t * 0.5) > 0 ? Math.PI / 2 : -Math.PI / 2 };
       case 'break': return { x: ox - 5.4, z: oz - 3.5, ry: Math.PI / 4 };
+      case 'leave': return { x: r.exit.x, z: r.exit.z - 0.6, ry: Math.PI };
       default: return { x: ox + 3.33, z: oz - 3.4, ry: 0 };
     }
   }
@@ -231,10 +234,14 @@ export class ShopStaff {
       if (sid !== this.clerkId) { const L = this.clerkLook(room); this.clerkId = L.id; G.humans.dress(c.h, L.look, L.scale); }
       // somebody at the counter: the clerk is there; else the clerk's own work for the hour
       const near = Math.hypot(p.x - (room.ox + 3.33), p.z - (room.oz - 3.4)) < 5.2;
-      const want: StaffAct = near && this.act !== 'mop' ? 'counter' : staffAct(room, G.clock.day, G.clock.hour);
+      // closing time: the clerk locks up and walks out the door for the night
+      const closeIn = room.hours ? ((room.hours[1] % 24) - G.clock.hour + 24) % 24 : 99;
+      if (closeIn < 0.12 && G.interiors.isOpen(room, G.clock.hour) && this.act !== 'leave') { G.popups.spawn(c.x, 2.6, c.z, bi('Good night!', '안녕히 가세요!'), '#ffd9a0'); }
+      const want: StaffAct = closeIn < 0.12 ? 'leave' : near && this.act !== 'mop' ? 'counter' : staffAct(room, G.clock.day, G.clock.hour);
       if (want !== this.act) this.act = want;
       const sp = this.spot(this.act, this.t), speed = this.act === 'counter' ? 2.2 : 1.1;
       const d = this.step(c, sp.x, sp.z, speed, dt);
+      if (this.act === 'leave' && d <= 0.5) { G.humans.dismissShopPerson(c.h); this.clerk = null; this.clerkGone = true; if (G.townsfolk.shop) { G.townsfolk.shop.x = 1e6; } }
       const there = d <= 0.15 && this.act !== 'sweep' && this.act !== 'mop';
       if (there) {
         let da = sp.ry - c.ry; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; c.ry += da * Math.min(1, dt * 6); this.place(c);

@@ -35,6 +35,19 @@ export class Insides {
     });
   }
 
+  /** Wake up inside a building (the clinic after a knock-out, the station after an arrest): no hours, no wanted check, and the door puts you on the street outside. */
+  wakeIn(room: Room): void {
+    const G = this.game;
+    if (room.door.x > 1e5) return;
+    G.ret = { x: room.door.x + Math.sin(room.door.h) * 2.2, z: room.door.z + Math.cos(room.door.h) * 2.2, h: room.door.h };
+    G.inside = room;
+    G.interiors.lightRoom(room);
+    G.humans.setPlayerActive(true, room.ox - 5.2, room.oz + 1.2, Math.PI / 2);
+    G.cameraRig.ignore = null; G.audio.setRoom(room.id); G.shopstaff.enter(room);
+    G.syncFoot();
+    G.cameraRig.snap();
+  }
+
   leave(): void {
     const G = this.game;
     G.streetShops.cancel();

@@ -32,7 +32,7 @@ import { SeasonDecor } from './seasondecor';
 import { Beacon } from './beacon';
 import { Collectibles } from './collectibles';
 import { StoryManager, type StorySave } from './story';
-import { TrafficBrain } from './ai';
+import { TrafficBrain, roadBlocks } from './ai';
 import type { CameraRig, Followable } from './cameraRig';
 import type { Environment } from './environment';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
@@ -114,6 +114,7 @@ import { DeliveryJob } from './delivery';
 import { Animals } from './animals';
 import { Festival } from './festival';
 import { CommunityDay } from './communityday';
+import { MorningPaper } from './morningpaper';
 import { Accident } from './accident';
 import { Busker } from './busker';
 import { StreetShops } from './streetshops';
@@ -223,6 +224,8 @@ export class Game {
   animals!: Animals;
   festival!: Festival;
   communityDay!: CommunityDay;
+  morningPaper!: MorningPaper;
+  favours!: CommunityDay;
   accident!: Accident;
   busker!: Busker;
   streetShops!: StreetShops;
@@ -391,6 +394,8 @@ export class Game {
   private comboTimer = 0;
   /** Seconds of careful driving in town since the last crash, hit or smash (a minute earns a safe-driving bonus). */
   cleanDriveT = 0;
+  /** Today's driving, for the evening scoreboard: metres driven in town, crashes, and traffic offences. */
+  driveStats = { dist: 0, crashes: 0, offences: 0, lastCrash: -9 };
 
   // on foot
   private foot = { position: new THREE.Vector3(), heading: 0, lateralSpeed: 0, forwardSpeed: 0, speed: 0, nitroActive: false, camScale: 1, foot: true, sprinting: false };
@@ -456,6 +461,8 @@ export class Game {
     this.animals = new Animals(this);
     this.festival = new Festival(this);
     this.communityDay = new CommunityDay(this);
+    this.morningPaper = new MorningPaper(this);
+    this.favours = new CommunityDay(this, 'favour');
     this.accident = new Accident(this);
     this.busker = new Busker(this);
     this.streetShops = new StreetShops(this);
@@ -805,6 +812,7 @@ export class Game {
     this.vfx.emitSparks(c.position.x, 0.8, c.position.z, Math.min(10, 2 + s * 0.4));
     if (v === this.driving) {
       this.cleanDriveT = 0;
+      if (s > 6 && this.clock.hour !== this.driveStats.lastCrash) { this.driveStats.crashes++; this.driveStats.lastCrash = this.clock.hour; }
       this.input.rumble(Math.min(1, s / 18), 0.5, 140);
       this.cameraRig.shake(Math.min(0.7, s / 30));
       if (s > 14) this.hitStop = Math.max(this.hitStop, 0.03);
@@ -1451,7 +1459,7 @@ export class Game {
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
       this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
-      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.communityDay.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
+      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.communityDay.update(dt); this.favours.update(dt); this.morningPaper.update(); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
     this.dialogue.update(dt);
@@ -2231,6 +2239,9 @@ export class Game {
     this.guns.loseAmmo();
         this.humans.setPlayerActive(false, 0, 0, 0);
         this.respawnAtGarage();
+        // the clinic after a knock-out and the station after an arrest: you come round indoors and walk out the door
+        const wakeRoom = was === 'wasted' ? this.interiors.rooms.find((r) => r.id === 'hospital') : was === 'busted' ? this.interiors.rooms.find((r) => r.id === 'police') : null;
+        if (wakeRoom) { this.lastDriven = this.driving; this.driving = null; this.onFoot = true; this.insides.wakeIn(wakeRoom); }
         if (this.pendingWake) { this.hud.toast(this.pendingWake, 3600); this.pendingWake = ''; }
       }
     }
@@ -2360,10 +2371,13 @@ export class Game {
   private pendingWake = '';
   private wetWarned = false;
   /** The scene of an accident the player caused: stopping beside it and owning up (a payment) wins back a little of the district's trust. */
+  readonly roadBlocks = roadBlocks;
   crashScene: { x: number; z: number; fee: number; rep: number; t: number; still: number; who: 'person' | 'car' } | null = null;
   private accidentUpdate(dt: number): void {
     const a = this.crashScene, d = this.driving;
+    roadBlocks.length = 0;
     if (!a) return;
+    roadBlocks.push({ x: a.x, z: a.z });   // the street is held up while the scene stands; ending it (paying up, or the police taking over) clears the road
     a.t -= dt;
     // driving off from the scene is a hit-and-run: the other driver (or the people who saw it) report it
     const gone = !d || this.onFoot || Math.hypot(d.x - a.x, d.z - a.z) > 30;
@@ -2389,6 +2403,7 @@ export class Game {
   private warnStill = 0;
   /** A small offence (a bump, a smashed bin, a scrape with traffic): with a cop in sight it only earns a warning to stop, otherwise a little heat. */
   minorOffense(n: number): void {
+    if (this.driving && !this.onFoot) this.driveStats.offences++;
     if (this.stars > 0 || this.state === 'dialog') { this.addHeat(n); return; }
     const d = this.driving;
     const seen = d && !this.onFoot && this.vehicles.some((v) => v.isPolice && v.ai !== 'wreck' && !v.ctrl.wrecked && Math.hypot(v.x - d.x, v.z - d.z) < 70);
@@ -2469,6 +2484,7 @@ export class Game {
       const d = this.driving, w = this.world;
       if (d && !this.onFoot && !d.isBike && !d.ctrl.flight && !d.ctrl.boat && this.stars === 0 && d.ctrl.forwardSpeed > 5 && d.x > 0 && d.z > 0 && d.x < w.width && d.z < w.depth) {
         this.cleanDriveT += dt;
+        this.driveStats.dist += d.ctrl.forwardSpeed * dt;
         if (this.cleanDriveT >= 60) {
           this.cleanDriveT = 0;
           this.addCash(25, 'other');
@@ -2551,6 +2567,7 @@ export class Game {
     for (const m of this.gangs.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5.5);
     if (side) for (const m of this.festival.markers()) this.pushBlip(m.x, m.z, '#ff5db1', true, 5.5);
     if (side) for (const m of this.communityDay.markers()) this.pushBlip(m.x, m.z, '#ffd9a0', true, 5.5);
+    if (side) for (const m of this.favours.markers()) this.pushBlip(m.x, m.z, '#9be3a5', true, 5.5);
     if (side) for (const m of this.busker.markers()) this.pushBlip(m.x, m.z, '#ffb84d', true, 5);
     if (side || this.story.deliveryStep()) for (const m of this.delivery.markers()) this.pushBlip(m.x, m.z, '#ff8fb8', m.flash, 5);
     if (side) {

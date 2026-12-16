@@ -40,6 +40,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       r1 = at('motel', 5.6, 3.6); G.cash = 10; pl.hp = 10; G.shopprops.use(r1); out.drink = G.cash === 7 && pl.hp > 10;
       G.cash = 1; pl.hp = 10; G.shopprops.use(r1); out.drinkNoCash = G.cash === 1 && pl.hp === 10;
       r1 = at('reefshop', 3.6, 3.4); G.cash = 0; G.shopprops.use(r1); const c1 = G.cash; G.shopprops.use(r1); out.shell = c1 >= 4 && G.cash === c1;
+      r1 = at('cafe', 4.2, 2.2); G.cash = 20; pl.hp = 10; G.shopprops.use(r1); out.order = G.cash === 14 && pl.hp > 10; out.dbg = [G.cash, pl.hp, !!G.shopprops.near(r1), G.save.flags['sp_cafe_order']];
+      r1 = at('books', 4.4, 2.0); G.shopprops.use(r1); const bk0 = G.save.flags['sp_books_book']; G.shopprops.use(r1); out.book = bk0 === G.clock.day;
       r1 = at('gun', 0, 1.9); out.noPropInAisle = !G.shopprops.near(r1);
       const bk = rm('books'); G.interiors.lightRoom(bk);
       G.interiors.update(0.1, { night: 0, hour: 14, wet: false, snow: false }); const dd = G.interiors.decor.get('books');
@@ -77,6 +79,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       Math.random = () => 0.1; ST.evT = 0; ST.tick(0.1); out.pick = !!ST.pick;
       if (ST.pick) { G.humans.player.x = ST.pick.g.fig.x; G.humans.player.z = ST.pick.g.fig.z; const c0 = G.cash; ST.tick(0.1); out.caught = G.cash === c0 + 40 && !ST.pick; }
       delete G.save.flags['lv_' + bk.id]; delete G.save.flags['lvd_' + bk.id];
+      // closing time: the clerk walks out and goes home
+      { const hr = G.interiors.rooms.find((q) => q.hours && q.door && q.door.x < 1e5 && !G.npcs.list.some((n) => n.def.room === q.id));
+        ST.leave(); G.clock.auto = false; G.clock.hour = (hr.hours[1] % 24) - 0.05; ST.enter(hr); const had = !!ST.clerk;
+        G.humans.player.x = hr.ox - 5; G.humans.player.z = hr.oz + 3;
+        for (let i = 0; i < 400 && ST.clerk; i++) ST.tick(0.1);
+        out.closeGo = had && !ST.clerk && ST.clerkGone; G.clock.hour = 12; ST.leave(); }
       ST.leave();
       ST.visits.length = 0;
       // loyalty: three days make a regular, the rest of the days pay a treat
@@ -104,6 +112,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.restNear && r.rested && r.restOnce, 'a cushion heals once a day', JSON.stringify([r.restNear, r.rested, r.restOnce]));
     ok(r.drink && r.drinkNoCash, 'the vending machine sells a $3 drink only with cash', JSON.stringify([r.drink, r.drinkNoCash]));
     ok(r.shell && r.noPropInAisle, 'a shell pays once a day and the door aisle is no prop', JSON.stringify([r.shell, r.noPropInAisle]));
+    ok(r.order && r.book, 'a cafe order heals for $6 and a book can be read once a day', JSON.stringify([r.order, r.book, r.dbg]));
     ok(r.dry && r.wet && r.mop, 'rain brings the wet mat and umbrellas, the last hour before closing brings the mop', JSON.stringify([r.dry, r.wet, r.mop]));
     ok(r.clerk && r.atCounter && r.mops && r.clerkMoves && r.leftClean, 'the clerk is a figure with a day: counter when you walk up, the mop before closing', JSON.stringify([r.clerk, r.atCounter, r.mops, r.clerkMoves, r.leftClean, r.acts]));
     ok(r.busy && r.guests, 'walkers who went in are guests: the sign lights and they browse inside', JSON.stringify([r.busy, r.guests]));
@@ -113,6 +122,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.audioRoom, 'each room has its own sound');
     ok(r.fronts >= 20, 'the street shops have dressed fronts', String(r.fronts));
     ok(r.story && r.party && r.pick && r.caught, 'owner story, family party, and a pickpocket you can catch', JSON.stringify({ s: r.story, p: r.party, k: r.pick, c: r.caught }));
+    ok(r.closeGo, 'at closing time the clerk locks up and walks out')
     ok(r.gossip && r.treat, 'the clerk gossips and treats a regular', JSON.stringify({ g: r.gossip, t: r.treat }));
     ok(r.solids > 150, 'shop furniture adds solid colliders', String(r.solids));
     ok(r.front, 'the front wall of the shops is see-through');

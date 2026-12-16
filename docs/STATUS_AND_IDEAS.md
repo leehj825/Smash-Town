@@ -1127,3 +1127,14 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Community day (`communityday.ts`): once a game day, in a district that likes you (reputation ≥ 25), a flea market or street show appears on a lot 25–90 m away (map blip, label, nearby strollers gather); walking up pays $50–90 and +1 reputation; it ends after 150 s.
 - Shop happenings (`ShopStaff.events`) now also: the owner's story for each friendship level, a pickpocket among the guests (walk up within 2.4 m in 10 s for +$40, else −$30), and a surprise party for Family regulars (three guests). Not done: a clerk's leaving-work scene.
 - Tests: `tests/driving.cjs` (parking, community day), `tests/shopfurniture.cjs`.
+
+## §118 Town daily life, word of mouth, morning paper, favours, scoreboard, shop orders, regulars
+- Indoor named people (Donna, Hale) leave at night like the others (`Npcs.SLEEPS`). A clerk walks out of the door at closing time ("Good night!") and the shop stays empty (`ShopStaff` `leave`).
+- Knocked out / busted: you wake in the clinic / police station room (`Insides.wakeIn`), not on the street.
+- Word of mouth (`Npcs.LINKS`): the first time somebody becomes your friend, the people who know them start at friendship 1 with a toast.
+- Morning paper (`morningpaper.ts`): at 07:00 one line on yesterday (crashes, fights, blasts, good deeds, district mood). Evening scoreboard at 21:00 in the same class: km driven in town, crashes, violations, grade A/B/C (A pays $40); skipped if you hardly drove (`Game.driveStats`).
+- Resident requests: `CommunityDay` in `'favour'` mode (reputation ≥ 10, once a day, 240 s): lost keys / lost dog marker on a nearby lot; reach it to be paid and thanked (`Game.favours`).
+- Accidents hold up civilian traffic while a `crashScene` stands (`roadBlocks` in `ai.ts`); police are not affected.
+- Shop mini interactions (`shopprops.ts`): order a drink / the special / a roll ($6, +40% HP) at cafe, diner, bakery; read a book once a day (+1 district trust) at the bookshop.
+- Regulars inside buildings: talking to Donna / Park (and other room-bound people) once a day with 3 / 7 / 12 visit-days gives a treat, $20 / $60, and a short story (`Npcs.regularPerk`).
+- Tests: `tests/driving.cjs`, `tests/shopfurniture.cjs`, `tests/npcsinside.cjs`.
