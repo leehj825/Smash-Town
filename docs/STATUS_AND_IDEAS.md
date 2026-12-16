@@ -1121,3 +1121,9 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - A scrape with traffic: the other driver shouts; stopping within 25 s pays and wins trust (as before). Driving off (30 m away after 5 s, or 25 s passing) is a hit-and-run: −2 reputation, a warning or heat (14 for a person, 9 for a car), and for four minutes a passer-by in that district can recognise you and call it in (`Game.recognised`, +12 heat).
 - Waking up after a knock-out / bust / wreck passes time (4 h / 2 h / 1 h of game clock) with a toast saying where you woke up.
 - Tests: `tests/driving.cjs` (classic switch, hit-and-run, recognition, four hours later).
+
+## §117 Parking, community day, deeper shop happenings
+- Parking (`Game.parkRules`): an owned car left within 3.2 m of a hydrant or on a crosswalk gets a $60 ticket after a minute and is towed to the nearest garage ($100) after two.
+- Community day (`communityday.ts`): once a game day, in a district that likes you (reputation ≥ 25), a flea market or street show appears on a lot 25–90 m away (map blip, label, nearby strollers gather); walking up pays $50–90 and +1 reputation; it ends after 150 s.
+- Shop happenings (`ShopStaff.events`) now also: the owner's story for each friendship level, a pickpocket among the guests (walk up within 2.4 m in 10 s for +$40, else −$30), and a surprise party for Family regulars (three guests). Not done: a clerk's leaving-work scene.
+- Tests: `tests/driving.cjs` (parking, community day), `tests/shopfurniture.cjs`.

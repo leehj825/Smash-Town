@@ -123,6 +123,36 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { cleared: !G.recognised, up: G.heat + (G.warnT > 0 ? 99 : 0) > h0 };
     });
     ok(rc.cleared && rc.up, 'a passer-by recognises the hit-and-run driver', JSON.stringify(rc));
+    // parking: a car left by a hydrant gets a ticket, then is towed
+    const pk = await p2.evaluate(() => {
+      const G = window.__smash.game, w = G.world, out = {};
+      const hy = w.circles.find((c) => !c.dead && c.smash && c.smash.type === 'hydrant');
+      const car = G.driving; car.ctrl.reset(hy.x + 1.2, hy.z, 0); car.ctrl.vx = car.ctrl.vz = 0; car.owned = true;
+      G.humans.setPlayerActive(true, car.x + 30, car.z, 0); G.driving = null; G.onFoot = true; G.cash = 1000;
+      const lastDriven = G.lastDriven; G.parkT.set(car.id, 58);
+      for (let i = 0; i < 80; i++) G.update(0.05);
+      out.ticket = G.cash < 1000;
+      G.parkT.set(car.id, 118);
+      const x0 = car.x; for (let i = 0; i < 80; i++) G.update(0.05);
+      out.towed = Math.hypot(car.x - x0, 0) > 5 || Math.hypot(car.x - hy.x, car.z - hy.z) > 10;
+      return out;
+    });
+    ok(pk.ticket && pk.towed, 'a car left by a hydrant gets a ticket and then a tow', JSON.stringify(pk));
+    // community day: a district that likes you holds a market, and joining pays
+    const cd = await p2.evaluate(() => {
+      const G = window.__smash.game; G.state = 'play'; G.inside = null; G.stars = 0; G.clock.auto = false; G.clock.hour = 12;
+      G.humans.setPlayerActive(true, G.humans.player.x, G.humans.player.z, 0);
+      const px = G.humans.player.x, pz = G.humans.player.z;
+      G.save.rep = {}; G.save.rep[G.reputation.area(px, pz)] = 60; (G.save.flags ??= {}).cd = -1;
+      const out = {}; G.communityDay.checkT = 0;
+      for (let i = 0; i < 30 && !G.communityDay.active; i++) { G.communityDay.checkT = 0; G.communityDay.update(0.1); }
+      out.started = G.communityDay.active;
+      const s = G.communityDay.spot; if (s) { G.humans.player.x = s.x; G.humans.player.z = s.z; }
+      const c0 = G.cash; G.communityDay.update(0.1); out.paid = G.cash > c0; out.ended = !G.communityDay.active;
+      G.save.rep = {};
+      return out;
+    });
+    ok(cd.started && cd.paid && cd.ended, 'a friendly district holds a community day and joining it pays', JSON.stringify(cd));
     // the district's feeling changes shop hours
     const late = await p2.evaluate(() => {
       const G = window.__smash.game, r = G.interiors.rooms.find((q) => q.hours && q.door && q.door.x < 1e5);

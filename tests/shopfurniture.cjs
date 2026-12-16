@@ -70,6 +70,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.humans.player.x = bk.ox + 3.3; G.humans.player.z = bk.oz - 3.4; G.humans.player.hp = 10;
       ST.evT = 0; ST.tick(0.1);
       out.treat = ST.evDone.has('treat') && G.humans.player.hp > 10;
+      // more happenings for a family regular: the owner's story, a party, and a pickpocket among the guests
+      for (let i = 0; i < 8; i++) { ST.evT = 0; ST.tick(0.1); }
+      out.story = ST.evDone.has('story'); out.party = ST.evDone.has('party') && ST.guests.length === 3;
+      ST.pick = null; ST.evDone.delete('thief'); const g0 = ST.guests.find((q) => q.fig);
+      Math.random = () => 0.1; ST.evT = 0; ST.tick(0.1); out.pick = !!ST.pick;
+      if (ST.pick) { G.humans.player.x = ST.pick.g.fig.x; G.humans.player.z = ST.pick.g.fig.z; const c0 = G.cash; ST.tick(0.1); out.caught = G.cash === c0 + 40 && !ST.pick; }
       delete G.save.flags['lv_' + bk.id]; delete G.save.flags['lvd_' + bk.id];
       ST.leave();
       ST.visits.length = 0;
@@ -106,6 +112,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.spills >= 20, 'shop fronts throw light on the pavement at night', String(r.spills));
     ok(r.audioRoom, 'each room has its own sound');
     ok(r.fronts >= 20, 'the street shops have dressed fronts', String(r.fronts));
+    ok(r.story && r.party && r.pick && r.caught, 'owner story, family party, and a pickpocket you can catch', JSON.stringify({ s: r.story, p: r.party, k: r.pick, c: r.caught }));
     ok(r.gossip && r.treat, 'the clerk gossips and treats a regular', JSON.stringify({ g: r.gossip, t: r.treat }));
     ok(r.solids > 150, 'shop furniture adds solid colliders', String(r.solids));
     ok(r.front, 'the front wall of the shops is see-through');
