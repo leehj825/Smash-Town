@@ -59,6 +59,7 @@ import { EmergencyJob } from './emergency';
 import { Fires } from './fires';
 import { TownLife } from './townlife';
 import { ShopProps } from './shopprops';
+import { ShopStaff } from './shopstaff';
 import { Thieves } from './thieves';
 import { Factions } from './factions';
 import { Insides } from './insides';
@@ -66,6 +67,7 @@ import { Clock } from './clock';
 import { Completion } from './completion';
 import { Riots } from './riots';
 import { Crossfire } from './crossfire';
+import { CarController } from './carController';
 import { Witnesses } from './witness';
 import { TruckHeist } from './truckheist';
 import { Crew } from './crew';
@@ -261,6 +263,7 @@ export class Game {
   fires!: Fires;
   townlife!: TownLife;
   shopprops!: ShopProps;
+  shopstaff!: ShopStaff;
   thieves!: Thieves;
   factions!: Factions;
   readonly insides = new Insides(this);
@@ -384,6 +387,8 @@ export class Game {
   // combo
   private comboCount = 0;
   private comboTimer = 0;
+  /** Seconds of careful driving in town since the last crash, hit or smash (a minute earns a safe-driving bonus). */
+  cleanDriveT = 0;
 
   // on foot
   private foot = { position: new THREE.Vector3(), heading: 0, lateralSpeed: 0, forwardSpeed: 0, speed: 0, nitroActive: false, camScale: 1, foot: true, sprinting: false };
@@ -518,6 +523,7 @@ export class Game {
     this.society = new Society(this);
     this.townlife = new TownLife(this);
     this.shopprops = new ShopProps(this);
+    this.shopstaff = new ShopStaff(this);
     this.skills = new Skills(this);
     this.buddy = new Buddy(this);
     this.transit = new Transit(this);
@@ -795,9 +801,10 @@ export class Game {
     const c = v.ctrl;
     this.vfx.emitSparks(c.position.x, 0.8, c.position.z, Math.min(10, 2 + s * 0.4));
     if (v === this.driving) {
+      this.cleanDriveT = 0;
       this.input.rumble(Math.min(1, s / 18), 0.5, 140);
-      this.cameraRig.shake(Math.min(1, s / 22));
-      if (s > 9) this.hitStop = Math.max(this.hitStop, 0.03);
+      this.cameraRig.shake(Math.min(0.7, s / 30));
+      if (s > 14) this.hitStop = Math.max(this.hitStop, 0.03);
       this.audio.crash(s);
       this.damageTotal += s * 120;
     } else if (this.nearPlayer(c.position.x, c.position.z, 50)) {
@@ -817,6 +824,8 @@ export class Game {
     this.cityWorks.report(c);
     if (!byPlayer) return;
     this.smashTotal++;
+    this.cleanDriveT = 0;
+    this.reputation.add(c.x, c.z, -0.4);   // the street's own things: the neighbourhood notices
     this.progress.add('smashes');
     this.input.rumble(0.3, 0.7, 90);
     const quest = this.story.onSmash(); // clearing the junk for Donna is the quest: no heat for it
@@ -826,7 +835,7 @@ export class Game {
     // smashing things earns nothing (it is not a job): the combo only shows how wild you are being
     const mult = Math.min(10, 1 + Math.floor(this.comboCount / 2));
     this.popups.spawn(c.x, 1.8, c.z, mult > 1 ? `x${mult}` : t('pop.smash'), '#ffb347');
-    if (!quest) this.addHeat(3);
+    if (!quest) this.minorOffense(3);
     // the feel of it: a short freeze for the big props, a sound that climbs with the combo
     const heavy = c.smash.type === 'bench' || c.smash.type === 'newsstand' || c.smash.type === 'lamp';
     this.hitStop = Math.max(this.hitStop, heavy ? 0.055 : 0.03);
@@ -1339,6 +1348,7 @@ export class Game {
     {
       const look = this.humans.player.look;
       for (const v of this.vehicles) v.ctrl.guard = v === this.driving ? this.skills.crashGuard : 1;
+      this.softDriving(dt);
       for (const v of this.vehicles) if (v.isBike) v.setRider(v === this.driving && !this.onFoot, look.pants, look.shirt, look.skin);
     }
     // night and rain empty the streets: fewer people out walking
@@ -1400,6 +1410,7 @@ export class Game {
     this.snow.update(dt);
     this.atmos.update(dt);
     this.interiors.animateShutters(dt);
+    this.shopstaff.outdoor(dt);
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; const nearShop = this.interiors.street(this.focusX, this.focusZ, this.clock.hour); this.audio.setStreet(this.inside ? 0 : Math.max(0, 1 - nearShop / 28)); this.rainShelter(); }
     this.updateWanted(dt);
     this.updateHeli(dt);
@@ -1839,8 +1850,9 @@ export class Game {
             this.audio.crash(s);
             this.damageTotal += s * 120;
             if (s > 6 && this.heatCooldown <= 0 && !other.isPolice && other.ai === 'traffic') {
-              this.addHeat(10);
+              this.minorOffense(10);
               this.heatCooldown = 1.2;
+              if (!this.crashScene) this.crashScene = { x: midX, z: midZ, fee: 30, rep: 1, t: 25, still: 0, who: 'car' };
             }
           } else if (this.nearPlayer(midX, midZ, 50)) this.audio.crash(s * 0.6);
         }
@@ -1857,8 +1869,10 @@ export class Game {
         const h = this.humans.hitByVehicle(v.x + fxv * off, v.z + fzv * off, c.collisionRadius, c.vx, c.vz);
         if (h && v === this.driving) {
           if (v.kind === 'bicycle' || (v.kind === 'scooter' && c.speed < 6)) { this.audio.thump(); continue; } // a bike brushing past is not a hit-and-run
-          this.addHeat((h.role === Role.Cop ? 20 : 15) + (h.state === St.Dead && h.role === Role.Civ ? 5 : 0));
+          this.minorOffense(c.speed < 6 && h.state !== St.Dead ? 5 : (h.role === Role.Cop ? 20 : 15) + (h.state === St.Dead && h.role === Role.Civ ? 5 : 0)); // a slow bump is an accident, not an attack
           if (h.role === Role.Civ) this.bus.emit({ type: 'civRunOver', x: h.x, z: h.z, killed: h.state === St.Dead });
+          this.cleanDriveT = 0;
+          if (h.state !== St.Dead && h.role === Role.Civ) this.crashScene = { x: h.x, z: h.z, fee: 60, rep: 3, t: 25, still: 0, who: 'person' };
           this.audio.thump();
           this.vfx.emitDebris(h.x, 1, h.z, c.vx, c.vz, 0xe85a4f, 4);
           this.cameraRig.shake(0.25);
@@ -2301,6 +2315,92 @@ export class Game {
 
   /** Set by main: lowers the radio under sirens. */
   radioDuck: ((v: number) => void) | null = null;
+
+  /** The car the player drives handles softly; in the city its top speed is lower, and the assist brakes when somebody is right ahead. */
+  /** Seconds left of a police warning ("pull over"): standing still ends it, driving off turns it into a star. */
+  warnT = 0;
+  private wetWarned = false;
+  /** The scene of an accident the player caused: stopping beside it and owning up (a payment) wins back a little of the district's trust. */
+  crashScene: { x: number; z: number; fee: number; rep: number; t: number; still: number; who: 'person' | 'car' } | null = null;
+  private accidentUpdate(dt: number): void {
+    const a = this.crashScene, d = this.driving;
+    if (!a) return;
+    a.t -= dt;
+    if (a.t <= 0 || !d || this.onFoot) { this.crashScene = null; return; }
+    if (Math.hypot(d.x - a.x, d.z - a.z) > 30) return;
+    a.still = d.ctrl.speed < 2 ? a.still + dt : 0;
+    if (a.still < 1.5) return;
+    const fee = Math.min(this.cash, a.fee); this.cash -= fee; this.saveDirty = true; this.hud.setCash(this.cash);
+    this.reputation.add(a.x, a.z, a.rep);
+    this.coolHeat(a.who === 'person' ? 10 : 5);
+    this.hud.toast(bi(`You stopped and made it right: $${fee}. People think better of you.`, `차를 세우고 책임졌어요: $${fee}. 사람들이 좋게 봐요.`), 3000);
+    this.crashScene = null;
+  }
+  private warnStill = 0;
+  /** A small offence (a bump, a smashed bin, a scrape with traffic): with a cop in sight it only earns a warning to stop, otherwise a little heat. */
+  minorOffense(n: number): void {
+    if (this.stars > 0 || this.state === 'dialog') { this.addHeat(n); return; }
+    const d = this.driving;
+    const seen = d && !this.onFoot && this.vehicles.some((v) => v.isPolice && v.ai !== 'wreck' && !v.ctrl.wrecked && Math.hypot(v.x - d.x, v.z - d.z) < 70);
+    if (!seen) { this.addHeat(n); return; }
+    if (this.warnT > 0) return;
+    this.warnT = 12; this.warnStill = 0;
+    this.hud.toast(bi('Police: pull over! Stop the car.', '경찰: 차를 세우세요! 정차하세요.'), 3000);
+  }
+  private warnUpdate(dt: number): void {
+    if (this.warnT <= 0) return;
+    const d = this.driving;
+    if (!d || this.onFoot || this.stars > 0) { this.warnT = 0; return; }
+    this.warnStill = d.ctrl.speed < 2 ? this.warnStill + dt : 0;
+    if (this.warnStill > 1.5) {
+      this.warnT = 0;
+      const fine = Math.min(this.cash, 40); this.cash -= fine;
+      this.hud.toast(bi(`Warning given, fine $${fine}. Drive carefully.`, `경고만 받았어요. 벌금 $${fine}. 조심히 운전하세요.`), 2600);
+      return;
+    }
+    this.warnT -= dt;
+    if (this.warnT <= 0) { this.warnT = 0; this.addHeat(35); }
+  }
+
+  private softDriving(dt: number): void {
+    this.warnUpdate(dt);
+    this.accidentUpdate(dt);
+    {
+      const g = CarController.gripMul * CarController.roadMul;
+      if (g < 0.9 && !this.wetWarned && this.driving && !this.onFoot) { this.wetWarned = true; this.hud.toast(bi('Slippery road: brake early and take it easy.', '길이 미끄러워요. 일찍 브레이크를 밟고 천천히 가세요.'), 3200); }
+      else if (g > 0.97) this.wetWarned = false;
+    }
+    {
+      const d = this.driving, w = this.world;
+      if (d && !this.onFoot && !d.isBike && !d.ctrl.flight && !d.ctrl.boat && this.stars === 0 && d.ctrl.forwardSpeed > 5 && d.x > 0 && d.z > 0 && d.x < w.width && d.z < w.depth) {
+        this.cleanDriveT += dt;
+        if (this.cleanDriveT >= 60) {
+          this.cleanDriveT = 0;
+          this.addCash(25, 'other');
+          this.reputation.add(d.x, d.z, 1);
+          this.popups.spawn(d.x, 3, d.z, bi('Safe driving +$25', '안전운전 +$25'), '#7ee0a0');
+        }
+      } else if (!d || this.onFoot) this.cleanDriveT = 0;
+    }
+    for (const v of this.vehicles) {
+      const mine = v === this.driving && !v.isBike && !v.ctrl.flight && !v.ctrl.boat;
+      v.ctrl.soft = mine;
+      if (!mine) { v.ctrl.cityTarget = 1; v.ctrl.assist = 0; continue; }
+      const w = this.world, inCity = v.x > 0 && v.z > 0 && v.x < w.width && v.z < w.depth && this.humans.lotNear(v.x, v.z)?.district !== 'forest';
+      const wet = Math.min(1, CarController.gripMul * CarController.roadMul);   // rain, snow and ice: a slower town and a longer way to stop
+      v.ctrl.cityTarget = inCity ? 0.72 * (0.78 + 0.22 * wet) : 1;
+      // somebody right ahead (inside a narrow lane in front of the car, closer than it can stop in): the assist eases off the gas and brakes
+      let assist = 0;
+      const sp = v.ctrl.forwardSpeed;
+      if (settings.driveAssist && sp > 5 && !this.input.nitro && !this.input.handbrake) {
+        const fx = Math.sin(v.ctrl.heading), fz = Math.cos(v.ctrl.heading), reach = 4 + sp * sp / (26 * wet);
+        const ahead = (x: number, z: number, r: number): boolean => { const dx = x - v.x, dz = z - v.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); return along > 1 && along < reach && side < 1.5 + r; };
+        for (const h of this.humans.list) if (h.active && h !== this.humans.player && h.state !== St.Dead && h.grounded && ahead(h.x, h.z, 0.4)) { assist = 1; break; }
+        if (!assist) for (const o of this.vehicles) if (o !== v && !o.isBike && ahead(o.x, o.z, 1.2) && o.ctrl.speed < sp - 3) { assist = 0.8; break; }
+      }
+      v.ctrl.assist = assist;
+    }
+  }
 
   private updateAudio(dt: number): void {
     const d = this.driving;

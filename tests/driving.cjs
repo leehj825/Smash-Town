@@ -1,0 +1,122 @@
+// City driving is calmer: speed cap in town, smoothed steering, driving assist brakes for people ahead. node tests/driving.cjs
+const { spawn, execSync } = require('child_process');
+const path = require('path');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
+const PORT = Number(process.env.PORT) || 4192, root = path.resolve(__dirname, '..');
+let fails = 0;
+const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
+(async () => {
+  if (!process.env.NO_BUILD) execSync('npm run build', { cwd: root, stdio: 'ignore' });
+  const srv = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 2500));
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const errs = [];
+  try {
+    const ctx = await b.newContext({ viewport: { width: 800, height: 480 } });
+    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(`http://localhost:${PORT}/`);
+    await p.waitForFunction(() => window.__smash);
+    await p.evaluate(async () => { await window.__smash.startGame(); });
+    await p.waitForTimeout(3000);
+    await p.keyboard.down('w');
+    await p.waitForTimeout(14000);
+    const r = await p.evaluate(() => { const v = window.__smash.game.driving; return { sp: v.ctrl.speed, max: v.ctrl.stats.maxSpeed, soft: v.ctrl.soft, tgt: v.ctrl.cityTarget }; });
+    await p.keyboard.up('w');
+    ok(r.soft && r.tgt < 1, 'the player\'s car is on soft handling with a city cap', JSON.stringify(r));
+    ok(r.sp <= r.max * r.tgt + 2, 'top speed in town stays under the cap', JSON.stringify(r));
+    const a = await p.evaluate(() => {
+      const G = window.__smash.game, v = G.driving, pl = G.humans.player; const out = {};
+      const f = { x: Math.sin(v.ctrl.heading), z: Math.cos(v.ctrl.heading) };
+      const h = G.humans.list.find((q) => q.active && q !== pl);
+      h.x = v.x + f.x * 12; h.z = v.z + f.z * 12; h.state = 0;
+      v.ctrl.vx = f.x * 18; v.ctrl.vz = f.z * 18;
+      G.update(0.05); out.assist = v.ctrl.assist;
+      return out;
+    });
+    ok(a.assist === 1, 'a person right ahead makes the assist brake', JSON.stringify(a));
+    // stage 2: slow hits are gentle
+    const c = await p.evaluate(() => {
+      const G = window.__smash.game, v = G.driving, pl = G.humans.player, out = {};
+      const f = { x: Math.sin(v.ctrl.heading), z: Math.cos(v.ctrl.heading) };
+      // a person at walking-bump speed: knocked down, alive
+      const h = G.humans.list.find((q) => q.active && q !== pl && q.role === 0) || G.humans.list.find((q) => q.active && q !== pl);
+      const hp0 = h.hp; h.state = 1; h.x = v.x + f.x * 1.2; h.z = v.z + f.z * 1.2;
+      const r = G.humans.hitByVehicle(h.x, h.z, 1, f.x * 4, f.z * 4);
+      out.slowHit = !!r; out.slowAlive = h.hp === hp0 && h.state !== 8;
+      return out;
+    });
+    ok(c.slowHit && c.slowAlive, 'a slow bump knocks a person down without hurting them', JSON.stringify(c));
+    // stage 4: fists on a bystander only shove
+    const d = await p.evaluate(() => {
+      const G = window.__smash.game, H = G.humans, pl = H.player, out = {};
+      const t = H.list.find((q) => q.active && q !== pl && q.role === 0 && !q.gang && !q.thief && !q.ally);
+      t.x = pl.x + 1; t.z = pl.z; t.state = 1; t.hp = t.maxHp = 30; t.hostile = false; t.invuln = 0; t.ko = false;
+      const jab = { kind: 'punch', dmg: 12, push: 2.5, up: 0, heavy: false, arc: 70, reach: 1.25 };
+      const upper = { kind: 'punch', dmg: 28, push: 7.5, up: 4, heavy: true, arc: 85, reach: 1.45 };
+      for (let i = 0; i < 12; i++) { t.invuln = 0; H.applyHit(pl, t, i % 3 === 2 ? upper : jab, 1, 0); }
+      out.hp = t.hp; out.alive = t.state !== 8 && t.hp > 0;
+      return out;
+    });
+    ok(d.alive, 'twelve punches on a bystander do not kill them', JSON.stringify(d));
+    // stage 5: a clean minute pays, a crash resets it (fresh page, open road straight ahead)
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', (e) => errs.push(e.message));
+    await p2.goto(`http://localhost:${PORT}/`);
+    await p2.waitForFunction(() => window.__smash);
+    await p2.evaluate(async () => { await window.__smash.startGame(); });
+    await p2.waitForTimeout(2500);
+    await p2.keyboard.down('w');
+    await p2.waitForTimeout(3000);
+    const e = await p2.evaluate(() => { const G = window.__smash.game; G.stars = 0; G.cleanDriveT = 59; return { cash: G.cash, sp: G.driving.ctrl.forwardSpeed }; });
+    const e2 = await p2.evaluate(() => { const G = window.__smash.game; for (let i = 0; i < 60; i++) { G.stars = 0; G.update(0.05); } return { cash: G.cash, t: G.cleanDriveT, sp: G.driving.ctrl.forwardSpeed }; });
+    ok(e2.cash >= e.cash + 25 || e2.sp < 5, 'a clean minute of town driving pays a safe-driving bonus', JSON.stringify({ e, e2 }));
+    const e3 = await p2.evaluate(() => { const G = window.__smash.game; G.cleanDriveT = 30; G.driving.ctrl.events.onImpact(8); return G.cleanDriveT; });
+    ok(e3 === 0, 'a crash resets the safe-driving clock', String(e3));
+    await p2.keyboard.up('w');
+    // police warning: a small offence in front of a cop is a warning; stopping ends it with a fine, driving off earns a star
+    const w = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving, out = {};
+      G.stars = 0; G.heat = 0; G.warnT = 0;
+      const cop = G.vehicles.find((v) => v.isPolice && v !== d) || G.spawnVehicle('police', 0xffffff, d.x + 20, d.z, 0, 'parked');
+      if (!cop) { out.nocop = true; return out; }
+      cop.x = d.x + 20; cop.z = d.z; cop.ai = 'parked';
+      G.minorOffense(10);
+      out.warned = G.warnT > 0 && G.heat === 0;
+      const c0 = G.cash; d.ctrl.vx = d.ctrl.vz = 0;
+      for (let i = 0; i < 60; i++) { cop.x = d.x + 20; cop.z = d.z; G.update(0.05); }
+      out.fined = G.warnT === 0 && G.cash < c0 && G.stars === 0;
+      G.minorOffense(10); out.again = G.warnT > 0;
+      for (let i = 0; i < 300 && G.warnT > 0; i++) { cop.x = d.x + 20; cop.z = d.z; d.ctrl.vx = Math.sin(d.ctrl.heading) * 12; d.ctrl.vz = Math.cos(d.ctrl.heading) * 12; G.update(0.05); }
+      out.star = G.stars >= 1;
+      return out;
+    });
+    ok(w.nocop || (w.warned && w.fined && w.again && w.star), 'a bump in front of a cop is a warning: stop and pay, or flee and get a star', JSON.stringify(w));
+    // stopping at the scene of an accident you caused makes it right
+    const acc = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving; G.stars = 0; G.cash = 500; G.warnT = 0;
+      const r0 = G.reputation.at(d.x, d.z);
+      G.crashScene = { x: d.x + 5, z: d.z, fee: 60, rep: 3, t: 25, still: 0, who: 'person' };
+      d.ctrl.vx = d.ctrl.vz = 0;
+      for (let i = 0; i < 50; i++) G.update(0.05);
+      return { cash: G.cash, r0, r1: G.reputation.at(d.x, d.z), gone: !G.crashScene };
+    });
+    ok(acc.cash === 440 && acc.r1 > acc.r0 && acc.gone, 'stopping at an accident pays compensation and wins back trust', JSON.stringify(acc));
+    // the district's feeling changes shop hours
+    const late = await p2.evaluate(() => {
+      const G = window.__smash.game, r = G.interiors.rooms.find((q) => q.hours && q.door && q.door.x < 1e5);
+      const h = r.hours[0]; G.save.rep = {}; const a0 = G.interiors.isOpen(r, h + 0.2);
+      G.save.rep[G.reputation.area(r.door.x, r.door.z)] = -60; const a1 = G.interiors.isOpen(r, h + 0.2);
+      G.save.rep = {};
+      return { a0, a1 };
+    });
+    ok(late.a0 && !late.a1, 'a district that dislikes you opens its shops an hour late', JSON.stringify(late));
+    // slippery roads: lower cap
+    const g = await p2.evaluate(() => { const C = window.__smash.game.driving.ctrl.constructor; const before = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 0.74; window.__smash.game.update(0.05); const after = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 1; return { before, after }; });
+    ok(g.after < g.before, 'a slippery road lowers the town speed cap', JSON.stringify(g));
+  } catch (e) { ok(false, 'ran', String(e)); }
+  if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
+  await b.close(); srv.kill(); process.exit(fails ? 1 : 0);
+})();

@@ -28,7 +28,7 @@ export class Insides {
       if (room.id === 'home') G.trophies.refresh(room);
       if (room.id === 'garage') G.hideouts.parkCarInBay(room);
       G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2.2, Math.PI);
-      G.cameraRig.ignore = null; G.audio.setRoom(room.id);
+      G.cameraRig.ignore = null; G.audio.setRoom(room.id); G.shopstaff.enter(room);
       G.syncFoot();
       G.cameraRig.snap();
       G.hud.toast(`${bi(room.en, room.ko)}`, 1800);
@@ -41,7 +41,7 @@ export class Insides {
     G.fadeThen(() => {
       const r = G.ret;
       const car = G.inside?.id === 'garage' ? G.hideouts.returnCarToStreet() : null;
-      G.inside = null; G.cameraRig.indoor = false; G.audio.setRoom('');
+      G.inside = null; G.cameraRig.indoor = false; G.audio.setRoom(''); G.shopstaff.leave();
       G.interiors.lightRoom(null);
       document.body.classList.remove('can-rob');
       G.humans.setPlayerActive(true, r.x, r.z, r.h);
@@ -79,6 +79,8 @@ export class Insides {
     G.slash.update(dt);
     G.guns.tick(dt);
     G.audio.tickRoom(dt);
+    G.audio.setRain(G.weatherKind === 'rain' || G.weatherKind === 'storm' ? 0.3 : 0);   // rain on the roof, muffled
+    G.shopstaff.tick(dt);
     G.interiors.update(dt, { night: G.env.night, hour: G.clock.hour, wet: G.weatherKind === 'rain' || G.weatherKind === 'storm', snow: G.weatherKind === 'snow' });
     if ((room.id === 'garage' || room.id === 'home') && G.stars > 0) G.hideouts.hideDecay(dt);
     if (room.id === 'bank') G.shops.updateHeist(dt, room);

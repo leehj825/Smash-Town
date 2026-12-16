@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shopDetail, shopExtras, SOLIDS, styleOf, moodLight } from './shopdetail';
+import { shopDetail, shopExtras, SOLIDS, styleOf, moodLight, windowSpot } from './shopdetail';
 import { shopSurfaces } from './shoptextures';
 import { Beacon } from './beacon';
 import { bi } from './i18n';
@@ -254,6 +254,13 @@ export class Interiors {
       mb.add(new THREE.ConeGeometry(0.35, 0.75, 4), 0xffd23a, new THREE.Matrix4().makeTranslation(ox - 1.4, 0.4, oz + D / 2 - 1.6));
       const mopMesh = new THREE.Mesh(mb.build(), frontWallMat0); mopMesh.visible = false; this.group.add(mopMesh);
       this.decor.set(d.id, { rain: rainMesh, mop: mopMesh });
+      // the window shows the weather and the hour: the sky, drops running down the glass in rain, stars at night
+      const ws = windowSpot(d.id, ox, oz, D);
+      if (ws) {
+        const mk = (m: THREE.Material, z: number): THREE.Mesh => { const q = new THREE.Mesh(Interiors.windowPane, m); q.position.set(ws.x, ws.y, ws.z + z); this.group.add(q); return q; };
+        mk(this.viewMat, 0); const drops = mk(this.dropMat, 0.01), stars = mk(this.starMat, 0.005); drops.visible = false; stars.visible = false;
+        this.windows.set(d.id, { drops, stars });
+      }
       const fb = new MeshBuilder(); fb.box(W + T * 2, H, T, ox, H / 2, oz + D / 2 + T / 2, d.wall);
       const front = new THREE.Mesh(fb.build(), frontWallMat); front.renderOrder = 5; this.group.add(front);
       const light = this.roomLight;
@@ -291,12 +298,7 @@ export class Interiors {
     // the shop's clerk stands at the end of the counter in an apron of the shop's colour
     const hasClerk = (STREET_KINDS as string[]).includes(id) || (VALLEY_KINDS as string[]).includes(id) || (COUNTRY_KINDS as string[]).includes(id) || (REGION_KINDS as string[]).includes(id) || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(id);
     const skin = [0xf1c7a0, 0xd9a273, 0xa8744a, 0x7a4d2e][(ox / 80 | 0) % 4];
-    if (hasClerk) {
-    b.box(0.26, 0.8, 0.18, ox + 3.15, 0.4, oz - 3.4, 0x2a2f45); b.box(0.26, 0.8, 0.18, ox + 3.5, 0.4, oz - 3.4, 0x2a2f45);                // legs
-    b.box(0.7, 0.75, 0.3, ox + 3.33, 1.18, oz - 3.4, color); b.box(0.74, 0.12, 0.34, ox + 3.33, 1.5, oz - 3.4, 0xffffff);                  // apron and collar
-    b.box(0.2, 0.7, 0.2, ox + 2.9, 1.15, oz - 3.4, color); b.box(0.2, 0.7, 0.2, ox + 3.76, 1.15, oz - 3.4, color);                         // arms
-    b.box(0.34, 0.36, 0.32, ox + 3.33, 1.74, oz - 3.4, skin); b.box(0.38, 0.14, 0.36, ox + 3.33, 1.94, oz - 3.4, 0x2a1a10);               // head and hair
-    }
+    void hasClerk; void skin;   // (the clerk is a figure of its own now: shopstaff.ts)
     switch (id) {
       case 'mart':
         for (let i = 0; i < 3; i++) { b.box(1.8, 1.2, 0.9, ox - 3 + i * 3, 0.6, oz + 0.6, 0xdfe9f2); b.box(1.7, 0.08, 0.8, ox - 3 + i * 3, 1.24, oz + 0.6, 0x6bb6e8); }   // freezers
@@ -424,7 +426,11 @@ export class Interiors {
   }
 
   // ---- the downtown shopping street: the street shops' doors sit on the shop fronts of the towers nearest the plaza, each with a name board
-  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite; shutter?: THREE.Mesh; moving?: boolean; k: number; want: number; near: boolean }[] = [];
+  /** Set by the shop staff: does this shop have guests right now (its sign lights up). */
+  busy: (id: string) => boolean = () => false;
+  /** Hours a shop opens later than its sign says (set by the game: shopkeepers in a district that dislikes you are slow to open). */
+  lateOpen: (room: Room) => number = () => 0;
+  private signs: { sprite: THREE.Sprite; room: Room; glow: THREE.Sprite; spill?: THREE.Mesh; shutter?: THREE.Mesh; moving?: boolean; k: number; want: number; near: boolean }[] = [];
 
   private placeStreet(world: World): void {
     const street = this.rooms.filter((r) => r.street);
@@ -485,7 +491,11 @@ export class Interiors {
       shutter.position.set(s.x - Math.sin(s.h) * (signOff < 0 ? 1.85 : 1.55), 1.7, s.z - Math.cos(s.h) * (signOff < 0 ? 1.85 : 1.55));
       shutter.visible = false;
       this.group.add(shutter);
-      this.signs.push({ sprite, room: r, glow, shutter, k: 0, want: 0, near: false });
+      // the light of the shop window falls on the pavement in front of the door after dark
+      const spill = new THREE.Mesh(new THREE.PlaneGeometry(8, 4.4), new THREE.MeshBasicMaterial({ map: Interiors.haloTexture(), color: new THREE.Color(r.css).lerp(new THREE.Color(0xffd890), 0.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+      spill.rotation.set(-Math.PI / 2, 0, -s.h); spill.position.set(s.x + Math.sin(s.h) * 0.9, 0.09, s.z + Math.cos(s.h) * 0.9); spill.visible = false; spill.renderOrder = 3;
+      this.group.add(spill);
+      this.signs.push({ sprite, room: r, glow, spill, shutter, k: 0, want: 0, near: false });
       this.dressFront(r, s, signOff);
     });
   }
@@ -577,7 +587,7 @@ export class Interiors {
   /** Is this room open at this hour of the clock (0-24)? */
   isOpen(room: Room, hour: number): boolean {
     if (!room.hours) return true;
-    const [a, b] = room.hours;
+    const [a0, b] = room.hours, a = Math.min(b - 1, a0 + this.lateOpen(room));
     return (hour >= a && hour < b) || (hour + 24 >= a && hour + 24 < b);
   }
 
@@ -593,13 +603,22 @@ export class Interiors {
       r.beacon.visible = open && d < 150;
       if (open && d < near) near = d;
       const night = hour >= 18 || hour < 6;
-      const lit = open && night && d < 90;
+      const lit = open && (night || this.busy(s.room.id)) && d < 90;
       s.glow.visible = lit;
+      if (s.spill) { s.spill.visible = lit && d < 60; if (s.spill.visible) (s.spill.material as THREE.MeshBasicMaterial).opacity = night ? 0.3 : 0.1; }
       if (lit) {
-        // a tired neon tube now and then stutters (each sign has its own habit)
+        // a tired neon tube now and then stutters (each sign has its own habit); the lively shops pulse, blink or run through colours
         const tm = performance.now() / 1000, bad = Math.abs(Math.sin(s.room.ox * 12.9898)) % 1 > 0.7;
         const stutter = bad && Math.sin(tm * 2.3 + s.room.ox) > 0.82 && Math.sin(tm * 31 + s.room.ox) > 0 ? 0.25 : 1;
-        (s.glow.material as THREE.SpriteMaterial).opacity = (0.55 + 0.1 * Math.sin(hour * 97 + s.room.ox)) * stutter;
+        const mat = s.glow.material as THREE.SpriteMaterial, id = s.room.id as string, base = new THREE.Color(s.room.css);
+        let k = 0.55 + 0.1 * Math.sin(hour * 97 + s.room.ox);
+        if (id === 'cinema' || id === 'casino' || id === 'arcade') k = 0.55 + 0.25 * Math.sin(tm * 2.2 + s.room.ox);                       // a slow breathing glow
+        else if (id === 'motel' || id === 'pizza' || id === 'diner') k = Math.sin(tm * 3.1 + s.room.ox) > -0.1 ? 0.65 : 0.12;               // an on-off sign
+        if (id === 'karaoke' || id === 'casino' || id === 'arcade') base.setHSL((tm * 0.12 + s.room.ox * 0.01) % 1, 0.85, 0.6);                // colours chase through the tubes
+        mat.color.copy(base);
+        mat.opacity = k * stutter;
+        (s.sprite.material as THREE.SpriteMaterial).opacity = (id === 'motel' || id === 'pizza' || id === 'diner') ? (k > 0.4 ? 1 : 0.7) : (bad ? 0.75 + 0.25 * stutter : 1);   // a worn sign dims with its tube
+        if (s.spill) (s.spill.material as THREE.MeshBasicMaterial).color.copy(base).lerp(new THREE.Color(0xffd890), 0.4);
       }
     }
     return near;
@@ -663,6 +682,22 @@ export class Interiors {
 
   private moodId = ''; private moodT = 0;
   private readonly decor = new Map<string, { rain: THREE.Mesh; mop: THREE.Mesh }>();
+  private static windowPane = new THREE.PlaneGeometry(1.5, 1.1);
+  private readonly viewMat = new THREE.MeshBasicMaterial({ color: 0x9fd4f0 });
+  private readonly dropMat = new THREE.MeshBasicMaterial({ map: Interiors.dropTexture(), transparent: true, depthWrite: false });
+  private readonly starMat = new THREE.MeshBasicMaterial({ map: Interiors.starTexture(), transparent: true, depthWrite: false });
+  private readonly windows = new Map<string, { drops: THREE.Mesh; stars: THREE.Mesh }>();
+  private static dropTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d');
+    if (g) for (let i = 0; i < 18; i++) { const x = (i * 37) % 64, y = (i * 53) % 64; g.fillStyle = 'rgba(235,245,255,0.75)'; g.beginPath(); g.ellipse(x, y, 1.6, 3.4, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(235,245,255,0.3)'; g.fillRect(x - 0.5, y + 3, 1, 8); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+  private static starTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d');
+    if (g) { for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(255,255,230,${0.5 + (i % 3) * 0.2})`; g.fillRect((i * 29) % 62, (i * 47) % 40, 2, 2); } g.fillStyle = 'rgba(255,240,170,0.9)'; g.beginPath(); g.arc(48, 14, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(12,20,48,1)'; g.beginPath(); g.arc(51, 12, 4.5, 0, Math.PI * 2); g.fill(); }
+    return new THREE.CanvasTexture(c);
+  }
+
   /** What the weather and the hour add to the room the player is in: the lamp warms at night and greys in rain, a wet mat and umbrellas when it rains, a mop and a sign in the last hour before closing. */
   update(dt: number, ctx?: { night: number; hour: number; wet: boolean; snow: boolean }): void {
     for (const r of this.rooms) r.beacon.update(dt);
@@ -672,6 +707,16 @@ export class Interiors {
         const L = this.roomLight;
         L.color.lerp(new THREE.Color(0xffa860), 0.28 * ctx.night); L.intensity *= 1 + 0.22 * ctx.night;
         if (ctx.wet) { L.color.lerp(new THREE.Color(0xb8c8e0), 0.18); L.intensity *= 0.92; }
+      }
+      if (ctx) {
+        const day = new THREE.Color(ctx.wet ? 0x8a98a8 : ctx.snow ? 0xd6e2ec : 0x9fd4f0), dusk = new THREE.Color(0xf0a070), night = new THREE.Color(0x0c1430), hh = ctx.hour;
+        const dusky = hh >= 17 && hh < 20 ? Math.sin(((hh - 17) / 3) * Math.PI) * (ctx.wet ? 0.3 : 0.8) : 0;
+        this.viewMat.color.copy(day).lerp(dusk, dusky).lerp(night, ctx.night);
+        const w = this.windows.get(this.moodId);
+        if (w) {
+          w.drops.visible = ctx.wet; w.stars.visible = ctx.night > 0.6 && !ctx.wet;
+          const m = this.dropMat.map!; m.offset.y -= dt * 0.35; m.offset.x = 0.03 * Math.sin(this.moodT * 0.7);
+        }
       }
       const d = this.decor.get(this.moodId), room = this.rooms.find((q) => q.id === this.moodId);
       if (d && ctx) {

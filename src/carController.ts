@@ -21,6 +21,9 @@ import { Challenge } from './challenge';
 const GRAVITY = 24;
 
 /** Snappy arcade driving: decoupled forward/lateral velocity with tunable grip, drift on handbrake, ramps & jumps. */
+/** Props that only fall to a fast car (the player's car bounces off them below this). */
+const HEAVY_PROPS = new Set<string>(['tree', 'pine', 'palm', 'lamp', 'bench', 'newsstand', 'hydrant']);
+
 export class CarController {
   position = new THREE.Vector3();
   heading = Math.PI;
@@ -110,7 +113,13 @@ export class CarController {
     const st = this.stats;
     const wrecked = this.wrecked;
     const throttle = wrecked ? 0 : ctl.throttle;
-    const steerIn = wrecked ? 0 : ctl.steer;
+    let steerIn = wrecked ? 0 : ctl.steer;
+    if (this.soft && !wrecked) {
+      // a key is all or nothing: the wheel follows it gradually (slower the faster the car goes) and comes back to centre quickly
+      const k = (steerIn === 0 ? 1.5 : 1) * (13 - 8 * Math.min(1, this.speed / 28));
+      this.steerSm += (steerIn - this.steerSm) * (1 - Math.exp(-dt * k)); steerIn = this.steerSm;
+    } else this.steerSm = 0;
+    this.cityNow += (this.cityTarget - this.cityNow) * Math.min(1, dt * 1.2);
     const hb = wrecked ? true : ctl.handbrake;
 
     let fx_ = Math.sin(this.heading), fz_ = Math.cos(this.heading);
@@ -123,13 +132,14 @@ export class CarController {
     this.nitroActive = wantsNitro;
     if (wantsNitro) this.nitro = Math.max(0, this.nitro - (dt * 0.35) / this.nitroEff);
     else this.nitro = Math.min(1, this.nitro + dt * 0.12 * this.nitroEff);
-    const maxSpeed = (wantsNitro ? st.maxSpeed * 1.47 : st.maxSpeed) * (1 - 0.15 * this.cargo);
+    const hurt = this.soft ? 1 - 0.3 * Math.max(0, 0.5 - this.hp) / 0.5 : 1; // a badly damaged car loses top speed
+    const maxSpeed = (wantsNitro ? st.maxSpeed * 1.47 : st.maxSpeed * (this.soft ? this.cityNow : 1)) * (1 - 0.15 * this.cargo) * hurt;
 
     const grounded = !this.airborne;
 
     // --- steering ---
     const speedAbs = Math.abs(vf);
-    const authority = Math.min(1, speedAbs / 7) / (1 + speedAbs / 48);
+    const authority = this.soft ? Math.min(1, speedAbs / 6) / (1 + 1.2 * Math.pow(speedAbs / 30, 1.5)) : Math.min(1, speedAbs / 7) / (1 + speedAbs / 48);
     const dir = vf >= -0.5 ? 1 : -1;
     const steerRate = -steerIn * 2.5 * authority * dir * (hb ? 1.6 : 1) * (grounded ? 1 : 0.25);
     this.heading += steerRate * dt;
@@ -141,14 +151,15 @@ export class CarController {
     // --- longitudinal ---
     if (grounded) {
       if (throttle > 0) {
-        if (vf < maxSpeed) vf += st.accel * (1 - 0.4 * this.cargo) * (wantsNitro ? NITRO_BOOST : 1) * (1 - Math.max(0, vf) / (maxSpeed + 8)) * dt;
+        if (vf < maxSpeed) vf += st.accel * (this.soft && !wantsNitro ? 0.8 : 1) * (1 - 0.4 * this.cargo) * (wantsNitro ? NITRO_BOOST : 1) * (1 - Math.max(0, vf) / (maxSpeed + 8)) * dt;
         else vf -= (vf - maxSpeed) * Math.min(1, dt * 2);
       } else if (throttle < 0) {
-        if (vf > 0.5) vf = Math.max(0, vf - 46 * dt);
+        if (vf > 0.5) vf = Math.max(0, vf - (this.soft ? 32 * Math.min(1, 0.4 + 0.6 * CarController.gripMul * CarController.roadMul) : 46) * dt);
         else vf = Math.max(-REVERSE_MAX, vf - st.accel * 0.6 * dt);
       } else {
-        vf *= Math.exp(-0.45 * dt);
+        vf *= Math.exp(-(this.soft ? 0.65 : 0.45) * dt);
       }
+      if (this.soft && this.assist > 0 && vf > 4 && !wantsNitro) vf = Math.max(0, vf - this.assist * 24 * dt);   // the driving assist: somebody is right ahead
       if (hb) vf *= Math.exp(-0.9 * dt);
 
       const hardTurn = Math.abs(steerIn) > 0.5 && speedAbs > st.maxSpeed * 0.63;
@@ -347,6 +358,14 @@ export class CarController {
 
   /** A boat: sails on water only, ignores the roads and buildings, no skid marks. */
   boat = false;
+  /** Soft handling (the car the player drives): the wheel turns gradually, the car takes its time to speed up and stop, and the city has a speed of its own. */
+  soft = false;
+  /** 1 = open road; below 1 = a city street (the top speed is this share of the car's, except with nitro). Set by the game. */
+  cityTarget = 1;
+  private cityNow = 1;
+  private steerSm = 0;
+  /** 0..1: how hard the driving assist brakes (somebody is right ahead). Set by the game. */
+  assist = 0;
   /** The driving skill's protection (1 = none): the car the player drives takes this share of crash damage. */
   guard = 1;
 
@@ -423,10 +442,12 @@ export class CarController {
           if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
           const d = Math.hypot(dx, dz);
           if (d >= r || d < 1e-4) continue;
-          if (c.smash && this.speed > 3.5) {
+          if (c.smash && this.speed > (this.soft ? (HEAVY_PROPS.has(c.smash.type) ? 14 : 6.5) : 3.5)) {
+            // a heavy post or tree takes real speed to knock down, and it takes the speed with it
+            const k = this.soft && HEAVY_PROPS.has(c.smash.type) ? 0.86 : 0.96;
             this.events.onSmash(c, this.vx, this.vz, this.speed);
-            this.vx *= 0.96;
-            this.vz *= 0.96;
+            this.vx *= k;
+            this.vz *= k;
             continue;
           }
           this.push(dx / d, dz / d, r - d);
@@ -444,7 +465,7 @@ export class CarController {
   bounce(nx: number, nz: number): void {
     const vn = this.vx * nx + this.vz * nz;
     if (vn >= 0) return;
-    const e = 0.25;
+    const e = this.soft ? 0.4 : 0.25; // the player's car rebounds off a wall instead of grinding along it
     this.vx -= (1 + e) * vn * nx;
     this.vz -= (1 + e) * vn * nz;
     this.vx *= 0.985;

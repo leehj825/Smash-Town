@@ -62,6 +62,9 @@ export function figure(look: Pick<Look, 'shirt' | 'pants' | 'skin' | 'hair'>, sc
   return g;
 }
 
+const LOYALTY = [3, 7, 12];
+const TITLES: [string, string][] = [['Newcomer', '처음 온 손님'], ['Regular', '단골'], ['Favourite', '귀한 단골'], ['Family', '가족 같은 손님']];
+
 export interface BoardItem { day: number; en: string; ko: string }
 interface Feud { day: number; a: number; b: number; lot: Lot; told: boolean; done: boolean }
 interface Match { day: number; lot: Lot; told: boolean; cheered: boolean; kind: 'match' | 'fair' | 'funeral'; from: number; to: number; ids: number[] }
@@ -396,7 +399,28 @@ export class TownLife {
       f.tipd = G.clock.day; G.addCash(25, 'other'); G.audio.cash(); G.saveDirty = true;
       G.hud.toast(bi(`Today's tip paid off: +$25 for visiting ${room.en}!`, `오늘의 추천 장소 도착: ${room.ko} 방문 보상 +$25!`), 3200);
     }
+    if (G.townOpen) this.loyalty(room);
     return isNew;
+  }
+  /** Days you have spent in a shop and what that has made of you there: newcomer, regular, favourite, family. */
+  loyaltyOf(room: Room): { days: number; level: number; title: [string, string] } {
+    const n = this.G.save.flags?.['lv_' + room.id] ?? 0, level = LOYALTY.filter((t) => n >= t).length;
+    return { days: n, level, title: TITLES[level] };
+  }
+  /** One visit a day counts. A new level pays; a regular gets something on the house every day. */
+  private loyalty(room: Room): void {
+    const G = this.G, f = (G.save.flags ??= {}), day = G.clock.day;
+    if (f['lvd_' + room.id] === day) return;
+    f['lvd_' + room.id] = day; const before = this.loyaltyOf(room).level; f['lv_' + room.id] = (f['lv_' + room.id] ?? 0) + 1; G.saveDirty = true;
+    const L = this.loyaltyOf(room), pl = G.humans.player;
+    if (L.level > before) {
+      const pay = [0, 20, 40, 80][L.level]; G.addCash(pay, 'other'); G.audio.cash();
+      G.hud.toast(bi(`${room.en} knows you now: ${L.title[0]}! +$${pay}`, `${room.ko}에서 이제 ${L.title[1]}이에요! +$${pay}`), 3600);
+    } else if (L.level >= 1) {
+      pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.3); const tip = L.level >= 3 ? 12 : L.level >= 2 ? 5 : 0; if (tip) G.addCash(tip, 'other');
+      G.popups.spawn(pl.x, 3, pl.z, bi('On the house!', '서비스예요!'), '#ffd23a');
+      G.hud.toast(bi(`${L.title[0]} treat at ${room.en}: something on the house${tip ? ` and $${tip}` : ''}.`, `${room.ko} ${L.title[1]} 서비스: 한 잔 서비스${tip ? `와 $${tip}` : ''}!`), 3000);
+    }
   }
   /** Knowing the town pays: a small reward at each milestone, once. */
   private milestone(): void {
@@ -432,9 +456,14 @@ export class TownLife {
     if (this.tip && f.tipd !== day) this.G.hud.toast(bi(`Today's tip: drop by ${this.tip.en} (first visit today pays $25). It is marked on the map.`, `오늘의 추천: ${this.tip.ko}에 들러 보세요 (오늘 첫 방문 시 $25). 지도에 표시했어요.`), 4200);
   }
   /** The notebook, read from the phone. */
+  /** The shops you know best, with how well they know you. */
+  favourites(): { room: Room; days: number; level: number; title: [string, string] }[] {
+    return this.tourRooms().map((r) => ({ room: r, ...this.loyaltyOf(r) })).filter((q) => q.days > 0).sort((a, b) => b.days - a.days).slice(0, 3);
+  }
   readNotebook(): void {
     const G = this.G, t = this.tip && G.save.flags?.tipd !== G.clock.day ? ` Tip: ${this.tip.en}.` : '', tk = this.tip && G.save.flags?.tipd !== G.clock.day ? ` 추천: ${this.tip.ko}.` : '';
-    G.hud.toast(bi(`Neighbourhood notebook: ${this.knownShops()} places, ${this.knownPeople()} neighbours (${this.known()}/${this.total()}).${t}`, `동네 수첩: 장소 ${this.knownShops()}곳, 이웃 ${this.knownPeople()}명 (${this.known()}/${this.total()}).${tk}`), 5200);
+    const fv = this.favourites().filter((q) => q.level >= 1), fe = fv.length ? ' Favourites: ' + fv.map((q) => `${q.room.en} (${q.title[0]})`).join(', ') + '.' : '', fk = fv.length ? ' 단골집: ' + fv.map((q) => `${q.room.ko}(${q.title[1]})`).join(', ') + '.' : '';
+    G.hud.toast(bi(`Neighbourhood notebook: ${this.knownShops()} places, ${this.knownPeople()} neighbours (${this.known()}/${this.total()}).${t}${fe}`, `동네 수첩: 장소 ${this.knownShops()}곳, 이웃 ${this.knownPeople()}명 (${this.known()}/${this.total()}).${tk}${fk}`), 6200);
   }
   /** A quiet scene with Donna or Mr. Park in the morning (once a day, only when you walk up to them). */
   private morning(): boolean {

@@ -22,6 +22,8 @@ import { rand01 } from './rng';
 const N = 85;
 /** People sitting in vehicles (see occupants.ts): their own slots after the others, outside `list`, so nothing in the street ever treats them as a pedestrian. */
 const N_RIDERS = 16;
+/** People of the shops (the clerk and the guests you see inside a shop): slots of their own, with the same models as the street. */
+const N_SHOP = 8;
 /** How far below the top of a seat cushion a seated person's feet are (metres, for a person of size 1). */
 const SIT_DROP = 0.5;
 const LOW_PROPS = new Set(['bench', 'trash', 'hydrant', 'newsstand', 'barrier', 'bollard', 'mailbox', 'planter', 'bikerack', 'sign']);
@@ -86,6 +88,8 @@ export class Human {
   /** Walking to a bus door to get on (see busline.ts): where, and what to do on arrival. */
   /** Running for cover from the rain: walks to (x, z) under a shop awning and waits there while it rains. */
   shelter: { x: number; z: number; t: number } | null = null;
+  /** Walking to a shop door to go in and browse (see shopstaff.ts): where, which shop and for how long they stay. */
+  shopGo: { x: number; z: number; room: string; stay: number; t: number } | null = null;
   boarding: { v: GameVehicle; done: () => void; t: number } | null = null;
   /** A walk across a street at a crosswalk: which one, from which end, and how far it has got (0 on the way to the curb, 1 waiting for the light, 2 crossing). */
   cross: { c: Crossing; from: 0 | 1; phase: 0 | 1 | 2; t: number } | null = null;
@@ -93,6 +97,8 @@ export class Human {
   /** Where a stopped stroller is looking (a shot, a blast, a fight) and the person beside them they are talking to. */
   /** Sitting on a bench (the sit-down clip, then the sitting loop) and for how long. */
   seated = false; sitT = 0;
+  /** A clip that is played whatever the person does (the people inside the shops: see shopstaff.ts). */
+  clip: string | null = null;
   /** Sitting in a vehicle: which one and which seat (the person is moved with it every frame). */
   ride: { v: GameVehicle; seat: Seat } | null = null;
   gawk: { x: number; z: number } | null = null; chatWith: Human | null = null; chatCheck = 0;
@@ -184,9 +190,10 @@ interface Pickup { active: boolean; x: number; z: number; t: number; mesh: THREE
 /** All humans: the player, foot cops and civilians, as pooled slots drawn through instanced rig parts. */
 export class Humans {
   readonly group = new THREE.Group();
-  readonly renderer = new CharacterRenderer(N + N_RIDERS);
+  readonly renderer = new CharacterRenderer(N + N_RIDERS + N_SHOP);
   /** The slots for people riding in vehicles. */
   readonly riders: Human[] = [];
+  readonly shopFolk: Human[] = [];
   private rideV = new THREE.Vector3();
   readonly list: Human[] = [];
   readonly player: Human;
@@ -267,6 +274,7 @@ export class Humans {
       this.list.push(h);
     }
     for (let i = N; i < N + N_RIDERS; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.riders.push(r); }
+    for (let i = N + N_RIDERS; i < N + N_RIDERS + N_SHOP; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.shopFolk.push(r); }
     this.player = this.list[0];
     this.player.role = Role.Player;
     this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false, model: 'player' };
@@ -344,10 +352,14 @@ export class Humans {
     } else if (cr.phase === 1) {                 // wait for the red light for the cars on the road ahead
       h.speed = 0; h.mvx = h.mvz = 0;
       h.heading += wrap(Math.atan2(ex - sx, ez - sz) - h.heading) * Math.min(1, dt * 6);
-      if (redLeft(c.b, c.a, c.axisZ) >= (c.len / 2.1) * 0.85) { cr.phase = 2; cr.t = 0; }
+      // even on green nobody steps out in front of a car that is coming fast
+      const cx0 = (sx + ex) / 2, cz0 = (sz + ez) / 2, carNear = this.ctx.playerCarSpeed > 5 && (cx0 - this.ctx.playerCarX) ** 2 + (cz0 - this.ctx.playerCarZ) ** 2 < 18 * 18;
+      if (!carNear && redLeft(c.b, c.a, c.axisZ) >= (c.len / 2.1) * 0.85) { cr.phase = 2; cr.t = 0; }
       else if (cr.t > 45) { h.cross = null; h.crossCd = 20; return false; }
     } else {                                     // across
-      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = h.citizen >= 0 && h.dest ? 1 : 30; }
+      // a car bearing down on the crossing: hurry to the far kerb
+      const rush = this.ctx.playerCarSpeed > 6 && (h.x - this.ctx.playerCarX) ** 2 + (h.z - this.ctx.playerCarZ) ** 2 < 14 * 14;
+      if (go(ex, ez, h.fleeing || h.thief ? 5.2 : rush ? 4.2 : 2.1) < 0.2) { this.attachNear(h, ex, ez); h.cross = null; h.crossCd = h.citizen >= 0 && h.dest ? 1 : 30; }
     }
     return true;
   }
@@ -464,6 +476,8 @@ export class Humans {
   }
 
   /** A walker gets on a bus: gone from the street, back at a random lot a little later. */
+  /** Called when a walker steps through a shop door (the shop keeps a guest for a while). */
+  onShopEnter: ((h: Human, room: string, stay: number) => void) | null = null;
   board(h: Human, secs = 25): void { h.active = false; this.hide(h); h.buddy = null; if (h.role === Role.Civ) h.respawnT = secs + this.rng() * 15; }
 
   private hide(h: Human): void {
@@ -789,18 +803,21 @@ export class Humans {
     void landed;
   }
 
-  private applyHit(att: Human, t: Human, a: Attack, nx: number, nz: number): boolean {
+  applyHit(att: Human, t: Human, a: Attack, nx: number, nz: number): boolean {
     if (t.invuln > 0) { if (t.role === Role.Player) this.hooks.onWhiff(att); return false; }
     // a riot shield soaks most hits that come from the front
     const blocked = t.riot && !this.ignoreShield && Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz > 0.25;
-    const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1);
+    // a bare fist on somebody who does not want a fight is only a shove: they stagger and run, they are not beaten down
+    const shove = att.role === Role.Player && t.role === Role.Civ && a.kind === 'punch' && !a.gun && !t.gang && !t.thief && !t.hostile && !t.ally;
+    const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
     let take = dmg;
     if (t.role === Role.Player && this.armor > 0) { const a2 = Math.min(this.armor, take); this.armor -= a2; take -= a2; }
     t.hp -= take;
+    if (shove && t.hp < 1) t.hp = 1;
     t.flash = 0.14;
     if (t.gang) { t.hostile = true; this.provokeGang(t.x, t.z, 24); }
     let killed = t.hp <= 0;
-    const heavy = (a.heavy && !blocked) || killed;
+    const heavy = !shove && ((a.heavy && !blocked) || killed);
     t.attack = null; t.buffered = 0;
     // a bullet knocks you out the way it hit: facing the shooter, back turned, or from the side
     const faced = Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz;
@@ -839,8 +856,10 @@ export class Humans {
       if (Math.abs(t.x - cx) > r + 0.7 || Math.abs(t.z - cz) > r + 0.7) continue;
       if (Math.hypot(t.x - cx, t.z - cz) > r + 0.45) continue;
       t.attack = null;
-      const fast = Math.hypot(vx, vz) > 9;
-      let killed = (t.role === Role.Cop || t.role === Role.Civ) && (t.hp -= fast || t.role === Role.Cop ? 40 : 12) <= 0;
+      const sp = Math.hypot(vx, vz), fast = sp > 9;
+      // a slow bump only knocks a person over; real harm needs real speed
+      const hurtBy = sp < 6 ? 0 : fast || t.role === Role.Cop ? 40 : 12;
+      let killed = (t.role === Role.Cop || t.role === Role.Civ) && (t.hp -= hurtBy) <= 0;
       t.state = killed ? St.Dead : St.Down;
       t.stateDur = t.stateT = killed ? (t.role === Role.Civ ? 9 : 2.4) : 2.0;
       const k = 1.05;
@@ -1007,6 +1026,19 @@ export class Humans {
     this.updateRider(h, 0.016);
     return h;
   }
+  /** A person for the inside of a shop (null if all eight are taken): wears the given look, plays the clip you set, stays where you put them. */
+  spawnShopPerson(look: Look, scale = 1): Human | null {
+    const h = this.shopFolk.find((r) => !r.active);
+    if (!h) return null;
+    h.active = true; h.ko = false; h.leaving = false; h.hostile = false; h.fleeing = false; h.calling = 0; h.freeT = 0; h.named = false; h.gang = false; h.ally = false;
+    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0; h.y = GROUND; h.vy = 0;
+    h.seated = false; h.ride = null; h.clip = 'idleEase'; h.clipU = rand01(); h.scale = scale; h.look = look; h.heading = 0;
+    this.renderer.setLook(h.slot, h.look);
+    return h;
+  }
+  /** Send a shop person home (no trace). */
+  dismissShopPerson(h: Human): void { h.active = false; h.clip = null; this.hide(h); }
+
   /** Take a person out of their seat without a trace (the vehicle is far away). */
   unseat(h: Human): void { h.active = false; h.ride = null; h.seated = false; this.hide(h); }
   /** Where a person in a seat is now: the seat carried by the vehicle's body (so they lean and bounce with it), upright, facing the way it drives. */
@@ -1428,6 +1460,16 @@ export class Humans {
       h.speed = 1.9; h.mvx = h.mvz = 0;
       return;
     }
+    if (h.shopGo) {
+      const sg = h.shopGo; sg.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
+      const d = Math.hypot(sg.x - h.x, sg.z - h.z);
+      if (h.fleeing || h.freeT > 0 || sg.t > 40 || h.calling > 0) { h.shopGo = null; }
+      else if (d > 0.9) {
+        h.heading = Math.atan2(sg.x - h.x, sg.z - h.z);
+        h.x += (sg.x - h.x) / d * 1.9 * dt; h.z += (sg.z - h.z) / d * 1.9 * dt;
+        h.speed = 1.9; h.mvx = h.mvz = 0; return;
+      } else { h.shopGo = null; this.onShopEnter?.(h, sg.room, sg.stay); this.board(h, sg.stay); return; }
+    }
     if (h.shelter) {
       const sh = h.shelter; sh.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
       const d = Math.hypot(sh.x - h.x, sh.z - h.z);
@@ -1523,6 +1565,7 @@ export class Humans {
       this.animate(h, dt);
     }
     for (const r of this.riders) if (r.active && r.ride) this.updateRider(r, dt);
+    for (const f of this.shopFolk) if (f.active) this.animate(f, dt);
     // separate overlapping cops
     for (let i = COP_FIRST; i <= COP_LAST; i++) {
       const a = this.list[i];
@@ -1578,6 +1621,7 @@ export class Humans {
 
   private chooseClip(h: Human, dt: number): void {
     const civ = h.role === Role.Civ;
+    if (h.clip && CLIPS[h.clip]) { this.selName = h.clip; h.clipU += dt / CLIPS[h.clip].d; this.selU = h.clipU % 1; this.selFade = 0.2; return; }
     if (h.seated && h.state !== St.Idle) h.seated = false;   // knocked off the bench: a person like any other from here
     this.selFade = 0.15;
     switch (h.state) {

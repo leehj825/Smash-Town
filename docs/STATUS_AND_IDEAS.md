@@ -1063,3 +1063,44 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 ## §106 Set pieces for the bare shops (done)
 - Looked at all 37 rooms from the dollhouse camera; 16 still had empty floors. `shopExtras()` in `shopdetail.ts` (called after `shopDetail` in `interiors.ts`) adds big pieces: gun shop display tables/target/ammo, garage lift with a car + tool chest + tyres, warehouse pallet racks + forklift, fire station engine + helmets, police bench/water cooler/case board, clinic reception/waiting chairs/IV stand, city hall benches/monument/rope, motel wardrobe/vending machine/luggage, bait shop fish/buckets/net, feed store hay/sacks/tyre, oasis cacti/fridge/rug, reef shack surfboards/shells/tiki, sky cafe model plane/departures board/suitcases, tea house floor seating/bamboo/tins, clothes mirror/booth, home bookcase/rug/table.
 - Items near the front wall are hidden by it in the dollhouse view, so most pieces sit at z ≤ +3. Decorative only (no colliders).
+
+## §108 Shop life: clerks with a day, walk-in guests, regulars, live windows, night signs (done)
+- `src/shopstaff.ts`: the baked clerk is gone from the room mesh; a box figure with swinging limbs works the shop while you are inside. `staffAct(room, day, hour)`: counter / stock shelves / sweep / lunch break (12–13:30) / mop in the last hour before closing; walking up to the counter (≤5.2 m) always brings the clerk back there (`townsfolk.shop` follows the clerk).
+- Walk-in guests: `Human.shopGo` sends a nearby stroller to an open shop's door (≤3 at a time, every 7–15 s, only while the player is outdoors); on arrival `Humans.onShopEnter` → `ShopStaff.visits` (stay 25–65 s) and the walker is hidden through `board()`. While a shop has guests its sign glows (`Interiors.busy`), and entering shows up to 3 figures browsing the shelves and leaving by the door.
+- Loyalty (`townlife.ts` `loyalty()/loyaltyOf()/favourites()`): one visit-day per shop counts (`lv_<id>`, `lvd_<id>`); 3 / 7 / 12 days → Regular (+$20) / Favourite (+$40) / Family (+$80); from Regular on, each new day brings a treat (+30 % HP, +$5 / +$12 at level 2 / 3). The notebook toast lists the top 3 favourites.
+- Windows (`Interiors` `windows`, `windowSpot()` in shopdetail): a live pane shows sky → dusk → night colour, rain drops running down the glass, stars and a moon at night; muffled rain sound indoors.
+- Night signs: a pool of light on the pavement in front of each open shop; cinema/casino/arcade breathe, motel/pizza/diner blink, karaoke/casino/arcade cycle colours; worn signs dim with their tube.
+- Not viewed by eye: the lunch break and stocking poses (only sweeping and a walking guest), window rain/stars, the blinking signs in motion. All are checked only through `tests/shopfurniture.cjs`.
+
+## §109 People in shops are custom models; calmer city driving (stages 0–1 of the careful-play plan)
+- Shop clerks and guests are real `Human`s (`spawnShopPerson` / `dismissShopPerson`, `shopFolk` pool of 8, `Human.clip` forces a mocap clip): guests use the pedestrian models, the clerk is the citizen's own look (or a seeded look tinted with the shop colour). §108's older box-figure clerks no longer exist.
+- Soft handling for the player's road car (`CarController.soft`, set in `Game.softDriving()`): steering input is smoothed and loses authority with speed, accel ×0.8, gentler braking and coasting, and a city speed cap of 72 % of the car's top speed (`cityTarget`; nitro and the forest/off-road release it).
+- Driving assist (Settings → "Driving assist (auto-brake)", `settings.driveAssist`, default on): the car eases off and brakes when a person is in a narrow lane within `4 + v²/26` m ahead, or a clearly slower vehicle is ahead. Never while nitro or handbrake is held, so the player can always override.
+- Tests: `tests/driving.cjs` (cap, soft flag, assist). `jobs.cjs` "quiet one-star alarm" failed once in a full run but passes alone, with and without these changes.
+- Next: stage 2 (crash results), 3 (pedestrians/witnesses), 4 (fighting rules), 5 (consequences and rewards).
+
+## §110 Crash results (stage 2)
+- The player's car (`soft`) only smashes heavy props (tree, pine, palm, lamp, bench, newsstand, hydrant: `HEAVY_PROPS` in `carController.ts`) at ≥14 m/s and light ones (bins, decor) at ≥6.5; below that it bounces off them (and loses speed when it does smash a heavy one). Walls rebound harder (restitution 0.4 vs 0.25).
+- Below 50 % health the car loses up to 30 % of its top speed (smoke and flames already showed from 60 %); the garage repair is the existing repair.
+- A person hit below 6 m/s is knocked down without losing hp (no kill) and costs 5 heat instead of 15–20 (`humans.hitByVehicle`, `collidePeds`).
+- Test: `tests/driving.cjs` slow-bump check.
+
+## §111 Pedestrians react; fists only shove (stages 3–4)
+- Crossings: nobody steps out in front of a fast car even on green (`stepCross`, car within 18 m at >5 m/s); people already crossing hurry (4.2 m/s). A run-over (`civRunOver`) draws a crowd (`humans.gather`, 6 s, 12 s if killed) and a scream within 40 m. Witness calls (`startWitnesses`) and the medic van existed already.
+- Fists: jab/cross/upper are now 12/16/28 damage with reach 1.25/1.35/1.45 (were 15/20/35, 1.4/1.5/1.6). A punch on a bystander (a civilian who is not a gang member, thief, hostile or ally, not a gun hit) is a *shove* (`applyHit`): 25 % damage, hp floors at 1, no knock-down. Kicks, bats and guns still hurt. An assault now draws a witness 80 % of the time and a scream.
+- Test: `tests/driving.cjs` twelve punches never kill a bystander.
+
+## §112 Consequences and rewards (stage 5)
+- District reputation already existed (`reputation.ts`: assaults, kills, run-overs and blasts cost it where they happen). New: every prop the player smashes costs 0.4 in its district.
+- Safe driving: 60 s of town driving with no stars and no crash, hit or smash (`Game.cleanDriveT`, reset in `onImpact`, `smashProp`, `collidePeds`) pays $25 and +1 reputation in that district, with a green "Safe driving +$25" popup.
+- Lower-key crash effects: camera shake caps at 0.7 (shake = impact/30) and the hit-stop only comes at impacts above 14.
+- Not done: money repair bills for smashed props (the garage repairs the car as before; props are put back by the city works crew), safe-driving achievements.
+- Test: `tests/driving.cjs` (31 tests in total).
+
+## §113 Police warnings, wet roads, reputation in the shops, accident scenes, shop happenings
+- Police warning (`Game.minorOffense`, `warnUpdate`): a small offence (bump, smashed prop, scrape with traffic) with a police car within 70 m and no stars gives "pull over" for 12 s instead of heat. Stopping 1.5 s ends it with a $40 fine; driving off turns it into 35 heat (one star). Without a cop in sight it is the old small heat.
+- Wet roads: braking power and the town speed cap follow `CarController.gripMul × roadMul` (rain 0.86, storm 0.76, snow 0.74), the assist looks further ahead, and a one-time "slippery road" toast shows.
+- Reputation in the shops: prices already followed it (`Game.pay`). New: in a hostile district shops open an hour late (`Interiors.lateOpen`) and fewer walk-in guests come; in a friendly one guests come more often and passers-by say hello (`ShopStaff.greet`).
+- Accident scene (`Game.crashScene`): after you knock someone down (alive) or scrape traffic, stopping within 30 m for 1.5 s inside 25 s pays compensation ($60 / $30), restores district reputation (+3 / +1) and cools heat.
+- Shop happenings (`ShopStaff.events`, every 20–45 s inside): "closing soon" near closing time, a regular's free treat (full health, once per visit) at the counter, a bit of gossip/advice.
+- Tests: `tests/driving.cjs` (warning, accident, late opening, wet cap), `tests/shopfurniture.cjs` (gossip, treat). 31/31.
