@@ -40,10 +40,12 @@ export interface Settings {
   perfHud: boolean;
   /** Driving assist: the car brakes by itself when a person or a car is right in front of it. */
   driveAssist: boolean;
+  /** Calm town driving: smoothed steering, a speed cap in the city, gentle braking. Off is the original arcade handling. */
+  softDrive: boolean;
 }
 
 const KEY = 'smashtown.settings.v1';
-const DEFAULTS: Settings = { sens: 1, aimSens: 0.85, fov: 0, shake: 1, lines: 1, binds: {}, tutorialDone: false, bigUi: false, colorSafe: false, perfHud: false, driveAssist: true };
+const DEFAULTS: Settings = { sens: 1, aimSens: 0.85, fov: 0, shake: 1, lines: 1, binds: {}, tutorialDone: false, bigUi: false, colorSafe: false, perfHud: false, driveAssist: true, softDrive: true };
 
 function load(): Settings {
   try {
@@ -58,7 +60,7 @@ function load(): Settings {
         fov: typeof s.fov === 'number' ? s.fov : 0,
         shake: typeof s.shake === 'number' ? s.shake : 1,
         lines: typeof s.lines === 'number' ? s.lines : 1,
-        binds, tutorialDone: !!s.tutorialDone, bigUi: !!s.bigUi, colorSafe: !!s.colorSafe, perfHud: !!s.perfHud, driveAssist: s.driveAssist !== false,
+        binds, tutorialDone: !!s.tutorialDone, bigUi: !!s.bigUi, colorSafe: !!s.colorSafe, perfHud: !!s.perfHud, driveAssist: s.driveAssist !== false, softDrive: s.softDrive !== false,
       };
     }
   } catch { /* storage unavailable */ }

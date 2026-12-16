@@ -104,6 +104,25 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { cash: G.cash, r0, r1: G.reputation.at(d.x, d.z), gone: !G.crashScene };
     });
     ok(acc.cash === 440 && acc.r1 > acc.r0 && acc.gone, 'stopping at an accident pays compensation and wins back trust', JSON.stringify(acc));
+    // driving off from an accident you caused is a hit-and-run
+    const hr = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving; G.stars = 0; G.heat = 0; G.warnT = 0; G.cash = 500;
+      const r0 = G.reputation.at(d.x, d.z);
+      G.crashScene = { x: d.x - 60, z: d.z, fee: 30, rep: 1, t: 12, still: 0, who: 'car' };
+      G.update(0.05);
+      return { gone: !G.crashScene, heat: G.heat + (G.warnT > 0 ? 99 : 0), r0, r1: G.reputation.at(d.x - 60, d.z) };
+    });
+    ok(hr.gone && hr.heat >= 9 && hr.r1 < hr.r0, 'leaving the scene of an accident gets you reported', JSON.stringify(hr));
+    // a passer-by in that district can recognise the one who ran off
+    const rc = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving; G.stars = 0; G.heat = 0; G.warnT = 0; G.state = 'play';
+      const h = G.humans.list.find((q) => q.active && q.role === 0 && !q.named && q !== G.humans.player);
+      h.state = 1; h.x = d.x + 3; h.z = d.z;
+      G.recognised = { area: G.reputation.area(d.x, d.z), until: G.time + 100 };
+      const h0 = G.heat; G.update(0.05);
+      return { cleared: !G.recognised, up: G.heat + (G.warnT > 0 ? 99 : 0) > h0 };
+    });
+    ok(rc.cleared && rc.up, 'a passer-by recognises the hit-and-run driver', JSON.stringify(rc));
     // the district's feeling changes shop hours
     const late = await p2.evaluate(() => {
       const G = window.__smash.game, r = G.interiors.rooms.find((q) => q.hours && q.door && q.door.x < 1e5);
@@ -118,13 +137,22 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const G = window.__smash.game, room = G.interiors.rooms.find((q) => q.exit);
       G.stars = 0; G.warnT = 0; G.crashScene = null;
       G.inside = room; G.onFoot = true; G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2, Math.PI); G.state = 'play';
-      G.humans.player.hp = 0;
+      G.humans.player.hp = 0; G.clock.auto = false; G.clock.hour = 10; const hour0 = G.clock.hour;
       const out = {}; let seen = false;
       for (let i = 0; i < 120; i++) { G.update(0.05); if (G.state === 'wasted') seen = true; }
       out.seen = seen; out.state = G.state; out.inside = !!G.inside; out.hp = G.humans.player.hp; out.driving = !!G.driving;
+      out.hour0 = hour0; out.hour1 = G.clock.hour;
       return out;
     });
-    ok(ko.seen && ko.state === 'play' && !ko.inside && ko.hp > 0 && ko.driving, 'knocked out in a shop: you wake up outside with your car', JSON.stringify(ko));
+    ok(ko.seen && ko.state === 'play' && !ko.inside && ko.hp > 0 && ko.driving && Math.abs(ko.hour1 - 14) < 0.5, 'knocked out in a shop: you wake up outside with your car, four hours later', JSON.stringify(ko));
+    // the setting: classic handling brings back the old physics (no soft flag, no cap)
+    const cl = await p2.evaluate(() => {
+      const G = window.__smash.game; document.querySelector('button[data-a="softDrive"][data-v="0"]').click(); G.update(0.05);
+      const off = { soft: G.driving.ctrl.soft, tgt: G.driving.ctrl.cityTarget };
+      document.querySelector('button[data-a="softDrive"][data-v="1"]').click(); G.update(0.05);
+      return { off, on: G.driving.ctrl.soft };
+    });
+    ok(!cl.off.soft && cl.off.tgt === 1 && cl.on, 'the calm-driving setting switches the handling back to classic and on again', JSON.stringify(cl));
     // slippery roads: lower cap
     const g = await p2.evaluate(() => { const C = window.__smash.game.driving.ctrl.constructor; const before = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 0.74; window.__smash.game.update(0.05); const after = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 1; return { before, after }; });
     ok(g.after < g.before, 'a slippery road lowers the town speed cap', JSON.stringify(g));

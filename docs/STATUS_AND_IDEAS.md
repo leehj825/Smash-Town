@@ -1115,3 +1115,9 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Named people with a building (`NpcDef.room`: Donna → donut, Mr. Park → motel, Rosa → hospital, Hale → cityhall) now stand inside it (`Npcs.roomSpot`, clear of furniture). The story marker and arrow point at the door while you are outside (`Npcs.markerOf`, `doorOf`; `homeOf` also gives the door), and at the person once you are in. Indoors F talks to the person (`insides.ts`), the shop's own clerk is not added for those rooms. Everybody else is moved off the asphalt (`Npcs.offRoad`).
 - The gang turf rings and beams in the middle of the road (the black one was the Mafia's) are never shown (`gangs.ts`); turfs are on the map and announced when you enter.
 - Test: `tests/npcsinside.cjs`.
+
+## §116 Driving feel setting, accidents with a person on the other side, waking up later, witnesses
+- Settings → "Calm town driving" (`settings.softDrive`, default on): off brings back the original arcade handling (no cap, no smoothing, light props smash at 3.5 m/s, no assist).
+- A scrape with traffic: the other driver shouts; stopping within 25 s pays and wins trust (as before). Driving off (30 m away after 5 s, or 25 s passing) is a hit-and-run: −2 reputation, a warning or heat (14 for a person, 9 for a car), and for four minutes a passer-by in that district can recognise you and call it in (`Game.recognised`, +12 heat).
+- Waking up after a knock-out / bust / wreck passes time (4 h / 2 h / 1 h of game clock) with a toast saying where you woke up.
+- Tests: `tests/driving.cjs` (classic switch, hit-and-run, recognition, four hours later).

@@ -1879,6 +1879,7 @@ export class Game {
               this.minorOffense(10);
               this.heatCooldown = 1.2;
               if (!this.crashScene) this.crashScene = { x: midX, z: midZ, fee: 30, rep: 1, t: 25, still: 0, who: 'car' };
+              this.popups.spawn(other.x, 3, other.z, bi('Hey! Watch it!', '이봐요! 조심해요!'), '#ffb347');
             }
           } else if (this.nearPlayer(midX, midZ, 50)) this.audio.crash(s * 0.6);
         }
@@ -2212,7 +2213,14 @@ export class Game {
       if (this.stateTimer <= 0) {
         this.hud.setOverlay(null);
         const wasWreck = this.state === 'wrecked';
+        const was = this.state;
         this.state = 'play';
+        // time passes while you are out of it: the clinic, the station, the tow yard (a game hour is a real minute)
+        { const skip = was === 'wasted' ? 4 : was === 'busted' ? 2 : 1;
+          const h = this.clock.hour + skip; if (h >= 24) { this.clock.day++; } this.clock.hour = h % 24;
+          this.pendingWake = was === 'wasted' ? bi('You wake up at the clinic. Four hours have passed.', '병원에서 깨어났어요. 네 시간이 지났어요.')
+            : was === 'busted' ? bi('You are let out of the station. Two hours have passed.', '경찰서에서 풀려났어요. 두 시간이 지났어요.')
+            : bi('Your wreck was towed to the garage. An hour has passed.', '망가진 차가 차고로 견인됐어요. 한 시간이 지났어요.'); }
         this.clearWanted();
         if (!wasWreck) for (const v of this.policeVehicles()) this.removeVehicle(v);
         this.humans.healPlayer();
@@ -2220,6 +2228,7 @@ export class Game {
     this.guns.loseAmmo();
         this.humans.setPlayerActive(false, 0, 0, 0);
         this.respawnAtGarage();
+        if (this.pendingWake) { this.hud.toast(this.pendingWake, 3600); this.pendingWake = ''; }
       }
     }
   }
@@ -2345,6 +2354,7 @@ export class Game {
   /** The car the player drives handles softly; in the city its top speed is lower, and the assist brakes when somebody is right ahead. */
   /** Seconds left of a police warning ("pull over"): standing still ends it, driving off turns it into a star. */
   warnT = 0;
+  private pendingWake = '';
   private wetWarned = false;
   /** The scene of an accident the player caused: stopping beside it and owning up (a payment) wins back a little of the district's trust. */
   crashScene: { x: number; z: number; fee: number; rep: number; t: number; still: number; who: 'person' | 'car' } | null = null;
@@ -2352,8 +2362,19 @@ export class Game {
     const a = this.crashScene, d = this.driving;
     if (!a) return;
     a.t -= dt;
-    if (a.t <= 0 || !d || this.onFoot) { this.crashScene = null; return; }
-    if (Math.hypot(d.x - a.x, d.z - a.z) > 30) return;
+    // driving off from the scene is a hit-and-run: the other driver (or the people who saw it) report it
+    const gone = !d || this.onFoot || Math.hypot(d.x - a.x, d.z - a.z) > 30;
+    if (a.t <= 0 || (gone && a.t < 20)) {
+      this.crashScene = null;
+      if (d && !this.onFoot) {
+        this.hud.toast(a.who === 'person' ? bi('You drove off: witnesses reported the hit-and-run.', '뺑소니: 목격자들이 신고했어요.') : bi('You drove off: the other driver reported you.', '도망갔어요: 상대 운전자가 신고했어요.'), 3000);
+        this.reputation.add(a.x, a.z, -2);
+        this.minorOffense(a.who === 'person' ? 14 : 9);
+        this.recognised = { area: this.reputation.area(a.x, a.z), until: this.time + 240 };   // somebody who saw it may spot you again here
+      }
+      return;
+    }
+    if (gone) return;
     a.still = d.ctrl.speed < 2 ? a.still + dt : 0;
     if (a.still < 1.5) return;
     const fee = Math.min(this.cash, a.fee); this.cash -= fee; this.saveDirty = true; this.hud.setCash(this.cash);
@@ -2373,6 +2394,20 @@ export class Game {
     this.warnT = 12; this.warnStill = 0;
     this.hud.toast(bi('Police: pull over! Stop the car.', '경찰: 차를 세우세요! 정차하세요.'), 3000);
   }
+  /** After a hit-and-run: for four minutes a passer-by in that district can recognise you and call it in. */
+  recognised: { area: string; until: number } | null = null;
+  private recogUpdate(): void {
+    const r = this.recognised; if (!r) return;
+    if (this.time > r.until) { this.recognised = null; return; }
+    const pl = this.humans.player, d = this.driving;
+    const px = d && !this.onFoot ? d.x : pl.x, pz = d && !this.onFoot ? d.z : pl.z;
+    if (this.state !== 'play' || this.inside || this.stars > 0 || this.reputation.area(px, pz) !== r.area) return;
+    const h = this.humans.list.find((q) => q.active && q.role === Role.Civ && q.state === St.Walk && !q.named && Math.hypot(q.x - px, q.z - pz) < 7);
+    if (!h) return;
+    this.recognised = null;
+    this.popups.spawn(h.x, 2.6, h.z, bi("That's the one who ran off!", '저 사람이 도망친 사람이에요!'), '#ff6b6b');
+    this.minorOffense(12);
+  }
   private warnUpdate(dt: number): void {
     if (this.warnT <= 0) return;
     const d = this.driving;
@@ -2390,6 +2425,7 @@ export class Game {
 
   private softDriving(dt: number): void {
     this.warnUpdate(dt);
+    this.recogUpdate();
     this.accidentUpdate(dt);
     {
       const g = CarController.gripMul * CarController.roadMul;
@@ -2409,7 +2445,7 @@ export class Game {
       } else if (!d || this.onFoot) this.cleanDriveT = 0;
     }
     for (const v of this.vehicles) {
-      const mine = v === this.driving && !v.isBike && !v.ctrl.flight && !v.ctrl.boat;
+      const mine = settings.softDrive && v === this.driving && !v.isBike && !v.ctrl.flight && !v.ctrl.boat;
       v.ctrl.soft = mine;
       if (!mine) { v.ctrl.cityTarget = 1; v.ctrl.assist = 0; continue; }
       const w = this.world, inCity = v.x > 0 && v.z > 0 && v.x < w.width && v.z < w.depth && this.humans.lotNear(v.x, v.z)?.district !== 'forest';

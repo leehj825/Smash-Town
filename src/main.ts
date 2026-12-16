@@ -427,11 +427,11 @@ wireSeg('sens'); wireSeg('aimSens'); wireSeg('fov'); wireSeg('shake'); wireSeg('
 function applyA11y(): void {
   document.documentElement.classList.toggle('big-ui', settings.bigUi);
   document.documentElement.classList.toggle('cb-safe', settings.colorSafe);
-  document.querySelectorAll<HTMLElement>('.seg.a11y').forEach((b) => b.classList.toggle('sel', (b.dataset.v === '1') === !!settings[b.dataset.a as 'bigUi' | 'colorSafe' | 'perfHud' | 'driveAssist']));
+  document.querySelectorAll<HTMLElement>('.seg.a11y').forEach((b) => b.classList.toggle('sel', (b.dataset.v === '1') === !!settings[b.dataset.a as 'bigUi' | 'colorSafe' | 'perfHud' | 'driveAssist' | 'softDrive']));
   document.getElementById('perf')!.hidden = !settings.perfHud;
 }
 document.querySelectorAll<HTMLElement>('.seg.a11y').forEach((b) => b.addEventListener('click', () => {
-  settings[b.dataset.a as 'bigUi' | 'colorSafe' | 'perfHud' | 'driveAssist'] = b.dataset.v === '1';
+  settings[b.dataset.a as 'bigUi' | 'colorSafe' | 'perfHud' | 'driveAssist' | 'softDrive'] = b.dataset.v === '1';
   saveSettings(); applyA11y();
 }));
 applyA11y();
