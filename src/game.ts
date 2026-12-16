@@ -1134,13 +1134,34 @@ export class Game {
   }
 
   private respawnAtGarage(): void {
+    if (this.inside) {   // woken up outside: the shop is left behind
+      this.inside = null; this.cameraRig.indoor = false; this.audio.setRoom(''); this.shopstaff.leave(); this.interiors.lightRoom(null);
+      document.body.classList.remove('can-rob');
+    }
     const g = this.nearestGarage(this.focusX, this.focusZ);
     const old = this.driving ?? this.lastDriven;
     if (old && this.vehicles.includes(old) && (old.owned || old.ctrl.wrecked)) this.removeVehicle(old);
     this.driving = null;
-    this.spawnPlayer(this.save.selected, g.x + 3.3, g.z + 10, Math.PI);
+    const spot = this.freeSpot(g.x + 3.3, g.z + 10, 2.6);
+    this.spawnPlayer(this.save.selected, spot.x, spot.z, Math.PI);
     this.garageLock = true; // you roll out of the garage: do not walk straight back in
     this.cameraRig.snap();
+  }
+
+  /** The nearest spot to (x, z) where a car of radius r is clear of every building box and standing prop (the wake-up point must never trap you). */
+  freeSpot(x: number, z: number, r: number): { x: number; z: number } {
+    const w = this.world;
+    const clear = (px: number, pz: number): boolean => {
+      for (const q of w.boxes) if (px > q.minX - r && px < q.maxX + r && pz > q.minZ - r && pz < q.maxZ + r) return false;
+      for (const c of w.circles) if (!c.dead && Math.hypot(c.x - px, c.z - pz) < c.r + r) return false;
+      return true;
+    };
+    if (clear(x, z)) return { x, z };
+    for (let d = 2; d <= 40; d += 2) for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (clear(px, pz)) return { x: px, z: pz };
+    }
+    return { x, z };
   }
 
   /** Unstick: put the car back on the avenue. */
@@ -1253,7 +1274,12 @@ export class Game {
     if (input.wasPressed('Escape') && this.state === 'garage') this.closeGarage();
     if (this.state === 'dialog' && (input.wasPressed('KeyF') || input.wasPressed('Enter') || input.wasPressed('Space'))) this.advanceDialog();
 
-    if (this.inside) { this.insides.update(dt); return; }
+    if (this.inside) {
+      this.insides.update(dt);
+      // knocked out in a shop: the state machine still has to run, or nothing ever brings you back
+      if (this.humans.player.hp <= 0 || this.state === 'wasted' || this.state === 'busted' || this.state === 'wrecked') this.updateStateMachine(dt);
+      return;
+    }
 
     if (this.state === 'play') {
       if (input.wasPressed('KeyF') || input.wasPressed('KeyE')) {

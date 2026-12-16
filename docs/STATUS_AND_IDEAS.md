@@ -1104,3 +1104,8 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Accident scene (`Game.crashScene`): after you knock someone down (alive) or scrape traffic, stopping within 30 m for 1.5 s inside 25 s pays compensation ($60 / $30), restores district reputation (+3 / +1) and cools heat.
 - Shop happenings (`ShopStaff.events`, every 20–45 s inside): "closing soon" near closing time, a regular's free treat (full health, once per visit) at the counter, a bit of gossip/advice.
 - Tests: `tests/driving.cjs` (warning, accident, late opening, wet cap), `tests/shopfurniture.cjs` (gossip, treat). 31/31.
+
+## §114 Fixes: waking up after a knock-out, bench sitters
+- Knocked out (or busted/wrecked) inside a shop: `Game.update` returned early while `inside`, so the wasted/busted timer never ran and you stayed stuck. The state machine now runs indoors, and `respawnAtGarage` leaves the shop first. Test: `tests/driving.cjs` "knocked out in a shop".
+- The wake-up spot (`respawnAtGarage`) is moved to the nearest clear spot (`Game.freeSpot`) if the garage's front is blocked by a building box or a standing prop.
+- Bench sitters (`sitters.ts`): a seated person is put back on the seat centre and facing the bench's direction (a shove used to leave them on the grass beside it, turned sideways). Could not reproduce the exact screenshot; benches and sitters looked right in every bench I rendered.

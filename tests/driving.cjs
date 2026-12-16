@@ -113,6 +113,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { a0, a1 };
     });
     ok(late.a0 && !late.a1, 'a district that dislikes you opens its shops an hour late', JSON.stringify(late));
+    // knocked out inside a shop: you still wake up outside (the state machine used to be skipped indoors)
+    const ko = await p2.evaluate(() => {
+      const G = window.__smash.game, room = G.interiors.rooms.find((q) => q.exit);
+      G.stars = 0; G.warnT = 0; G.crashScene = null;
+      G.inside = room; G.onFoot = true; G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2, Math.PI); G.state = 'play';
+      G.humans.player.hp = 0;
+      const out = {}; let seen = false;
+      for (let i = 0; i < 120; i++) { G.update(0.05); if (G.state === 'wasted') seen = true; }
+      out.seen = seen; out.state = G.state; out.inside = !!G.inside; out.hp = G.humans.player.hp; out.driving = !!G.driving;
+      return out;
+    });
+    ok(ko.seen && ko.state === 'play' && !ko.inside && ko.hp > 0 && ko.driving, 'knocked out in a shop: you wake up outside with your car', JSON.stringify(ko));
     // slippery roads: lower cap
     const g = await p2.evaluate(() => { const C = window.__smash.game.driving.ctrl.constructor; const before = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 0.74; window.__smash.game.update(0.05); const after = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 1; return { before, after }; });
     ok(g.after < g.before, 'a slippery road lowers the town speed cap', JSON.stringify(g));

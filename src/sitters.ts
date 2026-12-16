@@ -26,7 +26,13 @@ export class Sitters {
       const d2 = (h.x - G.focusX) ** 2 + (h.z - G.focusZ) ** 2;
       const far = d2 > 110 * 110;
       if (!h.seated) { if (far) H.standUp(h); continue; }
-      if (!G.props.benches().some((b) => (b.x - h.x) ** 2 + (b.z - h.z) ** 2 < 1.5 * 1.5)) { h.seated = false; continue; }   // (the bench was smashed: up they get)   // one who got up stays standing there until you are far away
+      const seat = G.props.benches().find((b) => (b.x - h.x) ** 2 + (b.z - h.z) ** 2 < 1.5 * 1.5);
+      if (!seat) { h.seated = false; continue; }
+      // a bump or a shove must not leave somebody sitting on the grass beside the bench, or turned the wrong way: back onto the seat
+      const sx = seat.x + Math.sin(seat.rot) * 0.12, sz = seat.z + Math.cos(seat.rot) * 0.12;
+      if ((h.x - sx) ** 2 + (h.z - sz) ** 2 > 0.05 * 0.05 || Math.abs(Math.atan2(Math.sin(h.heading - seat.rot), Math.cos(h.heading - seat.rot))) > 0.05) { h.x = sx; h.z = sz; h.heading = seat.rot; }
+      h.vx = h.vz = h.mvx = h.mvz = 0;
+      // (the bench was smashed above: up they get)   // (the bench was smashed: up they get)   // one who got up stays standing there until you are far away
       const startled = G.stars > 0 || (H.combatTimer > 0 && d2 < 20 * 20);
       if (far) H.standUp(h);
       else if (!day && !G.inCameraView(h.x, h.z)) H.standUp(h);
