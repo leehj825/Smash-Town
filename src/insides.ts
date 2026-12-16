@@ -88,6 +88,7 @@ export class Insides {
       if (Math.hypot(pl.x - room.exit.x, pl.z - room.exit.z) < 2.4) this.leave();
       else if (room.id === 'bank' && G.shops.vaultNear(room)) G.shops.startHeist();
       else if (room.id === 'home' && G.shops.wardrobeNear(room)) G.hideouts.wardrobe();
+      else if (G.npcs.nearest()) G.npcs.talk(G.npcs.nearest()!);
       else if (this.clerk()) G.townsfolk.talk(this.clerk()!);
       else if (G.townlife.insideAction()) { /* chatted with a regular */ }
       else if (G.story.inspectNear(room)) G.story.inspect(room);
@@ -104,7 +105,7 @@ export class Insides {
     G.shops.updateBowling(dt, room);
     G.input.gunOut = false; G.cameraRig.aimMode = 0; G.guns.aimPoint = null; G.hud.setCrosshair(false); G.hud.setLockOn(false); G.hud.setGunOut(false);
     const ck = this.clerk();
-    G.hud.setPrompt(G.state === 'play' ? (ck ? G.townsfolk.prompt(ck) : null) ?? G.townlife.insideTick(room) ?? G.story.inspectPrompt(room) ?? G.shopprops.prompt(room) ?? G.shops.prompt(room) : null);
+    G.hud.setPrompt(G.state === 'play' ? (G.npcs.nearest() ? G.npcs.prompt(G.npcs.nearest()!) : null) ?? (ck ? G.townsfolk.prompt(ck) : null) ?? G.townlife.insideTick(room) ?? G.story.inspectPrompt(room) ?? G.shopprops.prompt(room) ?? G.shops.prompt(room) : null);
     document.body.classList.toggle('can-rob', G.shops.canRob(room) && Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4);
     G.progress.tick(dt);
     G.updateLights();

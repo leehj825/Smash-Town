@@ -17,6 +17,8 @@ interface NpcDef {
   /** The key of their model (avatars.ts). Donna, Mr. Park, Bonnie and Kane have their own; the others wear a stand-in until theirs arrives (change the key then). */
   model?: string;
   where: () => P2 | null;
+  /** The id of the building they work in: they stand inside it (not on the street) and are met when you walk in. */
+  room?: string;
   /** What they say, by how the district feels about you. The last line of a friendly/neutral talk triggers `act`. */
   lines: Record<Tier, [string, string][]>;
   act?: (G: Game, tier: Tier) => string | null;
@@ -219,7 +221,51 @@ export class Npcs {
         },
       },
     ];
+    // the people who have a building of their own stand inside it (the story's markers point at the door)
+    const ROOMS: Record<string, string> = { donna: 'donut', park: 'motel', rosa: 'hospital', hale: 'cityhall' };
+    for (const def of defs) {
+      const rid = ROOMS[def.id];
+      if (rid) { def.room = rid; def.where = () => this.roomSpot(rid); }
+    }
     for (const def of defs) this.list.push({ def, human: null, pos: null, last: -999 });
+  }
+
+  /** Where somebody stands inside their building: beside the walk from the door to the counter, clear of the furniture. */
+  private roomSpot(id: string): P2 | null {
+    const G = this.game, r = G.interiors.rooms.find((q) => q.id === id);
+    if (!r) return null;
+    const free = (x: number, z: number): boolean => !G.world.boxes.some((b) => x > b.minX - 0.6 && x < b.maxX + 0.6 && z > b.minZ - 0.6 && z < b.maxZ + 0.6);
+    for (const [dx, dz] of [[1.5, -2.6], [-1.5, -2.6], [2.2, -1.4], [-2.2, -1.4], [3.3, -3.4], [0, -3], [1.5, -0.4], [-1.5, -0.4], [2.6, 1]]) if (free(r.ox + dx, r.oz + dz)) return { x: r.ox + dx, z: r.oz + dz };
+    return { x: r.ox + 1.5, z: r.oz - 2.6 };
+  }
+  /** Nobody stands in the roadway: a spot on the asphalt is moved to the pavement beside it. */
+  private offRoad(p: P2): P2 {
+    const w = this.game.world;
+    let x = p.x, z = p.z;
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const s of w.segments) {
+        const dx = x - s.x, dz = z - s.z, along = dx * s.dx + dz * s.dz, perp = -dx * s.dz + dz * s.dx;
+        if (Math.abs(along) > s.len / 2 + s.hw || Math.abs(perp) >= s.hw + 0.6) continue;
+        const sd = perp >= 0 ? 1 : -1, want = s.hw + 2.6;
+        x += -s.dz * sd * (want - Math.abs(perp)); z += s.dx * sd * (want - Math.abs(perp)); moved = true;
+      }
+      if (!moved) break;
+    }
+    return { x, z };
+  }
+  /** The door of the building somebody works in (null for people who stand in the street). */
+  doorOf(id: string): P2 | null {
+    const d = this.list.find((q) => q.def.id === id)?.def;
+    const r = d?.room ? this.game.interiors.rooms.find((q) => q.id === d.room) : null;
+    return r && r.door.x < 1e5 ? { x: r.door.x, z: r.door.z } : null;
+  }
+  /** Where the story's marker and arrow point for this person: their door while you are outside, themselves once you are in. */
+  markerOf(id: string): P2 | null {
+    const n = this.list.find((q) => q.def.id === id);
+    if (!n) return null;
+    if (n.def.room && this.game.inside?.id !== n.def.room) return this.doorOf(id) ?? n.pos;
+    return n.human ?? n.pos;
   }
 
   get dialogOpen(): boolean { return !!this.dialog; }
@@ -263,8 +309,9 @@ export class Npcs {
     for (const n of this.list) {
       if (n.human || n.pos) continue;
       if (this.sleeping(n.def.id)) continue;
-      const p = n.def.where();
-      if (!p) continue;
+      const p0 = n.def.where();
+      if (!p0) continue;
+      const p = n.def.room ? p0 : this.offRoad(p0);
       n.pos = p;
       n.human = G.humans.spawnNamed(p.x, p.z, rand01() * 6.28, { ...n.def.look, shoe: 0x333333, cap: false, model: n.def.model });
     }
@@ -288,7 +335,7 @@ export class Npcs {
 
   /** The person with this id (or null if they are not on the street yet), and the place they normally stand. */
   humanOf(id: string): Human | null { return this.list.find((q) => q.def.id === id)?.human ?? null; }
-  homeOf(id: string): P2 | null { return this.list.find((q) => q.def.id === id)?.pos ?? null; }
+  homeOf(id: string): P2 | null { return this.doorOf(id) ?? this.list.find((q) => q.def.id === id)?.pos ?? null; }
 
   talk(n: { def: NpcDef; human: Human }): void {
     const G = this.game;

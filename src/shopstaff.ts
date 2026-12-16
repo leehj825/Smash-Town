@@ -129,7 +129,7 @@ export class ShopStaff {
     this.leave();
     this.room = room; this.t = 0;
     this.evT = 25 + Math.random() * 35; this.evDone = new Set();
-    const hasClerk = room.hours || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(room.id) || room.street || room.valley || room.country;
+    const hasClerk = !this.G.npcs.list.some((n) => n.def.room === room.id) && (room.hours || ['donut', 'gun', 'clothes', 'arcade', 'cafe'].includes(room.id) || room.street || room.valley || room.country);
     if (hasClerk) {
       const c = this.clerkLook(room), h = this.G.humans.spawnShopPerson(c.look, c.scale);
       if (h) {

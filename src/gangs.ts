@@ -59,7 +59,7 @@ export class Gangs {
         spots.push({ x: s.x + s.dx * along + -s.dz * side * (s.hw + 1.9), z: s.z + s.dz * along + s.dx * side * (s.hw + 1.9) });
       }
       const ring = new Beacon(g.color, 5);
-      ring.setPosition(s.x, s.z);
+      ring.setPosition(s.x, s.z); ring.visible = false;
       game.scene.add(ring.group);
       this.zones.push({ name: g.name, nameKo: g.ko, color: g.color, css: g.css, x: s.x, z: s.z, spots, owner: owned.has(i) ? 'player' : 'gang', warned: false, faction: g.mafia ? 'mafia' : 'gang', reward: g.mafia ? 1500 : 500, income: g.mafia ? 300 : 120, hp: g.mafia ? 130 : 70, members: [], ring, away: 0 });
     });
@@ -189,7 +189,7 @@ export class Gangs {
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
       z.ring.update(dt);
-      z.ring.visible = true;
+      z.ring.visible = false;   // (the turf is on the map and in the notice when you enter it: no ring or beam in the middle of the road)
       const d = Math.hypot(z.x - px, z.z - pz);
       if (z.owner === 'gang') {
         if (d < 120 && !z.members.length) this.spawnCrew(z);

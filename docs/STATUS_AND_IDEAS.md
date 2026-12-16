@@ -1109,3 +1109,9 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Knocked out (or busted/wrecked) inside a shop: `Game.update` returned early while `inside`, so the wasted/busted timer never ran and you stayed stuck. The state machine now runs indoors, and `respawnAtGarage` leaves the shop first. Test: `tests/driving.cjs` "knocked out in a shop".
 - The wake-up spot (`respawnAtGarage`) is moved to the nearest clear spot (`Game.freeSpot`) if the garage's front is blocked by a building box or a standing prop.
 - Bench sitters (`sitters.ts`): a seated person is put back on the seat centre and facing the bench's direction (a shove used to leave them on the grass beside it, turned sideways). Could not reproduce the exact screenshot; benches and sitters looked right in every bench I rendered.
+
+## §115 Donna's shop building, named people indoors, no rings on the road
+- `Interiors.buildDonutShop`: Donna's Donuts is now a building (walls, roof slab, window band, awning and sign through `placeSpots`, a donut on the roof, an AABB collider; any prop inside the footprint is marked dead). It stood as only a door and a beam in an empty lot before.
+- Named people with a building (`NpcDef.room`: Donna → donut, Mr. Park → motel, Rosa → hospital, Hale → cityhall) now stand inside it (`Npcs.roomSpot`, clear of furniture). The story marker and arrow point at the door while you are outside (`Npcs.markerOf`, `doorOf`; `homeOf` also gives the door), and at the person once you are in. Indoors F talks to the person (`insides.ts`), the shop's own clerk is not added for those rooms. Everybody else is moved off the asphalt (`Npcs.offRoad`).
+- The gang turf rings and beams in the middle of the road (the black one was the Mafia's) are never shown (`gangs.ts`); turfs are on the map and announced when you enter.
+- Test: `tests/npcsinside.cjs`.
