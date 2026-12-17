@@ -626,12 +626,11 @@ export class Humans {
     if (free) {
       if (wantDodge && h.dodgeCd <= 0 && h.grounded) this.startDodge(h, mag > 0.1 ? mx / Math.max(mag, 1e-4) : Math.sin(h.heading), mag > 0.1 ? mz / Math.max(mag, 1e-4) : Math.cos(h.heading), DODGE.dur);
       else if (wantAttack) this.beginCombo(h, true);
-      else if (wantKick) this.beginAttack(h, ATTACKS.kick);
+      else if (wantKick) { this.assist(h); this.beginAttack(h, ATTACKS.kick); }
       else if (wantJump && h.grounded) { h.vy = JUMP_VY; h.grounded = false; }
     } else if (h.state === St.Attack) {
       const a = h.attack!;
-      const total = a.wind + a.act + a.rec;
-      if (h.atkT >= total - 0.12) {
+      if (h.atkT >= a.wind + a.act * 0.5) {
         if (wantAttack) h.buffered = 1;
         else if (wantKick) h.buffered = 2;
       }
@@ -648,7 +647,7 @@ export class Humans {
       if (dl <= step) { h.mvx += dvx; h.mvz += dvz; } else { h.mvx += (dvx / dl) * step; h.mvz += (dvz / dl) * step; }
       // In a fight (a cop within 12 m) the character stays facing the enemy and strafes / backpedals with the
       // stick; otherwise it turns toward the direction of travel (camera-relative run).
-      const foe = this.nearestCop(h, 12);
+      const foe = h.role === Role.Player ? this.nearestFoe(h, 12) : this.nearestCop(h, 12);
       if (h.weapon >= 3 && h.aimT > 0) {
         // a raised gun points where it is aimed, so the body strafes and backpedals instead of turning to run
         const d = wrap(h.aimYaw - h.heading);
@@ -667,6 +666,18 @@ export class Humans {
     h.speed = Math.hypot(h.mvx, h.mvz);
     const stillFree = h.state === St.Idle || h.state === St.Walk || h.state === St.Run;
     if (free && stillFree) h.state = h.speed > 6.2 ? St.Run : h.speed > 0.4 ? St.Walk : St.Idle;
+  }
+
+  /** Whoever is fighting you: a cop, a gang member who is after you, a person who has turned on you. */
+  private nearestFoe(h: Human, range: number): Human | null {
+    let best: Human | null = null, bd = range;
+    for (const c of this.list) {
+      if (!c.active || c === h || c.leaving || c.ko || c.ally || c.state === St.Down || c.state === St.Dead || c.state === St.GetUp) continue;
+      if (!(c.role === Role.Cop || (c.hostile && (c.gang || c.role === Role.Civ)))) continue;
+      const d = Math.hypot(c.x - h.x, c.z - h.z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
   }
 
   private nearestCop(h: Human, range: number): Human | null {
@@ -690,16 +701,17 @@ export class Humans {
 
   /** Aim assist: snap toward the nearest hostile in front. */
   private assist(h: Human): void {
-    let best: Human | null = null, bd = 3.4;
+    let best: Human | null = null, bd = 4.2;
     for (const t of this.list) {
       if (!t.active || t === h || t.state === St.Dead || t.state === St.Down) continue;
       if (h.role === Role.Cop && t.role !== Role.Player) continue;
       if (h.ally && !t.gang) continue;                 // the bodyguard only fights gang members
       if (h.role === Role.Player && t.ally) continue;   // and you never hit your friend
-      const d = Math.hypot(t.x - h.x, t.z - h.z);
-      if (d > bd) continue;
+      const raw = Math.hypot(t.x - h.x, t.z - h.z);
+      const d = h.role === Role.Player && (t.role === Role.Cop || t.hostile) ? raw * 0.7 : raw;   // somebody who is after you counts as closer
+      if (d > bd || raw > 4.2) continue;
       const ang = Math.abs(wrap(Math.atan2(t.x - h.x, t.z - h.z) - h.heading));
-      if (ang > 1.5) continue;
+      if (ang > 1.7) continue;
       bd = d; best = t;
     }
     if (best) h.heading = Math.atan2(best.x - h.x, best.z - h.z);
@@ -733,6 +745,7 @@ export class Humans {
     else if (h.atkT < a.wind + a.act) { h.atkPhase = 1; h.atkU = (h.atkT - a.wind) / a.act; }
     else { h.atkPhase = 2; h.atkU = Math.min(1, (h.atkT - a.wind - a.act) / a.rec); }
 
+    if (h.atkPhase === 0 && h.role === Role.Player) this.assist(h);
     if (h.atkPhase === 1) {
       if (prev !== 1) { h.hitCount = 0; this.hooks.onSwing(h, a); }
       const fx = Math.sin(h.heading), fz = Math.cos(h.heading);
@@ -744,7 +757,7 @@ export class Humans {
       if (h.role === Role.Player && h.buffered) {
         const kick = h.buffered === 2;
         h.buffered = 0;
-        if (kick) { this.beginAttack(h, ATTACKS.kick); return; }
+        if (kick) { this.assist(h); this.beginAttack(h, ATTACKS.kick); return; }
         const seqLen = (h.weapon > 0 ? SWING_COMBO : PUNCH_COMBO).length;
         h.comboStep = (h.comboStep + 1) % seqLen;
         this.beginCombo(h, false);

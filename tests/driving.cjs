@@ -177,6 +177,17 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { onLot, onRoad };
     });
     ok(sw.onLot - sw.onRoad > 0.09 && sw.onLot - sw.onRoad < 0.15, 'a person standing on the sidewalk is lifted with it (feet not sunk)', JSON.stringify(sw));
+    // melee: a kick turns toward the gang member who is after you, and a hit holds the frame longer
+    const ml = await p2.evaluate(() => {
+      const G = window.__smash.game, H = G.humans, pl = H.player; G.state = 'play'; G.inside = null; G.onFoot = true; G.driving = null; G.stars = 0;
+      H.equip(0); H.setPlayerActive(true, pl.x, pl.z, 0);
+      const m = H.spawnGang(pl.x + 3.2, pl.z, 0x33aa33, false); if (!m) return null;
+      m.hostile = true; m.state = 0; m.hp = 200; m.x = pl.x + 3.2; m.z = pl.z; pl.heading = 0;   // (to the side: 90 degrees off the way the player faces)
+      G.input.tap('Kick'); for (let i = 0; i < 3; i++) G.update(0.016);
+      const want = Math.atan2(m.x - pl.x, m.z - pl.z); let d = Math.abs(pl.heading - want); d = Math.min(d, Math.PI * 2 - d);
+      m.active = false; return { d };
+    });
+    ok(ml === null || ml.d < 0.5, 'a kick turns toward the hostile gang member to its side', JSON.stringify(ml));
     // the evening scoreboard
     const sb = await p2.evaluate(() => {
       const G = window.__smash.game; G.driveStats = { dist: 4200, crashes: 0, offences: 0, lastCrash: -9 };

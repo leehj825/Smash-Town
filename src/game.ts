@@ -1791,7 +1791,7 @@ export class Game {
         this.vfx.emitFire(x, y, z, 4, 0.12); // starburst polyhedra
         this.vfx.emitDebris(x, y, z, 0, 0, 0xffd500, 3);
         this.hitStop = Math.max(this.hitStop, atk.stop);
-        this.cameraRig.shake(Math.min(0.6, atk.dmg / 90));
+        this.cameraRig.shake(Math.min(0.7, atk.dmg / 70));
         this.audio.impact(att.weapon === 1 ? 'bat' : atk.kind === 'kick' ? 'kick' : 'punch');
         if (att.role === Role.Player && !tgt.ally) this.skills.fought();
         if (att.role === Role.Player && this.assaultCooldown <= 0) {

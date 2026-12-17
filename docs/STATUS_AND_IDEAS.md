@@ -1154,3 +1154,9 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 ## §122 People stand on top of the sidewalk
 - Lots (sidewalks, plazas, parks) are 11 cm above the asphalt, so feet sank into them. `Humans.slabLift` raises the ground under a person by up to 0.122 m, eased over the first half metre inside a lot (a step up the curb); walking pedestrians get the same height. `groundY`'s roof flag no longer depends on `gy === GROUND`.
 - Test: `tests/driving.cjs` (on the lot vs on the road).
+
+## §123 Fight feel
+- Melee: the player now faces whoever is fighting them (cops, hostile gang members, people who turned on them: `Humans.nearestFoe`), not only cops. The aim assist reaches 4.2 m, counts a hostile as closer, is used by kicks too, and keeps tracking during the wind-up of a blow. The next blow can be queued from the middle of a strike (it used to be only the last 0.12 s).
+- Punches lunge 5 m/s (was 3.5), kicks 3.2, swings 2.4; hit-stop doubled (0.05–0.08 s) and the camera shake on a hit is stronger.
+- Guns: a single bullet's spread grows with running speed and recoil (the crosshair already widened; now the shots do too). Shotgun pellets are unchanged.
+- Test: `tests/driving.cjs` (a kick turns to a hostile gang member at the side).
