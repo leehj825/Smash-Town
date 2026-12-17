@@ -1032,7 +1032,9 @@ export class Humans {
     if (!h) return null;
     h.active = true; h.ko = false; h.leaving = false; h.hostile = false; h.fleeing = false; h.calling = 0; h.freeT = 0; h.named = false; h.gang = false; h.ally = false;
     h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0; h.y = GROUND; h.vy = 0;
-    h.seated = false; h.ride = null; h.clip = 'idleEase'; h.clipU = rand01(); h.scale = scale; h.look = look; h.heading = 0;
+    h.seated = false; h.ride = null; h.clip = 'idleEase'; h.clipU = rand01(); h.scale = scale; h.heading = 0;
+    // a look without a model of its own (a citizen of the town) would be the plain box figure: give it one of the pedestrian models, in the citizen's colours
+    h.look = look.model ? look : { ...look, model: this.lookFromSeed(look.shirt ^ (look.pants << 3) ^ look.hair).model, tint: true };
     this.renderer.setLook(h.slot, h.look);
     return h;
   }

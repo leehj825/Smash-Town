@@ -76,6 +76,7 @@ export class Insides {
     const room = G.inside!;
     const input = G.input;
     const pl = G.humans.player;
+    G.humans.renderer.focusX = pl.x; G.humans.renderer.focusZ = pl.z;   // (the people in the room are drawn with their models: the model focus is the room, not the street outside)
     const look = input.takeLook();
     G.cameraRig.applyLook(look.x, look.y);
     const playing = G.state === 'play' && !G.fading;

@@ -42,6 +42,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       r1 = at('reefshop', 3.6, 3.4); G.cash = 0; G.shopprops.use(r1); const c1 = G.cash; G.shopprops.use(r1); out.shell = c1 >= 4 && G.cash === c1;
       r1 = at('cafe', 4.2, 2.2); G.cash = 20; pl.hp = 10; G.shopprops.use(r1); out.order = G.cash === 14 && pl.hp > 10; out.dbg = [G.cash, pl.hp, !!G.shopprops.near(r1), G.save.flags['sp_cafe_order']];
       r1 = at('books', 4.4, 2.0); G.shopprops.use(r1); const bk0 = G.save.flags['sp_books_book']; G.shopprops.use(r1); out.book = bk0 === G.clock.day;
+      { const rr = rm('hospital'); G.inside = rr; G.onFoot = true; G.humans.setPlayerActive(true, rr.ox, rr.oz + 1, 0); G.update(0.05); out.focusIn = Math.hypot(G.humans.renderer.focusX - rr.ox, G.humans.renderer.focusZ - rr.oz) < 20; G.inside = null; }
       r1 = at('gun', 0, 1.9); out.noPropInAisle = !G.shopprops.near(r1);
       const bk = rm('books'); G.interiors.lightRoom(bk);
       G.interiors.update(0.1, { night: 0, hour: 14, wet: false, snow: false }); const dd = G.interiors.decor.get('books');
@@ -112,6 +113,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.restNear && r.rested && r.restOnce, 'a cushion heals once a day', JSON.stringify([r.restNear, r.rested, r.restOnce]));
     ok(r.drink && r.drinkNoCash, 'the vending machine sells a $3 drink only with cash', JSON.stringify([r.drink, r.drinkNoCash]));
     ok(r.shell && r.noPropInAisle, 'a shell pays once a day and the door aisle is no prop', JSON.stringify([r.shell, r.noPropInAisle]));
+    ok(r.focusIn, 'inside a shop the people are drawn with their models (the model focus follows you indoors)', String(r.focusIn));
     ok(r.order && r.book, 'a cafe order heals for $6 and a book can be read once a day', JSON.stringify([r.order, r.book, r.dbg]));
     ok(r.dry && r.wet && r.mop, 'rain brings the wet mat and umbrellas, the last hour before closing brings the mop', JSON.stringify([r.dry, r.wet, r.mop]));
     ok(r.clerk && r.atCounter && r.mops && r.clerkMoves && r.leftClean, 'the clerk is a figure with a day: counter when you walk up, the mop before closing', JSON.stringify([r.clerk, r.atCounter, r.mops, r.clerkMoves, r.leftClean, r.acts]));
