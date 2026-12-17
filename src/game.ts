@@ -1348,11 +1348,12 @@ export class Game {
     const gun = this.onFoot && !this.inside && !this.climb && this.state === 'play' ? this.guns.current() : null;
     input.gunOut = this.onFoot && !!this.guns.current();
     if (gun) {
-      if (input.wasPressed('KeyX') || input.wasPressed('AimToggle')) { this.aimOn = !this.aimOn; this.hud.toast(this.aimOn ? bi('Aim on', '조준 켜짐') : bi('Aim off', '조준 꺼짐'), 900); }
+      if (input.wasPressed('AimToggle')) { this.aimOn = !this.aimOn; this.hud.toast(this.aimOn ? bi('Aim on', '조준 켜짐') : bi('Aim off', '조준 꺼짐'), 900); }
       if (input.wasPressed('KeyB') || input.wasPressed('AutoToggle')) this.setAutoAim(!this.autoAim, true);
     }
     const lowered = input.nitro || pl0.hp <= 0;
-    const manual = !!gun && this.aimOn && !lowered;
+    const manual = !!gun && (this.aimOn || input.aimHeld) && !lowered;
+    this.aimActive = manual;
     const auto = !!gun && this.autoAim && !manual && !lowered;
     this.cameraRig.aimMode = manual ? 1 : 0;
     if (this.onFoot) this.cameraRig.applyLook(look.x * (manual ? settings.aimSens : 1), look.y * (manual ? settings.aimSens : 1));
@@ -1533,7 +1534,7 @@ export class Game {
   /** The crosshair: where it points, how open it is (moving and firing widen it), red over a hostile. */
   private updateCrosshair(gun: GunDef | null, manual: boolean, auto: boolean): void {
     this.hud.setGunOut(this.onFoot && !!this.guns.current());
-    this.hud.setAimButtons(this.aimOn, this.autoAim);
+    this.hud.setAimButtons(this.aimOn || this.input.aimHeld, this.autoAim);
     const pl = this.humans.player;
     if (gun && manual) {
       this.guns.updateAim();
@@ -1585,7 +1586,7 @@ export class Game {
   /** Auto-aim on or off (remembered between sessions); the settings menu and the B key both use this. */
   setAutoAim(on: boolean, toast: boolean): void {
     this.autoAim = on;
-    try { localStorage.setItem('smashtown.autoaim', on ? '1' : '0'); } catch { /* ignore */ }
+    try { localStorage.setItem('smashtown.autoaim2', on ? '1' : '0'); } catch { /* ignore */ }
     if (toast) this.hud.toast(on ? bi('Auto-aim on', '자동 조준 켜짐') : bi('Auto-aim off', '자동 조준 꺼짐'), 900);
     this.onAutoAimChange?.();
   }
@@ -1593,7 +1594,9 @@ export class Game {
 
   /** Aim switches (see update): manual aim starts off each session, auto-aim is remembered. */
   aimOn = false;
-  autoAim = (() => { try { return localStorage.getItem('smashtown.autoaim') === '1'; } catch { return false; } })();
+  /** Manual aim is in use this frame (held, or switched on with the touch AIM button). */
+  aimActive = false;
+  autoAim = (() => { try { return localStorage.getItem('smashtown.autoaim2') !== '0'; } catch { return true; } })();
 
   /**
    * Drive-by: with a pistol, SMG, shotgun or paintball gun out you can fire from the car (left click, or X on a controller). It aims at the

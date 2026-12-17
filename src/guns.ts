@@ -311,6 +311,7 @@ export class Guns {
     this.aimPoint = { x: o.x + d.x * bt, y: o.y + d.y * bt, z: o.z + d.z * bt, t: bt, hostile, heli };
   }
   private camDir = new THREE.Vector3();
+  private lastAutoX = 1e9; private lastAutoZ = 1e9;
 
   /**
    * Auto-aim: the closest hostile (a cop on foot, a police car, the helicopter) within `range` with a clear line of fire, in any
@@ -325,6 +326,13 @@ export class Guns {
       const d = Math.hypot(h.x - org.x, h.z - org.z);
       if (d < range && d > 1) cands.push({ x: h.x, y: h.y + 1.0, z: h.z, d, heli: false });
     }
+    // gang members and people who are out to hurt you count too
+    for (const h of G.humans.list) {
+      if (!h.active || h.role === Role.Cop || h.role === Role.Player || h.ally || h.state === St.Down || h.state === St.Dead || h.ko || h.leaving) continue;
+      if (!(h.gang && h.hostile) && !(h.hostile && !h.gang)) continue;
+      const d = Math.hypot(h.x - org.x, h.z - org.z);
+      if (d < range && d > 1) cands.push({ x: h.x, y: h.y + 1.0, z: h.z, d, heli: false });
+    }
     for (const v of G.vehicles) {
       if (!v.isPolice || v.ctrl.wrecked || v === G.driving) continue;
       const d = Math.hypot(v.x - org.x, v.z - org.z);
@@ -335,7 +343,13 @@ export class Guns {
       const d = hc.distTo(org.x, org.z);
       if (d < range + 10) cands.push({ x: hc.x, y: hc.y, z: hc.z, d, heli: true });
     }
-    cands.sort((a, b) => a.d - b.d);
+    // the closest wins, but what the camera is facing counts for more, and the last target is kept while it is nearly as good
+    const cd = G.cameraRig.camera.getWorldDirection(this.camDir), cl = Math.hypot(cd.x, cd.z) || 1;
+    const score = (c: { x: number; z: number; d: number }) => {
+      const ang = Math.acos(Math.max(-1, Math.min(1, ((c.x - org.x) * cd.x + (c.z - org.z) * cd.z) / (Math.max(c.d, 0.1) * cl))));
+      return c.d * (1 + ang * 0.35) * (Math.hypot(c.x - this.lastAutoX, c.z - this.lastAutoZ) < 1.5 ? 0.7 : 1);
+    };
+    cands.sort((a, b) => score(a) - score(b));
     this.aimPoint = null;
     for (const c of cands.slice(0, 6)) {
       if (!c.heli) {
@@ -344,6 +358,7 @@ export class Guns {
         if (this.trace(org.x, org.z, dx, dz, c.d - 0.8, G.driving, 1.4, (c.y - 1.4) / c.d)) continue;
       }
       this.aimPoint = { x: c.x, y: c.y, z: c.z, t: c.d, hostile: true, heli: c.heli, auto: true };
+      this.lastAutoX = c.x; this.lastAutoZ = c.z;
       return;
     }
   }
@@ -351,7 +366,7 @@ export class Guns {
   /** Do shots go to the point under the crosshair (a mouse; or touch and pad while the aim is on; or the auto-aim's target), rather than straight ahead of the camera? */
   private pointed(): boolean {
     const ap = this.aimPoint, G = this.game;
-    return !!ap && (ap.auto === true || G.aimOn || (!G.input.padActive && !document.body.classList.contains('is-touch')));
+    return !!ap && (ap.auto === true || G.aimActive || (!G.input.padActive && !document.body.classList.contains('is-touch')));
   }
 
   private aim(fromX?: number, fromZ?: number): { dx: number; dz: number } {

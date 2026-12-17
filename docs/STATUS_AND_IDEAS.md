@@ -1145,3 +1145,8 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 ## §120 Box figures inside buildings: the model focus
 - Real cause of the box people in the clinic (and every shop): the character renderer only gives models to people within 70 m of its focus, and the focus stayed at the street position while you were inside (rooms sit at 3000,3000), so everybody but you was drawn as the plain box figure. `Insides.update` now puts the focus on the player. Also `spawnShopPerson` gives a look with no model one of the pedestrian models (tinted).
 - Test: `tests/shopfurniture.cjs` (model focus indoors).
+
+## §121 Aiming: hold to aim, otherwise the gun aims by itself
+- With a gun out, AIM is now held (right mouse, X, left trigger; `Input.aimHeld`). Let go and the auto-aim takes over; the touch AIM button stays a toggle. `Game.aimActive` says manual aim is in use.
+- Auto-aim is on by default (`smashtown.autoaim2`; B still turns it off). It now also picks hostile gang members and people who are out to hurt you (not only cops, police cars and the helicopter), prefers what the camera faces, and keeps its target while it stays nearly as good.
+- Texts (hint, settings help, tutorial) updated. Tests: `tests/crosshair.cjs`.

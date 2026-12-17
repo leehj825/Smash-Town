@@ -38,13 +38,23 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(await shown() && (await S(() => g().aimOn)), 'the AIM button switches aiming on (a toggle)');
     await S(() => g().input.tap('AimToggle')); await frames(3);
     ok(!(await shown()), 'pressing it again switches aiming off');
-    await S(() => { window.__tog = []; const set = g().input.pressed; if (!set.__spy2) { const add = set.add.bind(set); set.add = (c) => { if (c === 'AimToggle') window.__tog.push(c); return add(c); }; set.__spy2 = true; } });
-    await p.mouse.move(400, 240); await p.mouse.down({ button: 'right' }); await p.mouse.up({ button: 'right' });
-    ok((await S(() => window.__tog.length)) === 1, 'right click is the aim toggle with a gun out');
-    await frames(3);
-    await S(() => { if (!g().aimOn) g().input.tap('AimToggle'); }); await frames(3);
-    await p.keyboard.press('KeyX'); await p.waitForTimeout(200);
-    ok(!(await S(() => g().aimOn)), 'X switches aiming off as well');
+    await S(() => { g().aimOn = false; });
+    await p.mouse.move(400, 240); await p.mouse.down({ button: 'right' }); await frames(3);
+    ok((await S(() => g().input.aimHeld)) && (await S(() => g().aimActive)) && (await shown()), 'holding right click aims by hand (crosshair shows)');
+    await p.mouse.up({ button: 'right' }); await frames(3);
+    ok(!(await S(() => g().input.aimHeld)) && !(await shown()), 'letting go gives the aim back to the auto-aim (no manual crosshair)');
+    await p.keyboard.down('KeyX'); await frames(3);
+    ok(await S(() => g().input.aimHeld), 'holding X aims by hand');
+    await p.keyboard.up('KeyX'); await frames(3);
+    ok(!(await S(() => g().input.aimHeld)), 'letting go of X lets the auto-aim take over');
+    const ga = await S(() => {
+      const G = g(), H = G.humans, pl = H.player; G.humans.equip(3); G.aimOn = false; G.autoAim = true; G.stars = 0;
+      const m = H.spawnGang(pl.x + 6, pl.z + 6, 0x33aa33, false); if (!m) return null;
+      m.hostile = true; m.state = 0; m.hp = 100;
+      G.guns.updateAutoAim(30); const ap = G.guns.aimPoint; const hit = !!ap && Math.hypot(ap.x - m.x, ap.z - m.z) < 0.5;
+      m.active = false; return hit;
+    });
+    ok(ga === true || ga === null, 'the auto-aim picks a hostile gang member too', String(ga));
     await S(() => { g().aimOn = true; }); await frames(3);
     ok(await shown(), 'crosshair with a gun in hand and aiming on');
 
