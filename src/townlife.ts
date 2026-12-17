@@ -94,9 +94,9 @@ export class TownLife {
   match: Match | null = null;
   favour: Favour | null = null;
   readonly group = new THREE.Group();
-  private inFigs: { g: THREE.Group | null; h: Human | null; id: number; x: number; z: number; ry: number; stool?: THREE.Mesh }[] = [];
+  private inFigs: { g: THREE.Group | null; h: Human | null; id: number; x: number; z: number; ry: number; stool?: THREE.Mesh; shop?: boolean }[] = [];
   /** The croupier at the casino's roulette table. */
-  private dealer: THREE.Group | null = null;
+  private dealer: Human | null = null;
   private inKey = '';
   private day = -1;
   private pulseHour = -1;
@@ -236,12 +236,13 @@ export class TownLife {
     const key = room ? `${G.interiors.rooms.indexOf(room)}:${G.clock.day}:${Math.floor(G.clock.hour / 2)}` : '';
     if (key === this.inKey) return;
     this.inKey = key;
-    for (const f of this.inFigs) { if (f.g) this.group.remove(f.g); if (f.stool) this.group.remove(f.stool); if (f.h) this.release(f.h); }
+    for (const f of this.inFigs) { if (f.g) this.group.remove(f.g); if (f.stool) this.group.remove(f.stool); if (f.h) { if (f.shop) this.G.humans.dismissShopPerson(f.h); else this.release(f.h); } }
     this.inFigs = [];
-    if (this.dealer) { this.group.remove(this.dealer); this.dealer = null; }
+    if (this.dealer) { this.G.humans.dismissShopPerson(this.dealer); this.dealer = null; }
     if (room && room.id === 'casino') {
-      const d = figure({ shirt: 0xf2f2f2, pants: 0x14141c, skin: 0xd8a77a, hair: 0x1c1c1c }, 1);
-      d.position.set(room.ox - 3.2, 0, room.oz + 1.2 - 1.95); d.rotation.y = 0; this.group.add(d); this.dealer = d;
+      // the dealer: an ordinary pedestrian model in a white shirt
+      const d = this.G.humans.spawnShopPerson({ shirt: 0xf2f2f2, pants: 0x14141c, skin: 0xd8a77a, hair: 0x1c1c1c, shoe: 0x111111, cap: false, model: 'ped_male', tint: true }, 1);
+      if (d) { d.x = room.ox - 3.2; d.z = room.oz + 1.2 - 1.95; d.heading = 0; d.clip = 'idleEase'; this.dealer = d; }
     }
     if (!room || !room.street) return;
     const slots: [number, number][] = [[room.ox - 2.6, room.oz + 1.4], [room.ox + 2.2, room.oz + 2.4], [room.ox - 0.4, room.oz + 3.2]];
@@ -253,9 +254,10 @@ export class TownLife {
         if (i < 2) { stool = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.4, 12), new THREE.MeshLambertMaterial({ color: 0x6b4a2b })); stool.position.set(s[0], 0.2, s[1]); this.group.add(stool); h.sitT = 0; }
         this.inFigs.push({ g: null, h, id: c.id, x: s[0], z: s[1], ry, stool }); return;
       }         // a real person from the street, wearing the citizen's own model
-      const g = figure(c.look, c.scale);                                                               // (no free passer-by: a box figure stands in)
-      g.position.set(s[0], 0, s[1]); g.rotation.y = ry; this.group.add(g);
-      this.inFigs.push({ g, h: null, id: c.id, x: s[0], z: s[1], ry });
+      // no free passer-by to borrow: a shop person in the same model and colours stands in
+      const sp = this.G.humans.spawnShopPerson({ ...this.G.humans.lookFromSeed(c.id * 17 + 3), shirt: c.look.shirt, pants: c.look.pants, skin: c.look.skin, hair: c.look.hair, tint: true }, c.scale);
+      if (!sp) return;
+      this.inFigs.push({ g: null, h: sp, id: c.id, x: s[0], z: s[1], ry, shop: true });
     });
   }
   /** Take a free pedestrian from the crowd (the town is paused while you are inside) and dress them as this citizen. */

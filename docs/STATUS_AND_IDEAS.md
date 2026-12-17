@@ -1138,3 +1138,6 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Shop mini interactions (`shopprops.ts`): order a drink / the special / a roll ($6, +40% HP) at cafe, diner, bakery; read a book once a day (+1 district trust) at the bookshop.
 - Regulars inside buildings: talking to Donna / Park (and other room-bound people) once a day with 3 / 7 / 12 visit-days gives a treat, $20 / $60, and a short story (`Npcs.regularPerk`).
 - Tests: `tests/driving.cjs`, `tests/shopfurniture.cjs`, `tests/npcsinside.cjs`.
+
+## §119 No more box people inside shops
+- The casino dealer and the shop regulars that had no free pedestrian to borrow were box figures (`townlife.figure`). They are now shop people (`Humans.spawnShopPerson`) with an ordinary pedestrian model, recoloured with `tint` (the citizen's own colours). Clerks and guests already were. Left as box figures: the twelve outdoor neighbours in `residents.ts` (valley, desert, isles).
