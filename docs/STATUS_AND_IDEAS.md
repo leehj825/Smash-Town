@@ -1141,3 +1141,7 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 
 ## §119 No more box people inside shops
 - The casino dealer and the shop regulars that had no free pedestrian to borrow were box figures (`townlife.figure`). They are now shop people (`Humans.spawnShopPerson`) with an ordinary pedestrian model, recoloured with `tint` (the citizen's own colours). Clerks and guests already were. Left as box figures: the twelve outdoor neighbours in `residents.ts` (valley, desert, isles).
+
+## §120 Box figures inside buildings: the model focus
+- Real cause of the box people in the clinic (and every shop): the character renderer only gives models to people within 70 m of its focus, and the focus stayed at the street position while you were inside (rooms sit at 3000,3000), so everybody but you was drawn as the plain box figure. `Insides.update` now puts the focus on the player. Also `spawnShopPerson` gives a look with no model one of the pedestrian models (tinted).
+- Test: `tests/shopfurniture.cjs` (model focus indoors).
