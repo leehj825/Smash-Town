@@ -69,7 +69,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const t = G.humans.list.find((h) => h !== pl);
       for (const [name, heading] of [['front', Math.atan2(-1, 0)], ['back', Math.atan2(1, 0)], ['side', Math.atan2(0, 1)]]) {
         t.active = true; t.state = 0; t.ko = false; t.invuln = 0; t.hp = 100; t.x = pl.x + 5; t.z = pl.z; t.heading = heading;
-        G.humans.gunHit(pl, t, 60, 1, 0, true);
+        G.humans.gunHit(pl, t, 75, 1, 0, true);
         out.push(name + ':' + t.fallClip);
       }
       t.fallClip = ''; t.invuln = 0; t.state = 0; t.hp = 100;
@@ -81,7 +81,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     const playing = await S(() => {
       const G = g(); const pl = G.humans.player; const t = G.humans.list.find((h) => h !== pl);
       t.active = true; t.state = 0; t.invuln = 0; t.hp = 100; t.x = pl.x + 5; t.z = pl.z; t.heading = Math.atan2(-1, 0);
-      G.humans.gunHit(pl, t, 60, 1, 0, true);
+      G.humans.gunHit(pl, t, 75, 1, 0, true);
       for (let i = 0; i < 5; i++) G.update(1 / 60);
       return t.anim.clipName;
     });

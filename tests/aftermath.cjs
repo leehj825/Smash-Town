@@ -45,7 +45,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     const ko = await S(() => {
       const G = g(); const H = G.humans; const a = window.__a;
       const x0 = a.x, z0 = a.z; H.player.x = a.x - 2; H.player.z = a.z; window.__c.x = a.x + 3; window.__c.z = a.z + 3; H.snapToPath(window.__c);
-      H.gunHit(H.player, a, 10, 1, 0, true);
+      H.gunHit(H.player, a, 25, 1, 0, true);
       return { down: a.state, x0, z0 };
     });
     await S(() => { const G = window.g(); const a = window.__a; for (let i = 0; i < 600; i++) { G.humans.update(0.05, G.humans.ctx); if (a.state === 1) break; } });

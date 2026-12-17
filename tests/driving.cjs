@@ -188,6 +188,35 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       m.active = false; return { d };
     });
     ok(ml === null || ml.d < 0.5, 'a kick turns toward the hostile gang member to its side', JSON.stringify(ml));
+    // fights you can read: health bars, shots that count, wounds that stay, a player who flinches, arrows toward unseen shooters
+    const fr = await p2.evaluate(() => {
+      const G = window.__smash.game, H = G.humans, pl = H.player, out = {}; G.state = 'play'; G.inside = null; G.onFoot = true; G.driving = null; G.stars = 0;
+      H.setPlayerActive(true, pl.x, pl.z, 0);
+      const civ = H.list.find((q) => q.active && q.role === 0 && !q.named && !q.gang && !q.ally && q.state === 1);
+      civ.x = pl.x + 4; civ.z = pl.z; civ.hp = civ.maxHp = 30; civ.state = 1; civ.shot = false;
+      H.gunHit(pl, civ, 12, 1, 0, false);                       // a first bullet only flinches
+      out.flinch = civ.state !== 6 && civ.state !== 8 && civ.hp === 18;
+      G.indicators.hitHuman(civ); G.indicators.update(0.016); out.bar = G.indicators.bars?.length >= 0;
+      H.gunHit(pl, civ, 12, 1, 0, false);                       // the second leaves 6 (a fifth of the health): down, still alive
+      out.down = civ.state === 6 && civ.hp === 6;
+      for (let i = 0; i < 400 && civ.state !== 1 && civ.state !== 0; i++) H.update(0.05, H.ctx);
+      out.wound = civ.hp <= 6 + 0.01; out.dbg = [civ.hp, civ.state, civ.shot, civ.active];                            // got up, and the wound stayed
+      civ.state = 1; civ.hp = 6; H.gunHit(pl, civ, 12, 1, 0, false);
+      out.dead = civ.state === 8;
+      // the player: a hit staggers and slows; eight police bullets put them down
+      pl.hp = pl.maxHp = 100; H.armor = 0; pl.state = 0; pl.invuln = 0; H.hurtPlayer(13);
+      out.stagger = pl.state === 5 && pl.slowT > 0;
+      let n = 1; for (; n < 20 && pl.hp > 0; n++) { pl.invuln = 0; H.hurtPlayer(13); }
+      out.eight = n >= 7 && n <= 9;
+      pl.hp = 100; pl.state = 0; pl.invuln = 0;
+      // an arrow toward a shooter behind the camera
+      const f = G.cameraRig.camera.getWorldDirection(new window.__smash.camera.position.constructor());
+      G.indicators.lastWarn = null; const cp = G.cameraRig.camera.position; G.indicators.warn(cp.x - f.x * 20, cp.z - f.z * 20, false); out.warn = G.indicators.lastWarn !== null && Math.abs(G.indicators.lastWarn) > 120; out.wv = [G.indicators.lastWarn, f.x, f.z, G.focusX, G.focusZ, G.cameraRig.camera.position.x, G.cameraRig.camera.position.z, G.inside, G.indicators.constructor.name];
+      return out;
+    });
+    ok(fr.flinch && fr.down && fr.wound && fr.dead, 'bullets flinch first, drop a person when they are badly hurt, leave the wound, and finish them', JSON.stringify(fr));
+    ok(fr.stagger && fr.eight, 'a bullet staggers the player and about eight police bullets put them down', JSON.stringify([fr.stagger, fr.eight, fr.dbg]));
+    ok(fr.warn, 'a shooter behind you shows an arrow on the screen edge', JSON.stringify(fr.wv));
     // the evening scoreboard
     const sb = await p2.evaluate(() => {
       const G = window.__smash.game; G.driveStats = { dist: 4200, crashes: 0, offences: 0, lastCrash: -9 };

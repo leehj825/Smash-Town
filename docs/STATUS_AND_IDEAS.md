@@ -1160,3 +1160,9 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Punches lunge 5 m/s (was 3.5), kicks 3.2, swings 2.4; hit-stop doubled (0.05–0.08 s) and the camera shake on a hit is stronger.
 - Guns: a single bullet's spread grows with running speed and recoil (the crosshair already widened; now the shots do too). Shotgun pellets are unchanged.
 - Test: `tests/driving.cjs` (a kick turns to a hostile gang member at the side).
+
+## §124 Gunfights you can read, and that bite
+- `indicators.ts`: a health bar (green → yellow → red) over whoever you hit, for 3.5 s: people, cars and the helicopter. An arrow on the screen edge toward a shooter outside the picture (orange for a miss, red for a hit); police and gang gunmen also flash at the muzzle and their tracers are thicker and last longer.
+- What drops somebody is how hurt they are: a bullet that leaves more than 30% flinches only; under 30% (or dead) it drops them (`Humans.gunHit`). A person hurt by a bullet keeps the wound (`Human.shot`: no healing on getting up; a wounded civilian stays down 6 s). So a civilian (30 hp) goes down on the 2nd pistol shot and is finished by the 3rd; gang (70) and cops (60) take about 3.
+- The player: a hit staggers (0.22 s) and slows (60% speed for 0.9 s). Police bullets do 13 (helicopter 9) and hit more often (up to 60%): about eight put you down, and the existing knock-out → clinic flow takes over.
+- Tests: `tests/driving.cjs`; `gunanims` and `aftermath` now use damage that leaves the target under 30%.
