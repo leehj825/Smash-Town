@@ -286,6 +286,7 @@ export class Interiors {
       });
     });
     this.placeDoors(world);
+    this.buildDonutShop(world);
     this.placeStreet(world);
     this.placeValley(world);
     this.placeCountry(world);
@@ -671,6 +672,40 @@ export class Interiors {
       r.beacon.setPosition(spot.x, spot.z);
       r.beacon.visible = true;
     });
+  }
+
+  /** Donna's shop used to be a door and a beam in an empty lot: here is the building (walls, roof, window band, awning, sign) behind it. */
+  private buildDonutShop(world: World): void {
+    const r = this.rooms.find((q) => q.id === 'donut');
+    if (!r || r.door.x > 1e5) return;
+    const d = r.door;
+    let seg = world.segments[0], bd = Infinity;
+    for (const s of world.segments) {
+      if (s.hw < 5.5) continue;
+      const perp = Math.abs(-(d.x - s.x) * s.dz + (d.z - s.z) * s.dx), along = Math.abs((d.x - s.x) * s.dx + (d.z - s.z) * s.dz);
+      if (along <= s.len / 2 && perp < bd) { bd = perp; seg = s; }
+    }
+    const sd = ((d.x - seg.x) * -seg.dz + (d.z - seg.z) * seg.dx) >= 0 ? 1 : -1;
+    const ox = -seg.dz * sd, oz = seg.dx * sd;             // away from the road
+    const W = 10, D = 8, fd = 1.85, H = 4.4, h = Math.atan2(-ox, -oz);
+    const b = new MeshBuilder();
+    const zc = -(fd + D / 2), pink = 0xf7c6d9, cream = 0xf3efe6;
+    b.box(W, H, D, 0, H / 2, zc, pink);
+    b.box(W + 0.6, 0.35, D + 0.6, 0, H + 0.17, zc, 0xd9739b);           // roof slab
+    b.box(W + 0.2, 0.5, 0.2, 0, 0.25, -fd + 0.1, cream);                // plinth
+    // a wide window band either side of the door and a doorway
+    for (const sx of [-1, 1]) b.box(3.4, 1.7, 0.1, sx * 3.1, 1.9, -fd + 0.08, 0xffe9b8);
+    b.box(1.6, 2.5, 0.1, 0, 1.25, -fd + 0.08, 0x6b3b2a);
+    // a big donut on the roof
+    b.cylinder(1.1, 1.1, 0.5, 18, 0, H + 1.0, zc + D / 2 - 1.2, 0xe6a66a);
+    b.cylinder(0.4, 0.4, 0.52, 14, 0, H + 1.0, zc + D / 2 - 1.2, pink);
+    const m = new THREE.Mesh(b.build(), Interiors.frontMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    m.position.set(d.x, 0, d.z); m.rotation.y = h; this.group.add(m);
+    const cx = d.x + ox * (fd + D / 2), cz = d.z + oz * (fd + D / 2), alongX = Math.abs(seg.dx) > 0.5;
+    const hx = alongX ? W / 2 : D / 2, hz = alongX ? D / 2 : W / 2;
+    world.boxes.push({ minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz });
+    for (const c of world.circles) if (!c.dead && c.smash && Math.abs(c.x - cx) < hx + 0.8 && Math.abs(c.z - cz) < hz + 0.8) c.dead = true;   // (a tree or a bin inside the walls)
+    this.placeSpots([r], [{ x: d.x, z: d.z, h, span: W }]);
   }
 
   /** Light the room the player has just walked into (null: dark again). */

@@ -32,7 +32,7 @@ import { SeasonDecor } from './seasondecor';
 import { Beacon } from './beacon';
 import { Collectibles } from './collectibles';
 import { StoryManager, type StorySave } from './story';
-import { TrafficBrain } from './ai';
+import { TrafficBrain, roadBlocks } from './ai';
 import type { CameraRig, Followable } from './cameraRig';
 import type { Environment } from './environment';
 import { MeshBuilder, makeRng, paletteMaterial } from './geo';
@@ -113,6 +113,8 @@ import { StreetRace } from './race';
 import { DeliveryJob } from './delivery';
 import { Animals } from './animals';
 import { Festival } from './festival';
+import { CommunityDay } from './communityday';
+import { MorningPaper } from './morningpaper';
 import { Accident } from './accident';
 import { Busker } from './busker';
 import { StreetShops } from './streetshops';
@@ -221,6 +223,9 @@ export class Game {
   delivery!: DeliveryJob;
   animals!: Animals;
   festival!: Festival;
+  communityDay!: CommunityDay;
+  morningPaper!: MorningPaper;
+  favours!: CommunityDay;
   accident!: Accident;
   busker!: Busker;
   streetShops!: StreetShops;
@@ -389,6 +394,8 @@ export class Game {
   private comboTimer = 0;
   /** Seconds of careful driving in town since the last crash, hit or smash (a minute earns a safe-driving bonus). */
   cleanDriveT = 0;
+  /** Today's driving, for the evening scoreboard: metres driven in town, crashes, and traffic offences. */
+  driveStats = { dist: 0, crashes: 0, offences: 0, lastCrash: -9 };
 
   // on foot
   private foot = { position: new THREE.Vector3(), heading: 0, lateralSpeed: 0, forwardSpeed: 0, speed: 0, nitroActive: false, camScale: 1, foot: true, sprinting: false };
@@ -453,6 +460,9 @@ export class Game {
     this.delivery = new DeliveryJob(this);
     this.animals = new Animals(this);
     this.festival = new Festival(this);
+    this.communityDay = new CommunityDay(this);
+    this.morningPaper = new MorningPaper(this);
+    this.favours = new CommunityDay(this, 'favour');
     this.accident = new Accident(this);
     this.busker = new Busker(this);
     this.streetShops = new StreetShops(this);
@@ -802,6 +812,7 @@ export class Game {
     this.vfx.emitSparks(c.position.x, 0.8, c.position.z, Math.min(10, 2 + s * 0.4));
     if (v === this.driving) {
       this.cleanDriveT = 0;
+      if (s > 6 && this.clock.hour !== this.driveStats.lastCrash) { this.driveStats.crashes++; this.driveStats.lastCrash = this.clock.hour; }
       this.input.rumble(Math.min(1, s / 18), 0.5, 140);
       this.cameraRig.shake(Math.min(0.7, s / 30));
       if (s > 14) this.hitStop = Math.max(this.hitStop, 0.03);
@@ -1134,13 +1145,34 @@ export class Game {
   }
 
   private respawnAtGarage(): void {
+    if (this.inside) {   // woken up outside: the shop is left behind
+      this.inside = null; this.cameraRig.indoor = false; this.audio.setRoom(''); this.shopstaff.leave(); this.interiors.lightRoom(null);
+      document.body.classList.remove('can-rob');
+    }
     const g = this.nearestGarage(this.focusX, this.focusZ);
     const old = this.driving ?? this.lastDriven;
     if (old && this.vehicles.includes(old) && (old.owned || old.ctrl.wrecked)) this.removeVehicle(old);
     this.driving = null;
-    this.spawnPlayer(this.save.selected, g.x + 3.3, g.z + 10, Math.PI);
+    const spot = this.freeSpot(g.x + 3.3, g.z + 10, 2.6);
+    this.spawnPlayer(this.save.selected, spot.x, spot.z, Math.PI);
     this.garageLock = true; // you roll out of the garage: do not walk straight back in
     this.cameraRig.snap();
+  }
+
+  /** The nearest spot to (x, z) where a car of radius r is clear of every building box and standing prop (the wake-up point must never trap you). */
+  freeSpot(x: number, z: number, r: number): { x: number; z: number } {
+    const w = this.world;
+    const clear = (px: number, pz: number): boolean => {
+      for (const q of w.boxes) if (px > q.minX - r && px < q.maxX + r && pz > q.minZ - r && pz < q.maxZ + r) return false;
+      for (const c of w.circles) if (!c.dead && Math.hypot(c.x - px, c.z - pz) < c.r + r) return false;
+      return true;
+    };
+    if (clear(x, z)) return { x, z };
+    for (let d = 2; d <= 40; d += 2) for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (clear(px, pz)) return { x: px, z: pz };
+    }
+    return { x, z };
   }
 
   /** Unstick: put the car back on the avenue. */
@@ -1253,7 +1285,12 @@ export class Game {
     if (input.wasPressed('Escape') && this.state === 'garage') this.closeGarage();
     if (this.state === 'dialog' && (input.wasPressed('KeyF') || input.wasPressed('Enter') || input.wasPressed('Space'))) this.advanceDialog();
 
-    if (this.inside) { this.insides.update(dt); return; }
+    if (this.inside) {
+      this.insides.update(dt);
+      // knocked out in a shop: the state machine still has to run, or nothing ever brings you back
+      if (this.humans.player.hp <= 0 || this.state === 'wasted' || this.state === 'busted' || this.state === 'wrecked') this.updateStateMachine(dt);
+      return;
+    }
 
     if (this.state === 'play') {
       if (input.wasPressed('KeyF') || input.wasPressed('KeyE')) {
@@ -1422,7 +1459,7 @@ export class Game {
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
       this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
-      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
+      if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.communityDay.update(dt); this.favours.update(dt); this.morningPaper.update(); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
     this.dialogue.update(dt);
@@ -1853,6 +1890,7 @@ export class Game {
               this.minorOffense(10);
               this.heatCooldown = 1.2;
               if (!this.crashScene) this.crashScene = { x: midX, z: midZ, fee: 30, rep: 1, t: 25, still: 0, who: 'car' };
+              this.popups.spawn(other.x, 3, other.z, bi('Hey! Watch it!', '이봐요! 조심해요!'), '#ffb347');
             }
           } else if (this.nearPlayer(midX, midZ, 50)) this.audio.crash(s * 0.6);
         }
@@ -2186,7 +2224,14 @@ export class Game {
       if (this.stateTimer <= 0) {
         this.hud.setOverlay(null);
         const wasWreck = this.state === 'wrecked';
+        const was = this.state;
         this.state = 'play';
+        // time passes while you are out of it: the clinic, the station, the tow yard (a game hour is a real minute)
+        { const skip = was === 'wasted' ? 4 : was === 'busted' ? 2 : 1;
+          const h = this.clock.hour + skip; if (h >= 24) { this.clock.day++; } this.clock.hour = h % 24;
+          this.pendingWake = was === 'wasted' ? bi('You wake up at the clinic. Four hours have passed.', '병원에서 깨어났어요. 네 시간이 지났어요.')
+            : was === 'busted' ? bi('You are let out of the station. Two hours have passed.', '경찰서에서 풀려났어요. 두 시간이 지났어요.')
+            : bi('Your wreck was towed to the garage. An hour has passed.', '망가진 차가 차고로 견인됐어요. 한 시간이 지났어요.'); }
         this.clearWanted();
         if (!wasWreck) for (const v of this.policeVehicles()) this.removeVehicle(v);
         this.humans.healPlayer();
@@ -2194,6 +2239,10 @@ export class Game {
     this.guns.loseAmmo();
         this.humans.setPlayerActive(false, 0, 0, 0);
         this.respawnAtGarage();
+        // the clinic after a knock-out and the station after an arrest: you come round indoors and walk out the door
+        const wakeRoom = was === 'wasted' ? this.interiors.rooms.find((r) => r.id === 'hospital') : was === 'busted' ? this.interiors.rooms.find((r) => r.id === 'police') : null;
+        if (wakeRoom) { this.lastDriven = this.driving; this.driving = null; this.onFoot = true; this.insides.wakeIn(wakeRoom); }
+        if (this.pendingWake) { this.hud.toast(this.pendingWake, 3600); this.pendingWake = ''; }
       }
     }
   }
@@ -2319,15 +2368,30 @@ export class Game {
   /** The car the player drives handles softly; in the city its top speed is lower, and the assist brakes when somebody is right ahead. */
   /** Seconds left of a police warning ("pull over"): standing still ends it, driving off turns it into a star. */
   warnT = 0;
+  private pendingWake = '';
   private wetWarned = false;
   /** The scene of an accident the player caused: stopping beside it and owning up (a payment) wins back a little of the district's trust. */
+  readonly roadBlocks = roadBlocks;
   crashScene: { x: number; z: number; fee: number; rep: number; t: number; still: number; who: 'person' | 'car' } | null = null;
   private accidentUpdate(dt: number): void {
     const a = this.crashScene, d = this.driving;
+    roadBlocks.length = 0;
     if (!a) return;
+    roadBlocks.push({ x: a.x, z: a.z });   // the street is held up while the scene stands; ending it (paying up, or the police taking over) clears the road
     a.t -= dt;
-    if (a.t <= 0 || !d || this.onFoot) { this.crashScene = null; return; }
-    if (Math.hypot(d.x - a.x, d.z - a.z) > 30) return;
+    // driving off from the scene is a hit-and-run: the other driver (or the people who saw it) report it
+    const gone = !d || this.onFoot || Math.hypot(d.x - a.x, d.z - a.z) > 30;
+    if (a.t <= 0 || (gone && a.t < 20)) {
+      this.crashScene = null;
+      if (d && !this.onFoot) {
+        this.hud.toast(a.who === 'person' ? bi('You drove off: witnesses reported the hit-and-run.', '뺑소니: 목격자들이 신고했어요.') : bi('You drove off: the other driver reported you.', '도망갔어요: 상대 운전자가 신고했어요.'), 3000);
+        this.reputation.add(a.x, a.z, -2);
+        this.minorOffense(a.who === 'person' ? 14 : 9);
+        this.recognised = { area: this.reputation.area(a.x, a.z), until: this.time + 240 };   // somebody who saw it may spot you again here
+      }
+      return;
+    }
+    if (gone) return;
     a.still = d.ctrl.speed < 2 ? a.still + dt : 0;
     if (a.still < 1.5) return;
     const fee = Math.min(this.cash, a.fee); this.cash -= fee; this.saveDirty = true; this.hud.setCash(this.cash);
@@ -2339,6 +2403,7 @@ export class Game {
   private warnStill = 0;
   /** A small offence (a bump, a smashed bin, a scrape with traffic): with a cop in sight it only earns a warning to stop, otherwise a little heat. */
   minorOffense(n: number): void {
+    if (this.driving && !this.onFoot) this.driveStats.offences++;
     if (this.stars > 0 || this.state === 'dialog') { this.addHeat(n); return; }
     const d = this.driving;
     const seen = d && !this.onFoot && this.vehicles.some((v) => v.isPolice && v.ai !== 'wreck' && !v.ctrl.wrecked && Math.hypot(v.x - d.x, v.z - d.z) < 70);
@@ -2346,6 +2411,49 @@ export class Game {
     if (this.warnT > 0) return;
     this.warnT = 12; this.warnStill = 0;
     this.hud.toast(bi('Police: pull over! Stop the car.', '경찰: 차를 세우세요! 정차하세요.'), 3000);
+  }
+  private parkT = new Map<number, number>();
+  private parkCheckT = 0;
+  /** Your parked cars: left by a hydrant or on a crosswalk for a minute earns a ticket ($60), for two minutes the car is towed back to the garage ($100). */
+  private parkRules(dt: number): void {
+    this.parkCheckT -= dt; if (this.parkCheckT > 0) return;
+    const step = 2; this.parkCheckT = step;
+    const live = new Set<number>();
+    for (const v of this.vehicles) {
+      if (!v.owned || v === this.driving || v.ctrl.wrecked || v.isBike || v.ctrl.speed > 1) continue;
+      let bad = false;
+      for (const c of this.world.circles) if (!c.dead && c.smash?.type === 'hydrant' && Math.hypot(c.x - v.x, c.z - v.z) < 3.2) { bad = true; break; }
+      if (!bad) for (const c of this.humans.crossings) {
+        const dx = c.x1 - c.x0, dz = c.z1 - c.z0, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((v.x - c.x0) * dx + (v.z - c.z0) * dz) / l2));
+        if (Math.hypot(c.x0 + dx * t - v.x, c.z0 + dz * t - v.z) < 2.6) { bad = true; break; }
+      }
+      if (!bad) { this.parkT.delete(v.id); continue; }
+      live.add(v.id);
+      const t = (this.parkT.get(v.id) ?? 0) + step; this.parkT.set(v.id, t);
+      if (t >= 60 && t < 60 + step) { const fee = Math.min(this.cash, 60); this.cash -= fee; this.saveDirty = true; this.hud.setCash(this.cash); this.hud.toast(bi(`Parking ticket: $${fee}. Not by a hydrant or on a crosswalk.`, `주차 위반 딱지: $${fee}. 소화전 옆이나 횡단보도에는 세우지 마세요.`), 3400); }
+      if (t >= 120) {
+        const fee = Math.min(this.cash, 100); this.cash -= fee; this.saveDirty = true; this.hud.setCash(this.cash);
+        const g = this.nearestGarage(v.x, v.z), spot = this.freeSpot(g.x + 3.3, g.z + 10, 2.6);
+        v.ctrl.reset(spot.x, spot.z, Math.PI); this.parkT.delete(v.id);
+        this.hud.toast(bi(`Your car was towed to the garage: $${fee}.`, `차가 차고로 견인됐어요: $${fee}.`), 3600);
+      }
+    }
+    for (const id of [...this.parkT.keys()]) if (!live.has(id)) this.parkT.delete(id);
+  }
+
+  /** After a hit-and-run: for four minutes a passer-by in that district can recognise you and call it in. */
+  recognised: { area: string; until: number } | null = null;
+  private recogUpdate(): void {
+    const r = this.recognised; if (!r) return;
+    if (this.time > r.until) { this.recognised = null; return; }
+    const pl = this.humans.player, d = this.driving;
+    const px = d && !this.onFoot ? d.x : pl.x, pz = d && !this.onFoot ? d.z : pl.z;
+    if (this.state !== 'play' || this.inside || this.stars > 0 || this.reputation.area(px, pz) !== r.area) return;
+    const h = this.humans.list.find((q) => q.active && q.role === Role.Civ && q.state === St.Walk && !q.named && Math.hypot(q.x - px, q.z - pz) < 7);
+    if (!h) return;
+    this.recognised = null;
+    this.popups.spawn(h.x, 2.6, h.z, bi("That's the one who ran off!", '저 사람이 도망친 사람이에요!'), '#ff6b6b');
+    this.minorOffense(12);
   }
   private warnUpdate(dt: number): void {
     if (this.warnT <= 0) return;
@@ -2364,6 +2472,8 @@ export class Game {
 
   private softDriving(dt: number): void {
     this.warnUpdate(dt);
+    this.recogUpdate();
+    this.parkRules(dt);
     this.accidentUpdate(dt);
     {
       const g = CarController.gripMul * CarController.roadMul;
@@ -2374,6 +2484,7 @@ export class Game {
       const d = this.driving, w = this.world;
       if (d && !this.onFoot && !d.isBike && !d.ctrl.flight && !d.ctrl.boat && this.stars === 0 && d.ctrl.forwardSpeed > 5 && d.x > 0 && d.z > 0 && d.x < w.width && d.z < w.depth) {
         this.cleanDriveT += dt;
+        this.driveStats.dist += d.ctrl.forwardSpeed * dt;
         if (this.cleanDriveT >= 60) {
           this.cleanDriveT = 0;
           this.addCash(25, 'other');
@@ -2383,7 +2494,7 @@ export class Game {
       } else if (!d || this.onFoot) this.cleanDriveT = 0;
     }
     for (const v of this.vehicles) {
-      const mine = v === this.driving && !v.isBike && !v.ctrl.flight && !v.ctrl.boat;
+      const mine = settings.softDrive && v === this.driving && !v.isBike && !v.ctrl.flight && !v.ctrl.boat;
       v.ctrl.soft = mine;
       if (!mine) { v.ctrl.cityTarget = 1; v.ctrl.assist = 0; continue; }
       const w = this.world, inCity = v.x > 0 && v.z > 0 && v.x < w.width && v.z < w.depth && this.humans.lotNear(v.x, v.z)?.district !== 'forest';
@@ -2455,6 +2566,8 @@ export class Game {
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);
     for (const m of this.gangs.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5.5);
     if (side) for (const m of this.festival.markers()) this.pushBlip(m.x, m.z, '#ff5db1', true, 5.5);
+    if (side) for (const m of this.communityDay.markers()) this.pushBlip(m.x, m.z, '#ffd9a0', true, 5.5);
+    if (side) for (const m of this.favours.markers()) this.pushBlip(m.x, m.z, '#9be3a5', true, 5.5);
     if (side) for (const m of this.busker.markers()) this.pushBlip(m.x, m.z, '#ffb84d', true, 5);
     if (side || this.story.deliveryStep()) for (const m of this.delivery.markers()) this.pushBlip(m.x, m.z, '#ff8fb8', m.flash, 5);
     if (side) {

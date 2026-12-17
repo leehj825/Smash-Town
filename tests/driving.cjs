@@ -104,6 +104,90 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { cash: G.cash, r0, r1: G.reputation.at(d.x, d.z), gone: !G.crashScene };
     });
     ok(acc.cash === 440 && acc.r1 > acc.r0 && acc.gone, 'stopping at an accident pays compensation and wins back trust', JSON.stringify(acc));
+    // driving off from an accident you caused is a hit-and-run
+    const hr = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving; G.stars = 0; G.heat = 0; G.warnT = 0; G.cash = 500;
+      const r0 = G.reputation.at(d.x, d.z);
+      G.crashScene = { x: d.x - 60, z: d.z, fee: 30, rep: 1, t: 12, still: 0, who: 'car' };
+      G.update(0.05);
+      return { gone: !G.crashScene, heat: G.heat + (G.warnT > 0 ? 99 : 0), r0, r1: G.reputation.at(d.x - 60, d.z) };
+    });
+    ok(hr.gone && hr.heat >= 9 && hr.r1 < hr.r0, 'leaving the scene of an accident gets you reported', JSON.stringify(hr));
+    // a passer-by in that district can recognise the one who ran off
+    const rc = await p2.evaluate(() => {
+      const G = window.__smash.game, d = G.driving; G.stars = 0; G.heat = 0; G.warnT = 0; G.state = 'play';
+      const h = G.humans.list.find((q) => q.active && q.role === 0 && !q.named && q !== G.humans.player);
+      h.state = 1; h.x = d.x + 3; h.z = d.z;
+      G.recognised = { area: G.reputation.area(d.x, d.z), until: G.time + 100 };
+      const h0 = G.heat; G.update(0.05);
+      return { cleared: !G.recognised, up: G.heat + (G.warnT > 0 ? 99 : 0) > h0 };
+    });
+    ok(rc.cleared && rc.up, 'a passer-by recognises the hit-and-run driver', JSON.stringify(rc));
+    // parking: a car left by a hydrant gets a ticket, then is towed
+    const pk = await p2.evaluate(() => {
+      const G = window.__smash.game, w = G.world, out = {};
+      const hy = w.circles.find((c) => !c.dead && c.smash && c.smash.type === 'hydrant');
+      const car = G.driving; car.ctrl.reset(hy.x + 1.2, hy.z, 0); car.ctrl.vx = car.ctrl.vz = 0; car.owned = true;
+      G.humans.setPlayerActive(true, car.x + 30, car.z, 0); G.driving = null; G.onFoot = true; G.cash = 1000;
+      const lastDriven = G.lastDriven; G.parkT.set(car.id, 58);
+      for (let i = 0; i < 80; i++) G.update(0.05);
+      out.ticket = G.cash < 1000;
+      G.parkT.set(car.id, 118);
+      const x0 = car.x; for (let i = 0; i < 80; i++) G.update(0.05);
+      out.towed = Math.hypot(car.x - x0, 0) > 5 || Math.hypot(car.x - hy.x, car.z - hy.z) > 10;
+      return out;
+    });
+    ok(pk.ticket && pk.towed, 'a car left by a hydrant gets a ticket and then a tow', JSON.stringify(pk));
+    // community day: a district that likes you holds a market, and joining pays
+    const cd = await p2.evaluate(() => {
+      const G = window.__smash.game; G.state = 'play'; G.inside = null; G.stars = 0; G.clock.auto = false; G.clock.hour = 12;
+      G.humans.setPlayerActive(true, G.humans.player.x, G.humans.player.z, 0);
+      const px = G.humans.player.x, pz = G.humans.player.z;
+      G.save.rep = {}; G.save.rep[G.reputation.area(px, pz)] = 60; (G.save.flags ??= {}).cd = -1;
+      const out = {}; G.communityDay.checkT = 0;
+      for (let i = 0; i < 30 && !G.communityDay.active; i++) { G.communityDay.checkT = 0; G.communityDay.update(0.1); }
+      out.started = G.communityDay.active;
+      const s = G.communityDay.spot; if (s) { G.humans.player.x = s.x; G.humans.player.z = s.z; }
+      const c0 = G.cash; G.communityDay.update(0.1); out.paid = G.cash > c0; out.ended = !G.communityDay.active;
+      G.save.rep = {};
+      return out;
+    });
+    ok(cd.started && cd.paid && cd.ended, 'a friendly district holds a community day and joining it pays', JSON.stringify(cd));
+    // the morning paper reports what you did
+    const mp = await p2.evaluate(() => {
+      const G = window.__smash.game; G.bus.emit({ type: 'civAssaulted', x: 0, z: 0 }); G.bus.emit({ type: 'civAssaulted', x: 0, z: 0 });
+      const t = G.morningPaper.issue(); const t2 = G.morningPaper.issue();
+      return { t, t2 };
+    });
+    ok(/2/.test(mp.t) && /quiet|조용/.test(mp.t2), 'the morning paper counts yesterday and then reports a quiet day', JSON.stringify(mp));
+    // an accident holds up the street until it is cleared
+    const rb = await p2.evaluate(() => {
+      const G = window.__smash.game; G.state = 'play';
+      G.crashScene = { x: G.humans.player.x, z: G.humans.player.z, fee: 30, rep: 1, t: 25, still: 0, who: 'car' };
+      G.update(0.05); const during = G.roadBlocks.length; G.crashScene = null; G.update(0.05);
+      return { during, after: G.roadBlocks.length };
+    });
+    ok(rb.during === 1 && rb.after === 0, 'an accident scene holds up traffic until it is cleared', JSON.stringify(rb));
+    // the evening scoreboard
+    const sb = await p2.evaluate(() => {
+      const G = window.__smash.game; G.driveStats = { dist: 4200, crashes: 0, offences: 0, lastCrash: -9 };
+      const a = G.morningPaper.scoreboard(); G.driveStats = { dist: 100, crashes: 3, offences: 4, lastCrash: -9 };
+      const b = G.morningPaper.scoreboard(); return { a, b };
+    });
+    ok(/A/.test(sb.a) && /4\.2/.test(sb.a) && sb.b === '', 'the evening scoreboard grades the day (and skips a day without driving)', JSON.stringify(sb));
+    // a neighbour's request in a district that thinks well of you
+    const fv = await p2.evaluate(() => {
+      const G = window.__smash.game; G.state = 'play'; G.inside = null; G.stars = 0; G.clock.auto = false; G.clock.hour = 12;
+      const px = G.humans.player.x, pz = G.humans.player.z;
+      G.save.rep = {}; G.save.rep[G.reputation.area(px, pz)] = 15; (G.save.flags ??= {}).nf = -1;
+      const out = {};
+      for (let i = 0; i < 30 && !G.favours.active; i++) { G.favours.checkT = 0; G.favours.update(0.1); }
+      out.started = G.favours.active && G.favours.spot.kind === 2;
+      const s = G.favours.spot; if (s) { G.humans.player.x = s.x; G.humans.player.z = s.z; }
+      const c0 = G.cash; G.favours.update(0.1); out.paid = G.cash > c0 && !G.favours.active; G.save.rep = {};
+      return out;
+    });
+    ok(fv.started && fv.paid, 'a neighbour asks you to find something, and finding it pays', JSON.stringify(fv));
     // the district's feeling changes shop hours
     const late = await p2.evaluate(() => {
       const G = window.__smash.game, r = G.interiors.rooms.find((q) => q.hours && q.door && q.door.x < 1e5);
@@ -113,6 +197,28 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { a0, a1 };
     });
     ok(late.a0 && !late.a1, 'a district that dislikes you opens its shops an hour late', JSON.stringify(late));
+    // knocked out inside a shop: you still wake up outside (the state machine used to be skipped indoors)
+    const ko = await p2.evaluate(() => {
+      const G = window.__smash.game, room = G.interiors.rooms.find((q) => q.exit);
+      G.stars = 0; G.warnT = 0; G.crashScene = null;
+      G.inside = room; G.onFoot = true; G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2, Math.PI); G.state = 'play';
+      G.humans.player.hp = 0; G.clock.auto = false; G.clock.hour = 10; const hour0 = G.clock.hour;
+      const out = {}; let seen = false;
+      for (let i = 0; i < 120; i++) { G.update(0.05); if (G.state === 'wasted') seen = true; }
+      out.seen = seen; out.state = G.state; out.inside = !!G.inside; out.room = G.inside && G.inside.id; out.hp = G.humans.player.hp; out.driving = !!G.driving;
+      out.hour0 = hour0; out.hour1 = G.clock.hour;
+      G.shopstaff.leave(); G.inside = null; G.driving = G.lastDriven; G.onFoot = false; G.humans.setPlayerActive(false, 0, 0, 0); G.interiors.lightRoom(null);
+      return out;
+    });
+    ok(ko.seen && ko.state === 'play' && ko.room === 'hospital' && ko.hp > 0 && Math.abs(ko.hour1 - 14) < 0.5, 'knocked out in a shop: you come round in the clinic, four hours later', JSON.stringify(ko));
+    // the setting: classic handling brings back the old physics (no soft flag, no cap)
+    const cl = await p2.evaluate(() => {
+      const G = window.__smash.game; document.querySelector('button[data-a="softDrive"][data-v="0"]').click(); G.update(0.05);
+      const off = { soft: G.driving.ctrl.soft, tgt: G.driving.ctrl.cityTarget };
+      document.querySelector('button[data-a="softDrive"][data-v="1"]').click(); G.update(0.05);
+      return { off, on: G.driving.ctrl.soft };
+    });
+    ok(!cl.off.soft && cl.off.tgt === 1 && cl.on, 'the calm-driving setting switches the handling back to classic and on again', JSON.stringify(cl));
     // slippery roads: lower cap
     const g = await p2.evaluate(() => { const C = window.__smash.game.driving.ctrl.constructor; const before = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 0.74; window.__smash.game.update(0.05); const after = window.__smash.game.driving.ctrl.cityTarget; C.gripMul = 1; return { before, after }; });
     ok(g.after < g.before, 'a slippery road lowers the town speed cap', JSON.stringify(g));

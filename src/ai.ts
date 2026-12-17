@@ -16,6 +16,9 @@ function driveable(b: number, a: number, dx: number, dz: number): boolean {
 /** Lane offset from the centre line for the road that leaves node (b,a) in direction (dx,dz). */
 const laneFor = (b: number, a: number, dx: number): number => Math.min(3.3, (dx !== 0 ? net.hwZ[a] : net.hwX[b]) * 0.52);
 
+/** Spots where an accident holds up the street. Civilian traffic queues behind them; the game empties the list when the police have cleared the scene. */
+export const roadBlocks: { x: number; z: number }[] = [];
+
 export function pointBlocked(world: World, x: number, z: number, margin: number): boolean {
   for (const b of world.boxes) {
     if (x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin) return true;
@@ -147,6 +150,13 @@ export class TrafficBrain {
       if (ahead < 0 || ahead > 16) continue;
       const lat = Math.abs(rx * fz - rz * fx);
       if (lat < 2.7) target = Math.min(target, Math.max(0, (ahead - 6.5) * 1.1));
+    }
+    if (roadBlocks.length) {
+      for (const b of roadBlocks) {
+        const rx = b.x - px, rz = b.z - pz, ahead = rx * fx + rz * fz;
+        if (ahead < 0 || ahead > 26 || Math.abs(rx * fz - rz * fx) > 4.5) continue;
+        target = Math.min(target, Math.max(0, (ahead - 9) * 1.1));
+      }
     }
     // people standing or walking in the lane (the player on foot, civilians): stop for them
     for (const p of people) {

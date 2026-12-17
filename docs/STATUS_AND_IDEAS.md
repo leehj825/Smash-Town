@@ -1104,3 +1104,37 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Accident scene (`Game.crashScene`): after you knock someone down (alive) or scrape traffic, stopping within 30 m for 1.5 s inside 25 s pays compensation ($60 / $30), restores district reputation (+3 / +1) and cools heat.
 - Shop happenings (`ShopStaff.events`, every 20–45 s inside): "closing soon" near closing time, a regular's free treat (full health, once per visit) at the counter, a bit of gossip/advice.
 - Tests: `tests/driving.cjs` (warning, accident, late opening, wet cap), `tests/shopfurniture.cjs` (gossip, treat). 31/31.
+
+## §114 Fixes: waking up after a knock-out, bench sitters
+- Knocked out (or busted/wrecked) inside a shop: `Game.update` returned early while `inside`, so the wasted/busted timer never ran and you stayed stuck. The state machine now runs indoors, and `respawnAtGarage` leaves the shop first. Test: `tests/driving.cjs` "knocked out in a shop".
+- The wake-up spot (`respawnAtGarage`) is moved to the nearest clear spot (`Game.freeSpot`) if the garage's front is blocked by a building box or a standing prop.
+- Bench sitters (`sitters.ts`): a seated person is put back on the seat centre and facing the bench's direction (a shove used to leave them on the grass beside it, turned sideways). Could not reproduce the exact screenshot; benches and sitters looked right in every bench I rendered.
+
+## §115 Donna's shop building, named people indoors, no rings on the road
+- `Interiors.buildDonutShop`: Donna's Donuts is now a building (walls, roof slab, window band, awning and sign through `placeSpots`, a donut on the roof, an AABB collider; any prop inside the footprint is marked dead). It stood as only a door and a beam in an empty lot before.
+- Named people with a building (`NpcDef.room`: Donna → donut, Mr. Park → motel, Rosa → hospital, Hale → cityhall) now stand inside it (`Npcs.roomSpot`, clear of furniture). The story marker and arrow point at the door while you are outside (`Npcs.markerOf`, `doorOf`; `homeOf` also gives the door), and at the person once you are in. Indoors F talks to the person (`insides.ts`), the shop's own clerk is not added for those rooms. Everybody else is moved off the asphalt (`Npcs.offRoad`).
+- The gang turf rings and beams in the middle of the road (the black one was the Mafia's) are never shown (`gangs.ts`); turfs are on the map and announced when you enter.
+- Test: `tests/npcsinside.cjs`.
+
+## §116 Driving feel setting, accidents with a person on the other side, waking up later, witnesses
+- Settings → "Calm town driving" (`settings.softDrive`, default on): off brings back the original arcade handling (no cap, no smoothing, light props smash at 3.5 m/s, no assist).
+- A scrape with traffic: the other driver shouts; stopping within 25 s pays and wins trust (as before). Driving off (30 m away after 5 s, or 25 s passing) is a hit-and-run: −2 reputation, a warning or heat (14 for a person, 9 for a car), and for four minutes a passer-by in that district can recognise you and call it in (`Game.recognised`, +12 heat).
+- Waking up after a knock-out / bust / wreck passes time (4 h / 2 h / 1 h of game clock) with a toast saying where you woke up.
+- Tests: `tests/driving.cjs` (classic switch, hit-and-run, recognition, four hours later).
+
+## §117 Parking, community day, deeper shop happenings
+- Parking (`Game.parkRules`): an owned car left within 3.2 m of a hydrant or on a crosswalk gets a $60 ticket after a minute and is towed to the nearest garage ($100) after two.
+- Community day (`communityday.ts`): once a game day, in a district that likes you (reputation ≥ 25), a flea market or street show appears on a lot 25–90 m away (map blip, label, nearby strollers gather); walking up pays $50–90 and +1 reputation; it ends after 150 s.
+- Shop happenings (`ShopStaff.events`) now also: the owner's story for each friendship level, a pickpocket among the guests (walk up within 2.4 m in 10 s for +$40, else −$30), and a surprise party for Family regulars (three guests). Not done: a clerk's leaving-work scene.
+- Tests: `tests/driving.cjs` (parking, community day), `tests/shopfurniture.cjs`.
+
+## §118 Town daily life, word of mouth, morning paper, favours, scoreboard, shop orders, regulars
+- Indoor named people (Donna, Hale) leave at night like the others (`Npcs.SLEEPS`). A clerk walks out of the door at closing time ("Good night!") and the shop stays empty (`ShopStaff` `leave`).
+- Knocked out / busted: you wake in the clinic / police station room (`Insides.wakeIn`), not on the street.
+- Word of mouth (`Npcs.LINKS`): the first time somebody becomes your friend, the people who know them start at friendship 1 with a toast.
+- Morning paper (`morningpaper.ts`): at 07:00 one line on yesterday (crashes, fights, blasts, good deeds, district mood). Evening scoreboard at 21:00 in the same class: km driven in town, crashes, violations, grade A/B/C (A pays $40); skipped if you hardly drove (`Game.driveStats`).
+- Resident requests: `CommunityDay` in `'favour'` mode (reputation ≥ 10, once a day, 240 s): lost keys / lost dog marker on a nearby lot; reach it to be paid and thanked (`Game.favours`).
+- Accidents hold up civilian traffic while a `crashScene` stands (`roadBlocks` in `ai.ts`); police are not affected.
+- Shop mini interactions (`shopprops.ts`): order a drink / the special / a roll ($6, +40% HP) at cafe, diner, bakery; read a book once a day (+1 district trust) at the bookshop.
+- Regulars inside buildings: talking to Donna / Park (and other room-bound people) once a day with 3 / 7 / 12 visit-days gives a treat, $20 / $60, and a short story (`Npcs.regularPerk`).
+- Tests: `tests/driving.cjs`, `tests/shopfurniture.cjs`, `tests/npcsinside.cjs`.

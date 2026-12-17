@@ -1003,7 +1003,7 @@ export class StoryManager {
       case 'tour': { if (g.inside) return null; const r = g.townlife.nearestUnknown(g.humans.player.x, g.humans.player.z); return r ? { x: r.door.x, z: r.door.z, label } : null; }
       case 'heist': { const m = g.truckHeist.markers()[0]; return m ? { x: m.x, z: m.z, label } : null; }
       case 'blast': { const v = this.blastCars.find((q) => !q.ctrl.wrecked); return v ? { x: v.x, z: v.z, label } : null; }
-      case 'talk': { const h = g.npcs.humanOf(s.npc); const p = h ?? g.npcs.homeOf(s.npc); return p ? { x: p.x, z: p.z, label } : null; }
+      case 'talk': { const p = g.npcs.markerOf(s.npc); return p ? { x: p.x, z: p.z, label } : null; }
       case 'deliver': {
         if (this.batAt && !g.humans.batOwned) return { x: this.batAt.x, z: this.batAt.z, label: bi('Pick up the baseball bat', '야구방망이를 줍으세요') };
         const t0 = this.aliveThugs()[0];
@@ -1096,7 +1096,7 @@ export class StoryManager {
     else if (s.k === 'runner') { for (const m of this.game.thieves.markers()) push(m.x, m.z, '#ffd23a', true, 6); }
     else if (s.k === 'heist') { for (const m of this.game.truckHeist.markers()) push(m.x, m.z, '#ffd23a', true, 6); }
     else if (s.k === 'blast') { for (const v of this.blastCars) if (!v.ctrl.wrecked) push(v.x, v.z, '#ffd23a', true, 6); }
-    else if (s.k === 'talk') { const p = this.game.npcs.humanOf(s.npc) ?? this.game.npcs.homeOf(s.npc); if (p) push(p.x, p.z, '#ffd23a', false, 6.5); }
+    else if (s.k === 'talk') { const p = this.game.npcs.markerOf(s.npc); if (p) push(p.x, p.z, '#ffd23a', false, 6.5); }
     else if (s.k === 'deliver') {
       for (const h of this.aliveThugs()) push(h.x, h.z, '#ffd23a', true, 6);
       if (this.batAt && !this.game.humans.batOwned) push(this.batAt.x, this.batAt.z, '#ffd23a', true, 6);

@@ -3,11 +3,15 @@ import { bi } from './i18n';
 import type { Game } from './game';
 import type { Room } from './interiors';
 
-type Kind = 'rest' | 'drink' | 'look' | 'shell';
+type Kind = 'rest' | 'drink' | 'look' | 'shell' | 'order' | 'book';
 interface Prop { room: string; x: number; z: number; kind: Kind; en: string; ko: string; msgEn: string; msgKo: string }
 
 const BACK = -4.8;
 export const PROPS: Prop[] = [
+  { room: 'cafe', x: 4.2, z: 2.2, kind: 'order', en: 'Order a drink ($6)', ko: '음료 주문하기 ($6)', msgEn: 'The barista writes your name on the cup. Wrong spelling, great latte.', msgKo: '바리스타가 컵에 이름을 적어요. 철자는 틀렸지만 라떼는 최고예요.' },
+  { room: 'diner', x: 4.4, z: 2.4, kind: 'order', en: 'Order the special ($6)', ko: '오늘의 메뉴 주문 ($6)', msgEn: 'Pancakes, eggs, and a refill you did not ask for. Perfect.', msgKo: '팬케이크, 달걀, 부탁 안 한 리필까지. 완벽해요.' },
+  { room: 'bakery', x: 4.0, z: 2.4, kind: 'order', en: 'Buy a warm roll ($6)', ko: '따뜻한 빵 사기 ($6)', msgEn: 'Still warm from the oven. You eat it before you reach the door.', msgKo: '오븐에서 막 나와 따뜻해요. 문에 닿기도 전에 다 먹었어요.' },
+  { room: 'books', x: 4.4, z: 2.0, kind: 'book', en: 'Pick a book to read', ko: '책 한 권 골라 읽기', msgEn: 'You read a chapter standing up. The owner pretends not to notice.', msgKo: '서서 한 챕터를 읽어요. 주인은 못 본 척해 줘요.' },
   { room: 'tea', x: -4.4, z: 1.2, kind: 'rest', en: 'Sit on a cushion', ko: '방석에 앉기', msgEn: 'You sit on the cushion and sip tea. Warm and quiet.', msgKo: '방석에 앉아 차를 마십니다. 따뜻하고 조용해요.' },
   { room: 'tea', x: 3.4, z: 1.4, kind: 'rest', en: 'Sit on a cushion', ko: '방석에 앉기', msgEn: 'You sit on the cushion and sip tea. Warm and quiet.', msgKo: '방석에 앉아 차를 마십니다. 따뜻하고 조용해요.' },
   { room: 'feed', x: -3.3, z: 1.6, kind: 'rest', en: 'Rest on the hay bales', ko: '건초더미에 앉아 쉬기', msgEn: 'You sit on the hay for a minute. It smells like summer.', msgKo: '건초더미에 잠깐 앉아요. 여름 냄새가 나요.' },
@@ -57,6 +61,16 @@ export class ShopProps {
       if (pl.hp >= pl.maxHp) { G.hud.toast(bi('You are not thirsty.', '목이 마르지 않아요.'), 1800); return true; }
       G.cash -= 3; G.audio.cash(); pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.3); G.saveDirty = true;
       G.popups.spawn(pl.x, 3, pl.z, bi('Refreshing! +HP', '시원해! +HP'), '#8ad7ff'); G.hud.toast(msg, 2400);
+    } else if (q.kind === 'order') {
+      if (G.cash < 6) { G.hud.toast(bi('You need $6.', '$6가 필요해요.'), 1800); return true; }
+      if (pl.hp >= pl.maxHp && f[key] === day) { G.hud.toast(bi('You are full.', '배가 불러요.'), 1800); return true; }
+      G.cash -= 6; G.audio.cash(); f[key] = day; pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.4); G.saveDirty = true; G.hud.setCash(G.cash);
+      G.reputation.add(pl.x, pl.z, 0.3);
+      G.popups.spawn(pl.x, 3, pl.z, bi('Tasty! +HP', '맛있다! +HP'), '#ffd08a'); G.hud.toast(msg, 2800);
+    } else if (q.kind === 'book') {
+      if (f[key] === day) { G.hud.toast(bi('You already read enough today.', '오늘은 충분히 읽었어요.'), 1800); return true; }
+      f[key] = day; G.reputation.add(pl.x, pl.z, 1); G.saveDirty = true;
+      G.popups.spawn(pl.x, 3, pl.z, bi('A good read', '좋은 책'), '#c9e6ff'); G.hud.toast(msg, 3000);
     } else if (q.kind === 'shell') {
       if (f[key] === day) { G.hud.toast(bi('No more shells today.', '오늘은 더 이상 조개가 없어요.'), 1800); return true; }
       f[key] = day; G.addCash(5, 'other'); G.audio.cash(); G.saveDirty = true; G.hud.toast(msg, 2800);

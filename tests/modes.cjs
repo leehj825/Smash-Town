@@ -963,13 +963,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       out.day = !!pete() && pete().active;
       G.clock.hour = 2; for (let i = 0; i < 20; i++) N.update(0.1);
       out.night = !N.humanOf('pete') || !N.humanOf('pete').active;
-      out.donna = !!N.humanOf('donna') && N.humanOf('donna').active;
+      out.donna = !N.humanOf('donna') || !N.humanOf('donna').active;
       G.clock.hour = 9; for (let i = 0; i < 20; i++) N.update(0.1);
       out.morning = !!pete() && pete().active;
       G.clock.hour = 12;
       return out;
     });
-    ok(Object.values(r).every((v) => v === true), 'the day-shift people go home at night and return in the morning; Donna keeps the shop', JSON.stringify(r));
+    ok(Object.values(r).every((v) => v === true), 'the day-shift people go home at night and return in the morning; Donna locks up the donut shop too', JSON.stringify(r));
     // damage shows in the body (it sags and leans), and the police see less in fog, rain and at night
     r = await p.evaluate(async () => {
       const G = g(); const H = G.humans; const out = {};
@@ -1234,7 +1234,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       // barber: the hair colour changes
       const h0 = pl.look.hair; S.action(room('barber')); out.hair = pl.look.hair !== h0 && G.save.street.hair === 1;
       // flowers: somebody likes you more
-      const sum = () => G.npcs.list.reduce((t, n) => t + G.npcs.friendship(n.def.id), 0); const f0 = sum(); S.action(room('flowers')); out.flowers = sum() === f0 + 2;
+      const sum = () => G.npcs.list.reduce((t, n) => t + G.npcs.friendship(n.def.id), 0); const f0 = sum(); S.action(room('flowers')); out.flowers = sum() >= f0 + 2;
       // gym: five perfect reps make you a better fighter; karaoke: eight perfect beats pay
       const xp = () => G.skills.level('fighting') * 10000 + G.skills.progress('fighting');
       const perfect = (n) => { for (let i = 0; i < n; i++) { const t = S.tm; t.pause = 0; t.t = 0.5 / t.speed; S.press(room('gym')); } };

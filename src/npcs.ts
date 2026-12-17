@@ -1,13 +1,14 @@
 import type { Game } from './game';
 import * as THREE from 'three';
 import type { Human } from './humans';
+import type { Room } from './interiors';
 import { bi } from './i18n';
 import { rand01 } from './rng';
 
 type P2 = { x: number; z: number };
 type Tier = 'friendly' | 'neutral' | 'hostile';
 /** Who goes home to sleep, and between which hours (the others keep late hours: the motel, the donut shop, the street racer, the guards). */
-const SLEEPS: Record<string, [number, number]> = { pete: [20, 6], may: [19.5, 7], ted: [19, 6], kai: [22.5, 6.5], dave: [20.5, 6.5], lou: [21, 5.5] };
+const SLEEPS: Record<string, [number, number]> = { donna: [21.5, 5.5], hale: [19, 7], pete: [20, 6], may: [19.5, 7], ted: [19, 6], kai: [22.5, 6.5], dave: [20.5, 6.5], lou: [21, 5.5] };
 
 interface NpcDef {
   id: string;
@@ -17,6 +18,8 @@ interface NpcDef {
   /** The key of their model (avatars.ts). Donna, Mr. Park, Bonnie and Kane have their own; the others wear a stand-in until theirs arrives (change the key then). */
   model?: string;
   where: () => P2 | null;
+  /** The id of the building they work in: they stand inside it (not on the street) and are met when you walk in. */
+  room?: string;
   /** What they say, by how the district feels about you. The last line of a friendly/neutral talk triggers `act`. */
   lines: Record<Tier, [string, string][]>;
   act?: (G: Game, tier: Tier) => string | null;
@@ -219,7 +222,51 @@ export class Npcs {
         },
       },
     ];
+    // the people who have a building of their own stand inside it (the story's markers point at the door)
+    const ROOMS: Record<string, string> = { donna: 'donut', park: 'motel', rosa: 'hospital', hale: 'cityhall' };
+    for (const def of defs) {
+      const rid = ROOMS[def.id];
+      if (rid) { def.room = rid; def.where = () => this.roomSpot(rid); }
+    }
     for (const def of defs) this.list.push({ def, human: null, pos: null, last: -999 });
+  }
+
+  /** Where somebody stands inside their building: beside the walk from the door to the counter, clear of the furniture. */
+  private roomSpot(id: string): P2 | null {
+    const G = this.game, r = G.interiors.rooms.find((q) => q.id === id);
+    if (!r) return null;
+    const free = (x: number, z: number): boolean => !G.world.boxes.some((b) => x > b.minX - 0.6 && x < b.maxX + 0.6 && z > b.minZ - 0.6 && z < b.maxZ + 0.6);
+    for (const [dx, dz] of [[1.5, -2.6], [-1.5, -2.6], [2.2, -1.4], [-2.2, -1.4], [3.3, -3.4], [0, -3], [1.5, -0.4], [-1.5, -0.4], [2.6, 1]]) if (free(r.ox + dx, r.oz + dz)) return { x: r.ox + dx, z: r.oz + dz };
+    return { x: r.ox + 1.5, z: r.oz - 2.6 };
+  }
+  /** Nobody stands in the roadway: a spot on the asphalt is moved to the pavement beside it. */
+  private offRoad(p: P2): P2 {
+    const w = this.game.world;
+    let x = p.x, z = p.z;
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const s of w.segments) {
+        const dx = x - s.x, dz = z - s.z, along = dx * s.dx + dz * s.dz, perp = -dx * s.dz + dz * s.dx;
+        if (Math.abs(along) > s.len / 2 + s.hw || Math.abs(perp) >= s.hw + 0.6) continue;
+        const sd = perp >= 0 ? 1 : -1, want = s.hw + 2.6;
+        x += -s.dz * sd * (want - Math.abs(perp)); z += s.dx * sd * (want - Math.abs(perp)); moved = true;
+      }
+      if (!moved) break;
+    }
+    return { x, z };
+  }
+  /** The door of the building somebody works in (null for people who stand in the street). */
+  doorOf(id: string): P2 | null {
+    const d = this.list.find((q) => q.def.id === id)?.def;
+    const r = d?.room ? this.game.interiors.rooms.find((q) => q.id === d.room) : null;
+    return r && r.door.x < 1e5 ? { x: r.door.x, z: r.door.z } : null;
+  }
+  /** Where the story's marker and arrow point for this person: their door while you are outside, themselves once you are in. */
+  markerOf(id: string): P2 | null {
+    const n = this.list.find((q) => q.def.id === id);
+    if (!n) return null;
+    if (n.def.room && this.game.inside?.id !== n.def.room) return this.doorOf(id) ?? n.pos;
+    return n.human ?? n.pos;
   }
 
   get dialogOpen(): boolean { return !!this.dialog; }
@@ -230,10 +277,42 @@ export class Npcs {
   friendList(): { name: string; level: number; count: number }[] {
     return this.list.filter((n) => this.friendship(n.def.id) > 0).map((n) => ({ name: bi(n.def.name[0], n.def.name[1]), level: this.level(n.def.id), count: this.friendship(n.def.id) }));
   }
+  /** Who knows whom (from their own stories): a good word about you travels along these. */
+  static readonly LINKS: Record<string, string[]> = {
+    donna: ['park', 'bonnie', 'kane'], park: ['donna', 'bonnie'], dave: ['jay', 'bonnie'], rosa: ['hale', 'donna'], pete: ['lou', 'kai'], lou: ['pete', 'hale'],
+    may: ['donna', 'ted'], kai: ['pete', 'leo'], leo: ['kai', 'jay'], ted: ['may'], jay: ['dave', 'leo'], bonnie: ['donna', 'park'], kane: ['donna'], hale: ['rosa', 'lou'],
+  };
+  /** The neighbours of somebody, by name (for the notebook). */
+  neighboursOf(id: string): { id: string; name: [string, string]; level: number }[] {
+    return (Npcs.LINKS[id] ?? []).map((q) => this.list.find((n) => n.def.id === q)).filter((n): n is NonNullable<typeof n> => !!n).map((n) => ({ id: n.def.id, name: n.def.name, level: this.level(n.def.id) }));
+  }
+  /** The people who live in a building treat a regular (3, 7 or 12 days of visits) to something once a day: a bite, a few dollars, then a story and the town's thanks. */
+  private regularPerk(def: NpcDef, room: Room): void {
+    const G = this.game, f = (G.save.flags ??= {}), key = 'rp_' + def.id, lv = G.townlife.loyaltyOf(room).level;
+    if (lv < 1 || f[key] === G.clock.day) return;
+    f[key] = G.clock.day; G.saveDirty = true;
+    const pl = G.humans.player, nm = bi(def.name[0], def.name[1]);
+    const tales: Record<string, [string, string][]> = {
+      donna: [['Sit, eat. Regulars never pay for the first donut.', '앉아서 드세요. 단골은 첫 도넛이 공짜예요.'], ["The dough for the first batch is my grandmother's. She would have liked you.", '첫 반죽은 할머니 레시피예요. 당신을 좋아하셨을 거예요.'], ["Take a box for the road, and tell the town Donna's is open to everyone.", '가는 길에 한 상자 가져가요. 도나네는 누구에게나 열려 있다고 동네에 전해요.']],
+      park: [['The quiet room is made up. Rest as long as you like.', '조용한 방을 준비해 뒀어요. 얼마든지 쉬어요.'], ['Twenty years of guests and you are the first to ask how I am.', '20년 동안 손님이 많았지만 내 안부를 물은 건 당신이 처음이에요.'], ['Room 6 is yours, whenever. And if anyone asks, you were never here.', '6호실은 언제든 당신 거예요. 누가 물으면 온 적 없다고 하죠.']],
+    };
+    const t = (tales[def.id] ?? [['Good to see a regular.', '단골을 보니 반갑네요.'], ['You are always welcome here.', '언제나 환영이에요.'], ['You are family now.', '이제 가족이에요.']])[Math.min(lv, 3) - 1];
+    pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.3);
+    const pay = [0, 0, 20, 60][Math.min(lv, 3)]; if (pay) G.addCash(pay, 'other');
+    if (lv >= 3) G.reputation.add(pl.x, pl.z, 2);
+    G.popups.spawn(pl.x, 3, pl.z, bi("Regular's treat", '단골 서비스'), '#ffd23a');
+    G.hud.toast(`${nm}: ${bi(t[0], t[1])}${pay ? ` (+$${pay})` : ''}`, 4200);
+  }
   befriend(id: string, n: number): void {
     const f = (this.game.save.friends ??= {});
     const before = this.level(id);
     f[id] = this.friendship(id) + n;
+    if (this.level(id) > before && before === 0) {
+      // word gets round: the people who know them think a little better of you at once
+      const told: string[] = [];
+      for (const o of this.neighboursOf(id)) if (this.friendship(o.id) === 0) { f[o.id] = 1; told.push(bi(o.name[0], o.name[1])); }
+      if (told.length) this.game.hud.toast(bi(`Word gets round: ${told.join(', ')} heard good things about you.`, `소문이 퍼졌어요: ${told.join(', ')}이(가) 당신 이야기를 좋게 들었어요.`), 3600);
+    }
     if (this.level(id) > before) {
       const d = this.list.find((q) => q.def.id === id)!.def;
       this.game.hud.toast(bi(`You and ${d.name[0]} are now ${this.level(id) === 2 ? 'best friends' : 'friends'}!`, `${d.name[1]}와(과) ${this.level(id) === 2 ? '단짝' : '친구'}가 됐어요!`), 3200);
@@ -263,8 +342,9 @@ export class Npcs {
     for (const n of this.list) {
       if (n.human || n.pos) continue;
       if (this.sleeping(n.def.id)) continue;
-      const p = n.def.where();
-      if (!p) continue;
+      const p0 = n.def.where();
+      if (!p0) continue;
+      const p = n.def.room ? p0 : this.offRoad(p0);
       n.pos = p;
       n.human = G.humans.spawnNamed(p.x, p.z, rand01() * 6.28, { ...n.def.look, shoe: 0x333333, cap: false, model: n.def.model });
     }
@@ -288,7 +368,7 @@ export class Npcs {
 
   /** The person with this id (or null if they are not on the street yet), and the place they normally stand. */
   humanOf(id: string): Human | null { return this.list.find((q) => q.def.id === id)?.human ?? null; }
-  homeOf(id: string): P2 | null { return this.list.find((q) => q.def.id === id)?.pos ?? null; }
+  homeOf(id: string): P2 | null { return this.doorOf(id) ?? this.list.find((q) => q.def.id === id)?.pos ?? null; }
 
   talk(n: { def: NpcDef; human: Human }): void {
     const G = this.game;
@@ -311,6 +391,8 @@ export class Npcs {
     else if (offer) lines = [...lines, [`Could you take this parcel to ${offer.def.name[0]} (${offer.def.job[0]})? I will make it worth your while.`, `이 소포를 ${offer.def.name[1]}(${offer.def.job[1]})에게 전해 줄래요? 사례는 할게요.`]];
     const ready = this.clock - rec.last > [300, 180, 90][lvl];
     if (this.clock - (this.lastTalk[id] ?? -999) > 45 && tier !== 'hostile') { this.lastTalk[id] = this.clock; this.befriend(id, 1); }
+    const rm = n.def.room && tier !== 'hostile' ? G.interiors.rooms.find((q) => q.id === n.def.room) : null;
+    if (rm) this.regularPerk(n.def, rm);
     const who = `${bi(n.def.name[0], n.def.name[1])} · ${bi(n.def.job[0], n.def.job[1])}`;
     this.dialog = {
       lines, i: 0, who,
