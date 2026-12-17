@@ -266,6 +266,12 @@ export class Humans {
 
   constructor(private world: World, private hooks: HumanHooks) {
     this.walkLots = world.lots.filter((l) => l.district !== 'harbor' && l.district !== 'water');
+    for (const l of world.lots) {
+      if (l.river) continue;
+      for (let cx = Math.floor(l.x0 / 32); cx <= Math.floor(l.x1 / 32); cx++) for (let cz = Math.floor(l.z0 / 32); cz <= Math.floor(l.z1 / 32); cz++) {
+        const k = cx * 4096 + cz; const a = this.slabGrid.get(k); if (a) a.push(l); else this.slabGrid.set(k, [l]);
+      }
+    }
     this.crossings = this.buildCrossings();
     this.group.add(this.renderer.group);
     for (let i = 0; i < N; i++) {
@@ -1262,9 +1268,24 @@ export class Humans {
   /** Height of the floor under a human: a roof when standing over one, otherwise the street. */
   private groundY(h: Human): number {
     const r = h.roof;
-    if (r && h.x > r.minX && h.x < r.maxX && h.z > r.minZ && h.z < r.maxZ && h.y >= r.h - 0.35) return r.h;
-    return GROUND + (this.world.hills.length ? hillHeight(this.world, h.x, h.z) : 0);
+    this.onRoof = false;
+    if (r && h.x > r.minX && h.x < r.maxX && h.z > r.minZ && h.z < r.maxZ && h.y >= r.h - 0.35) { this.onRoof = true; return r.h; }
+    return GROUND + this.slabLift(h.x, h.z) + (this.world.hills.length ? hillHeight(this.world, h.x, h.z) : 0);
   }
+  private onRoof = false;
+  /** The lots (sidewalks, plazas, parks) stand 11 cm above the asphalt; a person steps up onto them over the curb (half a metre of slope) instead of standing sunk in them. */
+  private slabLift(x: number, z: number): number {
+    const lots = this.slabGrid.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32));
+    if (!lots) return 0;
+    for (const l of lots) {
+      if (x < l.x0 || x > l.x1 || z < l.z0 || z > l.z1) continue;
+      const depth = Math.min(x - l.x0, l.x1 - x, z - l.z0, l.z1 - z);
+      const k = Math.min(1, depth / 0.5);
+      return 0.122 * k * k * (3 - 2 * k);
+    }
+    return 0;
+  }
+  private slabGrid = new Map<number, Lot[]>();
 
   private integrate(h: Human, dt: number, collide: boolean): void {
     h.x += (h.mvx + h.vx) * dt;
@@ -1278,7 +1299,7 @@ export class Humans {
       h.y += h.vy * dt;
       if (h.y <= gy) {
         h.y = gy; h.vy = 0; h.grounded = true;
-        if (gy === GROUND) h.roof = null;
+        if (!this.onRoof) h.roof = null;
         const fall = h.peak - gy;
         h.peak = gy;
         if (h.role === Role.Player && fall > 5) {
@@ -1564,6 +1585,7 @@ export class Humans {
       if (!h.active) continue;
       const civWalking = h.role === Role.Civ && !h.ally && h.state === St.Walk && h.freeT <= 0;
       if (!civWalking) this.integrate(h, dt, true);
+      else if (h.grounded) h.y = GROUND + this.slabLift(h.x, h.z);   // a walker steps up onto the sidewalk too
       this.animate(h, dt);
     }
     for (const r of this.riders) if (r.active && r.ride) this.updateRider(r, dt);

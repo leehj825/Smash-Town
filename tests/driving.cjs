@@ -168,6 +168,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return { during, after: G.roadBlocks.length };
     });
     ok(rb.during === 1 && rb.after === 0, 'an accident scene holds up traffic until it is cleared', JSON.stringify(rb));
+    // the sidewalk is a little higher than the road and people stand on top of it
+    const sw = await p2.evaluate(() => {
+      const G = window.__smash.game, H = G.humans, pl = H.player; G.state = 'play'; G.inside = null; G.onFoot = true; G.driving = null;
+      const l = H.walkable.find((q) => q.district === 'downtown'); const cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2;
+      H.setPlayerActive(true, cx, cz, 0); for (let i = 0; i < 10; i++) G.update(0.05); const onLot = pl.y;
+      H.setPlayerActive(true, l.x0 - 2, cz, 0); for (let i = 0; i < 10; i++) G.update(0.05); const onRoad = pl.y;
+      return { onLot, onRoad };
+    });
+    ok(sw.onLot - sw.onRoad > 0.09 && sw.onLot - sw.onRoad < 0.15, 'a person standing on the sidewalk is lifted with it (feet not sunk)', JSON.stringify(sw));
     // the evening scoreboard
     const sb = await p2.evaluate(() => {
       const G = window.__smash.game; G.driveStats = { dist: 4200, crashes: 0, offences: 0, lastCrash: -9 };

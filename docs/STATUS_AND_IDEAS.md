@@ -1150,3 +1150,7 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - With a gun out, AIM is now held (right mouse, X, left trigger; `Input.aimHeld`). Let go and the auto-aim takes over; the touch AIM button stays a toggle. `Game.aimActive` says manual aim is in use.
 - Auto-aim is on by default (`smashtown.autoaim2`; B still turns it off). It now also picks hostile gang members and people who are out to hurt you (not only cops, police cars and the helicopter), prefers what the camera faces, and keeps its target while it stays nearly as good.
 - Texts (hint, settings help, tutorial) updated. Tests: `tests/crosshair.cjs`.
+
+## §122 People stand on top of the sidewalk
+- Lots (sidewalks, plazas, parks) are 11 cm above the asphalt, so feet sank into them. `Humans.slabLift` raises the ground under a person by up to 0.122 m, eased over the first half metre inside a lot (a step up the curb); walking pedestrians get the same height. `groundY`'s roof flag no longer depends on `gy === GROUND`.
+- Test: `tests/driving.cjs` (on the lot vs on the road).
