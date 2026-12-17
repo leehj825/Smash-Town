@@ -30,12 +30,12 @@ export interface Attack {
 }
 
 export const ATTACKS: Record<Attack['id'], Attack> = {
-  jab:    { id: 'jab',    kind: 'punch', wind: 0.07, act: 0.08, rec: 0.14, reach: 1.25, arc: 70,  dmg: 12, push: 2.5,  up: 0, lunge: 3.5, stop: 0.025, heavy: false, smash: false, side: -1, popup: 'pow' },
-  cross:  { id: 'cross',  kind: 'punch', wind: 0.08, act: 0.09, rec: 0.16, reach: 1.35, arc: 75,  dmg: 16, push: 4.0,  up: 0, lunge: 3.5, stop: 0.025, heavy: false, smash: false, side: 1,  popup: 'pow' },
-  upper:  { id: 'upper',  kind: 'punch', wind: 0.12, act: 0.10, rec: 0.24, reach: 1.45, arc: 85,  dmg: 28, push: 7.5,  up: 4, lunge: 3.5, stop: 0.03,  heavy: true,  smash: false, side: 1,  popup: 'wham' },
-  kick:   { id: 'kick',   kind: 'kick',  wind: 0.13, act: 0.10, rec: 0.25, reach: 1.75, arc: 65,  dmg: 30, push: 10.0, up: 1.5, lunge: 1.5, stop: 0.035, heavy: true,  smash: true,  side: 1,  popup: 'wham' },
-  swing1: { id: 'swing1', kind: 'swing', wind: 0.11, act: 0.11, rec: 0.22, reach: 2.2,  arc: 130, dmg: 45, push: 8.5,  up: 0, lunge: 1.0, stop: 0.045, heavy: false, smash: true,  side: 1,  popup: 'wham' },
-  swing2: { id: 'swing2', kind: 'swing', wind: 0.10, act: 0.11, rec: 0.26, reach: 2.3,  arc: 140, dmg: 55, push: 10.5, up: 2, lunge: 1.0, stop: 0.045, heavy: true,  smash: true,  side: -1, popup: 'smash' },
+  jab:    { id: 'jab',    kind: 'punch', wind: 0.07, act: 0.08, rec: 0.14, reach: 1.25, arc: 70,  dmg: 12, push: 2.5,  up: 0, lunge: 5.0, stop: 0.05, heavy: false, smash: false, side: -1, popup: 'pow' },
+  cross:  { id: 'cross',  kind: 'punch', wind: 0.08, act: 0.09, rec: 0.16, reach: 1.35, arc: 75,  dmg: 16, push: 4.0,  up: 0, lunge: 5.0, stop: 0.05, heavy: false, smash: false, side: 1,  popup: 'pow' },
+  upper:  { id: 'upper',  kind: 'punch', wind: 0.12, act: 0.10, rec: 0.24, reach: 1.45, arc: 85,  dmg: 28, push: 7.5,  up: 4, lunge: 5.0, stop: 0.06,  heavy: true,  smash: false, side: 1,  popup: 'wham' },
+  kick:   { id: 'kick',   kind: 'kick',  wind: 0.13, act: 0.10, rec: 0.25, reach: 1.75, arc: 65,  dmg: 30, push: 10.0, up: 1.5, lunge: 3.2, stop: 0.07, heavy: true,  smash: true,  side: 1,  popup: 'wham' },
+  swing1: { id: 'swing1', kind: 'swing', wind: 0.11, act: 0.11, rec: 0.22, reach: 2.2,  arc: 130, dmg: 45, push: 8.5,  up: 0, lunge: 2.4, stop: 0.08, heavy: false, smash: true,  side: 1,  popup: 'wham' },
+  swing2: { id: 'swing2', kind: 'swing', wind: 0.10, act: 0.11, rec: 0.26, reach: 2.3,  arc: 140, dmg: 55, push: 10.5, up: 2, lunge: 2.4, stop: 0.08, heavy: true,  smash: true,  side: -1, popup: 'smash' },
 };
 
 export const PUNCH_COMBO: Attack['id'][] = ['jab', 'cross', 'upper'];

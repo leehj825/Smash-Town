@@ -1150,3 +1150,19 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - With a gun out, AIM is now held (right mouse, X, left trigger; `Input.aimHeld`). Let go and the auto-aim takes over; the touch AIM button stays a toggle. `Game.aimActive` says manual aim is in use.
 - Auto-aim is on by default (`smashtown.autoaim2`; B still turns it off). It now also picks hostile gang members and people who are out to hurt you (not only cops, police cars and the helicopter), prefers what the camera faces, and keeps its target while it stays nearly as good.
 - Texts (hint, settings help, tutorial) updated. Tests: `tests/crosshair.cjs`.
+
+## §122 People stand on top of the sidewalk
+- Lots (sidewalks, plazas, parks) are 11 cm above the asphalt, so feet sank into them. `Humans.slabLift` raises the ground under a person by up to 0.122 m, eased over the first half metre inside a lot (a step up the curb); walking pedestrians get the same height. `groundY`'s roof flag no longer depends on `gy === GROUND`.
+- Test: `tests/driving.cjs` (on the lot vs on the road).
+
+## §123 Fight feel
+- Melee: the player now faces whoever is fighting them (cops, hostile gang members, people who turned on them: `Humans.nearestFoe`), not only cops. The aim assist reaches 4.2 m, counts a hostile as closer, is used by kicks too, and keeps tracking during the wind-up of a blow. The next blow can be queued from the middle of a strike (it used to be only the last 0.12 s).
+- Punches lunge 5 m/s (was 3.5), kicks 3.2, swings 2.4; hit-stop doubled (0.05–0.08 s) and the camera shake on a hit is stronger.
+- Guns: a single bullet's spread grows with running speed and recoil (the crosshair already widened; now the shots do too). Shotgun pellets are unchanged.
+- Test: `tests/driving.cjs` (a kick turns to a hostile gang member at the side).
+
+## §124 Gunfights you can read, and that bite
+- `indicators.ts`: a health bar (green → yellow → red) over whoever you hit, for 3.5 s: people, cars and the helicopter. An arrow on the screen edge toward a shooter outside the picture (orange for a miss, red for a hit); police and gang gunmen also flash at the muzzle and their tracers are thicker and last longer.
+- What drops somebody is how hurt they are: a bullet that leaves more than 30% flinches only; under 30% (or dead) it drops them (`Humans.gunHit`). A person hurt by a bullet keeps the wound (`Human.shot`: no healing on getting up; a wounded civilian stays down 6 s). So a civilian (30 hp) goes down on the 2nd pistol shot and is finished by the 3rd; gang (70) and cops (60) take about 3.
+- The player: a hit staggers (0.22 s) and slows (60% speed for 0.9 s). Police bullets do 13 (helicopter 9) and hit more often (up to 60%): about eight put you down, and the existing knock-out → clinic flow takes over.
+- Tests: `tests/driving.cjs`; `gunanims` and `aftermath` now use damage that leaves the target under 30%.

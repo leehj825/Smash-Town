@@ -123,6 +123,10 @@ export class Human {
   /** The hired bodyguard: follows the player and fights gang members. */
   ally = false;
   hostile = false;
+  /** Hurt by a bullet: keeps the wound (does not heal when getting up). */
+  shot = false;
+  /** Seconds left of moving slowly after being shot (the player). */
+  slowT = 0;
   homeX = 0; homeZ = 0;
   /** The roof this human stands on (null at street level) and the highest point of the current fall. */
   roof: Roof | null = null;
@@ -266,6 +270,12 @@ export class Humans {
 
   constructor(private world: World, private hooks: HumanHooks) {
     this.walkLots = world.lots.filter((l) => l.district !== 'harbor' && l.district !== 'water');
+    for (const l of world.lots) {
+      if (l.river) continue;
+      for (let cx = Math.floor(l.x0 / 32); cx <= Math.floor(l.x1 / 32); cx++) for (let cz = Math.floor(l.z0 / 32); cz <= Math.floor(l.z1 / 32); cz++) {
+        const k = cx * 4096 + cz; const a = this.slabGrid.get(k); if (a) a.push(l); else this.slabGrid.set(k, [l]);
+      }
+    }
     this.crossings = this.buildCrossings();
     this.group.add(this.renderer.group);
     for (let i = 0; i < N; i++) {
@@ -472,7 +482,7 @@ export class Humans {
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = 0; h.grounded = true; h.cross = null;
     h.pathSpeed = 1.3 + this.rng() * 0.8; h.drunk = false; h.buddy = null;
     h.phase = this.rng() * 6.28;
-    h.state = St.Walk; h.hp = h.maxHp = 30; h.active = true; h.fleeing = false;
+    h.state = St.Walk; h.shot = false; h.hp = h.maxHp = 30; h.active = true; h.fleeing = false;
   }
 
   /** A walker gets on a bus: gone from the street, back at a random lot a little later. */
@@ -523,6 +533,11 @@ export class Humans {
     p.hp -= take;
     p.flash = 0.14;
     p.invuln = 0.25;
+    if (p.hp > 0) {
+      // a bullet staggers you and slows you down for a moment
+      p.slowT = 0.9;
+      if (dmg >= 8 && (p.state === St.Idle || p.state === St.Walk || p.state === St.Run)) { p.attack = null; p.buffered = 0; p.state = St.Hit; p.stateDur = p.stateT = 0.22; }
+    }
     if (p.hp <= 0) {
       // shot down: falls the way a bullet would drop anybody and stays down until the game respawns them
       p.attack = null; p.buffered = 0; p.vx = p.vz = p.mvx = p.mvz = 0; p.speed = 0;
@@ -548,11 +563,18 @@ export class Humans {
   ignoreShield = false;
   gunHit(att: Human, t: Human, dmg: number, nx: number, nz: number, heavy: boolean): boolean {
     if (!t.active || t.state === St.Dead) return false;
-    const a: Attack = { ...ATTACKS.cross, dmg, push: heavy ? 7 : 3, up: heavy ? 2 : 0, heavy, popup: heavy ? 'wham' : 'pow', gun: true };
+    // a bullet flinches you; what drops you is how badly you are hurt (under 30% of your health left, or dead), not the calibre of the gun
+    void heavy;
+    const crit = t.hp - dmg <= t.maxHp * 0.3;
+    const a: Attack = { ...ATTACKS.cross, dmg, push: crit ? 7 : 3, up: crit ? 2 : 0, heavy: crit, popup: crit ? 'wham' : 'pow', gun: true };
     const bp = this.bodyPower, sp = this.skillPower;
     this.bodyPower = 1; this.skillPower = 1;
     const r = this.applyHit(att, t, a, nx, nz);
     this.bodyPower = bp; this.skillPower = sp;
+    if (r && t.role !== Role.Player) {
+      t.shot = true;
+      if (t.state === St.Down && t.hp > 0) { t.stateDur = t.stateT = t.role === Role.Civ ? 6 : 2.8; }   // a wounded person stays down a good while
+    }
     return r;
   }
 
@@ -584,6 +606,7 @@ export class Humans {
     h.dodgeCd = Math.max(0, h.dodgeCd - dt);
     h.flash = Math.max(0, h.flash - dt);
     h.aimT = Math.max(0, h.aimT - dt);
+    h.slowT = Math.max(0, h.slowT - dt);
     h.throwT = Math.max(0, h.throwT - dt);
     h.recoil = Math.max(0, h.recoil - dt * 7);
     this.combatTimer = Math.max(0, this.combatTimer - dt);
@@ -620,12 +643,11 @@ export class Humans {
     if (free) {
       if (wantDodge && h.dodgeCd <= 0 && h.grounded) this.startDodge(h, mag > 0.1 ? mx / Math.max(mag, 1e-4) : Math.sin(h.heading), mag > 0.1 ? mz / Math.max(mag, 1e-4) : Math.cos(h.heading), DODGE.dur);
       else if (wantAttack) this.beginCombo(h, true);
-      else if (wantKick) this.beginAttack(h, ATTACKS.kick);
+      else if (wantKick) { this.assist(h); this.beginAttack(h, ATTACKS.kick); }
       else if (wantJump && h.grounded) { h.vy = JUMP_VY; h.grounded = false; }
     } else if (h.state === St.Attack) {
       const a = h.attack!;
-      const total = a.wind + a.act + a.rec;
-      if (h.atkT >= total - 0.12) {
+      if (h.atkT >= a.wind + a.act * 0.5) {
         if (wantAttack) h.buffered = 1;
         else if (wantKick) h.buffered = 2;
       }
@@ -634,7 +656,7 @@ export class Humans {
     // locomotion
     if (free || !h.grounded) {
       const sprint = inp.nitro && h.grounded;
-      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.loadSpeed * this.rideSpeed : 1);
+      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.loadSpeed * this.rideSpeed * (h.slowT > 0 ? 0.6 : 1) : 1);
       const dvx = (mag > 0.05 ? (mx / Math.max(mag, 1e-4)) * max : 0) - h.mvx;
       const dvz = (mag > 0.05 ? (mz / Math.max(mag, 1e-4)) * max : 0) - h.mvz;
       const dl = Math.hypot(dvx, dvz);
@@ -642,7 +664,7 @@ export class Humans {
       if (dl <= step) { h.mvx += dvx; h.mvz += dvz; } else { h.mvx += (dvx / dl) * step; h.mvz += (dvz / dl) * step; }
       // In a fight (a cop within 12 m) the character stays facing the enemy and strafes / backpedals with the
       // stick; otherwise it turns toward the direction of travel (camera-relative run).
-      const foe = this.nearestCop(h, 12);
+      const foe = h.role === Role.Player ? this.nearestFoe(h, 12) : this.nearestCop(h, 12);
       if (h.weapon >= 3 && h.aimT > 0) {
         // a raised gun points where it is aimed, so the body strafes and backpedals instead of turning to run
         const d = wrap(h.aimYaw - h.heading);
@@ -661,6 +683,18 @@ export class Humans {
     h.speed = Math.hypot(h.mvx, h.mvz);
     const stillFree = h.state === St.Idle || h.state === St.Walk || h.state === St.Run;
     if (free && stillFree) h.state = h.speed > 6.2 ? St.Run : h.speed > 0.4 ? St.Walk : St.Idle;
+  }
+
+  /** Whoever is fighting you: a cop, a gang member who is after you, a person who has turned on you. */
+  private nearestFoe(h: Human, range: number): Human | null {
+    let best: Human | null = null, bd = range;
+    for (const c of this.list) {
+      if (!c.active || c === h || c.leaving || c.ko || c.ally || c.state === St.Down || c.state === St.Dead || c.state === St.GetUp) continue;
+      if (!(c.role === Role.Cop || (c.hostile && (c.gang || c.role === Role.Civ)))) continue;
+      const d = Math.hypot(c.x - h.x, c.z - h.z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
   }
 
   private nearestCop(h: Human, range: number): Human | null {
@@ -684,16 +718,17 @@ export class Humans {
 
   /** Aim assist: snap toward the nearest hostile in front. */
   private assist(h: Human): void {
-    let best: Human | null = null, bd = 3.4;
+    let best: Human | null = null, bd = 4.2;
     for (const t of this.list) {
       if (!t.active || t === h || t.state === St.Dead || t.state === St.Down) continue;
       if (h.role === Role.Cop && t.role !== Role.Player) continue;
       if (h.ally && !t.gang) continue;                 // the bodyguard only fights gang members
       if (h.role === Role.Player && t.ally) continue;   // and you never hit your friend
-      const d = Math.hypot(t.x - h.x, t.z - h.z);
-      if (d > bd) continue;
+      const raw = Math.hypot(t.x - h.x, t.z - h.z);
+      const d = h.role === Role.Player && (t.role === Role.Cop || t.hostile) ? raw * 0.7 : raw;   // somebody who is after you counts as closer
+      if (d > bd || raw > 4.2) continue;
       const ang = Math.abs(wrap(Math.atan2(t.x - h.x, t.z - h.z) - h.heading));
-      if (ang > 1.5) continue;
+      if (ang > 1.7) continue;
       bd = d; best = t;
     }
     if (best) h.heading = Math.atan2(best.x - h.x, best.z - h.z);
@@ -727,6 +762,7 @@ export class Humans {
     else if (h.atkT < a.wind + a.act) { h.atkPhase = 1; h.atkU = (h.atkT - a.wind) / a.act; }
     else { h.atkPhase = 2; h.atkU = Math.min(1, (h.atkT - a.wind - a.act) / a.rec); }
 
+    if (h.atkPhase === 0 && h.role === Role.Player) this.assist(h);
     if (h.atkPhase === 1) {
       if (prev !== 1) { h.hitCount = 0; this.hooks.onSwing(h, a); }
       const fx = Math.sin(h.heading), fz = Math.cos(h.heading);
@@ -738,7 +774,7 @@ export class Humans {
       if (h.role === Role.Player && h.buffered) {
         const kick = h.buffered === 2;
         h.buffered = 0;
-        if (kick) { this.beginAttack(h, ATTACKS.kick); return; }
+        if (kick) { this.assist(h); this.beginAttack(h, ATTACKS.kick); return; }
         const seqLen = (h.weapon > 0 ? SWING_COMBO : PUNCH_COMBO).length;
         h.comboStep = (h.comboStep + 1) % seqLen;
         this.beginCombo(h, false);
@@ -918,7 +954,7 @@ export class Humans {
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.riot = count < this.ctx.wantRiot;
     h.shooter = !h.riot && count % 2 === 0 && count < (this.ctx.wantShooters ?? 0) * 2; // every other cop, up to the wanted level's share
-    h.state = St.Idle; h.hp = h.maxHp = h.riot ? 110 : 60; h.weapon = 2; h.leaving = false; h.cd = 0.6 + this.rng();
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = h.riot ? 110 : 60; h.weapon = 2; h.leaving = false; h.cd = 0.6 + this.rng();
     h.atkScale = 0.55; h.scale = h.riot ? 1.12 : 1.03; h.attack = null; h.invuln = 0;
     h.heading = Math.atan2(px - x, pz - z);
     h.slotAngle = (count * TWO_PI) / Math.max(3, this.ctx.wantCops) + this.rng() * 0.4;
@@ -939,7 +975,7 @@ export class Humans {
       for (let i = COP_FIRST; i <= COP_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
       if (!h) return null;
       h.active = true; h.role = Role.Cop; h.ko = false; h.freeT = 0; h.riot = false; h.shooter = false;
-      h.hp = h.maxHp = 60; h.weapon = 2; h.atkScale = 0.55; h.scale = 1.03; h.cd = 1.2 + this.rng();
+      h.shot = false; h.hp = h.maxHp = 60; h.weapon = 2; h.atkScale = 0.55; h.scale = 1.03; h.cd = 1.2 + this.rng();
       h.slotAngle = this.rng() * TWO_PI;
       h.look = { shirt: 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true, model: COP_MODEL };
     } else {
@@ -968,7 +1004,7 @@ export class Humans {
     const h = this.list[ALLY_SLOT];
     h.active = true; h.role = Role.Civ; h.ally = true; h.named = false; h.gang = false; h.ko = false; h.leaving = false; h.fleeing = false; h.calling = 0;
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
-    h.state = St.Idle; h.hp = h.maxHp = 110; h.weapon = 1; h.cd = 0.5; h.atkScale = 0.6; h.scale = 1.05; h.attack = null; h.invuln = 0;
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 110; h.weapon = 1; h.cd = 0.5; h.atkScale = 0.6; h.scale = 1.05; h.attack = null; h.invuln = 0;
     h.heading = heading;
     h.look = { shirt: 0x14141f, pants: 0x1a1a24, skin: 0xc68642, shoe: 0x111111, hair: 0x0a0a0a, cap: false, model: 'bonnie' };
     this.renderer.setLook(h.slot, h.look);
@@ -1019,7 +1055,7 @@ export class Humans {
     const h = this.riders.find((r) => !r.active);
     if (!h) return null;
     h.active = true; h.ko = false; h.leaving = false; h.hostile = false; h.fleeing = false; h.calling = 0; h.freeT = 0; h.named = false; h.gang = false; h.ally = false;
-    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0;
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0;
     h.seated = true; h.sitT = 99; h.scale = seat.k; h.ride = { v, seat };
     h.look = look;
     this.renderer.setLook(h.slot, h.look);
@@ -1031,7 +1067,7 @@ export class Humans {
     const h = this.shopFolk.find((r) => !r.active);
     if (!h) return null;
     h.active = true; h.ko = false; h.leaving = false; h.hostile = false; h.fleeing = false; h.calling = 0; h.freeT = 0; h.named = false; h.gang = false; h.ally = false;
-    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0; h.y = GROUND; h.vy = 0;
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 40; h.weapon = 0; h.attack = null; h.invuln = 0; h.grounded = true; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0; h.y = GROUND; h.vy = 0;
     h.seated = false; h.ride = null; h.clip = 'idleEase'; h.clipU = rand01(); h.scale = scale; h.heading = 0;
     // a look without a model of its own (a citizen of the town) would be the plain box figure: give it one of the pedestrian models, in the citizen's colours
     h.look = look.model ? look : { ...look, model: this.lookFromSeed(look.shirt ^ (look.pants << 3) ^ look.hair).model, tint: true };
@@ -1063,7 +1099,7 @@ export class Humans {
     if (!h) return null;
     h.active = true; h.role = Role.Civ; h.named = true; h.gang = false; h.ally = false; h.ko = false; h.leaving = false; h.hostile = false;
     h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
-    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 40; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
     h.heading = heading; h.seated = true; h.sitT = 0;
     h.look = { shirt: 0xffffff, pants: 0x222222, skin: 0xe0ac69, hair: 0x222222, shoe: 0x111111, cap: false, model };
     this.renderer.setLook(h.slot, h.look);
@@ -1081,7 +1117,7 @@ export class Humans {
     if (!h) return null;
     h.active = true; h.role = Role.Civ; h.named = true; h.gang = false; h.ally = false; h.ko = false; h.leaving = false; h.hostile = false;
     h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
-    h.state = St.Idle; h.hp = h.maxHp = 200; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 200; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
     h.heading = heading;
     h.look = { shirt: 0xffffff, pants: 0x222222, skin: 0xe0ac69, hair: 0x222222, shoe: 0x111111, cap: false, model };
     this.renderer.setLook(h.slot, h.look);
@@ -1095,7 +1131,7 @@ export class Humans {
     if (!h) return null;
     h.active = true; h.role = Role.Civ; h.named = true; h.gang = false; h.ko = false; h.leaving = false;
     h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
-    h.state = St.Idle; h.hp = h.maxHp = 40; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 40; h.weapon = 0; h.scale = 1; h.attack = null; h.invuln = 0; h.fleeing = false; h.calling = 0;
     h.heading = heading;
     h.look = { ...look };
     this.renderer.setLook(h.slot, h.look);
@@ -1113,13 +1149,13 @@ export class Humans {
     if (!h) return null;
     h.active = true; h.role = Role.Cop; h.gang = true; h.hostile = false; h.ko = false; h.leaving = false; h.riot = false; h.shooter = false;
     h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
-    h.state = St.Idle; h.hp = h.maxHp = 70; h.weapon = armed ? 1 : 0; h.cd = 0.8 + this.rng(); h.atkScale = 0.6; h.scale = 0.97; h.attack = null; h.invuln = 0;
+    h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 70; h.weapon = armed ? 1 : 0; h.cd = 0.8 + this.rng(); h.atkScale = 0.6; h.scale = 0.97; h.attack = null; h.invuln = 0;
     // three kinds of gang member, by slot: a brute (tall, a lot of health, slow heavy swings), a quick one (lighter, fast, short pauses between swings) and the usual
     const kind = h.slot % 7;
-    if (kind === 0 || kind === 4) { h.hp = h.maxHp = 130; h.scale = 1.03; h.atkScale = 0.5; h.cd += 0.5; }
-    else if (kind === 2) { h.hp = h.maxHp = 45; h.scale = 0.93; h.atkScale = 0.8; h.cd = Math.max(0.4, h.cd - 0.4); }
-    else if (kind === 5) { h.hp = h.maxHp = 50; h.shooter = true; }                                        // a gunman: stands off and shoots (see policefire.ts)
-    else if (kind === 6) { h.hp = h.maxHp = 100; h.riot = true; h.scale = 0.99; h.atkScale = 0.5; }       // a shield bearer: the shield soaks the blows from the front
+    if (kind === 0 || kind === 4) { h.shot = false; h.hp = h.maxHp = 130; h.scale = 1.03; h.atkScale = 0.5; h.cd += 0.5; }
+    else if (kind === 2) { h.shot = false; h.hp = h.maxHp = 45; h.scale = 0.93; h.atkScale = 0.8; h.cd = Math.max(0.4, h.cd - 0.4); }
+    else if (kind === 5) { h.shot = false; h.hp = h.maxHp = 50; h.shooter = true; }                                        // a gunman: stands off and shoots (see policefire.ts)
+    else if (kind === 6) { h.shot = false; h.hp = h.maxHp = 100; h.riot = true; h.scale = 0.99; h.atkScale = 0.5; }       // a shield bearer: the shield soaks the blows from the front
     h.slotAngle = this.rng() * TWO_PI;
     h.heading = this.rng() * TWO_PI;
     h.look = { shirt: color, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: this.pick(HAIRS), cap: false, model: model ?? `gang${this.gangPick++ % 5}`, tint: !model };
@@ -1262,9 +1298,24 @@ export class Humans {
   /** Height of the floor under a human: a roof when standing over one, otherwise the street. */
   private groundY(h: Human): number {
     const r = h.roof;
-    if (r && h.x > r.minX && h.x < r.maxX && h.z > r.minZ && h.z < r.maxZ && h.y >= r.h - 0.35) return r.h;
-    return GROUND + (this.world.hills.length ? hillHeight(this.world, h.x, h.z) : 0);
+    this.onRoof = false;
+    if (r && h.x > r.minX && h.x < r.maxX && h.z > r.minZ && h.z < r.maxZ && h.y >= r.h - 0.35) { this.onRoof = true; return r.h; }
+    return GROUND + this.slabLift(h.x, h.z) + (this.world.hills.length ? hillHeight(this.world, h.x, h.z) : 0);
   }
+  private onRoof = false;
+  /** The lots (sidewalks, plazas, parks) stand 11 cm above the asphalt; a person steps up onto them over the curb (half a metre of slope) instead of standing sunk in them. */
+  private slabLift(x: number, z: number): number {
+    const lots = this.slabGrid.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32));
+    if (!lots) return 0;
+    for (const l of lots) {
+      if (x < l.x0 || x > l.x1 || z < l.z0 || z > l.z1) continue;
+      const depth = Math.min(x - l.x0, l.x1 - x, z - l.z0, l.z1 - z);
+      const k = Math.min(1, depth / 0.5);
+      return 0.122 * k * k * (3 - 2 * k);
+    }
+    return 0;
+  }
+  private slabGrid = new Map<number, Lot[]>();
 
   private integrate(h: Human, dt: number, collide: boolean): void {
     h.x += (h.mvx + h.vx) * dt;
@@ -1278,7 +1329,7 @@ export class Humans {
       h.y += h.vy * dt;
       if (h.y <= gy) {
         h.y = gy; h.vy = 0; h.grounded = true;
-        if (gy === GROUND) h.roof = null;
+        if (!this.onRoof) h.roof = null;
         const fall = h.peak - gy;
         h.peak = gy;
         if (h.role === Role.Player && fall > 5) {
@@ -1319,7 +1370,7 @@ export class Humans {
           if (h.role === Role.Civ && h.ally) { h.hp = h.maxHp; h.state = St.Idle; }
           else if (h.role === Role.Civ && h.named) { h.hp = h.maxHp; h.x = h.homeX; h.z = h.homeZ; h.state = St.Idle; h.fleeing = false; }
           else if (h.role === Role.Civ) {
-            h.hp = h.maxHp;
+            if (!h.shot) h.hp = h.maxHp;   // a wound stays
             if (h.freeT > 0) { h.state = St.Walk; h.fleeing = true; } // an ejected driver runs off the road
             else this.snapToPath(h);
           }
@@ -1351,7 +1402,7 @@ export class Humans {
     const [px, pz] = this.pointOn(this.perim(bl), bs);
     const away = (ax - px) * (h.x - this.player.x) + (az - pz) * (h.z - this.player.z); // run along the path, away from the player
     h.dir = away >= 0 ? 1 : -1; void bd;
-    h.state = St.Walk; h.hp = h.maxHp; h.vx = h.vz = 0; h.fleeing = true;
+    h.state = St.Walk; if (!h.shot) h.hp = h.maxHp; h.vx = h.vz = 0; h.fleeing = true;
   }
 
   /** Civilians within `r` of a crime run for it; returns up to two of them who shout something. */
@@ -1564,6 +1615,7 @@ export class Humans {
       if (!h.active) continue;
       const civWalking = h.role === Role.Civ && !h.ally && h.state === St.Walk && h.freeT <= 0;
       if (!civWalking) this.integrate(h, dt, true);
+      else if (h.grounded) h.y = GROUND + this.slabLift(h.x, h.z);   // a walker steps up onto the sidewalk too
       this.animate(h, dt);
     }
     for (const r of this.riders) if (r.active && r.ride) this.updateRider(r, dt);

@@ -78,6 +78,7 @@ import { Phone } from './phone';
 import { Director } from './director';
 import { Challenge } from './challenge';
 import { Juice } from './juice';
+import { Indicators } from './indicators';
 import { Barricades } from './barricades';
 import { currentMode, currentDifficulty, DIFFS, type GameMode } from './mode';
 import { Sandbox } from './sandbox';
@@ -286,6 +287,7 @@ export class Game {
   director!: Director;
   challenge!: Challenge;
   juice!: Juice;
+  indicators!: Indicators;
   barricades!: Barricades;
   /** story, sandbox or classic (see mode.ts). */
   readonly mode: GameMode = currentMode();
@@ -510,6 +512,7 @@ export class Game {
     this.director = new Director(this);
     this.challenge = new Challenge(this);
     this.juice = new Juice(this);
+    this.indicators = new Indicators(this);
     this.barricades = new Barricades(this);
     this.sandbox = new Sandbox(this);
     this.dialogue = new Dialogue(this);
@@ -1459,7 +1462,7 @@ export class Game {
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.indicators.update(dt); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.communityDay.update(dt); this.favours.update(dt); this.morningPaper.update(); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
@@ -1791,7 +1794,8 @@ export class Game {
         this.vfx.emitFire(x, y, z, 4, 0.12); // starburst polyhedra
         this.vfx.emitDebris(x, y, z, 0, 0, 0xffd500, 3);
         this.hitStop = Math.max(this.hitStop, atk.stop);
-        this.cameraRig.shake(Math.min(0.6, atk.dmg / 90));
+        if (att.role === Role.Player) this.indicators.hitHuman(tgt);
+        this.cameraRig.shake(Math.min(0.7, atk.dmg / 70));
         this.audio.impact(att.weapon === 1 ? 'bat' : atk.kind === 'kick' ? 'kick' : 'punch');
         if (att.role === Role.Player && !tgt.ally) this.skills.fought();
         if (att.role === Role.Player && this.assaultCooldown <= 0) {
@@ -1806,6 +1810,7 @@ export class Game {
         v.ctrl.vx += (ix * atk.push * 0.5) / v.ctrl.stats.mass;
         v.ctrl.vz += (iz * atk.push * 0.5) / v.ctrl.stats.mass;
         v.ctrl.damage(atk.dmg * 0.0012);
+        this.indicators.hitVehicle(v);
         this.vfx.emitSparks(v.x - ix * 1.5, 1, v.z - iz * 1.5, 6);
         this.audio.impact('kick');
         this.damageTotal += atk.dmg * 40;

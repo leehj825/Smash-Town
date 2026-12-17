@@ -471,7 +471,7 @@ export class Guns {
     const apt = this.aimPoint;
     const slope = apt && this.pointed() ? (apt.y - y0) / Math.max(2, Math.hypot(apt.x - ox, apt.z - oz)) : 0;
     for (let i = 0; i < g.pellets; i++) {
-      const a = base + (rand01() - 0.5) * 2 * g.spread;
+      const a = base + (rand01() - 0.5) * 2 * g.spread * (g.pellets > 1 ? 1 : 1 + Math.min(1.6, pl.speed * 0.18) + Math.min(0.5, pl.recoil * 0.5));   // (moving and firing in a row widen it; a shotgun's pellets stay as they are)
       const dx = Math.sin(a), dz = Math.cos(a);
       const hit = this.trace(ox, oz, dx, dz, g.range, G.driving, y0, slope);
       let len = hit ? hit.t : g.range;
@@ -483,6 +483,7 @@ export class Guns {
         if (hcd < g.range + 20) {
           len = Math.min(len, Math.max(1, hcd));
           G.heli.hp -= this.dmgOf(g);
+          G.indicators.hitHeli();
           G.hud.hitMarker();
           G.vfx.emitSparks(G.heli.x, G.heli.y, G.heli.z, 3);
           if (G.heli.hp <= 0) G.heliDown();
@@ -605,6 +606,7 @@ export class Guns {
       if (g.dmg > 0) {
         G.hud.hitMarker();
         v.ctrl.damage(this.dmgOf(g) * 0.004);
+        G.indicators.hitVehicle(v);
         if (v.isPolice) G.addHeat(2);
         // a lucky hit can burst a tyre: slower and less grip
         if (rand01() < 0.07 && v !== G.driving && v.popTire()) { G.popups.spawn(v.x, 2, v.z, bi('FLAT TIRE', '타이어 펑크'), '#ffd23a'); }

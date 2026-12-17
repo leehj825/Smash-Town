@@ -20,7 +20,7 @@ export class PoliceFire {
 
   constructor(private game: Game) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xff7a4d, transparent: true, opacity: 0.9, fog: false });
-    const geo = new THREE.BoxGeometry(0.04, 0.04, 1);
+    const geo = new THREE.BoxGeometry(0.08, 0.08, 1);
     for (let i = 0; i < 16; i++) {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.visible = false;
@@ -59,7 +59,7 @@ export class PoliceFire {
     t.mesh.scale.set(1, 1, Math.max(0.5, L));
     t.mesh.lookAt(x1, y1, z1);
     t.mesh.visible = true;
-    t.life = 0.09;
+    t.life = 0.14;
   }
 
   private shoot(who: unknown, x: number, y: number, z: number, dist: number, kind: 'cop' | 'car' | 'heli', cd: number): void {
@@ -67,15 +67,17 @@ export class PoliceFire {
     const foot = G.onFoot;
     const tx = G.focusX, tz = G.focusZ, ty = foot ? 1.0 : 0.8;
     this.cds.set(who, cd * (0.8 + rand01() * 0.5));
-    let p = Math.min(0.45, Math.max(0.1, 0.5 - dist * 0.012));
+    let p = Math.min(0.6, Math.max(0.15, 0.7 - dist * 0.016));
     if (!foot && G.driving && Math.abs(G.driving.ctrl.speed) > 15) p *= 0.6; // hard to hit a fast car
     if (foot && G.humans.player.speed > 6) p *= 0.7;
     const hit = rand01() < p;
     const sx = hit ? tx : tx + (rand01() - 0.5) * 4, sz = hit ? tz : tz + (rand01() - 0.5) * 4;
     this.tracer(x, y, z, sx, ty, sz);
+    G.vfx.emitSparks(x, y, z, 3);                 // a flash at the muzzle
+    G.indicators.warn(x, z, hit);                 // and an arrow toward them when they are out of the picture
     if (this.sound <= 0 && dist < 40) { G.audio.gun('pistol'); this.sound = 0.15; }
     if (!hit) return;
-    if (foot) { G.humans.hurtPlayer(kind === 'heli' ? 5 : 6); G.juice.hitFrom(x, z); }
+    if (foot) { G.humans.hurtPlayer(kind === 'heli' ? 9 : 13); G.juice.hitFrom(x, z); }
     else if (G.driving) {
       G.driving.ctrl.damage(kind === 'car' ? 0.014 : kind === 'heli' ? 0.01 : 0.012);
       G.vfx.emitSparks(tx, 0.9, tz, 3);
