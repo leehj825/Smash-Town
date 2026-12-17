@@ -82,8 +82,8 @@ export class HowToPlay implements Modal {
       : pad ? bi('Click the right stick for the big map.', '오른쪽 스틱을 눌러 큰 지도를 열어요.')
       : bi('Press M for the big map.', 'M 키로 큰 지도를 열어요.');
     const guns = touch ? bi('Buy guns at a garage (Arms) or the Gun Shop. Open GEAR to switch weapons and use tools, AIM for the crosshair, AUTO to lock on to the closest cop, R to reload.', '차고(무기)나 총기 상점에서 총을 사세요. GEAR로 무기 교체와 도구 사용, AIM으로 조준점, AUTO로 가장 가까운 경찰 자동 조준, R로 재장전.')
-      : pad ? bi('Buy guns at a garage or the Gun Shop. RT fires, LT turns aiming on and off, D-pad down is auto-aim, Back reloads, LB switches weapons.', '차고나 총기 상점에서 총을 사세요. RT 발사, LT 조준 켜기/끄기, 아래 방향키 자동 조준, Back 재장전, LB 무기 교체.')
-      : bi('Buy guns at a garage (Arms) or the Gun Shop and press 4-9. Right click or X aims (crosshair), B turns auto-aim on, left click fires, R reloads.', '차고(무기)나 총기 상점에서 총을 사고 4-9를 누르세요. 우클릭 또는 X로 조준, B로 자동 조준, 좌클릭 발사, R 재장전.');
+      : pad ? bi('Buy guns at a garage or the Gun Shop. RT fires, hold LT to aim yourself (let go and the gun aims by itself), Back reloads, LB switches weapons.', '차고나 총기 상점에서 총을 사세요. RT 발사, LT를 누르고 있으면 직접 조준(놓으면 자동 조준), Back 재장전, LB 무기 교체.')
+      : bi('Buy guns at a garage (Arms) or the Gun Shop and press 4-9. Hold right click or X to aim yourself (otherwise the gun aims by itself, B turns that off), left click fires, R reloads.', '차고(무기)나 총기 상점에서 총을 사고 4-9를 누르세요. 우클릭 또는 X를 누르고 있으면 직접 조준(아니면 자동 조준, B로 끌 수 있어요), 좌클릭 발사, R 재장전.');
     const buttons = touch ? bi('HIT attacks (or fires, or plants C4), KICK kicks, DODGE rolls, JUMP jumps, F gets in and out of cars and talks, GEAR picks weapons and tools, PHONE opens the phone.', 'HIT는 공격(총 발사, C4 설치), KICK 발차기, DODGE 구르기, JUMP 점프, F는 차 타기/내리기와 대화, GEAR는 무기와 도구 고르기, PHONE은 휴대폰이에요.')
       : bi('Left click attacks, Q kicks, Space jumps, F gets in and out and talks, G opens the gear wheel, O is the phone, Z uses a tool.', '좌클릭 공격, Q 발차기, Space 점프, F 타기/내리기/대화, G 장비 휠, O 휴대폰, Z 도구 사용.');
     this.el.innerHTML = `<div class="panel wide"><h2>${bi('HOW TO PLAY', '플레이 방법')}</h2>
