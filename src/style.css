@@ -113,12 +113,15 @@ button.big.ghost { background: transparent; border: 2px solid rgba(255,255,255,.
 #foot-hud { display: none; flex-direction: column; align-items: flex-end; gap: 6px; }
 #telemetry.foot #foot-hud { display: flex; }
 #telemetry.foot #speedo-wrap, #telemetry.foot .bars, #telemetry.foot .hints-drive { display: none; }
-#weapon-slots { display: flex; gap: 6px; }
-.slot { width: 62px; padding: 5px 4px; text-align: center; border-radius: 10px; background: rgba(14,18,28,.7); border: 2px solid rgba(255,255,255,.35); font-size: 10px; line-height: 1.2; position: relative; }
+#loadout { display: flex; gap: 6px; }
+#loadout[hidden] { display: none; }
+.slot { font: inherit; color: #fff; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; width: 62px; padding: 5px 4px; text-align: center; border-radius: 10px; background: rgba(14,18,28,.7); border: 2px solid rgba(255,255,255,.35); font-size: 10px; line-height: 1.2; position: relative; }
 .slot b { position: absolute; top: 2px; left: 6px; font-size: 10px; opacity: .8; }
 .slot i { display: block; font-style: normal; font-size: 22px; }
 .slot.sel { border-color: #ffd500; background: rgba(60,50,0,.75); box-shadow: 0 0 10px rgba(255,213,0,.5); }
-.slot.locked { opacity: .35; }
+.slot.empty { opacity: .45; }
+.slot span, .slot small { display: block; white-space: nowrap; overflow: hidden; }
+.slot small { opacity: .8; min-height: 1.2em; }
 .hints-foot { list-style: none; margin: 0; padding: 0; text-align: right; font-size: 11px; line-height: 1.5; font-weight: 600; opacity: .92; }
 
 
@@ -282,8 +285,11 @@ button.big:disabled { filter: grayscale(.8); opacity: .55; cursor: default; }
 
 /* guns */
 #ammo { font-size: 16px; font-weight: 800; color: #ffd23a; text-align: right; }
-.slot.gun[hidden] { display: none; }
-#weapon-slots { flex-wrap: wrap; justify-content: flex-end; max-width: 440px; }
+#loadout.floating { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 6; gap: 4px; }
+#loadout.floating .slot { width: 44px; padding: 3px 1px; font-size: 9px; }
+#loadout.floating .slot b { display: none; }
+#loadout.floating .slot i { font-size: 17px; }
+body.dialog-open #loadout { visibility: hidden; }
 #btn-reload { position: absolute; right: 18px; bottom: 178px; width: 54px; height: 54px; border-radius: 50%; border: 2px solid #ffd23a; background: rgba(14,18,28,.75); color: #ffd23a; font-weight: 800; pointer-events: auto; display: none; }
 body.foot-mode.can-reload #btn-reload { display: block; }
 @media (max-height: 460px) { #btn-reload { bottom: 132px; width: 46px; height: 46px; right: 20px; } }

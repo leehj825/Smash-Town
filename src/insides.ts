@@ -125,7 +125,8 @@ export class Insides {
     G.updateLights();
     G.hud.update(G.followable, 1, 1, false, [], dt);
     G.hud.setNav(null, ''); G.hud.setRoute(null);
-    G.hud.setFootMode(true, pl.weapon, G.humans.ownedFlags());
+    G.hud.setFootMode(true);
+    G.loadout.render();
     G.hud.setAmmo(G.guns.hudText());
     G.hud.setReloadButton(false);
     G.hud.setPlayerHp(Math.max(0, pl.hp / pl.maxHp));

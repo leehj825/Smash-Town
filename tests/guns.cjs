@@ -24,7 +24,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     await p.waitForTimeout(600);
 
     // buy guns in the garage
-    await S(() => { g().addCash(50000); g().openGarage(); });
+    await S(() => { g().addCash(50000); g().loadout.carryAll = true; g().openGarage(); });
     await p.click('.gtab[data-tab="arms"]');
     const c0 = await S(() => g().cashAmount);
     await p.click('button.gbuy[data-g="shotgun"]');

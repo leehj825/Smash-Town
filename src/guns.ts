@@ -141,6 +141,7 @@ export class Guns {
     if (this.has(id)) return false;
     this.owned.push(id);
     this.reserve[id] = GUNS[id].pack;
+    this.game.loadout.set(id); // a new gun goes straight into its slot, the old one to storage
     return true;
   }
   addAmmo(id: GunId, n: number): void { this.reserve[id] = Math.min(GUNS[id].pack * 6, this.reserve[id] + n); }

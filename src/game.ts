@@ -125,6 +125,7 @@ import { Transit } from './transit';
 import { Fishing } from './fishing';
 import { settings } from './settings';
 import { Mood } from './mood';
+import { Loadout, SLOTS, isGun, weaponIndex, type LoadoutSave } from './loadout';
 import { GUN_ORDER, GUNS, Guns, type GunDef, type GunId } from './guns';
 import { MAX_LEVEL, NEONS, PAINTS, UP_KEYS, emptyBody, emptyCar, fineFor, resprayCost, type BodyProgress, type CarProgress } from './upgrades';
 import type { Blip, GarageModel, Hud } from './hud';
@@ -147,7 +148,7 @@ export function currentSlot(): number {
 }
 export const slotSaveKey = (slot: number): string => (slot === 1 ? 'smashtown.save.v1' : `smashtown.save.v1.s${slot}`);
 export const SAVE_KEY = slotSaveKey(currentSlot());
-interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; mag?: Partial<Record<GunId, number>>; baton?: boolean; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; daily?: { day: string; best: number; paid: boolean }; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
+interface SaveData { loadout?: LoadoutSave; cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; mag?: Partial<Record<GunId, number>>; baton?: boolean; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; daily?: { day: string; best: number; paid: boolean }; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
 export type EarnSrc = 'props' | 'stars' | 'gigs' | 'story' | 'police' | 'other';
 
 // Heat needed for 1..5 stars. Raised so a few smashed props don't instantly bring the whole police force.
@@ -283,6 +284,7 @@ export class Game {
   crew!: Crew;
   chaos!: Chaos;
   gear!: Gear;
+  loadout!: Loadout;
   escapes!: Escapes;
   phone!: Phone;
   director!: Director;
@@ -455,6 +457,9 @@ export class Game {
     this.humans.batOwned = this.save.bat !== false;
     this.humans.unlockedBaton = this.save.baton === true;
     this.scene.add(this.guns.group);
+    this.loadout = new Loadout(this, this.save.loadout);
+    this.humans.carried = (w) => this.loadout.carried(w);
+    this.humans.onSlotKey = (n) => this.loadout.key(n);
     this.heli.attach(this.scene);
     this.interiors = new Interiors(d.world, this.scene);
     this.interiors.onShutter = () => this.audio.shutter();
@@ -681,7 +686,8 @@ export class Game {
       const street = sr && typeof sr === 'object' ? { books: Number(sr.books) > 0 ? Math.floor(Number(sr.books)) : undefined, hair: Number(sr.hair) > 0 ? Math.floor(Number(sr.hair)) : undefined, visits: numMap(sr.visits), safe: numMap(sr.safe) } : undefined;
       const flags = s.flags ? numMap(s.flags) : undefined;
       const daily = s.daily && typeof s.daily.day === 'string' ? { day: s.daily.day, best: Math.max(0, Math.floor(Number(s.daily.best) || 0)), paid: !!s.daily.paid } : undefined;
-      return { daily, bat, baton, mag, storyV, beats, tips, fstory, clues, stamps, buddyGear, street, flags, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
+      const loadout = s.loadout && typeof s.loadout === 'object' ? s.loadout : undefined;
+      return { loadout, daily, bat, baton, mag, storyV, beats, tips, fstory, clues, stamps, buddyGear, street, flags, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
     } catch {
       this.freshStory = this.mode === 'story';
       return fallback;
@@ -703,6 +709,7 @@ export class Game {
     this.save.ammo = { ...this.guns.reserve };
     this.save.gunUp = { ...this.guns.up };
     this.save.mag = { ...this.guns.mag };
+    this.save.loadout = { ...this.loadout.sel };
     try {
       const next = JSON.stringify(this.save);
       // keep the previous save as a backup (at most once a minute), so a broken or half-written save can be recovered on the next start
@@ -1248,7 +1255,7 @@ export class Game {
       selected: k,
       car: cp,
       body: this.save.body ?? emptyBody(),
-      arms: { owned: [...this.guns.owned], reserve: { ...this.guns.reserve }, up: { ...this.guns.up }, stage: this.progression.stage(), gate: GUN_STAGE },
+      arms: { carried: this.guns.owned.filter((id) => this.loadout.carriedGun(id)), owned: [...this.guns.owned], reserve: { ...this.guns.reserve }, up: { ...this.guns.up }, stage: this.progression.stage(), gate: GUN_STAGE },
       gear: this.gear.shopList(),
     };
   }
@@ -1512,7 +1519,8 @@ export class Game {
     this.hud.setStoryProgress(this.story.progressText());
     this.hud.setStoryList(!this.hud.storyOpen || this.state === 'dialog' || this.race.active || this.daily.active || this.story.done ? null : this.story.checklist().steps);
     this.hud.setTelemetryVisible(!!d);
-    this.hud.setFootMode(this.onFoot, pl.weapon, this.humans.ownedFlags());
+    this.hud.setFootMode(this.onFoot);
+    this.loadout.render();
     this.hud.setAmmo(this.onFoot || (this.driving && this.guns.current() && this.guns.current()!.id !== 'rocket' && this.guns.current()!.id !== 'grenade') ? this.guns.hudText() : null, `${this.aimOn ? 'AIM' : ''}${this.aimOn && this.autoAim ? ' \u00B7 ' : ''}${this.autoAim ? 'AUTO' : ''}`);
     this.hud.setReloadButton(this.onFoot && this.guns.needsReload());
     this.hud.setPlayerHp(Math.max(0, pl.hp / pl.maxHp));
@@ -1622,11 +1630,15 @@ export class Game {
 
   /**
    * Drive-by: with a pistol, SMG, shotgun or paintball gun out you can fire from the car (left click, or X on a controller). It aims at the
-   * closest hostile within 30 m, otherwise straight ahead. Keys 4-9 pick the gun while driving. Returns true when it handled the guns this frame.
+   * closest hostile within 30 m, otherwise straight ahead. Keys 2-4 pick the gun while driving. Returns true when it handled the guns this frame.
    */
   private driveBy(dt: number): boolean {
     const input = this.input, pl = this.humans.player;
-    for (let k = 4; k <= 9; k++) if (input.wasPressed('Digit' + k) && this.humans.weaponOwned(k - 1)) pl.weapon = k - 1;
+    for (let k = 2; k <= 4; k++) {
+      if (!input.wasPressed('Digit' + k)) continue;
+      const id = this.loadout.item(SLOTS[k - 1]);
+      if (id && isGun(id)) pl.weapon = weaponIndex(id);
+    }
     const g = this.guns.current();
     if (!g || g.id === 'rocket' || g.id === 'grenade') return false;
     this.guns.updateAutoAim(30);
@@ -1860,7 +1872,7 @@ export class Game {
         this.audio.whoosh(atk.kind !== 'punch');
         if (atk.kind === 'swing' && att.role === Role.Player) this.slash.fire(att.x, att.y + 1.1, att.z, att.heading);
       },
-      onPickup: (kind) => { this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (V or the number keys switch weapons)', '야구방망이를 주웠어요! (V나 숫자 키로 무기 바꾸기)') : t('ui.toast.baton')); this.audio.cash(); this.saveDirty = true; },
+      onPickup: (kind) => { if (kind === 'bat') this.loadout.set('bat'); this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (1 or V switches weapons)', '야구방망이를 주웠어요! (1이나 V로 무기 바꾸기)') : t('ui.toast.baton')); this.audio.cash(); this.saveDirty = true; },
       onStep: () => this.audio.step(),
       onWhiff: () => { /* dodged */ },
     };

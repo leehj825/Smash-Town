@@ -20,7 +20,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       p.on('pageerror', (e) => errs.push(e.message));
       await p.goto(`http://localhost:${PORT}/`); await p.waitForFunction(() => window.__smash);
       await p.evaluate(() => window.__smash.startGame()); await p.waitForTimeout(800);
-      await p.evaluate(() => { const G = g(); G.addCash(50000); for (const id of ['smg', 'rocket']) G.guns.buyGun(id); G.humans.guns = G.guns.flags(); G.enterExit(); });
+      await p.evaluate(() => { const G = g(); G.addCash(50000); G.loadout.carryAll = true; for (const id of ['smg', 'rocket']) G.guns.buyGun(id); G.humans.guns = G.guns.flags(); G.enterExit(); });
       await p.waitForTimeout(700);
       const bad = await p.evaluate(() => {
         const G = g(); G.humans.equip(4); G.guns.mag.smg = 3; G.aimOn = true; G.autoAim = true;

@@ -22,7 +22,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     const S = (fn, a) => p.evaluate(fn, a);
     await S(() => window.__smash.startGame());
     await p.waitForTimeout(600);
-    await S(() => { const G = g(); G.addCash(50000); for (const id of ['smg', 'shotgun', 'rocket', 'paint']) G.guns.buyGun(id); G.humans.guns = G.guns.flags(); G.enterExit(); });
+    await S(() => { const G = g(); G.addCash(50000); G.loadout.carryAll = true; for (const id of ['smg', 'shotgun', 'rocket', 'paint']) G.guns.buyGun(id); G.humans.guns = G.guns.flags(); G.enterExit(); });
     await p.waitForTimeout(700);
     // plays a weapon with the given movement for a few frames and reports the clip
     const clip = (a) => S((a) => {

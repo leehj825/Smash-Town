@@ -549,9 +549,15 @@ export class Humans {
 
   healPlayer(): void { this.player.hp = this.player.maxHp; }
 
+  /** Set by the game: is this weapon in a slot (the others are in storage, see loadout.ts)? */
+  carried: (weapon: number) => boolean = () => true;
+  /** Set by the game: a number key 1-5 (the slots and food) was pressed. */
+  onSlotKey: (n: number) => void = () => { /* no game yet */ };
+
   ownedFlags(): boolean[] { return [0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => this.weaponOwned(s)); }
 
   weaponOwned(slot: number): boolean {
+    if (!this.carried(slot)) return false;
     if (slot === 1) return this.batOwned;
     if (slot === 2) return this.unlockedBaton;
     if (slot >= 3) return !!this.guns[slot - 3];
@@ -611,11 +617,8 @@ export class Humans {
     h.recoil = Math.max(0, h.recoil - dt * 7);
     this.combatTimer = Math.max(0, this.combatTimer - dt);
 
-    // weapon switching: 1 fists, 2 bat, 3 baton; wheel / V cycle
-    if (inp.wasPressed('Digit1')) this.equip(0);
-    if (inp.wasPressed('Digit2')) this.equip(1);
-    if (inp.wasPressed('Digit3')) this.equip(2);
-    for (let k = 4; k <= 9; k++) if (inp.wasPressed('Digit' + k)) this.equip(k - 1);
+    // weapons: 1-4 the slots, 5 food or armour; wheel / V cycle through what you carry
+    for (let k = 1; k <= 5; k++) if (inp.wasPressed('Digit' + k)) this.onSlotKey(k);
     const cycle = (d: number) => {
       const slots = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((s) => this.weaponOwned(s));
       this.player.weapon = slots[(slots.indexOf(this.player.weapon) + d + slots.length) % slots.length];

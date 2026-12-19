@@ -202,7 +202,7 @@ export class Gear {
     const slotName = ['Fists', 'Bat', 'Baton'], slotKo = ['맨손', '배트', '경찰봉'];
     for (let s = 0; s < 3; s++) if (G.humans.weaponOwned(s)) items.push({ label: bi(slotName[s], slotKo[s]), sub: '', pick: () => { this.c4Mode = false; G.humans.player.weapon = s; } });
     for (const id of GUN_ORDER) {
-      if (!G.guns.has(id)) continue;
+      if (!G.guns.has(id) || !G.loadout.carriedGun(id)) continue;
       const g = GUNS[id];
       items.push({ label: `${g.icon} ${bi(g.en, g.ko)}`, sub: g.infinite ? '∞' : String(G.guns.reserve[id]), pick: () => { this.c4Mode = false; G.humans.player.weapon = 3 + GUN_ORDER.indexOf(id); } });
     }
