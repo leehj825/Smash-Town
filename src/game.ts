@@ -147,7 +147,7 @@ export function currentSlot(): number {
 }
 export const slotSaveKey = (slot: number): string => (slot === 1 ? 'smashtown.save.v1' : `smashtown.save.v1.s${slot}`);
 export const SAVE_KEY = slotSaveKey(currentSlot());
-interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; daily?: { day: string; best: number; paid: boolean }; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
+interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; mag?: Partial<Record<GunId, number>>; baton?: boolean; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; daily?: { day: string; best: number; paid: boolean }; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
 export type EarnSrc = 'props' | 'stars' | 'gigs' | 'story' | 'police' | 'other';
 
 // Heat needed for 1..5 stars. Raised so a few smashed props don't instantly bring the whole police force.
@@ -451,8 +451,9 @@ export class Game {
       GUNS.pistol.infinite = false; GUNS.pistol.price = 400; GUNS.pistol.packPrice = 40;
       STATS.sedan.price = 600; STATS.sports.price = 2500; // (stealing is easy: buying is a shortcut, upgrades are where the money goes)
     }
-    this.guns = new Guns(this, this.save.guns ?? [], this.save.ammo ?? {}, this.save.gunUp ?? {});
+    this.guns = new Guns(this, this.save.guns ?? [], this.save.ammo ?? {}, this.save.gunUp ?? {}, this.save.mag ?? {});
     this.humans.batOwned = this.save.bat !== false;
+    this.humans.unlockedBaton = this.save.baton === true;
     this.scene.add(this.guns.group);
     this.heli.attach(this.scene);
     this.interiors = new Interiors(d.world, this.scene);
@@ -647,6 +648,9 @@ export class Game {
       for (const g of GUN_ORDER) { const n = Number(s.ammo?.[g]); if (Number.isFinite(n) && n > 0) ammo[g] = Math.floor(n); }
       const gunUp: Partial<Record<GunId, [number, number]>> = {};
       for (const g of GUN_ORDER) { const u = s.gunUp?.[g]; if (Array.isArray(u)) gunUp[g] = [Number(u[0]) || 0, Number(u[1]) || 0]; }
+      const mag: Partial<Record<GunId, number>> = {};
+      for (const g of GUN_ORDER) { const n = s.mag?.[g]; if (typeof n === 'number' && n >= 0) mag[g] = Math.floor(n); }
+      const baton = s.baton === true ? true : undefined;
       const outfit = Number.isInteger(s.outfit) ? Number(s.outfit) : 0;
       const bank = typeof s.bank === 'number' && s.bank > 0 ? Math.floor(s.bank) : 0;
       const homes = Array.isArray(s.homes) ? s.homes.filter((n: unknown) => Number.isInteger(n)) as number[] : [];
@@ -677,7 +681,7 @@ export class Game {
       const street = sr && typeof sr === 'object' ? { books: Number(sr.books) > 0 ? Math.floor(Number(sr.books)) : undefined, hair: Number(sr.hair) > 0 ? Math.floor(Number(sr.hair)) : undefined, visits: numMap(sr.visits), safe: numMap(sr.safe) } : undefined;
       const flags = s.flags ? numMap(s.flags) : undefined;
       const daily = s.daily && typeof s.daily.day === 'string' ? { day: s.daily.day, best: Math.max(0, Math.floor(Number(s.daily.best) || 0)), paid: !!s.daily.paid } : undefined;
-      return { daily, bat, storyV, beats, tips, fstory, clues, stamps, buddyGear, street, flags, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
+      return { daily, bat, baton, mag, storyV, beats, tips, fstory, clues, stamps, buddyGear, street, flags, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
     } catch {
       this.freshStory = this.mode === 'story';
       return fallback;
@@ -691,12 +695,14 @@ export class Game {
     this.save.collected = this.collectibles.indices();
     this.save.progress = this.progress.toSave();
     this.save.bat = this.humans.batOwned;
+    this.save.baton = this.humans.unlockedBaton;
     this.save.v = Math.max(this.save.v ?? SAVE_VERSION, SAVE_VERSION);
     this.save.hour = Math.round(this.clock.hour * 100) / 100;
     this.save.outfit = this.save.outfit ?? 0;
     this.save.guns = [...this.guns.owned];
     this.save.ammo = { ...this.guns.reserve };
     this.save.gunUp = { ...this.guns.up };
+    this.save.mag = { ...this.guns.mag };
     try {
       const next = JSON.stringify(this.save);
       // keep the previous save as a backup (at most once a minute), so a broken or half-written save can be recovered on the next start
@@ -1854,7 +1860,7 @@ export class Game {
         this.audio.whoosh(atk.kind !== 'punch');
         if (atk.kind === 'swing' && att.role === Role.Player) this.slash.fire(att.x, att.y + 1.1, att.z, att.heading);
       },
-      onPickup: (kind) => { this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (V or the number keys switch weapons)', '야구방망이를 주웠어요! (V나 숫자 키로 무기 바꾸기)') : t('ui.toast.baton')); this.audio.cash(); },
+      onPickup: (kind) => { this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (V or the number keys switch weapons)', '야구방망이를 주웠어요! (V나 숫자 키로 무기 바꾸기)') : t('ui.toast.baton')); this.audio.cash(); this.saveDirty = true; },
       onStep: () => this.audio.step(),
       onWhiff: () => { /* dodged */ },
     };

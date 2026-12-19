@@ -209,12 +209,14 @@ export class Gear {
     for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; if (d.id === 'c4') { this.enterC4(); return; } this.c4Mode = false; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); if (document.body.classList.contains('is-touch')) window.setTimeout(() => this.useTool(), 0); } });   // (on touch there is no Z: a tool picked in the wheel is used at once)
     this.wheel.innerHTML = '';
     const n = items.length;
+    // an ellipse as wide as the screen allows (phones are wide and short), leaving room for food and armour in the middle
+    const rx = Math.max(128, Math.min(220, window.innerWidth / 2 - 70)), ry = Math.max(100, Math.min(132, window.innerHeight / 2 - 36));
     items.forEach((it, i) => {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2;
       const b = document.createElement('button');
       b.className = 'wheel-item';
-      b.style.left = `calc(50% + ${Math.cos(a) * 128}px)`;
-      b.style.top = `calc(50% + ${Math.sin(a) * 128}px)`;
+      b.style.left = `calc(50% + ${Math.cos(a) * rx}px)`;
+      b.style.top = `calc(50% + ${Math.sin(a) * ry}px)`;
       b.innerHTML = `<span>${it.label}</span><small>${it.sub}</small>`;
       b.addEventListener('click', (e) => { e.preventDefault(); it.pick(); this.closeWheel(); });
       this.wheel!.appendChild(b);
@@ -222,7 +224,23 @@ export class Gear {
     const hint = document.createElement('div');
     hint.className = 'wheel-hint';
     hint.textContent = `${bi('Pick one (G to close)', '하나를 고르세요 (G로 닫기)')} · ${bi('Load', '짐')} ${this.load().toFixed(1)} kg${this.load() > LOAD_FREE ? bi(' - heavy, you are slower', ' - 무거워서 느려져요') : ''}`;
-    this.wheel.appendChild(hint);
+    // food and armour sit in the middle: on touch there are no U and I keys
+    const center = document.createElement('div');
+    center.className = 'wheel-center';
+    const heals = document.createElement('div');
+    heals.className = 'wheel-heals';
+    for (const id of ['donut', 'vest'] as const) {
+      const d = BY_ID[id], b = document.createElement('button');
+      b.className = 'wheel-heal';
+      b.dataset.gear = id;
+      b.classList.toggle('none', this.count(id) <= 0);
+      b.setAttribute('aria-label', bi(d.en, d.ko));
+      b.innerHTML = `<span>${d.icon}</span><small>×${this.count(id)}</small>`;
+      b.addEventListener('click', (e) => { e.preventDefault(); this.quick(id); this.closeWheel(); });
+      heals.appendChild(b);
+    }
+    center.append(heals, hint);
+    this.wheel.appendChild(center);
   }
 
   openWheel(): void {

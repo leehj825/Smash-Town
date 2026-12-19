@@ -385,9 +385,12 @@ function onVisibility(): void {
   const hidden = document.hidden;
   game.audio.setBackground(hidden);
   if (hidden && state === 'playing') setPaused(true);
+  if (hidden) saveOnLeave();
 }
+/** A reload or a closed tab must not lose what changed in the last few seconds (never from the title screen: nothing has been played). */
+function saveOnLeave(): void { if (state !== 'title') game.flushSave(); }
 document.addEventListener('visibilitychange', onVisibility);
-window.addEventListener('pagehide', () => { game.audio.setBackground(true); if (state === 'playing') setPaused(true); });
+window.addEventListener('pagehide', () => { game.audio.setBackground(true); if (state === 'playing') setPaused(true); saveOnLeave(); });
 window.addEventListener('pageshow', () => { if (!document.hidden) game.audio.setBackground(false); });
 
 function setPaused(p: boolean): void {

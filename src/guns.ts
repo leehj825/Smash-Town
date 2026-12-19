@@ -74,12 +74,13 @@ export class Guns {
   private marks: { mesh: THREE.Mesh; life: number }[] = [];
   private markNext = 0;
 
-  constructor(private game: Game, owned: GunId[], reserve: Partial<Record<GunId, number>>, upgrades: Partial<Record<GunId, [number, number]>> = {}) {
+  constructor(private game: Game, owned: GunId[], reserve: Partial<Record<GunId, number>>, upgrades: Partial<Record<GunId, [number, number]>> = {}, loaded: Partial<Record<GunId, number>> = {}) {
     for (const k of GUN_ORDER) { const u = upgrades[k]; if (u) this.up[k] = [Math.max(0, Math.min(3, u[0] | 0)), Math.max(0, Math.min(3, u[1] | 0))]; }
     // (in the story you buy the pistol like everything else; in the other modes you always have it)
     this.owned = Array.from(new Set<GunId>(game.mode === 'story' ? owned : ['pistol', ...owned])).filter((g) => GUN_ORDER.includes(g));
     this.reserve = { pistol: 0, smg: 0, shotgun: 0, rocket: 0, paint: 0, grenade: 0, ...reserve };
     this.mag = { pistol: GUNS.pistol.mag, smg: GUNS.smg.mag, shotgun: GUNS.shotgun.mag, rocket: GUNS.rocket.mag, paint: GUNS.paint.mag, grenade: GUNS.grenade.mag };
+    for (const k of GUN_ORDER) { const n = loaded[k]; if (n !== undefined) this.mag[k] = Math.min(this.maxMag(GUNS[k]), n); }
     const tm = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.9, fog: false });
     const tg = new THREE.BoxGeometry(0.035, 0.035, 1);
     for (let i = 0; i < 14; i++) {
@@ -177,6 +178,7 @@ export class Guns {
         this.mag[d.id] += take;
         if (!d.infinite) this.reserve[d.id] -= take;
         this.reloading = null;
+        this.game.saveDirty = true;
       }
     }
     if (g && this.reloading && this.reloading !== g.id) { this.reloading = null; }
@@ -408,6 +410,7 @@ export class Guns {
     const org = this.org;
     if (this.mag[g.id] <= 0) { if (g.infinite || this.reserve[g.id] > 0) this.reload(); else G.audio.click(); this.cool = 0.25; return; }
     this.mag[g.id]--;
+    this.game.saveDirty = true;
     this.cool = g.rate;
     // the shot leaves the muzzle of the gun in the hands (when the gun has its own model, and the muzzle is not through a wall), toward the point under the crosshair: seen
     // from the muzzle, so a shot at something close goes where the crosshair is
