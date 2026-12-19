@@ -25,22 +25,22 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.enterExit(); G.gear.give('donut', 2); G.gear.give('vest', 1);
       G.humans.player.hp = 10; G.humans.armor = 0; G.update(0.05);
     });
-    const openWheel = async () => { await p.locator('#btn-gear').tap(); await p.evaluate(() => window.__smash.game.update(0.05)); await p.locator('#wheel.open').waitFor(); };
-    await openWheel();
+    const openBag = async () => { await p.locator('#btn-gear').tap(); await p.evaluate(() => window.__smash.game.update(0.05)); await p.locator('#bag.open').waitFor(); };
+    await openBag();
     const layout = await p.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
-      const heals = [...document.querySelectorAll('.wheel-heal')].map(r), items = [...document.querySelectorAll('.wheel-item')].map(r);
+      const heals = [...document.querySelectorAll('.bag-heal')].map(r), items = [...document.querySelectorAll('.bag-item:not(.bag-heal)')].map(r);
       return {
         n: heals.length,
         inside: heals.every((a) => a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight),
         clear: heals.every((a) => items.every((c) => !(a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1))),
       };
     });
-    ok(layout.n === 2 && layout.inside && layout.clear, 'the wheel shows donut and armour buttons clear of the weapons', JSON.stringify(layout));
-    await p.locator('.wheel-heal[data-gear="donut"]').tap();
-    await openWheel();
-    await p.locator('.wheel-heal[data-gear="vest"]').tap();
-    const used = await p.evaluate(() => { const G = window.__smash.game; return { hp: G.humans.player.hp, armor: G.humans.armor, donut: G.gear.count('donut'), vest: G.gear.count('vest'), open: G.gear.wheelOpen }; });
+    ok(layout.n === 2 && layout.inside && layout.clear, 'the bag shows donut and armour buttons clear of the weapons', JSON.stringify(layout));
+    await p.locator('.bag-heal[data-gear="donut"]').tap();
+    await openBag();
+    await p.locator('.bag-heal[data-gear="vest"]').tap();
+    const used = await p.evaluate(() => { const G = window.__smash.game; return { hp: G.humans.player.hp, armor: G.humans.armor, donut: G.gear.count('donut'), vest: G.gear.count('vest'), open: G.bag.open }; });
     ok(used.hp > 10 && used.armor === 50 && used.donut === 1 && used.vest === 0 && !used.open, 'tapping them uses one of each on a phone', JSON.stringify(used));
 
     // walk over a dropped baton, fire a few rounds, then reload the page straight away

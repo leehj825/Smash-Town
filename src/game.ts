@@ -73,6 +73,7 @@ import { TruckHeist } from './truckheist';
 import { Crew } from './crew';
 import { Chaos } from './chaos';
 import { Gear } from './gear';
+import { Bag } from './bag';
 import { Escapes } from './escapes';
 import { Phone } from './phone';
 import { Director } from './director';
@@ -285,6 +286,7 @@ export class Game {
   chaos!: Chaos;
   gear!: Gear;
   loadout!: Loadout;
+  bag!: Bag;
   escapes!: Escapes;
   phone!: Phone;
   director!: Director;
@@ -515,6 +517,7 @@ export class Game {
     this.chaos = new Chaos(this);
     this.truckHeist = new TruckHeist(this);
     this.gear = new Gear(this);
+    this.bag = new Bag(this);
     this.escapes = new Escapes(this);
     this.phone = new Phone(this);
     this.director = new Director(this);
@@ -1488,7 +1491,7 @@ export class Game {
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
       this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.fishing.update(dt); if (!this.daily.active) { this.delivery.update(dt); this.gangs.update(dt); } if (!this.boatsTried) this.spawnBoats();
-      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.daily.update(dt); this.juice.update(); this.indicators.update(dt); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.bag.update(); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.daily.update(dt); this.juice.update(); this.indicators.update(dt); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.communityDay.update(dt); this.favours.update(dt); this.morningPaper.update(); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);

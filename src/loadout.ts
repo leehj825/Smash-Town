@@ -24,6 +24,8 @@ const MELEE: Record<MeleeId, { icon: string; en: string; ko: string }> = {
   bat: { icon: '\u26BE', en: 'Bat', ko: '배트' },
   baton: { icon: '\u{1F6E1}', en: 'Baton', ko: '경찰봉' },
 };
+/** Names that fit on a slot button. */
+const SHORT: Partial<Record<ItemId, [string, string]>> = { rocket: ['Rocket', '로켓'], paint: ['Paint', '페인트볼'], grenade: ['Grenade', '수류탄'], smoke: ['Smoke', '연막'], c4: ['C4', 'C4'], spikes: ['Spikes', '스파이크'] };
 /** Rooms where guns can be taken out of or put into storage. */
 const STORAGE_ROOMS = ['home', 'garage', 'gun'];
 
@@ -108,13 +110,14 @@ export class Loadout {
   }
 
   /** Take out what a slot holds (a number key or a tap). Melee again puts it away; a tool is chosen, and used at once on touch. */
-  draw(slot: SlotId): void {
+  draw(slot: SlotId, putAway = true): void {
     const G = this.game, H = G.humans, pl = H.player;
     const id = this.item(slot);
     if (!id) { G.hud.toast(`${bi(...SLOT_NAME[slot])}: ${bi('nothing yet - visit the gun shop', '아직 없어요 - 총기 상점에 가 보세요')}`, 1600); return; }
     if (slot === 'util' && !isGun(id)) {
       const tool = id as ToolId;
       G.gear.sel = tool;
+      if (G.inside) { G.hud.toast(bi('Use that outside', '밖에서 쓰세요'), 1400); return; }
       if (tool === 'c4') { G.gear.enterC4(); return; }
       G.gear.c4Mode = false;
       if (document.body.classList.contains('is-touch')) G.gear.useTool();
@@ -123,7 +126,7 @@ export class Loadout {
     }
     G.gear.c4Mode = false;
     const w = weaponIndex(id);
-    pl.weapon = slot === 'melee' && pl.weapon === w ? 0 : w;
+    pl.weapon = putAway && slot === 'melee' && pl.weapon === w ? 0 : w;
   }
 
   /** Food when hurt, otherwise armour. */
@@ -150,7 +153,7 @@ export class Loadout {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         held = false;
-        if (slot !== 'heal') timer = window.setTimeout(() => { held = true; this.game.gear.openWheel(); }, 450);
+        if (slot !== 'heal') timer = window.setTimeout(() => { held = true; this.game.bag.show(); }, 450);
       });
       b.addEventListener('pointerup', (e) => { e.preventDefault(); stop(); if (held || this.game.state !== 'play') return; if (slot === 'heal') this.heal(); else this.draw(slot); });
       b.addEventListener('pointerleave', stop);
@@ -174,7 +177,7 @@ export class Loadout {
       const info = itemInfo(id), w = weaponIndex(id);
       const sub = isGun(id) ? `${G.guns.mag[id]}/${GUNS[id].infinite ? '∞' : G.guns.reserve[id]}` : w < 0 ? `×${G.gear.count(id as GearId)}` : '';
       const sel = w < 0 ? pl.weapon === 0 && G.gear.c4Mode && id === 'c4' : pl.weapon === w;
-      return { slot, icon: info.icon, name: bi(info.en, info.ko), sub, sel, empty: false };
+      return { slot, icon: info.icon, name: bi(...(SHORT[id] ?? [info.en, info.ko])), sub, sel, empty: false };
     });
     const donut = G.gear.count('donut'), vest = G.gear.count('vest');
     const key = JSON.stringify([cells, donut, vest]);

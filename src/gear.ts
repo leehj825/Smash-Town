@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import { bi } from './i18n';
 import { MeshBuilder, paletteMaterial } from './geo';
-import { GUNS, GUN_ORDER } from './guns';
+import { GUN_ORDER } from './guns';
 import { GEAR_STAGE } from './progression';
 import { rand01 } from './rng';
 
@@ -29,7 +29,7 @@ interface Charge { x: number; z: number; mesh: THREE.Mesh }
  * spike strip that shreds the tyres of the car behind you) and two things to use at once (a donut for health, body armour). Buy them in the
  * Arms tab of the gun shop; they are saved.
  *
- *   Z  use the chosen tool        G  open the quick wheel (slow motion; pick a weapon or a tool, G again to close)
+ *   Z  use the chosen tool        G  open the bag (bag.ts)
  *   U  eat a donut                I  put on body armour
  */
 export class Gear {
@@ -40,8 +40,6 @@ export class Gear {
   private group = new THREE.Group();
   private stripGeo: THREE.BufferGeometry;
   private chargeGeo: THREE.BufferGeometry;
-  private wheel: HTMLElement | null = null;
-  wheelOpen = false;
   private badge: HTMLElement | null = null;
   private smokeT = 0;
 
@@ -132,7 +130,7 @@ export class Gear {
       const how: Record<string, [string, string]> = {
         smoke: ['Smoke grenade: stay inside the cloud and the police lose you (it lasts 16 seconds).', '연막탄: 구름 안에 있으면 경찰이 놓쳐요 (16초).'],
         spikes: ['Spike strip: laid behind you, it pops the tyres of the car that follows (best on a chase).', '스파이크: 뒤에 깔려서 쫓아오는 차의 타이어를 터뜨려요 (추격 중에 좋아요).'],
-        c4: ['C4: pick it in GEAR, then HIT plants it. Back off 9 m or more and press HIT again to blow it.', 'C4: GEAR에서 고르면 HIT로 설치돼요. 9m 넘게 물러나서 HIT를 한 번 더 누르면 폭파해요.'],
+        c4: ['C4: pick it from a slot or the BAG, then HIT plants it. Back off 9 m or more and press HIT again to blow it.', 'C4: 장착 칸이나 가방에서 고르면 HIT로 설치돼요. 9m 넘게 물러나서 HIT를 한 번 더 누르면 폭파해요.'],
       };
       if (how[id]) window.setTimeout(() => G.hud.toast(bi(how[id][0], how[id][1]), 5200), 1800);
     }
@@ -190,80 +188,11 @@ export class Gear {
     return true;
   }
 
-  // ------------------------------------------------------------ the wheel
-  private buildWheel(): void {
-    const G = this.game;
-    if (!this.wheel) {
-      this.wheel = document.createElement('div');
-      this.wheel.id = 'wheel';
-      document.body.appendChild(this.wheel);
-    }
-    const items: { label: string; sub: string; pick: () => void }[] = [];
-    const slotName = ['Fists', 'Bat', 'Baton'], slotKo = ['맨손', '배트', '경찰봉'];
-    for (let s = 0; s < 3; s++) if (G.humans.weaponOwned(s)) items.push({ label: bi(slotName[s], slotKo[s]), sub: '', pick: () => { this.c4Mode = false; G.humans.player.weapon = s; } });
-    for (const id of GUN_ORDER) {
-      if (!G.guns.has(id) || !G.loadout.carriedGun(id)) continue;
-      const g = GUNS[id];
-      items.push({ label: `${g.icon} ${bi(g.en, g.ko)}`, sub: g.infinite ? '∞' : String(G.guns.reserve[id]), pick: () => { this.c4Mode = false; G.humans.player.weapon = 3 + GUN_ORDER.indexOf(id); } });
-    }
-    for (const d of GEAR.filter((x) => x.tool)) items.push({ label: `${d.icon} ${bi(d.en, d.ko)}`, sub: `×${this.count(d.id)}`, pick: () => { this.sel = d.id; if (d.id === 'c4') { this.enterC4(); return; } this.c4Mode = false; G.hud.toast(`${bi('Tool', '도구')}: ${bi(d.en, d.ko)}`, 1000); if (document.body.classList.contains('is-touch')) window.setTimeout(() => this.useTool(), 0); } });   // (on touch there is no Z: a tool picked in the wheel is used at once)
-    this.wheel.innerHTML = '';
-    const n = items.length;
-    // an ellipse as wide as the screen allows (phones are wide and short), leaving room for food and armour in the middle
-    const rx = Math.max(128, Math.min(220, window.innerWidth / 2 - 70)), ry = Math.max(100, Math.min(132, window.innerHeight / 2 - 36));
-    items.forEach((it, i) => {
-      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-      const b = document.createElement('button');
-      b.className = 'wheel-item';
-      b.style.left = `calc(50% + ${Math.cos(a) * rx}px)`;
-      b.style.top = `calc(50% + ${Math.sin(a) * ry}px)`;
-      b.innerHTML = `<span>${it.label}</span><small>${it.sub}</small>`;
-      b.addEventListener('click', (e) => { e.preventDefault(); it.pick(); this.closeWheel(); });
-      this.wheel!.appendChild(b);
-    });
-    const hint = document.createElement('div');
-    hint.className = 'wheel-hint';
-    hint.textContent = `${bi('Pick one (G to close)', '하나를 고르세요 (G로 닫기)')} · ${bi('Load', '짐')} ${this.load().toFixed(1)} kg${this.load() > LOAD_FREE ? bi(' - heavy, you are slower', ' - 무거워서 느려져요') : ''}`;
-    // food and armour sit in the middle: on touch there are no U and I keys
-    const center = document.createElement('div');
-    center.className = 'wheel-center';
-    const heals = document.createElement('div');
-    heals.className = 'wheel-heals';
-    for (const id of ['donut', 'vest'] as const) {
-      const d = BY_ID[id], b = document.createElement('button');
-      b.className = 'wheel-heal';
-      b.dataset.gear = id;
-      b.classList.toggle('none', this.count(id) <= 0);
-      b.setAttribute('aria-label', bi(d.en, d.ko));
-      b.innerHTML = `<span>${d.icon}</span><small>×${this.count(id)}</small>`;
-      b.addEventListener('click', (e) => { e.preventDefault(); this.quick(id); this.closeWheel(); });
-      heals.appendChild(b);
-    }
-    center.append(heals, hint);
-    this.wheel.appendChild(center);
-  }
-
-  openWheel(): void {
-    const G = this.game;
-    if (G.state !== 'play' || G.inside || this.wheelOpen) return;
-    this.buildWheel();
-    this.wheel!.classList.add('open');
-    this.wheelOpen = true;
-    G.timeScale = 0.15;
-    try { document.exitPointerLock?.(); } catch { /* optional */ }
-  }
-  closeWheel(): void {
-    this.wheel?.classList.remove('open');
-    if (this.wheelOpen) this.game.timeScale = 1;
-    this.wheelOpen = false;
-  }
-
   // ------------------------------------------------------------ per frame
   update(dt: number): void {
     const G = this.game;
     const input = G.input;
-    if (G.state !== 'play' || G.inside) { if (this.wheelOpen) this.closeWheel(); G.guns.c4Hold = false; G.humans.c4Hold = false; if (this.c4Label) this.c4Label.hidden = true; return; }
-    if (input.wasPressed('KeyG')) { if (this.wheelOpen) this.closeWheel(); else this.openWheel(); }
+    if (G.state !== 'play' || G.inside) { G.guns.c4Hold = false; G.humans.c4Hold = false; if (this.c4Label) this.c4Label.hidden = true; return; }
     if (input.wasPressed('KeyZ')) { if (this.charges.length && this.sel !== 'c4') this.detonate(); else this.useTool(); }   // (Z blows a planted charge whatever tool is chosen)
     // C4 in hand: the HIT button (or the attack key) plants and then blows; it ends when another weapon is chosen or the charges are used up
     const pl = G.humans.player;

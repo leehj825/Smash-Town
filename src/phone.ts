@@ -136,7 +136,7 @@ export class Phone {
 
   show(): void {
     const G = this.game;
-    if (G.state !== 'play' || G.inside || G.gear.wheelOpen) return;
+    if (G.state !== 'play' || G.inside || G.bag.open) return;
     if (!this.el) { this.el = document.createElement('div'); this.el.id = 'phone'; document.body.appendChild(this.el); }
     this.render();
     this.el.classList.add('open');

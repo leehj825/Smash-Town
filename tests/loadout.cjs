@@ -24,7 +24,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
 
     const bar = await S(() => {
       const r = [...document.querySelectorAll('#loadout .slot')].map((e) => e.getBoundingClientRect());
-      const others = [...document.querySelectorAll('#touch button, #stick')].map((e) => e.getBoundingClientRect()).filter((c) => c.width);
+      const others = [...document.querySelectorAll('#touch button, #stick, #prompt')].map((e) => e.getBoundingClientRect()).filter((c) => c.width);
       return {
         n: r.length,
         inside: r.every((a) => a.width > 0 && a.left >= 0 && a.right <= innerWidth && a.bottom <= innerHeight),
@@ -43,6 +43,18 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     await p.locator('button.gcarry[data-g="smg"]').click();
     const swapped = await S(() => { const G = g(); G.closeGarage(); return { main: G.loadout.item('main'), weapon: G.humans.player.weapon, shotgun: G.loadout.carriedGun('shotgun') }; });
     ok(swapped.main === 'smg' && swapped.weapon === 4 && !swapped.shotgun, 'the gun shop swaps the main gun, and the hand follows', JSON.stringify(swapped));
+
+    // holding a slot opens the bag; everything owned is on it and it fits the phone
+    const cell = await p.locator('#loadout [data-slot="main"]').boundingBox();
+    await p.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up();
+    const bag = await S(() => {
+      const r = document.querySelector('#bag .bag-panel').getBoundingClientRect();
+      return { open: g().bag.open, items: [...document.querySelectorAll('#bag .bag-item')].map((e) => e.dataset.item || e.dataset.gear), fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, scroll: document.querySelector('#bag .bag-panel').scrollHeight - document.querySelector('#bag .bag-panel').clientHeight };
+    });
+    ok(bag.open && bag.fits && ['fist', 'smg', 'shotgun', 'smoke', 'donut', 'vest'].every((i) => bag.items.includes(i)), 'holding a slot opens the bag with everything on it', JSON.stringify(bag));
+    await p.screenshot({ path: process.env.SHOT || '/tmp/smash-bag.png' });
+    await p.locator('#bag .bag-close').tap();
+    await p.screenshot({ path: process.env.SHOT_BAR || '/tmp/smash-bar.png' });
 
     await S(() => { const G = g(); G.saveDirty = true; G.flushSave(); });
     await p.reload(); await boot();

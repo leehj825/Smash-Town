@@ -262,7 +262,7 @@ const titleEl = document.getElementById('title')!;
 {
   const loadingEl = document.getElementById('loading')!, fill = document.getElementById('loading-fill')!, text = document.getElementById('loading-text')!, hint = document.getElementById('loading-hint')!;
   const HINTS: [string, string][] = [
-    ['Tip: the GEAR button opens your weapons and tools.', '팁: GEAR 버튼으로 무기와 도구를 골라요.'],
+    ['Tip: the BAG button shows everything you own.', '팁: BAG 버튼에서 가진 것을 모두 볼 수 있어요.'],
     ['Tip: a fire gets a fire crew, and the ambulance comes for the fallen.', '팁: 불이 나면 소방대가, 쓰러진 사람에게는 구급차가 와요.'],
     ['Tip: every part of the city has its own light.', '팁: 도시의 구역마다 분위기가 달라요.'],
     ['Tip: AUTO locks on to the closest cop.', '팁: AUTO는 가장 가까운 경찰을 겨눠요.'],

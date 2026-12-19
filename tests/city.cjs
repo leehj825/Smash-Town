@@ -464,12 +464,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       H.player.hp = 10; const donut = GR.quick('donut') && H.player.hp > 50;
       H.armor = 0; const vest = GR.quick('vest') && H.armor === 50;
       // the wheel slows time and closes again
-      GR.openWheel(); const slow = G.timeScale < 0.5 && GR.wheelOpen; const items = document.querySelectorAll('#wheel .wheel-item').length;
-      GR.closeWheel(); const back = G.timeScale === 1 && !GR.wheelOpen;
+      G.bag.show(); const slow = G.timeScale < 0.5 && G.bag.open; const items = document.querySelectorAll('#bag .bag-item').length;
+      G.bag.close(); const back = G.timeScale === 1 && !G.bag.open;
       G.skills.off = false; G.save.gear = {}; G.fires.list.length = 0; G.news.cooldown = 0; G.stars = 0; G.heat = 0;
       return { bought, smoke, spikes, c4, donut, vest, slow, items, back };
     });
-    ok(gear.bought.smoke === 2 && gear.bought.cash === 5000 - 150 * 2 - 300 - 250 - 40 - 200 && gear.smoke.left === 1 && gear.smoke.cooled && gear.spikes.flat && gear.spikes.gone && gear.c4.planted && gear.c4.boom >= 1 && gear.c4.cleared && gear.donut && gear.vest && gear.slow && gear.items >= 4 && gear.back, 'gear: buy, smoke hides you, spikes flatten a police tyre, C4 blows on demand, donut and armour work, the wheel slows time', JSON.stringify(gear));
+    ok(gear.bought.smoke === 2 && gear.bought.cash === 5000 - 150 * 2 - 300 - 250 - 40 - 200 && gear.smoke.left === 1 && gear.smoke.cooled && gear.spikes.flat && gear.spikes.gone && gear.c4.planted && gear.c4.boom >= 1 && gear.c4.cleared && gear.donut && gear.vest && gear.slow && gear.items >= 4 && gear.back, 'gear: buy, smoke hides you, spikes flatten a police tyre, C4 blows on demand, donut and armour work, the bag slows time', JSON.stringify(gear));
     const esc = await S(() => {
       const G = g(); const E = G.escapes; const H = G.humans; const out = {};
       G.inside = null; G.state = 'play'; G.onFoot = true; G.driving = null; G.skills.off = true; G.stars = 0; G.heat = 0;
