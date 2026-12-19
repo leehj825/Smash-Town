@@ -77,6 +77,7 @@ import { Escapes } from './escapes';
 import { Phone } from './phone';
 import { Director } from './director';
 import { Challenge } from './challenge';
+import { DailyRun } from './dailyrun';
 import { Juice } from './juice';
 import { Indicators } from './indicators';
 import { Barricades } from './barricades';
@@ -146,7 +147,7 @@ export function currentSlot(): number {
 }
 export const slotSaveKey = (slot: number): string => (slot === 1 ? 'smashtown.save.v1' : `smashtown.save.v1.s${slot}`);
 export const SAVE_KEY = slotSaveKey(currentSlot());
-interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
+interface SaveData { cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; daily?: { day: string; best: number; paid: boolean }; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
 export type EarnSrc = 'props' | 'stars' | 'gigs' | 'story' | 'police' | 'other';
 
 // Heat needed for 1..5 stars. Raised so a few smashed props don't instantly bring the whole police force.
@@ -286,6 +287,7 @@ export class Game {
   phone!: Phone;
   director!: Director;
   challenge!: Challenge;
+  daily!: DailyRun;
   juice!: Juice;
   indicators!: Indicators;
   barricades!: Barricades;
@@ -338,7 +340,7 @@ export class Game {
   ret = { x: 0, z: 0, h: 0 };
   fading = false;
   /** Ladders and rooftops (see climb.ts). */
-  private climber!: Climber;
+  climber!: Climber;
   street!: StreetLife;
   /** Everything that happens in the city is announced here (see events.ts). */
   readonly bus = new EventBus();
@@ -511,6 +513,7 @@ export class Game {
     this.phone = new Phone(this);
     this.director = new Director(this);
     this.challenge = new Challenge(this);
+    this.daily = new DailyRun(this);
     this.juice = new Juice(this);
     this.indicators = new Indicators(this);
     this.barricades = new Barricades(this);
@@ -673,7 +676,8 @@ export class Game {
       const sr = s.street as { books?: number; hair?: number; visits?: unknown; safe?: unknown } | undefined;
       const street = sr && typeof sr === 'object' ? { books: Number(sr.books) > 0 ? Math.floor(Number(sr.books)) : undefined, hair: Number(sr.hair) > 0 ? Math.floor(Number(sr.hair)) : undefined, visits: numMap(sr.visits), safe: numMap(sr.safe) } : undefined;
       const flags = s.flags ? numMap(s.flags) : undefined;
-      return { bat, storyV, beats, tips, fstory, clues, stamps, buddyGear, street, flags, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
+      const daily = s.daily && typeof s.daily.day === 'string' ? { day: s.daily.day, best: Math.max(0, Math.floor(Number(s.daily.best) || 0)), paid: !!s.daily.paid } : undefined;
+      return { daily, bat, storyV, beats, tips, fstory, clues, stamps, buddyGear, street, flags, ending, cash: typeof s.cash === 'number' ? s.cash : fallback.cash, unlocked, selected, story, collected, cars, body, guns, ammo, gunUp, outfit, bank, homes, raceBest, turf, friends, gear, survivalBest: Number(s.survivalBest) > 0 ? Math.floor(Number(s.survivalBest)) : undefined, rep, skills, login, progress: s.progress, v: s.v ?? SAVE_VERSION, milestone: [25, 50, 75, 100].includes(Number(s.milestone)) ? Number(s.milestone) : undefined, hour: typeof s.hour === 'number' && s.hour >= 0 && s.hour < 24 ? s.hour : undefined };
     } catch {
       this.freshStory = this.mode === 'story';
       return fallback;
@@ -777,7 +781,7 @@ export class Game {
     if (i >= 0) this.vehicles.splice(i, 1);
   }
 
-  private spawnPlayer(kind: VehicleKind, x: number, z: number, heading: number): GameVehicle {
+  spawnPlayer(kind: VehicleKind, x: number, z: number, heading: number): GameVehicle {
     const v = this.spawnVehicle(kind, this.paintOf(kind), x, z, heading, 'player', true);
     v.owned = true;
     this.applyLook(v);
@@ -860,6 +864,7 @@ export class Game {
   // ------------------------------------------------------------------ wanted
   addHeat(n: number): void {
     if (n > 0 && this.state === 'dialog') return; // nobody is a criminal in the middle of a conversation
+    if (n > 0 && this.daily?.noHeat) return; // the daily run's drive and fight never bring the police
     if (n > 0) { this.crimeT = 0; n = Math.max(1, Math.round(n * this.skills.heatMul * (this.society?.heatMul ?? 1) * (this.mode === 'story' ? DIFFS[this.difficulty].heat : 1))); } // stealth takes the edge off
     this.heat = Math.min(400, Math.max(this.heat + n, this.minHeat));
     const prev = this.stars;
@@ -1182,7 +1187,12 @@ export class Game {
   /** Unstick: put the car back on the avenue. */
   private resetCar(): void {
     if (!this.driving) return;
-    const p = this.world.spawn;
+    let p: { x: number; z: number; heading: number } = this.world.spawn;
+    if (this.daily.active) { // onto the nearest road: a jump across town would be a shortcut
+      const d = this.driving;
+      const s = this.world.segments.reduce((a, b) => (Math.hypot(b.x - d.x, b.z - d.z) < Math.hypot(a.x - d.x, a.z - d.z) ? b : a));
+      p = { x: s.x, z: s.z, heading: Math.atan2(s.dx, s.dz) };
+    }
     this.driving.ctrl.reset(p.x, p.z, p.heading);
     this.cameraRig.snap();
   }
@@ -1298,7 +1308,8 @@ export class Game {
     }
 
     if (this.state === 'play') {
-      if (input.wasPressed('KeyF') || input.wasPressed('KeyE')) {
+      if (this.daily.active && (input.wasPressed('KeyF') || input.wasPressed('KeyE'))) this.enterExit(); // during the daily run F only gets in and out of cars
+      else if (input.wasPressed('KeyF') || input.wasPressed('KeyE')) {
         const lo = this.climber.option();
         const door = this.onFoot && !this.climb ? this.interiors.roomAt(this.humans.player.x, this.humans.player.z, 2.6) : null;
         const mach = this.onFoot && !lo && !door ? this.machines.nearest(this.humans.player.x, this.humans.player.z) : null;
@@ -1368,7 +1379,7 @@ export class Game {
     for (const v of this.vehicles) {
       switch (v.ai) {
         case 'player':
-          if (playing && v === this.driving) {
+          if (playing && v === this.driving && !this.daily.holding) {
             v.control.throttle = input.throttle; v.control.steer = input.steer;
             v.control.handbrake = input.handbrake; v.control.nitro = input.nitro;
           } else {
@@ -1459,12 +1470,12 @@ export class Game {
     this.updateHeli(dt);
     this.updateCombo(dt);
     this.updateGarageZones();
-    const side = this.sideOpen;
+    const side = this.sideOpen && !this.daily.active; // side jobs and street trouble wait while a daily run is on
     if (!side) this.hideSideBeacons();
     if (side) this.gigs.update(dt);
     if (this.state === 'play') {
-      this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.delivery.update(dt); this.fishing.update(dt); this.gangs.update(dt); if (!this.boatsTried) this.spawnBoats();
-      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.juice.update(); this.indicators.update(dt); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
+      this.mood.update(dt); this.districts.update(dt); this.regionWeather.update(dt); this.sitters.update(dt); this.progress.tick(dt); this.shops.tickBank(dt); this.fishing.update(dt); if (!this.daily.active) { this.delivery.update(dt); this.gangs.update(dt); } if (!this.boatsTried) this.spawnBoats();
+      this.negotiation.update(dt); this.clock.update(dt); this.townsfolk.update(dt); this.society.update(dt); this.townlife.update(dt); this.completion.update(dt); this.crossfire.update(dt); this.gear.update(dt); this.escapes.update(dt); this.phone.update(dt); this.challenge.update(dt); this.daily.update(dt); this.juice.update(); this.indicators.update(dt); this.barricades.update(dt); this.sandbox.update(); this.progression.update(dt); this.fires.update(dt); this.chaos.update(dt); this.thieves.update(dt); this.reputation.update(dt); this.npcs.update(dt); this.skills.update(dt); this.buddy.update(dt);
       if (side) { this.roofDash.update(dt); this.sideQuests.update(dt); this.range.update(dt); this.taxi.update(dt); this.race.update(dt); this.festival.update(dt); this.communityDay.update(dt); this.favours.update(dt); this.morningPaper.update(); this.accident.update(dt); this.busker.update(dt); this.paramedic.update(dt); this.firefighter.update(dt); this.patrol.update(dt); this.riots.update(dt); this.truckHeist.update(dt); this.director.update(dt); }
     }
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
@@ -1491,9 +1502,9 @@ export class Game {
     const d = this.driving;
     this.hud.update(this.followable, d ? d.ctrl.hp : 1, d ? d.ctrl.nitro : 1, d ? d.ctrl.nitroActive : false, this.blips.slice(0, this.blipCount), dt);
     const pl = this.humans.player;
-    this.hud.setStory(this.race.active ? this.race.pillInfo() : this.story.hudInfo());
+    this.hud.setStory(this.daily.active ? null : this.race.active ? this.race.pillInfo() : this.story.hudInfo());
     this.hud.setStoryProgress(this.story.progressText());
-    this.hud.setStoryList(!this.hud.storyOpen || this.state === 'dialog' || this.race.active || this.story.done ? null : this.story.checklist().steps);
+    this.hud.setStoryList(!this.hud.storyOpen || this.state === 'dialog' || this.race.active || this.daily.active || this.story.done ? null : this.story.checklist().steps);
     this.hud.setTelemetryVisible(!!d);
     this.hud.setFootMode(this.onFoot, pl.weapon, this.humans.ownedFlags());
     this.hud.setAmmo(this.onFoot || (this.driving && this.guns.current() && this.guns.current()!.id !== 'rocket' && this.guns.current()!.id !== 'grenade') ? this.guns.hudText() : null, `${this.aimOn ? 'AIM' : ''}${this.aimOn && this.autoAim ? ' \u00B7 ' : ''}${this.autoAim ? 'AUTO' : ''}`);
@@ -1511,7 +1522,7 @@ export class Game {
 
   /** Story guidance: road route to the goal, the guide arrow and its distance. */
   private updateGuide(dt: number): void {
-    const o = this.race.active ? this.race.guideGoal() : this.story.objective();
+    const o = this.daily.active ? this.daily.guideGoal() : this.race.active ? this.race.guideGoal() : this.story.objective();
     this.goal = o;
     if (!o) { this.route = null; this.hud.setNav(null, ''); this.hud.setRoute(null); return; }
     const fx = this.focusX, fz = this.focusZ;
@@ -2137,6 +2148,7 @@ export class Game {
   /** Fixes the station outcome (for tests): 0-0.2 warning, 0.2-0.5 bribe, above that full bail. */
   bustRoll: number | null = null;
   private busted(): void {
+    if (this.daily.active) { this.daily.fail(bi('busted', '체포됐어요')); return; }
     this.state = 'busted';
     this.stateTimer = 2.8;
     // the station: usually you pay bail, sometimes the officer takes a bribe instead (half), and now and then you are let off with a warning
@@ -2204,7 +2216,7 @@ export class Game {
   /** Is your car stopped by a garage door, with nothing else in the way, so that F would drive in? */
   garageNear(): boolean {
     const d = this.driving;
-    if (!d || this.onFoot || this.state !== 'play' || this.inside || this.garageLock || d.ctrl.speed > 9) return false;
+    if (this.daily.active || !d || this.onFoot || this.state !== 'play' || this.inside || this.garageLock || d.ctrl.speed > 9) return false;
     for (const g of this.world.garages) if (Math.hypot(g.x - d.x, g.z - d.z) < 7) return true;
     return false;
   }
@@ -2212,6 +2224,12 @@ export class Game {
   private updateStateMachine(dt: number): void {
     if (this.state === 'play') {
       const d = this.driving;
+      // a daily run ends here, with no fine, no lost ammunition and no clinic
+      if (this.daily.active) {
+        if (d && d.ctrl.wrecked && !this.onFoot) this.daily.fail(bi('car wrecked', '차가 부서졌어요'));
+        else if (this.onFoot && this.humans.player.hp <= 0) this.daily.fail(bi('knocked out', '쓰러졌어요'));
+        return;
+      }
       if (d && d.ctrl.wrecked && !this.onFoot) {
         this.state = 'wrecked';
         this.stateTimer = 2.8;
@@ -2426,6 +2444,7 @@ export class Game {
   private parkCheckT = 0;
   /** Your parked cars: left by a hydrant or on a crosswalk for a minute earns a ticket ($60), for two minutes the car is towed back to the garage ($100). */
   private parkRules(dt: number): void {
+    if (this.daily.active) return;
     this.parkCheckT -= dt; if (this.parkCheckT > 0) return;
     const step = 2; this.parkCheckT = step;
     const live = new Set<number>();
@@ -2574,6 +2593,7 @@ export class Game {
     }
     for (const t of this.thieves.markers()) this.pushBlip(t.x, t.z, '#ffe14d', true, 4.5);
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);
+    for (const m of this.daily.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 6);
     for (const m of this.gangs.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5.5);
     if (side) for (const m of this.festival.markers()) this.pushBlip(m.x, m.z, '#ff5db1', true, 5.5);
     if (side) for (const m of this.communityDay.markers()) this.pushBlip(m.x, m.z, '#ffd9a0', true, 5.5);

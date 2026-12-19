@@ -519,7 +519,7 @@ export class StoryManager {
   private get off(): boolean { return this.game.mode === 'sandbox'; }
 
   update(dt: number): void {
-    if (this.off) return;
+    if (this.off || this.game.daily.active) return;
     const g = this.game;
     this.beacon.update(dt);
     if (this.celebrateT > 0) this.fireworks(dt);

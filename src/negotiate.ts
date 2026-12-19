@@ -17,7 +17,7 @@ export class Negotiation {
   update(dt: number): void {
     const G = this.game;
     this.cooldown = Math.max(0, this.cooldown - dt);
-    if (G.stars !== 1 || G.state !== 'play' || G.inside || G.dialogue.active || G.npcs.dialogOpen) { this.slow = 0; return; }
+    if (G.daily.active || G.stars !== 1 || G.state !== 'play' || G.inside || G.dialogue.active || G.npcs.dialogOpen) { this.slow = 0; return; }
     const moving = G.driving && !G.onFoot ? Math.abs(G.driving.ctrl.speed) > 3 : G.humans.player.speed > 3.5;
     this.slow = moving ? 0 : this.slow + dt;
     if (this.cooldown > 0 || this.slow < 1.2) return;
