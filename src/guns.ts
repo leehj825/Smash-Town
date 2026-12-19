@@ -145,8 +145,8 @@ export class Guns {
     return true;
   }
   addAmmo(id: GunId, n: number): void { this.reserve[id] = Math.min(GUNS[id].pack * 6, this.reserve[id] + n); }
-  /** Busted or knocked out: you keep your guns but lose spare ammo. */
-  loseAmmo(): void { for (const g of GUN_ORDER) if (!GUNS[g].infinite) this.reserve[g] = 0; }
+  /** Busted or knocked out: you keep your guns, and lose half the spare ammo of the ones you were carrying (stored ones are safe). */
+  loseAmmo(): void { for (const g of GUN_ORDER) if (!GUNS[g].infinite && this.game.loadout.carriedGun(g)) this.reserve[g] = Math.ceil(this.reserve[g] / 2); }
 
   reload(): void {
     const g = this.current();

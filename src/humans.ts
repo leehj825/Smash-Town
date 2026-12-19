@@ -515,8 +515,6 @@ export class Humans {
   bodySpeed = 1;
   /** Riding a horse (see animals.ts) multiplies the player's speed. */
   rideSpeed = 1;
-  /** The load's drag on the player's speed (set by the game from the gear: 1 = none). */
-  loadSpeed = 1;
   setBody(health: number, power: number, speed: number): void {
     this.player.maxHp = 100 + 20 * health;
     this.player.hp = Math.min(this.player.hp, this.player.maxHp);
@@ -659,7 +657,7 @@ export class Humans {
     // locomotion
     if (free || !h.grounded) {
       const sprint = inp.nitro && h.grounded;
-      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.loadSpeed * this.rideSpeed * (h.slowT > 0 ? 0.6 : 1) : 1);
+      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.rideSpeed * (h.slowT > 0 ? 0.6 : 1) : 1);
       const dvx = (mag > 0.05 ? (mx / Math.max(mag, 1e-4)) * max : 0) - h.mvx;
       const dvz = (mag > 0.05 ? (mz / Math.max(mag, 1e-4)) * max : 0) - h.mvz;
       const dl = Math.hypot(dvx, dvz);

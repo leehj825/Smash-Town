@@ -56,6 +56,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     await p.locator('#bag .bag-close').tap();
     await p.screenshot({ path: process.env.SHOT_BAR || '/tmp/smash-bar.png' });
 
+    const lost = await S(() => { const G = g(); G.guns.reserve.smg = 61; G.guns.reserve.shotgun = 12; G.guns.loseAmmo(); return { smg: G.guns.reserve.smg, shotgun: G.guns.reserve.shotgun }; });
+    ok(lost.smg === 31 && lost.shotgun === 12, 'getting busted costs half the carried spare ammo, stored ammo is safe', JSON.stringify(lost));
+
     await S(() => { const G = g(); G.saveDirty = true; G.flushSave(); });
     await p.reload(); await boot();
     ok((await S(() => g().loadout.item('main'))) === 'smg', 'the choice is saved');
