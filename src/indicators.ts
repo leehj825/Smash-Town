@@ -92,6 +92,13 @@ export class Indicators {
     w.el.style.opacity = '1';
   }
 
+  /** Takes every bar and arrow off the screen (you wake up somewhere else: the old fight is over). */
+  clear(): void {
+    for (const b of this.bars) { b.el.style.display = 'none'; this.pool.push(b); }
+    this.bars.length = 0;
+    for (const w of this.warns) { w.t = 0; w.el.style.opacity = '0'; }
+  }
+
   update(dt: number): void {
     const cam = this.game.cameraRig.camera;
     for (const w of this.warns) if (w.t > 0) { w.t -= dt; if (w.t <= 0) w.el.style.opacity = '0'; }

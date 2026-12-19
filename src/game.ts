@@ -1158,6 +1158,7 @@ export class Game {
     this.driving = null;
     const spot = this.freeSpot(g.x + 3.3, g.z + 10, 2.6);
     this.spawnPlayer(this.save.selected, spot.x, spot.z, Math.PI);
+    this.indicators.clear();
     this.garageLock = true; // you roll out of the garage: do not walk straight back in
     this.cameraRig.snap();
   }
@@ -1290,6 +1291,7 @@ export class Game {
 
     if (this.inside) {
       this.insides.update(dt);
+      this.indicators.update(dt);   // or a bar left from outside stays stuck on the screen
       // knocked out in a shop: the state machine still has to run, or nothing ever brings you back
       if (this.humans.player.hp <= 0 || this.state === 'wasted' || this.state === 'busted' || this.state === 'wrecked') this.updateStateMachine(dt);
       return;
