@@ -23,7 +23,11 @@ npm run build    # typecheck + production bundle in dist/
 | On foot | Left click / `J` | Punch 3-hit combo, or weapon swing (buffered in the last 0.12 s of recovery) |
 | On foot | Right click / `Q` / `K` | Power kick (huge knockback; smashes props) |
 | On foot | `Space` | Dodge roll in combat (i-frames), otherwise jump; `Ctrl`/`Alt` always dodge, `C` always jumps |
-| On foot | `1`-`9` / wheel / `V` | Fists / bat / baton (dropped by defeated cops) / pistol / SMG / shotgun / rocket launcher / paintball gun / grenades (guns are bought in the garage or the Gun Shop) |
+| On foot | `1` / `2` / `3` / `4` | Draw a slot: melee (again to put away) / sidearm / main gun / throw or tool |
+| On foot | `5` (or `U` donut, `I` armour) | Eat a donut when hurt, otherwise put on body armour |
+| On foot | wheel / `V` | Cycle through what you carry |
+| On foot | `G` (touch: `BAG`, or hold a slot) | Open the bag: everything you own, with ammo and upgrades |
+| On foot | `Z` | Use the chosen tool (smoke grenade, C4, spike strip) |
 | On foot | Left click (hold) / `R` | Fire a gun (automatic guns repeat) / reload |
 | On foot, gun out | Right mouse (hold) | Zoom: a closer over-the-shoulder camera and a tighter crosshair (right click kicks only with fists). `Shift` sprints and lowers the gun |
 | On foot | `F` at a ladder or shop door | Climb to a rooftop, or walk into a shop (doors are locked while the police are after you) |
@@ -61,7 +65,7 @@ Plug in or pair a controller, then press any button; the on-screen hints switch 
 - **Nobody dies:** defeated cops, citizens and the player are only knocked out and recover. A separate Kids Mode (no pedestrians) exists for young players.
 - **Wanted 1–5★** (1 / 3 / 5 / 8 / 10 police cars): patrol cruisers with PIT ramming, roadblocks, interceptors, SWAT vans with predictive steering, armored units, and foot cops that exit cruisers, surround you and melee with batons.
 - **Pay & Spray garages:** repair (also fixes shredded tyres), Quick Respray to clear the heat ($500 per star, not while police are close), a vehicle shop (eight cars including a stretch limo and a monster truck), per-car tuning (engine, nitro, armor, tyres), paint and neon, on-foot training and an Arms tab. Money, upgrades, guns and ammo persist in `localStorage`; bail is free under $500 so you can never be locked out.
-- **Guns:** pistol (unlimited spare ammo), SMG, shotgun, rocket launcher, a harmless paintball gun and grenades with magazines, real reload and throw animations, soft aim assist, tracers and blasts. Hits stun instead of kill. Firing adds heat; getting busted costs spare ammo.
+- **Guns:** pistol (unlimited spare ammo), SMG, shotgun, rocket launcher, a harmless paintball gun and grenades with magazines, real reload and throw animations, soft aim assist, tracers and blasts. Hits stun instead of kill. Firing adds heat. You take one sidearm and one main gun; the others stay in storage and are swapped at home, in the garage or at the Gun Shop. Getting knocked out or busted costs half the spare ammo you were carrying.
 - **Crosshair:** with a gun out there is a crosshair in the middle of the screen; the camera tightens over the shoulder, the body keeps facing where you look, and shots go to the point under the crosshair (over low props and roofs, up at the helicopter). It turns red over cops, police cars and the helicopter, flashes on a hit, and shows a lock box for rockets.
 - **Pickups:** health packs, armor, cash, ammo and burger stands ($15, full health) on the pavements, plus drops from police.
 - **Tougher police:** riot cops with shields (4+ stars), a searchlight helicopter at 5 stars (a rocket brings it down for a bounty) and spike strips ahead of roadblocks.

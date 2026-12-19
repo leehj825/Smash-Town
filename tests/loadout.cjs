@@ -37,6 +37,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     const drawn = await S(() => ({ weapon: g().humans.player.weapon, carried: g().loadout.item('main'), smg: g().loadout.carriedGun('smg') }));
     ok(drawn.weapon === 5 && drawn.carried === 'shotgun' && !drawn.smg, 'the newest gun is in the main slot, tapping it draws it, the other is in storage', JSON.stringify(drawn));
 
+    const told = await S(() => (g().save.tips || []).includes('loadout'));
+    ok(told, 'leaving a gun in storage is explained once');
+
     const street = await S(() => { const G = g(); G.humans.equip(4); return { changed: G.loadout.choose('smg'), weapon: G.humans.player.weapon }; });
     ok(!street.changed && street.weapon === 5, 'a stored gun cannot be taken out in the street', JSON.stringify(street));
     await S(() => g().openGarage('arms'));

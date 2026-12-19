@@ -50,6 +50,7 @@ export class Loadout {
   carryAll = false;
   private bar: HTMLElement | null = null;
   private barKey = '';
+  private told = false;
 
   constructor(private game: Game, saved: LoadoutSave | undefined) {
     this.sel = {};
@@ -164,6 +165,16 @@ export class Loadout {
     return bar;
   }
 
+  /** The first time a gun of yours is left in storage, say where it went (also for saves from before the slots). */
+  private explain(): void {
+    const G = this.game;
+    if (this.told || G.mode === 'sandbox' || G.guns.owned.every((id) => this.carriedGun(id))) return;
+    this.told = true;
+    if ((G.save.tips ??= []).includes('loadout')) return;
+    G.save.tips.push('loadout'); G.saveDirty = true;
+    G.hud.toast(bi('You carry one sidearm and one main gun. The rest wait in storage: swap them at home, the garage or the gun shop.', '이제 보조 총과 주 총을 하나씩 들고 다녀요. 나머지는 보관돼 있고 집·차고·총기 상점에서 바꿔요.'), 6000);
+  }
+
   /** Refresh the slot bar (cheap: only touches the page when something changed). */
   render(): void {
     const G = this.game, pl = G.humans.player;
@@ -171,6 +182,7 @@ export class Loadout {
     const show = G.onFoot && G.state === 'play' && !G.dialogue.active;
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) return;
+    this.explain();
     const cells = SLOTS.map((slot) => {
       const id = this.item(slot);
       if (!id) return { slot, icon: '\u2014', name: bi(...SLOT_NAME[slot]), sub: '', sel: false, empty: true };
