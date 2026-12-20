@@ -290,6 +290,7 @@ button.big:disabled { filter: grayscale(.8); opacity: .55; cursor: default; }
 #loadout.floating .slot b { display: none; }
 #loadout.floating .slot i { font-size: 17px; }
 body.dialog-open #loadout { visibility: hidden; }
+.is-touch #gear { display: none; }   /* (the slot bar already shows the counts) */
 /* the first ten minutes (onboard.ts): one line of help and the button it is about */
 #onboard { padding: 5px 12px; border-radius: 10px; background: rgba(14,18,28,.86); border: 2px solid #8dff7a; color: #eaffe4; font-size: 14px; text-align: center; pointer-events: none; }
 #onboard[hidden] { display: none; }
@@ -434,7 +435,7 @@ body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunro
 #phone button small { display: block; opacity: .75; font-size: 11px; }
 #phone button:disabled { opacity: .45; cursor: default; }
 #phone button:not(:disabled):hover { background: rgba(255,213,0,.35); }
-#btn-home { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 7; padding: 8px 16px; border-radius: 12px; border: 2px solid #6bd1ff; background: rgba(14,18,28,.9); color: #fff; font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation; }
+#btn-home { position: fixed; left: 14px; top: 154px; z-index: 7; padding: 8px 16px; border-radius: 12px; border: 2px solid #6bd1ff; background: rgba(14,18,28,.9); color: #fff; font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation; }
 #btn-home[hidden] { display: none; }
 #home-panel { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
 #home-panel.open { display: flex; }

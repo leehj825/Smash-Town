@@ -89,6 +89,7 @@ export class Insides {
     G.dialogue.update(dt);
     G.story.updateInside(dt);
     G.homeDecor.update();
+    G.onboard.update(dt);
     G.society.roomWatch(); G.townsfolk.insideTick();
     G.popups.update(dt);
     G.slash.update(dt);
