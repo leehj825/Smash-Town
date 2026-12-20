@@ -579,6 +579,7 @@ function tick(): void {
   if (photoSave) {
     photoSave = false;
     game.townlife.photo(camera);
+    game.photojobs.onPhoto(camera);
     renderer.domElement.toBlob((blob) => {
       if (!blob) return;
       const a = document.createElement('a');

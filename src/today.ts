@@ -1,7 +1,7 @@
 import type { Game } from './game';
 import { bi } from './i18n';
 
-export interface Task { id: 'story' | 'star' | 'delivery' | 'shop'; label: string; reward: string; x: number; z: number; dist: number }
+export interface Task { id: 'story' | 'star' | 'delivery' | 'shop' | 'photo' | 'help'; label: string; reward: string; x: number; z: number; dist: number }
 
 /**
  * "Things to do today" on the phone: the story's goal and the two nearest other things, each with what it pays and how far it is.
@@ -30,6 +30,10 @@ export class Today {
     if (board) others.push(task('delivery', bi('Deliver some orders', '배달하기'), bi('paid by distance', '거리만큼 지급'), board.x, board.z));
     const shop = G.townOpen ? G.townlife.nearestUnknown(G.humans.player.x, G.humans.player.z) : null;
     if (shop) others.push(task('shop', `${bi('Visit', '가 보기')}: ${bi(shop.en, shop.ko)}`, bi('new in your notebook', '동네 수첩에 기록'), shop.door.x, shop.door.z));
+    const ph = G.photojobs.active;
+    if (ph) others.push(task('photo', `${bi('Photo job', '사진 의뢰')}: ${ph.label}`, '+$' + G.scaled(150, 0.4), ph.x, ph.z));
+    const inc = G.incidents.target;
+    if (inc) others.push(task('help', G.incidents.kind === 'puppy' ? bi('Help: lost puppy', '도움: 길 잃은 강아지') : bi('Help: broken-down car', '도움: 고장 난 차'), '+$' + G.scaled(110, 0.4), inc.x, inc.z));
     others.sort((a, b) => a.dist - b.dist);
     const o = G.story.objective();
     const main = o ? [task('story', o.label, bi('story', '스토리'), o.x, o.z)] : [];
