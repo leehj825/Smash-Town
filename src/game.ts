@@ -82,7 +82,7 @@ import { DailyRun } from './dailyrun';
 import { Juice } from './juice';
 import { Indicators } from './indicators';
 import { Barricades } from './barricades';
-import { currentMode, currentDifficulty, DIFFS, type GameMode } from './mode';
+import { currentMode, currentDifficulty, currentSlot, slotSaveKey, DIFFS, type GameMode } from './mode';
 import { Sandbox } from './sandbox';
 import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
@@ -142,12 +142,6 @@ import type { Vfx } from './vfx';
 import type { CircleCollider, World } from './world';
 import { rand01 } from './rng';
 
-/** Three save slots. Slot 1 uses the original key, so saves from before slots existed are slot 1. */
-export const SLOT_KEY = 'smashtown.slot';
-export function currentSlot(): number {
-  try { const n = Number(localStorage.getItem(SLOT_KEY)); return n === 2 || n === 3 ? n : 1; } catch { return 1; }
-}
-export const slotSaveKey = (slot: number): string => (slot === 1 ? 'smashtown.save.v1' : `smashtown.save.v1.s${slot}`);
 export const SAVE_KEY = slotSaveKey(currentSlot());
 interface SaveData { loadout?: LoadoutSave; cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; mag?: Partial<Record<GunId, number>>; baton?: boolean; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; daily?: { day: string; best: number; paid: boolean }; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
 export type EarnSrc = 'props' | 'stars' | 'gigs' | 'story' | 'police' | 'other';

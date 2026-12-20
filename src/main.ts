@@ -24,8 +24,8 @@ import { runBench } from './bench';
 import { Weather, type WeatherKind } from './weather';
 import { ControlsPanel, HowToPlay, StatsPanel, type Modal } from './overlays';
 import { settings, saveSettings } from './settings';
-import { SAVE_KEY, SLOT_KEY, currentSlot, slotSaveKey } from './game';
-import { MODE_KEY, DIFF_KEY } from './mode';
+import { SAVE_KEY } from './game';
+import { buildTitle } from './title';
 import { setupTouch } from './touch';
 import { rand01 } from './rng';
 
@@ -258,6 +258,8 @@ document.getElementById('dialog')!.addEventListener('click', () => game.advanceD
 
 // ---------------------------------------------------------------- UI wiring
 const titleEl = document.getElementById('title')!;
+/** PLAY was already pressed on the title (boot.ts): the game starts as soon as it has loaded. */
+const autostart = document.documentElement.dataset.autostart === '1';
 // the opening: a loading screen while the models are fetched, then the title (a slow connection gets a way in after a while)
 {
   const loadingEl = document.getElementById('loading')!, fill = document.getElementById('loading-fill')!, text = document.getElementById('loading-text')!, hint = document.getElementById('loading-hint')!;
@@ -270,7 +272,7 @@ const titleEl = document.getElementById('title')!;
   titleEl.hidden = true;
   const t0 = performance.now();
   let hi = Math.floor(rand01() * HINTS.length), shown = 0;
-  const finish = (): void => { if (loadingEl.hidden) return; loadingEl.hidden = true; if (state === 'title') titleEl.hidden = false; };   // (a game started meanwhile, by a test or a quick tap, keeps the title closed)
+  const finish = (): void => { if (loadingEl.hidden) return; loadingEl.hidden = true; if (autostart) startGame(); else if (state === 'title') titleEl.hidden = false; };   // (a game started meanwhile, by a test or a quick tap, keeps the title closed)
   const tick = (): void => {
     if (loadingEl.hidden) return;
     const p = game.loadProgress;
@@ -289,80 +291,13 @@ const pauseEl = document.getElementById('pause')!;
 const hudEl = document.getElementById('hud')!;
 let state: 'title' | 'playing' | 'paused' = 'title';
 
-/** The three save slots on the title screen: pick one (the page reloads on it) and see how far each one has got. */
-function buildSlots(): void {
-  const box = document.getElementById('slots');
-  if (!box) return;
-  const cur = currentSlot();
-  box.innerHTML = '';
-  for (let n = 1; n <= 3; n++) {
-    let info = bi('New game', '새 게임');
-    try {
-      const raw = localStorage.getItem(slotSaveKey(n));
-      if (raw) { const s = JSON.parse(raw); info = `$${Math.floor(Number(s.cash) || 0).toLocaleString('en-US')}`; }
-    } catch { /* unreadable slot */ }
-    const b = document.createElement('button');
-    b.className = n === cur ? 'sel' : '';
-    b.innerHTML = `${bi('Slot', '슬롯')} ${n}<small>${info}</small>`;
-    b.addEventListener('click', () => {
-      if (n === cur) return;
-      try { localStorage.setItem(SLOT_KEY, String(n)); } catch { /* ignore */ }
-      location.reload();
-    });
-    box.appendChild(b);
-  }
-}
 document.body.classList.add('mode-' + game.mode);
-/** The two ways to play, side by side: the story (saved in a slot) and the free sandbox (everything unlocked, nothing saved). */
-function buildModes(): void {
-  const box = document.getElementById('modes');
-  if (!box) return;
-  box.innerHTML = '';
-  const defs: [string, string, string][] = [
-    ['story', bi('STORY', '스토리'), bi('start with nothing, grow', '맨몸으로 시작해 성장')],
-    ['sandbox', bi('FREE SANDBOX', '프리 샌드박스'), bi('everything unlocked, not saved', '모두 해금, 저장 안 됨')],
-  ];
-  for (const [id, name, sub] of defs) {
-    const b = document.createElement('button');
-    const active = game.mode === 'sandbox' ? id === 'sandbox' : id === 'story';
-    b.className = active ? 'sel' : '';
-    b.innerHTML = `${name}<small>${sub}</small>`;
-    b.addEventListener('click', () => {
-      if (active) return;
-      try { localStorage.setItem(MODE_KEY, id); } catch { /* ignore */ }
-      location.reload();
-    });
-    box.appendChild(b);
-  }
-  const slots = document.getElementById('slots');
-  if (slots) slots.style.display = game.mode === 'sandbox' ? 'none' : '';
+// Loaded without boot.ts's title (automated tests): draw the choices here, and a change reloads the page.
+if (!autostart) {
+  const build = (): void => buildTitle(() => location.reload());
+  build();
+  onLangChange(build);
 }
-/** Story difficulty (easy / normal / hard): shown only for the story mode; a change reloads the page like the mode does. */
-function buildDiffs(): void {
-  const box = document.getElementById('diffs');
-  if (!box) return;
-  box.innerHTML = '';
-  box.style.display = game.mode === 'story' ? '' : 'none';
-  const lab = document.createElement('span');
-  lab.textContent = bi('Difficulty', '난이도');
-  box.appendChild(lab);
-  const names = [bi('Easy', '쉬움'), bi('Normal', '보통'), bi('Hard', '어려움')];
-  names.forEach((nm, i) => {
-    const b = document.createElement('button');
-    b.className = i === game.difficulty ? 'sel' : '';
-    b.textContent = nm;
-    b.addEventListener('click', () => {
-      if (i === game.difficulty) return;
-      try { localStorage.setItem(DIFF_KEY, String(i)); } catch { /* ignore */ }
-      location.reload();
-    });
-    box.appendChild(b);
-  });
-}
-buildSlots();
-buildModes();
-buildDiffs();
-onLangChange(() => { buildSlots(); buildModes(); buildDiffs(); });
 
 function startGame(): void {
   if (state !== 'title') return;
