@@ -63,7 +63,7 @@ export class Indicators {
   }
   hitHeli(): void {
     const hc = this.game.heli;
-    this.show(hc, () => ({ x: hc.x, y: hc.y + 2.5, z: hc.z, f: Math.max(0, hc.hp / 100), gone: !hc.active }));
+    this.show(hc, () => ({ x: hc.x, y: hc.y + 2.5, z: hc.z, f: Math.max(0, hc.hp / hc.maxHp), gone: !hc.active }));
   }
 
   /** A shot fired at you from (x, z): an arrow on the screen edge when the shooter is outside the picture (or close behind it). */

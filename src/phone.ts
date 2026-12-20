@@ -148,10 +148,23 @@ export class Phone {
   private render(): void {
     const G = this.game;
     const el = this.el!;
-    el.innerHTML = `<div class="phone-panel"><h3>${bi('PHONE', '휴대폰')}</h3><div class="phone-cash">$${Math.floor(G.cash).toLocaleString('en-US')}</div></div>`;
+    el.innerHTML = `<div class="phone-panel"><h3>${bi('PHONE', '휴대폰')}</h3><div class="phone-cash">$${Math.floor(G.cash).toLocaleString('en-US')}</div><div class="phone-rep">${G.reputation.line(G.focusX, G.focusZ)}</div></div>`;
     const panel = el.firstElementChild as HTMLElement;
     // during a daily run the phone can only call it off (no taxis, deliveries or house calls)
     const quit: Service = { id: 'daily-quit', en: 'Quit the daily run', ko: '일일 런 포기', cost: 0, run: () => { G.daily.fail(bi('you quit', '포기했어요')); } };
+    const todo = G.daily.active ? [] : G.today.list();
+    if (todo.length) {
+      panel.insertAdjacentHTML('beforeend', `<h4>${bi('TO DO TODAY', '오늘 할 일')}</h4>`);
+      for (const t of todo) {
+        const b = document.createElement('button');
+        b.className = 'phone-item phone-todo';
+        b.dataset.todo = t.id;
+        b.innerHTML = `<span>${t.label}</span><small>${t.reward} · ${Math.round(t.dist / 5) * 5} m</small>`;
+        b.addEventListener('click', () => { G.today.go(t); this.close(); });
+        panel.appendChild(b);
+      }
+      panel.insertAdjacentHTML('beforeend', `<h4>${bi('CALL', '전화')}</h4>`);
+    }
     for (const s of G.daily.active ? [quit] : this.services()) {
       const lvl = s.need === 'daily' ? (G.sideOpen ? 9 : 0) : s.need === '*' ? (G.challenge.unlocked ? 9 : 0) : s.need ? G.npcs.level(s.need) : 9;
       const cd = Math.max(0, 30 - (this.clock - (this.last[s.id] ?? -999)));

@@ -290,6 +290,13 @@ button.big:disabled { filter: grayscale(.8); opacity: .55; cursor: default; }
 #loadout.floating .slot b { display: none; }
 #loadout.floating .slot i { font-size: 17px; }
 body.dialog-open #loadout { visibility: hidden; }
+.is-touch #gear { display: none; }   /* (the slot bar already shows the counts) */
+/* the first ten minutes (onboard.ts): one line of help and the button it is about */
+#onboard { padding: 5px 12px; border-radius: 10px; background: rgba(14,18,28,.86); border: 2px solid #8dff7a; color: #eaffe4; font-size: 14px; text-align: center; pointer-events: none; }
+#onboard[hidden] { display: none; }
+.is-touch #onboard { font-size: 12px; padding: 3px 9px; }
+.ob-pulse { animation: obPulse 1s ease-in-out infinite; }
+@keyframes obPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(141,255,122,.9); } 50% { box-shadow: 0 0 0 7px rgba(141,255,122,.25); } }
 #btn-reload { position: absolute; right: 18px; bottom: 178px; width: 54px; height: 54px; border-radius: 50%; border: 2px solid #ffd23a; background: rgba(14,18,28,.75); color: #ffd23a; font-weight: 800; pointer-events: auto; display: none; }
 body.foot-mode.can-reload #btn-reload { display: block; }
 @media (max-height: 460px) { #btn-reload { bottom: 132px; width: 46px; height: 46px; right: 20px; } }
@@ -428,6 +435,18 @@ body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunro
 #phone button small { display: block; opacity: .75; font-size: 11px; }
 #phone button:disabled { opacity: .45; cursor: default; }
 #phone button:not(:disabled):hover { background: rgba(255,213,0,.35); }
+#btn-home { position: fixed; left: 14px; top: 154px; z-index: 7; padding: 8px 16px; border-radius: 12px; border: 2px solid #6bd1ff; background: rgba(14,18,28,.9); color: #fff; font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation; }
+#btn-home[hidden] { display: none; }
+#home-panel { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
+#home-panel.open { display: flex; }
+#home-panel .home-box { width: min(380px, 92vw); max-height: 90vh; overflow: auto; padding: 14px; border-radius: 18px; border: 2px solid #6bd1ff; background: rgba(14,18,28,.95); color: #fff; font-size: 12px; }
+#home-panel h3, #home-panel p { margin: 0 0 6px; }
+#home-panel button { display: block; width: 100%; margin: 5px 0; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.4); background: rgba(40,48,66,.9); color: #fff; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+#home-panel button small { display: block; opacity: .75; font-size: 11px; }
+#home-panel button:disabled { opacity: .55; cursor: default; }
+#phone .phone-rep { margin: -4px 0 8px; font-size: 12px; opacity: .85; }
+#phone h4 { margin: 8px 0 0; font-size: 11px; letter-spacing: 1px; opacity: .7; }
+#phone .phone-todo { border-color: #8dff7a; }
 #phone .phone-close { text-align: center; background: rgba(120,40,40,.8); }
 
 /* wanted-level vignette: the screen edge pulses red and blue from three stars up */

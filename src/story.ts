@@ -68,7 +68,7 @@ const GUNNY: Pair = ['Gunny', '거니'];
 const settle = (days: number, need: number, en: string, ko: string): Step => ({ k: 'settle', days, need, text: [en, ko] });
 /** A quiet stretch at the end of a chapter: the town goes on, and the story waits until you know it a little better (tests may skip it with window.__noSettle). */
 const SETTLES: Record<string, Step> = {
-  intro: settle(1, 4, 'Settle in: spend a day getting to know the neighbourhood (shops, neighbours, the phone notebook)', '자리 잡기: 하루 동안 동네를 알아가요 (가게, 이웃, 폰의 동네 수첩)'),
+  intro: settle(0.25, 0, 'Settle in: look around the neighbourhood for a moment', '자리 잡기: 잠시 동네를 둘러보세요'),
   smash: settle(1, 7, 'Catch your breath: say hello around town, see how Old Town is doing', '숨 돌리기: 동네를 돌며 인사하고 올드타운이 어떤지 살펴요'),
   m0: settle(1, 10, 'A quiet day: visit places you have not been to yet', '조용한 하루: 아직 안 가 본 곳에 들러 보세요'),
   m1: settle(1, 14, 'Let the town breathe: chat with neighbours, read the board', '마을이 숨 쉬게 두기: 이웃과 수다를 떨고 게시판을 읽어요'),
@@ -1088,6 +1088,7 @@ export class StoryManager {
   }
 
   /** Kind of the current step ('goto', 'dialog', 'smash', 'steal', 'drive') or null when the story is finished. */
+  get ambushPhase(): string { return this.ambush; }
   stepKind(): string | null { return this.current ? this.current.k : null; }
   get limoCar(): GameVehicle | null { return this.limo; }
 

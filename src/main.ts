@@ -1,4 +1,5 @@
 import { reseedRuntime, setRandomSource } from './rng';
+import { ATTACKS } from './combat';
 import * as THREE from 'three';
 import { OutlinePass } from './outline';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -305,7 +306,7 @@ function startGame(): void {
   state = 'playing';
   titleEl.hidden = true;
   hudEl.hidden = false;
-  if (!settings.tutorialDone) howto.open();
+  if (!settings.tutorialDone && !game.onboard.active) howto.open();   // (a new story teaches by doing instead: see onboard.ts)
   window.setTimeout(() => game.welcomeBack(), 900);
   if (!navigator.webdriver && game.mode !== 'sandbox') window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
   try {
@@ -617,5 +618,5 @@ if (new URLSearchParams(location.search).has('bench')) {
 }
 
 (window as unknown as { __smash: unknown }).__smash = {
-  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, planHeist, bigmap, radio, dj, statsPanel, weather, composer, get quality() { return quality; },
+  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, planHeist, bigmap, radio, dj, statsPanel, weather, composer, ATTACKS, get quality() { return quality; },
 };

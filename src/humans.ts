@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { CharacterRenderer, J, type Look } from './characters';
 import { AnimPlayer, CLIPS, sampleClip } from './mocap';
 import {
-  ATTACKS, DODGE, GRAVITY, JUMP_VY, PUNCH_COMBO, SPRINT_SPEED, SWING_COMBO, St, WALK_SPEED, type Attack,
-} from './combat';
+  ATTACKS, DODGE, GRAVITY, JUMP_VY, PUNCH_COMBO, SPRINT_SPEED, SWING_COMBO, St, WALK_SPEED, type Attack, PLAYER_SWING_DMG } from './combat';
 import { makeRng } from './geo';
 import type { Input } from './input';
 import type { GameVehicle } from './vehicles';
@@ -125,6 +124,8 @@ export class Human {
   hostile = false;
   /** Hurt by a bullet: keeps the wound (does not heal when getting up). */
   shot = false;
+  /** Seconds left with paint in the eyes: a cop (or gang member) who cannot see neither moves in, swings nor shoots. */
+  blindT = 0;
   /** Seconds left of moving slowly after being shot (the player). */
   slowT = 0;
   homeX = 0; homeZ = 0;
@@ -577,7 +578,7 @@ export class Humans {
     this.bodyPower = bp; this.skillPower = sp;
     if (r && t.role !== Role.Player) {
       t.shot = true;
-      if (t.state === St.Down && t.hp > 0) { t.stateDur = t.stateT = t.role === Role.Civ ? 6 : 2.8; }   // a wounded person stays down a good while
+      if (t.state === St.Down && t.hp > 0) { t.stateDur = t.stateT = Math.max(t.stateT, t.role === Role.Civ ? 6 : 2.8); }   // a wounded person stays down a good while
     }
     return r;
   }
@@ -844,9 +845,10 @@ export class Humans {
     if (t.invuln > 0) { if (t.role === Role.Player) this.hooks.onWhiff(att); return false; }
     // a riot shield soaks most hits that come from the front
     const blocked = t.riot && !this.ignoreShield && Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz > 0.25;
-    // a bare fist on somebody who does not want a fight is only a shove: they stagger and run, they are not beaten down
-    const shove = att.role === Role.Player && t.role === Role.Civ && a.kind === 'punch' && !a.gun && !t.gang && !t.thief && !t.hostile && !t.ally;
-    const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
+    // a bare fist or foot on somebody who does not want a fight is only a shove: they stagger and run, they are not beaten down
+    const shove = att.role === Role.Player && t.role === Role.Civ && (a.kind === 'punch' || a.kind === 'kick') && !a.gun && !t.gang && !t.thief && !t.hostile && !t.ally;
+    const base = att.role === Role.Player && a.kind === 'swing' ? PLAYER_SWING_DMG[att.weapon === 2 ? 'baton' : 'bat'][a.id === 'swing2' ? 1 : 0] : a.dmg;
+    const dmg = (att.role === Role.Cop ? 8 : base * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
     let take = dmg;
     if (t.role === Role.Player && this.armor > 0) { const a2 = Math.min(this.armor, take); this.armor -= a2; take -= a2; }
     t.hp -= take;
@@ -856,6 +858,12 @@ export class Humans {
     let killed = t.hp <= 0;
     const heavy = !shove && ((a.heavy && !blocked) || killed);
     t.attack = null; t.buffered = 0;
+    // somebody who is already on the ground stays there when hit again (a light blow or a bullet must not stand them up)
+    if (t.state === St.Down && t.role !== Role.Player) {
+      if (killed) { t.state = t.prevState = St.Dead; t.stateDur = t.stateT = t.role === Role.Civ ? 9 : 2.4; } // (no second fall)
+      if (t.role === Role.Civ) t.fleeing = true;
+      return this.landed(att, t, a, killed);
+    }
     // a bullet knocks you out the way it hit: facing the shooter, back turned, or from the side
     const faced = Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz;
     t.fallClip = '';
@@ -878,12 +886,27 @@ export class Humans {
     }
     if (t.role === Role.Player) { t.invuln = 0.45; this.hooks.onPlayerHurt(dmg); }
     if (t.role === Role.Civ) t.fleeing = true;
+    if (att.role === Role.Player && a.kind === 'swing' && !a.gun && !blocked) this.weaponFeel(att.weapon, t, nx, nz, killed);
+    return this.landed(att, t, a, killed);
+  }
+
+  /** The popups, sounds and consequences of a blow or bullet that connected. */
+  private landed(att: Human, t: Human, a: Attack, killed: boolean): boolean {
     const hx = (att.x + t.x) / 2, hz = (att.z + t.z) / 2;
     this.hooks.onHit(att, t, a, hx, t.y + 1.2, hz, killed);
     if (killed && t.gang) this.hooks.onGangDown?.(t);
     else if (killed && t.role === Role.Cop) { this.copsDefeated++; this.hooks.onCopDown(t); this.dropBaton(t.x, t.z); }
     else if (killed && t.role === Role.Civ && !t.ally) this.hooks.onCivDown?.(t, att);
     return true;
+  }
+
+  /** The bat (1) launches whoever it hits; the baton (2) stuns them for much longer than a fist does. */
+  private weaponFeel(weapon: number, t: Human, nx: number, nz: number, killed: boolean): void {
+    if (weapon === 1) {
+      if (t.state === St.Hit) { t.state = St.Down; t.stateDur = t.stateT = 1.4; t.fallClip = ''; }
+      const k = Math.max(9, Math.hypot(t.vx, t.vz) * 1.7);
+      t.vx = nx * k; t.vz = nz * k; t.vy = Math.max(t.vy, 4.5); t.grounded = false;
+    } else if (weapon === 2 && !killed) t.stateDur = t.stateT = t.state === St.Down ? 4 : 1.5;
   }
 
   /** A vehicle ran over this human. Returns the human hit or null. */
@@ -951,7 +974,7 @@ export class Humans {
     }
     if (!ok) { const a = this.rng() * TWO_PI; x = px + Math.sin(a) * 26; z = pz + Math.cos(a) * 26; }
     const h = slot;
-    h.active = true; h.role = Role.Cop; h.ko = false; h.gang = false;
+    h.blindT = 0; h.active = true; h.role = Role.Cop; h.ko = false; h.gang = false;
     h.x = x; h.z = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.riot = count < this.ctx.wantRiot;
     h.shooter = !h.riot && count % 2 === 0 && count < (this.ctx.wantShooters ?? 0) * 2; // every other cop, up to the wanted level's share
@@ -975,7 +998,7 @@ export class Humans {
     if (isCop) {
       for (let i = COP_FIRST; i <= COP_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
       if (!h) return null;
-      h.active = true; h.role = Role.Cop; h.ko = false; h.freeT = 0; h.riot = false; h.shooter = false;
+      h.blindT = 0; h.active = true; h.role = Role.Cop; h.ko = false; h.freeT = 0; h.riot = false; h.shooter = false;
       h.shot = false; h.hp = h.maxHp = 60; h.weapon = 2; h.atkScale = 0.55; h.scale = 1.03; h.cd = 1.2 + this.rng();
       h.slotAngle = this.rng() * TWO_PI;
       h.look = { shirt: 0x1e3a8a, pants: 0x1a1a24, skin: this.pick(SKINS), shoe: 0x111111, hair: 0x222222, cap: true, model: COP_MODEL };
@@ -1148,7 +1171,7 @@ export class Humans {
     let h: Human | null = null;
     for (let i = GANG_FIRST; i <= GANG_LAST; i++) if (!this.list[i].active) { h = this.list[i]; break; }
     if (!h) return null;
-    h.active = true; h.role = Role.Cop; h.gang = true; h.hostile = false; h.ko = false; h.leaving = false; h.riot = false; h.shooter = false;
+    h.blindT = 0; h.active = true; h.role = Role.Cop; h.gang = true; h.hostile = false; h.ko = false; h.leaving = false; h.riot = false; h.shooter = false;
     h.x = x; h.z = z; h.homeX = x; h.homeZ = z; h.y = GROUND; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true;
     h.state = St.Idle; h.shot = false; h.hp = h.maxHp = 70; h.weapon = armed ? 1 : 0; h.cd = 0.8 + this.rng(); h.atkScale = 0.6; h.scale = 0.97; h.attack = null; h.invuln = 0;
     // three kinds of gang member, by slot: a brute (tall, a lot of health, slow heavy swings), a quick one (lighter, fast, short pauses between swings) and the usual
@@ -1609,6 +1632,7 @@ export class Humans {
       }
       h.invuln = Math.max(0, h.invuln - dt);
       if (h.role === Role.Player) this.updatePlayer(h, dt);
+      else if (h.blindT > 0 && (h.state === St.Idle || h.state === St.Walk || h.state === St.Run)) { h.blindT -= dt; h.state = St.Idle; h.attack = null; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0; h.heading += dt * 3; }
       else if (h.role === Role.Cop) this.updateCop(h, dt);
       else if (h.ally) this.updateAlly(h, dt);
       else this.updateCivilian(h, dt);

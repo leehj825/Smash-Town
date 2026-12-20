@@ -29,9 +29,9 @@ export interface GunDef {
 
 export const GUN_ORDER: GunId[] = ['pistol', 'smg', 'shotgun', 'rocket', 'paint', 'grenade'];
 export const GUNS: Record<GunId, GunDef> = {
-  pistol:  { id: 'pistol',  en: 'Pistol', ko: '권총', icon: '\u{1F52B}', mag: 12, rate: 0.28, auto: false, dmg: 26, pellets: 1, spread: 0.02, range: 60, reload: 1.1, price: 0, pack: 24, packPrice: 0, heat: 1.2, kick: 0.05, infinite: true },
-  smg:     { id: 'smg',     en: 'SMG', ko: '기관단총', icon: '\u{1F4A5}', mag: 30, rate: 0.085, auto: true, dmg: 12, pellets: 1, spread: 0.07, range: 55, reload: 1.5, price: 2500, pack: 60, packPrice: 180, heat: 0.7, kick: 0.04 },
-  shotgun: { id: 'shotgun', en: 'Shotgun', ko: '샷건', icon: '\u{1F4A2}', mag: 6, rate: 0.85, auto: false, dmg: 9, pellets: 8, spread: 0.16, range: 22, reload: 2.1, price: 3000, pack: 12, packPrice: 160, heat: 3, kick: 0.22 },
+  pistol:  { id: 'pistol',  en: 'Pistol', ko: '권총', icon: '\u{1F52B}', mag: 12, rate: 0.28, auto: false, dmg: 50, pellets: 1, spread: 0.02, range: 60, reload: 1.1, price: 0, pack: 24, packPrice: 0, heat: 1.2, kick: 0.05, infinite: true },
+  smg:     { id: 'smg',     en: 'SMG', ko: '기관단총', icon: '\u{1F4A5}', mag: 30, rate: 0.085, auto: true, dmg: 22, pellets: 1, spread: 0.07, range: 55, reload: 1.5, price: 2500, pack: 60, packPrice: 180, heat: 0.7, kick: 0.04 },
+  shotgun: { id: 'shotgun', en: 'Shotgun', ko: '샷건', icon: '\u{1F4A2}', mag: 6, rate: 0.85, auto: false, dmg: 18, pellets: 8, spread: 0.16, range: 22, reload: 2.1, price: 3000, pack: 12, packPrice: 160, heat: 3, kick: 0.22 },
   rocket:  { id: 'rocket',  en: 'Rocket launcher', ko: '로켓 발사기', icon: '\u{1F680}', mag: 1, rate: 1.2, auto: false, dmg: 110, pellets: 1, spread: 0, range: 90, reload: 2.4, price: 8000, pack: 3, packPrice: 450, heat: 8, kick: 0.5 },
   grenade: { id: 'grenade', en: 'Grenades', ko: '수류탄', icon: '\u{1F4A3}', mag: 1, rate: 1.8, auto: false, dmg: 100, pellets: 1, spread: 0, range: 30, reload: 0.9, price: 1500, pack: 3, packPrice: 120, heat: 6, kick: 0.1 },
   paint:   { id: 'paint',   en: 'Paintball gun', ko: '페인트볼 총', icon: '\u{1F3A8}', mag: 30, rate: 0.12, auto: true, dmg: 0, pellets: 1, spread: 0.05, range: 40, reload: 1.2, price: 150, pack: 0, packPrice: 0, heat: 0, kick: 0.01, infinite: true },
@@ -346,6 +346,13 @@ export class Guns {
       const d = hc.distTo(org.x, org.z);
       if (d < range + 10) cands.push({ x: hc.x, y: hc.y, z: hc.z, d, heli: true });
     }
+    if (!cands.length) {
+      for (const h of G.humans.list) {
+        if (!h.active || h.role === Role.Player || h.state !== St.Down || h.ko || !this.downedFoe(h) || !(h.role === Role.Cop || h.hostile)) continue;
+        const d = Math.hypot(h.x - org.x, h.z - org.z);
+        if (d < range && d > 1) cands.push({ x: h.x, y: h.y + 0.4, z: h.z, d, heli: false });
+      }
+    }
     // the closest wins, but what the camera is facing counts for more, and the last target is kept while it is nearly as good
     const cd = G.cameraRig.camera.getWorldDirection(this.camDir), cl = Math.hypot(cd.x, cd.z) || 1;
     const score = (c: { x: number; z: number; d: number }) => {
@@ -536,6 +543,11 @@ export class Guns {
     t.life = 0.07;
   }
 
+  /** An enemy on the ground can still be shot (a passer-by who was knocked over cannot). */
+  private downedFoe(h: Human): boolean {
+    return !h.ally && !h.leaving && h.hp > 0 && (h.role === Role.Cop || h.gang || h.hostile);
+  }
+
   /** Nearest thing along a flat ray: humans, vehicles, buildings and props. */
   /** `y0` and `slope` give the shot's height along the ray (a bullet fired from the chest at the crosshair rises or falls), so it can pass over low props and roofs. */
   private trace(ox: number, oz: number, dx: number, dz: number, range: number, ignore: GameVehicle | null, y0 = 1.3, slope = 0): Hit | null {
@@ -551,10 +563,15 @@ export class Guns {
       if (d2 > r * r) return -1;
       return Math.max(0, proj - Math.sqrt(r * r - d2));
     };
+    let lying: { t: number; human: Human } | null = null;
     for (const h of G.humans.list) {
-      if (!h.active || h.role === Role.Player || h.state === St.Dead || h.state === St.Down || h.ko) continue;
+      if (!h.active || h.role === Role.Player || h.state === St.Dead || h.ko) continue;
+      const down = h.state === St.Down;
+      if (down && !this.downedFoe(h)) continue;
       const t = circle(h.x, h.z, 0.5);
-      if (t >= 0 && yAt(t) >= h.y - 0.2 && yAt(t) <= h.y + 1.9) take(t, { kind: 'human', human: h });
+      if (t < 0 || t >= range || yAt(t) < h.y - 0.2 || yAt(t) > h.y + 1.9) continue;
+      if (!down) take(t, { kind: 'human', human: h });
+      else if (!lying || t < lying.t) lying = { t, human: h };
     }
     for (const v of G.vehicles) {
       if (v === ignore || v.ctrl.wrecked) continue;
@@ -586,7 +603,9 @@ export class Guns {
       }
       if (okk && yAt(t0) <= (b.h ?? 25)) take(t0, { kind: 'box', box: b });
     }
-    return best;
+    const front = best as Hit | null;
+    if (lying && (!front || (front.kind !== 'human' && lying.t < front.t))) return { t: lying.t, kind: 'human', human: lying.human };
+    return front;
   }
 
   private impact(hit: Hit, dx: number, dz: number, g: GunDef): void {
@@ -603,20 +622,25 @@ export class Guns {
       } else {
         G.popups.spawn(h.x, 2.2, h.z, 'SPLAT', '#ff4dd2');
         G.vfx.emitDebris(h.x, 1.2, h.z, dx * 2, dz * 2, 0xff4dd2, 6);
-        h.fleeing = true;
+        // paint in the eyes of somebody who is after you: blind for a while (everyone else just runs)
+        if (h.role === Role.Cop) { if (h.blindT <= 0) G.popups.spawn(h.x, 2.8, h.z, bi('Cannot see!', '앞이 안 보여!'), '#ff4dd2'); h.blindT = 6; }
+        else h.fleeing = true;
       }
     } else if (hit.kind === 'vehicle' && hit.vehicle) {
       const v = hit.vehicle;
       if (g.dmg > 0) {
         G.hud.hitMarker();
-        v.ctrl.damage(this.dmgOf(g) * 0.004);
+        v.ctrl.damage(this.dmgOf(g) * 0.002);
         G.indicators.hitVehicle(v);
         if (v.isPolice) G.addHeat(2);
         // a lucky hit can burst a tyre: slower and less grip
         if (rand01() < 0.07 && v !== G.driving && v.popTire()) { G.popups.spawn(v.x, 2, v.z, bi('FLAT TIRE', '타이어 펑크'), '#ffd23a'); }
         G.vfx.emitSparks(px, 1, pz, 9);                                      // metal: a bright shower of sparks
         if (v.ctrl.hp < 0.35) G.vfx.emitDust(px, pz, 0, 0, 2);
-      } else G.vfx.emitDebris(px, 1, pz, dx, dz, 0xff4dd2, 5);
+      } else {
+        G.vfx.emitDebris(px, 1, pz, dx, dz, 0xff4dd2, 5);
+        if (v.isPolice) { if (v.blindT <= G.time) G.popups.spawn(v.x, 2.4, v.z, bi('Windscreen painted!', '앞유리에 페인트!'), '#ff4dd2'); v.blindT = G.time + 5; v.ctrl.vx *= 0.85; v.ctrl.vz *= 0.85; }
+      }
     } else if (hit.kind === 'target' && hit.target) {
       G.range.hit(hit.target);
       G.hud.hitMarker();

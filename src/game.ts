@@ -87,6 +87,9 @@ import { Sandbox } from './sandbox';
 import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
+import { Onboard } from './onboard';
+import { Today } from './today';
+import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
 import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
 import { loadPropModels, PROP_KEYS } from './propmodels';
@@ -295,6 +298,9 @@ export class Game {
   dialogue!: Dialogue;
   beats!: StoryBeats;
   tips!: Tips;
+  onboard!: Onboard;
+  today!: Today;
+  homeDecor!: HomeDecor;
   friendStories!: FriendStories;
   market!: NightMarket;
   trophies!: Trophies;
@@ -524,6 +530,9 @@ export class Game {
     this.dialogue = new Dialogue(this);
     this.beats = new StoryBeats(this);
     this.tips = new Tips(this);
+    this.onboard = new Onboard(this);
+    this.today = new Today(this);
+    this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
     this.market = new NightMarket(this);
     this.trophies = new Trophies(this);
@@ -1259,8 +1268,7 @@ export class Game {
 
   pay(price: number): boolean {
     // charm gets you a discount; the market moves from day to day; and shopkeepers are kinder to people they like (the district's feeling for you)
-    const tier = this.reputation.tier(this.focusX, this.focusZ);
-    price = Math.round(price * this.skills.priceMul * this.clock.market() * (tier === 'friendly' ? 0.93 : tier === 'hostile' ? 1.18 : 1) * (this.society?.priceMul(this.focusX, this.focusZ) ?? 1));
+    price = Math.round(price * this.skills.priceMul * this.clock.market() * this.reputation.priceMul(this.focusX, this.focusZ) * (this.society?.priceMul(this.focusX, this.focusZ) ?? 1));
     if (this.cash < price) { this.hud.toast(t('ui.toast.notenough')); return false; }
     this.cash -= price;
     this.saveDirty = true;
@@ -1493,6 +1501,7 @@ export class Game {
     this.story.update(dt);
     this.beats.update(dt);
     this.tips.update(dt);
+    this.onboard.update(dt);
     this.market.update(dt);
     this.voices.update(dt);
     this.collectibles.update(dt);
@@ -1533,7 +1542,7 @@ export class Game {
 
   /** Story guidance: road route to the goal, the guide arrow and its distance. */
   private updateGuide(dt: number): void {
-    const o = this.daily.active ? this.daily.guideGoal() : this.race.active ? this.race.guideGoal() : this.story.objective();
+    const o = this.daily.active ? this.daily.guideGoal() : this.race.active ? this.race.guideGoal() : this.today.goal() ?? this.story.objective();
     this.goal = o;
     if (!o) { this.route = null; this.hud.setNav(null, ''); this.hud.setRoute(null); return; }
     const fx = this.focusX, fz = this.focusZ;
@@ -1823,7 +1832,7 @@ export class Game {
         this.hitStop = Math.max(this.hitStop, atk.stop);
         if (att.role === Role.Player) this.indicators.hitHuman(tgt);
         this.cameraRig.shake(Math.min(0.7, atk.dmg / 70));
-        this.audio.impact(att.weapon === 1 ? 'bat' : atk.kind === 'kick' ? 'kick' : 'punch');
+        this.audio.impact(att.weapon === 1 && atk.kind === 'swing' ? 'bat' : atk.kind === 'kick' ? 'kick' : 'punch');
         if (att.role === Role.Player && !tgt.ally) this.skills.fought();
         if (att.role === Role.Player && this.assaultCooldown <= 0) {
           this.addHeat(tgt.gang ? 0 : tgt.role === Role.Cop ? 20 : 8);
@@ -1868,7 +1877,7 @@ export class Game {
         this.audio.whoosh(atk.kind !== 'punch');
         if (atk.kind === 'swing' && att.role === Role.Player) this.slash.fire(att.x, att.y + 1.1, att.z, att.heading);
       },
-      onPickup: (kind) => { if (kind === 'bat') this.loadout.set('bat'); this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (1 or V switches weapons)', '야구방망이를 주웠어요! (1이나 V로 무기 바꾸기)') : t('ui.toast.baton')); this.audio.cash(); this.saveDirty = true; },
+      onPickup: (kind) => { if (kind === 'bat') this.loadout.set('bat'); this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (it is in your melee slot, 1)', '야구방망이를 주웠어요! (근접 칸에 넣었어요, 1)') : t('ui.toast.baton')); this.audio.cash(); this.saveDirty = true; },
       onStep: () => this.audio.step(),
       onWhiff: () => { /* dodged */ },
     };
@@ -2634,6 +2643,8 @@ export class Game {
     for (const m of this.sky.markers()) this.pushBlip(m.x, m.z, m.color, false, 4);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
+    const way = this.today.goal();
+    if (way) this.pushBlip(way.x, way.z, '#8dff7a', true, 6.5);
     for (let i = 0; i < this.collectibles.total; i++) {
       if (this.collectibles.isCollected(i)) continue;
       const sp = this.collectibles.spot(i);
