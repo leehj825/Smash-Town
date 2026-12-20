@@ -1868,7 +1868,7 @@ export class Game {
         this.audio.whoosh(atk.kind !== 'punch');
         if (atk.kind === 'swing' && att.role === Role.Player) this.slash.fire(att.x, att.y + 1.1, att.z, att.heading);
       },
-      onPickup: (kind) => { if (kind === 'bat') this.loadout.set('bat'); this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (1 or V switches weapons)', '야구방망이를 주웠어요! (1이나 V로 무기 바꾸기)') : t('ui.toast.baton')); this.audio.cash(); this.saveDirty = true; },
+      onPickup: (kind) => { if (kind === 'bat') this.loadout.set('bat'); this.hud.toast(kind === 'bat' ? bi('You picked up a baseball bat! (it is in your melee slot, 1)', '야구방망이를 주웠어요! (근접 칸에 넣었어요, 1)') : t('ui.toast.baton')); this.audio.cash(); this.saveDirty = true; },
       onStep: () => this.audio.step(),
       onWhiff: () => { /* dodged */ },
     };
