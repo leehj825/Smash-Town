@@ -603,7 +603,9 @@ export class Guns {
       } else {
         G.popups.spawn(h.x, 2.2, h.z, 'SPLAT', '#ff4dd2');
         G.vfx.emitDebris(h.x, 1.2, h.z, dx * 2, dz * 2, 0xff4dd2, 6);
-        h.fleeing = true;
+        // paint in the eyes of somebody who is after you: blind for a while (everyone else just runs)
+        if (h.role === Role.Cop) { if (h.blindT <= 0) G.popups.spawn(h.x, 2.8, h.z, bi('Cannot see!', '앞이 안 보여!'), '#ff4dd2'); h.blindT = 6; }
+        else h.fleeing = true;
       }
     } else if (hit.kind === 'vehicle' && hit.vehicle) {
       const v = hit.vehicle;
@@ -616,7 +618,10 @@ export class Guns {
         if (rand01() < 0.07 && v !== G.driving && v.popTire()) { G.popups.spawn(v.x, 2, v.z, bi('FLAT TIRE', '타이어 펑크'), '#ffd23a'); }
         G.vfx.emitSparks(px, 1, pz, 9);                                      // metal: a bright shower of sparks
         if (v.ctrl.hp < 0.35) G.vfx.emitDust(px, pz, 0, 0, 2);
-      } else G.vfx.emitDebris(px, 1, pz, dx, dz, 0xff4dd2, 5);
+      } else {
+        G.vfx.emitDebris(px, 1, pz, dx, dz, 0xff4dd2, 5);
+        if (v.isPolice) { if (v.blindT <= G.time) G.popups.spawn(v.x, 2.4, v.z, bi('Windscreen painted!', '앞유리에 페인트!'), '#ff4dd2'); v.blindT = G.time + 5; v.ctrl.vx *= 0.85; v.ctrl.vz *= 0.85; }
+      }
     } else if (hit.kind === 'target' && hit.target) {
       G.range.hit(hit.target);
       G.hud.hitMarker();

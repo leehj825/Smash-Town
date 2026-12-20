@@ -57,6 +57,11 @@ Plug in or pair a controller, then press any button; the on-screen hints switch 
 
 ## What's in the game
 
+- **First day:** a new story is taught by doing (one line of help and a blinking button, $60 in small rewards). The phone lists three **things to do today** and guides you there.
+- **Your house:** buy furniture and a gun rack at home (`L` or the on-screen button); each piece adds a little armour when you rest.
+- **Neighbourhood standing:** from hero (15% off) to feared (Main Street shops refuse you).
+- **Weapon feel:** the bat launches, the baton stuns, paintball blinds police and gangs.
+
 - **City:** a ~600 × 580 m procedurally generated road network (alleys, streets, avenues, a coastal highway, pedestrian streets, dead ends) with Sunset Beach, Old Town (lit `24h MOTEL` / `DONUTS` signboards), Downtown with a fountain plaza, suburbs with houses and a lake, a Harbor with a boat basin, parks, a river crossed by bridges, forest corners and mountains. Instanced palms, trees, lamps, hydrants, benches, newsstands and trash cans.
 - **Vehicles:** 12 procedural vehicles - eight player cars (sports, sedan, taxi, pickup, muscle, supercar, limo, monster truck) plus police cruiser, interceptor, SWAT van and armored truck - with arcade drift physics, nitro, damage stages (sparks → smoke → flames → explosion) and ramp jumps.
 - **On-foot combat:** blocky humanoid rig on the same 15-joint skeleton as [`model_check`](https://github.com/leehj825/model_check) (`hips, torso, head, hip/knee/ank, sh/el/wr`, left = +x, right-hand weapon socket), animated with the **motion-capture clips from `model_check`** (idle, walk, run, strafe, backpedal, punch ×3, kick, bat swings, dodge roll, hit react, knockdown/get-up, jump), time-warped so each strike lands in the GDD's active window. Hit-stop, screen shake, slash trails and comic `POW!` / `WHAM!` / `SMASH!` popups (localized `퍽!` / `쾅!` / `박살!`).

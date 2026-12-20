@@ -18,6 +18,8 @@ let nextId = 1;
 
 /** A vehicle in the world: physics controller + model + AI state. */
 export class GameVehicle {
+  /** Game time until which paint covers the windscreen (police cars hold their fire). */
+  blindT = 0;
   readonly id = nextId++;
   readonly ctrl: CarController;
   private aiMode: AIMode;

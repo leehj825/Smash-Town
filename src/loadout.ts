@@ -111,6 +111,18 @@ export class Loadout {
   }
 
   /** Take out what a slot holds (a number key or a tap). Melee again puts it away; a tool is chosen, and used at once on touch. */
+  private hinted = new Set<ItemId>();
+  /** Say once per visit what makes this weapon different. */
+  private feel(id: ItemId): void {
+    const t: Partial<Record<ItemId, [string, string]>> = {
+      bat: ['Bat: sends people flying', '배트: 멀리 날려 보내요'], baton: ['Baton: stuns for a long time', '경찰봉: 오래 기절시켜요'], paint: ['Paintball: blinds police and gangs', '페인트볼: 경찰과 갱의 눈을 가려요'],
+    };
+    const l = t[id];
+    if (!l || this.hinted.has(id)) return;
+    this.hinted.add(id);
+    this.game.hud.toast(bi(l[0], l[1]), 2200);
+  }
+
   draw(slot: SlotId, putAway = true): void {
     const G = this.game, H = G.humans, pl = H.player;
     const id = this.item(slot);
@@ -128,6 +140,7 @@ export class Loadout {
     G.gear.c4Mode = false;
     const w = weaponIndex(id);
     pl.weapon = putAway && slot === 'melee' && pl.weapon === w ? 0 : w;
+    if (pl.weapon === w) this.feel(id);
   }
 
   /** Food when hurt, otherwise armour. */

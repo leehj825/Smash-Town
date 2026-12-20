@@ -94,7 +94,7 @@ export class PoliceFire {
     // the gunmen of a gang that has turned on you (any wanted level), a little slower and weaker than the police
     if (G.onFoot) {
       for (const h of G.humans.list) {
-        if (!h.active || !h.gang || !h.shooter || !h.hostile || h.ko || h.leaving) continue;
+        if (!h.active || !h.gang || !h.shooter || !h.hostile || h.ko || h.leaving || h.blindT > 0) continue;
         if (h.state === St.Down || h.state === St.Dead || h.state === St.Attack || h.state === St.Hit) continue;
         const d = Math.hypot(h.x - G.focusX, h.z - G.focusZ);
         if (d < 3 || d > 24) continue;
@@ -110,7 +110,7 @@ export class PoliceFire {
     // foot cops: the ones marked as shooters, standing off at a distance
     if (G.onFoot) {
       for (const h of G.humans.list) {
-        if (!h.active || h.role !== Role.Cop || !h.shooter || h.ko || h.riot || h.leaving) continue;
+        if (!h.active || h.role !== Role.Cop || !h.shooter || h.ko || h.riot || h.leaving || h.blindT > 0) continue;
         if (h.state === St.Down || h.state === St.Dead || h.state === St.Attack || h.state === St.Hit) continue;
         const d = Math.hypot(h.x - px, h.z - pz);
         if (d < 3 || d > 26) continue;
@@ -124,7 +124,7 @@ export class PoliceFire {
     if (G.stars >= 3) {
       const cars: { v: GameVehicle; d: number }[] = [];
       for (const v of G.vehicles) {
-        if (!v.isPolice || v.ai !== 'police' || v.ctrl.wrecked) continue;
+        if (!v.isPolice || v.ai !== 'police' || v.ctrl.wrecked || v.blindT > G.time) continue;
         const d = Math.hypot(v.x - px, v.z - pz);
         if (d > 5 && d < 32) cars.push({ v, d });
       }
