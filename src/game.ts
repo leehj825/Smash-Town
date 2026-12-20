@@ -1,3 +1,4 @@
+import { Choices, type Choice } from './choices';
 import { Errands } from './errands';
 import { openGarageMenu } from './garageui';
 import { ValleyLife } from './valleylife';
@@ -273,6 +274,7 @@ export class Game {
   thieves!: Thieves;
   factions!: Factions;
   readonly insides = new Insides(this);
+  readonly choices = new Choices();
   clock!: Clock;
   completion!: Completion;
   riots!: Riots;
@@ -1317,6 +1319,11 @@ export class Game {
     if (input.wasPressed('Escape') && this.state === 'garage') this.closeGarage();
     if (this.state === 'dialog' && (input.wasPressed('KeyF') || input.wasPressed('Enter') || input.wasPressed('Space'))) this.advanceDialog();
 
+    {
+      const p = this.humans.player;
+      this.choices.update(dt, input, this.state === 'play' && this.onFoot && !this.inside && !this.climb && p.hp > 0, p.x, p.z);
+    }
+
     if (this.inside) {
       this.insides.update(dt);
       this.indicators.update(dt);   // or a bar left from outside stays stuck on the screen
@@ -1328,6 +1335,10 @@ export class Game {
     if (this.state === 'play') {
       if (this.daily.active && (input.wasPressed('KeyF') || input.wasPressed('KeyE'))) this.enterExit(); // during the daily run F only gets in and out of cars
       else if (input.wasPressed('KeyF') || input.wasPressed('KeyE')) {
+        const here = this.interactions();
+        if (here.list.length >= 2) this.choices.show(here.list, this.humans.player.x, this.humans.player.z);
+        else if (here.shut && here.list.length === 1) here.list[0].run();   // a shut door must not block the one other thing
+        else {
         const lo = this.climber.option();
         const door = this.onFoot && !this.climb ? this.interiors.roomAt(this.humans.player.x, this.humans.player.z, 2.6) : null;
         const mach = this.onFoot && !lo && !door ? this.machines.nearest(this.humans.player.x, this.humans.player.z) : null;
@@ -1368,6 +1379,7 @@ export class Game {
         else if (door && !this.humans.player.roof) this.enterBuilding(door);
         else if (mach) this.machines.use(mach);
         else this.enterExit();
+        }
       }
       if (input.wasPressed('KeyR')) { if (this.onFoot) this.guns.reload(); else this.resetCar(); }
     }
@@ -2382,9 +2394,52 @@ export class Game {
     }
   }
 
+  /**
+   * Everything F could do where the player stands, on foot. With two or more the player picks; a single one is left to the usual
+   * order. `shut` says a closed shop door is here too.
+   */
+  private interactions(): { list: Choice[]; shut: boolean } {
+    const list: Choice[] = [];
+    const pl = this.humans.player;
+    if (!this.onFoot || this.climb || pl.roof || this.snow.mode || this.animalPlay.mounted) return { list, shut: false };
+    const add = (prompt: string, run: () => void) => list.push({ label: prompt.replace(/^\[F\]\s*/, ''), run });
+    const near = <T>(o: { near(): T | null; prompt(x: T): string; act(x: T): void }) => { const x = o.near(); if (x) add(o.prompt(x), () => o.act(x)); };
+
+    const wit = this.witnesses.near();
+    if (wit) add(this.witnesses.prompt(), () => this.witnesses.act(wit));
+    const npc = this.npcs.nearest();
+    const cit = npc ? null : this.townsfolk.near();
+    if (npc) add(this.npcs.prompt(npc), () => this.npcs.talk(npc));
+    else if (cit) add(this.townsfolk.prompt(cit), () => this.townsfolk.talk(cit));
+
+    const door = this.interiors.roomAt(pl.x, pl.z, 2.6);
+    const shut = !!door && this.shopClosed(door);
+    const home = door ? -1 : this.hideouts.homeNear();
+    if (door && !shut) add(`${bi('[F] Enter', '[F] 들어가기')} ${bi(door.en, door.ko)}`, () => this.enterBuilding(door));
+    else if (home >= 0) {
+      if (this.hideouts.ownsHome(home)) add(bi('[F] Go home', '[F] 집에 들어가기'), () => this.enterBuilding(this.interiors.rooms.find((r) => r.id === 'home')!));
+      else add(`${bi('[F] Buy this house', '[F] 이 집 사기')} - $${Hideouts.HOME_PRICE.toLocaleString('en-US')}`, () => this.hideouts.buyHome(home));
+    }
+
+    const stop = this.transit.near();
+    if (stop >= 0) add(this.transit.prompt(stop), () => this.transit.ride(stop));
+    near(this.animalPlay); near(this.trade); near(this.isleAdventure); near(this.regionJobs); near(this.mineWork);
+    near(this.camping); near(this.residents); near(this.countryEvents); near(this.snow);
+    const lo = this.climber.option();
+    if (lo) add(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'), () => this.climber.start(lo));
+    const mach = this.machines.nearest(pl.x, pl.z);
+    if (mach) add(this.machines.prompt(mach), () => this.machines.use(mach));
+    const car = this.nearestVehicle(3.2);
+    if (car && car.ctrl.speed < 4) add(t('ui.hint.enter_car'), () => this.enterExit());   // a car driving past is not a choice
+    return { list, shut };
+  }
+
   private updatePrompt(): void {
-    if (this.state !== 'play') { this.hud.setPrompt(null); return; }
+    if (this.state !== 'play' || this.choices.open) { this.hud.setPrompt(null); return; }
     if (this.onFoot) {
+      const here = this.interactions();
+      if (here.list.length >= 2) { this.hud.setPrompt(`${bi('[F] Choose', '[F] 고르기')}: ${here.list.slice(0, 4).map((c) => c.label).join(' / ')}`); return; }
+      if (here.shut && here.list.length === 1) { this.hud.setPrompt(`[F] ${here.list[0].label}`); return; }
       const lo = this.climber.option();
       const door = this.climb ? null : this.interiors.roomAt(this.humans.player.x, this.humans.player.z, 2.6);
       if (lo) this.hud.setPrompt(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'));

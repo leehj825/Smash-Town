@@ -534,3 +534,12 @@ body:has(#loading:not([hidden])) #touch, body:has(#loading:not([hidden])) #hud {
 body.lefty #touch .zone-left { left: auto; right: 14px; transform-origin: right bottom; }
 body.lefty #touch .zone-right { right: auto; left: 14px; transform-origin: left bottom; }
 @media (max-height: 460px) { body.lefty #touch .zone-left { left: auto; right: 10px; } body.lefty #touch .zone-right { right: auto; left: 10px; } }
+
+/* ---- the picker for overlapping F actions ---- */
+#choose { position: fixed; left: 50%; bottom: 30%; transform: translateX(-50%); z-index: 30; display: none; flex-direction: column; gap: 6px; width: max-content; max-width: 80vw; }
+#choose.open { display: flex; }
+#choose button { padding: 9px 16px; border-radius: 10px; background: rgba(14,18,28,.92); color: #fff; font-size: 15px; border: 2px solid rgba(255,255,255,.45); cursor: pointer; }
+#choose button.sel { border-color: #ffd23a; }
+#choose button.choose-close { padding: 5px 16px; font-size: 12px; opacity: .8; }
+.is-touch #choose button { font-size: 13px; padding: 7px 14px; }
+.is-touch #choose button.choose-close { font-size: 11px; padding: 4px 14px; }
