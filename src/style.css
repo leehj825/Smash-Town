@@ -113,12 +113,15 @@ button.big.ghost { background: transparent; border: 2px solid rgba(255,255,255,.
 #foot-hud { display: none; flex-direction: column; align-items: flex-end; gap: 6px; }
 #telemetry.foot #foot-hud { display: flex; }
 #telemetry.foot #speedo-wrap, #telemetry.foot .bars, #telemetry.foot .hints-drive { display: none; }
-#weapon-slots { display: flex; gap: 6px; }
-.slot { width: 62px; padding: 5px 4px; text-align: center; border-radius: 10px; background: rgba(14,18,28,.7); border: 2px solid rgba(255,255,255,.35); font-size: 10px; line-height: 1.2; position: relative; }
+#loadout { display: flex; gap: 6px; }
+#loadout[hidden] { display: none; }
+.slot { font: inherit; color: #fff; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; width: 62px; padding: 5px 4px; text-align: center; border-radius: 10px; background: rgba(14,18,28,.7); border: 2px solid rgba(255,255,255,.35); font-size: 10px; line-height: 1.2; position: relative; }
 .slot b { position: absolute; top: 2px; left: 6px; font-size: 10px; opacity: .8; }
 .slot i { display: block; font-style: normal; font-size: 22px; }
 .slot.sel { border-color: #ffd500; background: rgba(60,50,0,.75); box-shadow: 0 0 10px rgba(255,213,0,.5); }
-.slot.locked { opacity: .35; }
+.slot.empty { opacity: .45; }
+.slot span, .slot small { display: block; white-space: nowrap; overflow: hidden; }
+.slot small { opacity: .8; min-height: 1.2em; }
 .hints-foot { list-style: none; margin: 0; padding: 0; text-align: right; font-size: 11px; line-height: 1.5; font-weight: 600; opacity: .92; }
 
 
@@ -282,8 +285,11 @@ button.big:disabled { filter: grayscale(.8); opacity: .55; cursor: default; }
 
 /* guns */
 #ammo { font-size: 16px; font-weight: 800; color: #ffd23a; text-align: right; }
-.slot.gun[hidden] { display: none; }
-#weapon-slots { flex-wrap: wrap; justify-content: flex-end; max-width: 440px; }
+#loadout.floating { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 6; gap: 4px; }
+#loadout.floating .slot { width: 44px; padding: 3px 1px; font-size: 9px; }
+#loadout.floating .slot b { display: none; }
+#loadout.floating .slot i { font-size: 17px; }
+body.dialog-open #loadout { visibility: hidden; }
 #btn-reload { position: absolute; right: 18px; bottom: 178px; width: 54px; height: 54px; border-radius: 50%; border: 2px solid #ffd23a; background: rgba(14,18,28,.75); color: #ffd23a; font-weight: 800; pointer-events: auto; display: none; }
 body.foot-mode.can-reload #btn-reload { display: block; }
 @media (max-height: 460px) { #btn-reload { bottom: 132px; width: 46px; height: 46px; right: 20px; } }
@@ -397,12 +403,21 @@ body:not(.is-touch) #btn-gear, body:not(.is-touch) #btn-phone { display: none; }
 #touch .gunrow { display: flex; }
 body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunrow #btn-auto, body:not(.foot-mode) #touch .gunrow #btn-reload, body:not(.gun-out) #touch .gunrow #btn-aim, body:not(.gun-out) #touch .gunrow #btn-auto, body:not(.gun-out) #touch .gunrow #btn-reload { display: none; }
 #touch .gunrow #btn-gear, #touch .gunrow #btn-phone { position: static; width: 52px; height: 52px; font-size: 11px; }
-#wheel { position: fixed; inset: 0; z-index: 60; display: none; background: radial-gradient(circle, rgba(0,0,0,.35), rgba(0,0,0,.6)); }
-#wheel.open { display: block; }
-#wheel .wheel-item { position: absolute; transform: translate(-50%, -50%); min-width: 96px; max-width: 130px; padding: 8px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.7); background: rgba(14,18,28,.85); color: #fff; font: inherit; font-size: 13px; line-height: 1.25; cursor: pointer; touch-action: manipulation; }
-#wheel .wheel-item small { display: block; opacity: .75; font-size: 11px; }
-#wheel .wheel-item:hover, #wheel .wheel-item:active { background: rgba(255,213,0,.5); }
-#wheel .wheel-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 13px; text-align: center; max-width: 150px; opacity: .85; pointer-events: none; }
+#bag { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+#bag.open { display: flex; }
+#bag .bag-panel { box-sizing: border-box; width: min(520px, calc(100vw - 16px)); max-height: calc(100vh - 12px); overflow-y: auto; padding: 8px 10px; border-radius: 14px; background: rgba(14,18,28,.94); border: 2px solid rgba(255,255,255,.45); color: #fff; touch-action: pan-y; }
+#bag .bag-head { display: flex; align-items: center; gap: 10px; }
+#bag .bag-head small { flex: 1; opacity: .75; font-size: 11px; }
+#bag .bag-close { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: none; color: #fff; font: inherit; cursor: pointer; }
+#bag .bag-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+#bag .bag-row h4 { margin: 0; width: 66px; flex: none; font-size: 11px; opacity: .8; }
+#bag .bag-items { display: flex; flex-wrap: wrap; gap: 5px; font-size: 11px; }
+#bag .bag-item { width: 96px; min-height: 46px; padding: 2px 3px; border-radius: 10px; border: 2px solid rgba(255,255,255,.35); background: rgba(30,36,52,.9); color: #fff; font: inherit; font-size: 10px; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+#bag .bag-item i { font-style: normal; font-size: 15px; margin-right: 3px; }
+#bag .bag-item small { display: block; opacity: .8; }
+#bag .bag-item.sel { border-color: #ffd500; background: rgba(60,50,0,.85); }
+#bag .bag-item.stored { opacity: .45; }
+#bag .bag-heal { background: rgba(30,90,60,.9); }
 
 #phone { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
 #phone.open { display: flex; }
@@ -474,6 +489,7 @@ html.big-ui .title-panel { zoom: 1; }
 .is-touch #gig-title { font-size: 9px; letter-spacing: 1px; }
 .is-touch #gig-obj { font-size: 11px; margin-top: 0; }
 .is-touch #gig-time { font-size: 13px; margin-top: 0; }
+.is-touch.foot-mode #prompt { bottom: 74px; }
 .is-touch #prompt { bottom: 14%; padding: 4px 12px; font-size: 12px; border-width: 1.5px; border-radius: 8px; }
 .is-touch #toast { top: 78px; padding: 4px 12px; font-size: 12px; border-width: 1.5px; border-radius: 9px; max-width: 70vw; }
 

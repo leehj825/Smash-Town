@@ -260,6 +260,33 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(ko.seen && ko.state === 'play' && ko.room === 'hospital' && ko.hp > 0 && Math.abs(ko.hour1 - 14) < 0.5, 'knocked out in a shop: you come round in the clinic, four hours later', JSON.stringify(ko));
+    // health bars and arrows do not stay stuck on the screen: not indoors, and not after waking up in the clinic
+    const hb = await p2.evaluate(() => {
+      const G = window.__smash.game, I = G.indicators, pl = G.humans.player, room = G.interiors.rooms.find((q) => q.exit);
+      const shown = () => I.bars.filter((q) => q.el.style.display !== 'none').length + I.warns.filter((q) => q.el.style.opacity !== '0').length;
+      const fight = () => {
+        const h = G.humans.list.find((q) => q.active && q !== pl && q.state !== 8);
+        const c = G.cameraRig.camera, f = c.getWorldDirection(new c.position.constructor());
+        I.hitHuman(h); I.warn(c.position.x - f.x * 20, c.position.z - f.z * 20, true);
+      };
+      const out = {};
+      G.state = 'play'; G.inside = null; G.stars = 0; G.warnT = 0; G.crashScene = null; G.onFoot = true; G.driving = null;
+      G.humans.setPlayerActive(true, pl.x, pl.z, 0);
+      // walking into a shop
+      fight(); out.before = I.bars.length;
+      G.inside = room; G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2, Math.PI);
+      for (let i = 0; i < 100; i++) G.update(0.05);
+      out.indoorShown = shown(); out.indoorBars = I.bars.length;
+      // knocked out with a bar and an arrow still up
+      G.shopstaff.leave(); G.inside = null; G.interiors.lightRoom(null);
+      G.humans.setPlayerActive(true, G.world.spawn.x, G.world.spawn.z, 0); G.update(0.05);
+      fight(); G.state = 'wasted'; G.stateTimer = 0.01; G.update(0.05);
+      out.room = G.inside && G.inside.id; out.wakeShown = shown(); out.wakeBars = I.bars.length;
+      G.shopstaff.leave(); G.inside = null; G.driving = G.lastDriven; G.onFoot = false; G.humans.setPlayerActive(false, 0, 0, 0); G.interiors.lightRoom(null);
+      return out;
+    });
+    ok(hb.before > 0 && hb.indoorShown === 0 && hb.indoorBars === 0, 'walking indoors hides health bars and arrows, and they time out', JSON.stringify(hb));
+    ok(hb.room === 'hospital' && hb.wakeShown === 0 && hb.wakeBars === 0, 'waking up in the clinic clears health bars and arrows', JSON.stringify(hb));
     // the setting: classic handling brings back the old physics (no soft flag, no cap)
     const cl = await p2.evaluate(() => {
       const G = window.__smash.game; document.querySelector('button[data-a="softDrive"][data-v="0"]').click(); G.update(0.05);

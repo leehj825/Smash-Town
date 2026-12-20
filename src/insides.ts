@@ -122,10 +122,12 @@ export class Insides {
     G.hud.setPrompt(G.state === 'play' ? (G.npcs.nearest() ? G.npcs.prompt(G.npcs.nearest()!) : null) ?? (ck ? G.townsfolk.prompt(ck) : null) ?? G.townlife.insideTick(room) ?? G.story.inspectPrompt(room) ?? G.shopprops.prompt(room) ?? G.shops.prompt(room) : null);
     document.body.classList.toggle('can-rob', G.shops.canRob(room) && Math.hypot(pl.x - room.counter.x, pl.z - room.counter.z) < 3.4);
     G.progress.tick(dt);
+    G.bag.update();
     G.updateLights();
     G.hud.update(G.followable, 1, 1, false, [], dt);
     G.hud.setNav(null, ''); G.hud.setRoute(null);
-    G.hud.setFootMode(true, pl.weapon, G.humans.ownedFlags());
+    G.hud.setFootMode(true);
+    G.loadout.render();
     G.hud.setAmmo(G.guns.hudText());
     G.hud.setReloadButton(false);
     G.hud.setPlayerHp(Math.max(0, pl.hp / pl.maxHp));

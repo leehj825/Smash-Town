@@ -515,8 +515,6 @@ export class Humans {
   bodySpeed = 1;
   /** Riding a horse (see animals.ts) multiplies the player's speed. */
   rideSpeed = 1;
-  /** The load's drag on the player's speed (set by the game from the gear: 1 = none). */
-  loadSpeed = 1;
   setBody(health: number, power: number, speed: number): void {
     this.player.maxHp = 100 + 20 * health;
     this.player.hp = Math.min(this.player.hp, this.player.maxHp);
@@ -549,9 +547,15 @@ export class Humans {
 
   healPlayer(): void { this.player.hp = this.player.maxHp; }
 
+  /** Set by the game: is this weapon in a slot (the others are in storage, see loadout.ts)? */
+  carried: (weapon: number) => boolean = () => true;
+  /** Set by the game: a number key 1-5 (the slots and food) was pressed. */
+  onSlotKey: (n: number) => void = () => { /* no game yet */ };
+
   ownedFlags(): boolean[] { return [0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => this.weaponOwned(s)); }
 
   weaponOwned(slot: number): boolean {
+    if (!this.carried(slot)) return false;
     if (slot === 1) return this.batOwned;
     if (slot === 2) return this.unlockedBaton;
     if (slot >= 3) return !!this.guns[slot - 3];
@@ -611,11 +615,8 @@ export class Humans {
     h.recoil = Math.max(0, h.recoil - dt * 7);
     this.combatTimer = Math.max(0, this.combatTimer - dt);
 
-    // weapon switching: 1 fists, 2 bat, 3 baton; wheel / V cycle
-    if (inp.wasPressed('Digit1')) this.equip(0);
-    if (inp.wasPressed('Digit2')) this.equip(1);
-    if (inp.wasPressed('Digit3')) this.equip(2);
-    for (let k = 4; k <= 9; k++) if (inp.wasPressed('Digit' + k)) this.equip(k - 1);
+    // weapons: 1-4 the slots, 5 food or armour; wheel / V cycle through what you carry
+    for (let k = 1; k <= 5; k++) if (inp.wasPressed('Digit' + k)) this.onSlotKey(k);
     const cycle = (d: number) => {
       const slots = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((s) => this.weaponOwned(s));
       this.player.weapon = slots[(slots.indexOf(this.player.weapon) + d + slots.length) % slots.length];
@@ -656,7 +657,7 @@ export class Humans {
     // locomotion
     if (free || !h.grounded) {
       const sprint = inp.nitro && h.grounded;
-      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.loadSpeed * this.rideSpeed * (h.slowT > 0 ? 0.6 : 1) : 1);
+      const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.rideSpeed * (h.slowT > 0 ? 0.6 : 1) : 1);
       const dvx = (mag > 0.05 ? (mx / Math.max(mag, 1e-4)) * max : 0) - h.mvx;
       const dvz = (mag > 0.05 ? (mz / Math.max(mag, 1e-4)) * max : 0) - h.mvz;
       const dl = Math.hypot(dvx, dvz);

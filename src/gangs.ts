@@ -171,6 +171,11 @@ export class Gangs {
     z.members = [];
   }
 
+  /** Take every turf crew off the street (the daily run needs the room); they come back when you are near again. */
+  clearCrews(): void {
+    for (const z of this.zones) { for (const m of z.members) this.game.humans.removeGang(m); z.members = []; }
+  }
+
   private spawnCrew(z: Zone): void {
     const G = this.game;
     z.members = [];

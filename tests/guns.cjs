@@ -24,7 +24,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     await p.waitForTimeout(600);
 
     // buy guns in the garage
-    await S(() => { g().addCash(50000); g().openGarage(); });
+    await S(() => { g().addCash(50000); g().loadout.carryAll = true; g().openGarage(); });
     await p.click('.gtab[data-tab="arms"]');
     const c0 = await S(() => g().cashAmount);
     await p.click('button.gbuy[data-g="shotgun"]');
@@ -122,7 +122,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(rk2.up && rk2.down, 'a rocket rises toward a high crosshair and does not climb at a low one', JSON.stringify(rk2));
     // busted loses spare ammo but keeps the guns
     await S(() => { const G = g(); G.guns.reserve.shotgun = 12; G.guns.loseAmmo(); });
-    ok(await S(() => g().guns.reserve.shotgun === 0 && g().guns.has('shotgun')), 'losing ammo keeps the guns');
+    ok(await S(() => g().guns.reserve.shotgun === 6 && g().guns.has('shotgun')), 'losing ammo keeps the guns and half the spare rounds');
     // persistence
     await S(() => { g().guns.reserve.smg = 77; g().saveDirty = true; g().flushSave(); });
     await p.reload(); await p.waitForFunction(() => window.__smash);

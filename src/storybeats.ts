@@ -42,7 +42,7 @@ export class StoryBeats {
     if (this.t > 0) return;
     this.t = 2;
     if (G.story.ch < STORY_EXTRA && !G.story.done) return; // not during the opening
-    if (G.state !== 'play' || G.dialogue.active || G.inside || G.stars > 0 || G.gigs.active || G.race.active || G.taxi.active || G.delivery.active) return;
+    if (G.state !== 'play' || G.dialogue.active || G.inside || G.stars > 0 || G.daily.active || G.gigs.active || G.race.active || G.taxi.active || G.delivery.active) return;
     if (G.jobOnDuty(null) || G.truckHeist.active || G.humans.inCombat()) return;
     if (G.driving && !G.onFoot && G.driving.ctrl.speed > 6) return;
     // now and then the radio repeats a rumour about the stranger G (it gets warmer as the story goes on)

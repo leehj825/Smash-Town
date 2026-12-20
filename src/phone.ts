@@ -57,6 +57,7 @@ export class Phone {
       { id: 'sellfish', en: 'Sell the fish you kept', ko: '남겨 둔 물고기 팔기', cost: 0, need: '*', run: () => G.townlife.sellFish() ? undefined : false },
       { id: 'album', en: 'Photo album', ko: '사진 앨범', cost: 0, need: '*', run: () => G.townlife.albumInfo() },
       { id: 'party', en: 'Host a plaza party ($600)', ko: '광장 파티 열기($600)', cost: 600, need: '*', run: () => G.society.hostParty() ? undefined : false },
+      { id: 'daily', en: `Daily run: drive, fight, escape (best ${G.daily.best})`, ko: `일일 런: 주행, 싸움, 도주 (최고 ${G.daily.best})`, cost: 0, need: 'daily', run: () => { if (!G.daily.start()) return false; this.close(); } },
       { id: 'survival', en: 'Challenge: five-star survival', ko: '도전: 5성 생존', cost: 0, need: '*', run: () => G.challenge.startSurvival() },
       { id: 'chaos-rockets', en: `Chaos: endless rockets (${G.challenge.chaos.rockets ? 'ON' : 'off'})`, ko: `카오스: 무한 로켓 (${G.challenge.chaos.rockets ? '켜짐' : '꺼짐'})`, cost: 0, need: '*', run: () => G.challenge.toggleChaos('rockets') },
       { id: 'chaos-moon', en: `Chaos: moon gravity (${G.challenge.chaos.moon ? 'ON' : 'off'})`, ko: `카오스: 달 중력 (${G.challenge.chaos.moon ? '켜짐' : '꺼짐'})`, cost: 0, need: '*', run: () => G.challenge.toggleChaos('moon') },
@@ -135,7 +136,7 @@ export class Phone {
 
   show(): void {
     const G = this.game;
-    if (G.state !== 'play' || G.inside || G.gear.wheelOpen) return;
+    if (G.state !== 'play' || G.inside || G.bag.open) return;
     if (!this.el) { this.el = document.createElement('div'); this.el.id = 'phone'; document.body.appendChild(this.el); }
     this.render();
     this.el.classList.add('open');
@@ -149,14 +150,16 @@ export class Phone {
     const el = this.el!;
     el.innerHTML = `<div class="phone-panel"><h3>${bi('PHONE', '휴대폰')}</h3><div class="phone-cash">$${Math.floor(G.cash).toLocaleString('en-US')}</div></div>`;
     const panel = el.firstElementChild as HTMLElement;
-    for (const s of this.services()) {
-      const lvl = s.need === '*' ? (G.challenge.unlocked ? 9 : 0) : s.need ? G.npcs.level(s.need) : 9;
+    // during a daily run the phone can only call it off (no taxis, deliveries or house calls)
+    const quit: Service = { id: 'daily-quit', en: 'Quit the daily run', ko: '일일 런 포기', cost: 0, run: () => { G.daily.fail(bi('you quit', '포기했어요')); } };
+    for (const s of G.daily.active ? [quit] : this.services()) {
+      const lvl = s.need === 'daily' ? (G.sideOpen ? 9 : 0) : s.need === '*' ? (G.challenge.unlocked ? 9 : 0) : s.need ? G.npcs.level(s.need) : 9;
       const cd = Math.max(0, 30 - (this.clock - (this.last[s.id] ?? -999)));
       const b = document.createElement('button');
       b.className = 'phone-item';
       const locked = lvl < 1;
       b.disabled = locked || cd > 0;
-      b.innerHTML = `<span>${bi(s.en, s.ko)}</span><small>${locked ? (s.need === '*' ? bi('unlocks after the story or 50% city completion', '스토리 완료 또는 도시 완성도 50% 후 열려요') : bi('make friends first (3 chats)', '먼저 친구가 되세요 (대화 3번)')) : cd > 0 ? `${Math.ceil(cd)}s` : s.cost ? `$${s.cost}` : bi('free', '무료')}</small>`;
+      b.innerHTML = `<span>${bi(s.en, s.ko)}</span><small>${locked ? (s.need === 'daily' ? bi('unlocks after the story opening', '스토리 도입부를 마치면 열려요') : s.need === '*' ? bi('unlocks after the story or 50% city completion', '스토리 완료 또는 도시 완성도 50% 후 열려요') : bi('make friends first (3 chats)', '먼저 친구가 되세요 (대화 3번)')) : cd > 0 ? `${Math.ceil(cd)}s` : s.cost ? `$${s.cost}` : bi('free', '무료')}</small>`;
       b.addEventListener('click', () => {
         if (s.cost && !G.pay(s.cost)) return;
         const r = s.run();

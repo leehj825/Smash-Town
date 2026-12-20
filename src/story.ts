@@ -519,7 +519,7 @@ export class StoryManager {
   private get off(): boolean { return this.game.mode === 'sandbox'; }
 
   update(dt: number): void {
-    if (this.off) return;
+    if (this.off || this.game.daily.active) return;
     const g = this.game;
     this.beacon.update(dt);
     if (this.celebrateT > 0) this.fireworks(dt);
@@ -648,7 +648,8 @@ export class StoryManager {
         break;
       }
       case 'settle': {
-        this.beacon.visible = false;
+        const r = this.settleTarget(s.need);
+        if (r) { this.beacon.setPosition(r.door.x, r.door.z); this.beacon.visible = true; } else this.beacon.visible = false;
         if (this.prog === 0) { this.prog = this.clockHours() + 1; this.persist(); }
         const d = this.clockHours() - (this.prog - 1);   // game hours since the stretch began (a game hour is a real minute)
         if (g.state === 'play' && g.stars === 0 && d >= s.days * SETTLE_HOURS && (g.townlife.known() >= s.need || d >= s.days * SETTLE_HOURS + 12)) this.next();
@@ -985,6 +986,12 @@ export class StoryManager {
     }
   }
 
+  /** During a quiet stretch: the nearest shop not yet in the notebook, until enough of the town is known (null indoors). */
+  private settleTarget(need: number) {
+    const g = this.game;
+    return g.inside || g.townlife.known() >= need ? null : g.townlife.nearestUnknown(g.humans.player.x, g.humans.player.z);
+  }
+
   /** Where the player should go next (null while a conversation is the next step). Smash steps point at the nearest unbroken prop. */
   objective(): { x: number; z: number; label: string; prop?: boolean } | null {
     if (this.off) return null;
@@ -999,7 +1006,7 @@ export class StoryManager {
       case 'brawl': { const t0 = this.aliveThugs()[0]; return t0 ? { x: t0.x, z: t0.z, label } : null; }
       case 'runner': { const m = g.thieves.markers()[0]; return m ? { x: m.x, z: m.z, label } : null; }
       case 'escape': return null;
-      case 'settle': return null;
+      case 'settle': { const r = this.settleTarget(s.need); return r ? { x: r.door.x, z: r.door.z, label } : null; }
       case 'tour': { if (g.inside) return null; const r = g.townlife.nearestUnknown(g.humans.player.x, g.humans.player.z); return r ? { x: r.door.x, z: r.door.z, label } : null; }
       case 'heist': { const m = g.truckHeist.markers()[0]; return m ? { x: m.x, z: m.z, label } : null; }
       case 'blast': { const v = this.blastCars.find((q) => !q.ctrl.wrecked); return v ? { x: v.x, z: v.z, label } : null; }
@@ -1060,7 +1067,13 @@ export class StoryManager {
       case 'runner': return { title, text: bi(s.text[0], s.text[1]) };
       case 'escape': return { title, text: bi(s.text[0], s.text[1]) };
       case 'tour': return { title, text: `${bi(s.text[0], s.text[1])} (${Math.min(s.count, Math.max(0, this.game.townlife.knownShops() - (this.base ?? this.game.townlife.knownShops())))}/${s.count})` };
-      case 'settle': return { title, text: `${bi(s.text[0], s.text[1])} (${bi('known', '아는 곳·사람')} ${this.game.townlife.known()}/${s.need}, ${bi('time', '시간')} ${Math.min(s.days * SETTLE_HOURS, Math.max(0, this.clockHours() - (this.prog - 1)))}/${s.days * SETTLE_HOURS}h)` };
+      case 'settle': {
+        const known = this.game.townlife.known(), passed = this.prog === 0 ? 0 : this.clockHours() - (this.prog - 1);
+        if (known >= s.need) { const left = Math.max(1, s.days * SETTLE_HOURS - passed); return { title, text: bi(`Well done! Do anything you like: the story goes on in about ${left} min`, `충분히 알았어요! 자유롭게 지내면 약 ${left}분 뒤 이야기가 이어져요`) }; }
+        return { title, text: this.settleTarget(s.need)
+          ? bi(`Get to know the town: walk into the shop with the yellow marker (${known}/${s.need})`, `동네 알아가기: 노란 표시의 가게에 들어가 보세요 (${known}/${s.need})`)
+          : bi(`Get to know the town: go up to neighbours and talk to them (${known}/${s.need})`, `동네 알아가기: 이웃에게 다가가 말을 걸어 보세요 (${known}/${s.need})`) };
+      }
       case 'heist': return { title, text: bi(s.text[0], s.text[1]) };
       case 'blast': return { title, text: `${bi(s.text[0], s.text[1])} (${this.blastCars.filter((v) => v.ctrl.wrecked).length}/${s.count})` };
       case 'monologue': return { title, text: bi(s.text[0], s.text[1]) };
@@ -1091,6 +1104,7 @@ export class StoryManager {
     const s = this.current;
     if (!s || this.dialog) return;
     if (s.k === 'goto') { const p = this.spot(s.spot); push(p.x, p.z, '#ffd23a', false, 6.5); }
+    else if (s.k === 'settle') { const r = this.settleTarget(s.need); if (r) push(r.door.x, r.door.z, '#ffd23a', false, 6.5); }
     else if (s.k === 'tour') { const r = this.game.townlife.nearestUnknown(this.game.humans.player.x, this.game.humans.player.z); if (r && !this.game.inside) push(r.door.x, r.door.z, '#ffd23a', false, 6.5); }
     else if (s.k === 'brawl') { for (const h of this.aliveThugs()) push(h.x, h.z, '#ffd23a', true, 6); }
     else if (s.k === 'runner') { for (const m of this.game.thieves.markers()) push(m.x, m.z, '#ffd23a', true, 6); }

@@ -19,7 +19,7 @@ export interface GarageModel {
   selected: VehicleKind;
   car: CarProgress;
   body: BodyProgress;
-  arms: { owned: GunId[]; reserve: Record<GunId, number>; up: Record<GunId, [number, number]>; stage: number; gate: Record<GunId, number> };
+  arms: { carried: GunId[]; owned: GunId[]; reserve: Record<GunId, number>; up: Record<GunId, [number, number]>; stage: number; gate: Record<GunId, number> };
   gear: { id: string; en: string; ko: string; icon: string; price: number; have: number; max: number; need: number; open: boolean }[];
 }
 export interface GarageHandlers {
@@ -33,6 +33,7 @@ export interface GarageHandlers {
   onNeon: (color: number) => void;
   onBody: (i: number) => void;
   onBuyGun: (g: GunId) => void;
+  onCarry: (g: GunId) => void;
   onBuyAmmo: (g: GunId) => void;
   onBuyGear: (id: string) => void;
   onGunUp: (g: GunId, which: 0 | 1) => void;
@@ -73,7 +74,6 @@ export class Hud {
   private pArmor = $('parmor-fill');
   private wantedBanner = $('wanted-banner');
   private wantedRadio = $('wanted-radio');
-  private slots = Array.from(document.querySelectorAll<HTMLElement>('#weapon-slots .slot'));
   private lastFoot: boolean | null = null;
   private dialogEl = $('dialog');
   private dlgWho = $('dlg-who');
@@ -233,21 +233,12 @@ export class Hud {
 
   setTelemetryVisible(_v: boolean): void { /* superseded by setFootMode */ }
 
-  /** Bottom-right context: speedometer/nitro when driving, weapon slots + combat hints on foot. */
-  setFootMode(foot: boolean, weapon: number, owned: boolean[]): void {
-    if (foot !== this.lastFoot) {
-      this.lastFoot = foot;
-      this.telemetry.classList.toggle('foot', foot);
-      document.body.classList.toggle('foot-mode', foot);
-    }
-    this.slots.forEach((el, i) => {
-      el.classList.toggle('sel', i === weapon);
-      el.classList.toggle('locked', i === 2 && !owned[2]);
-      if (i >= 3) {
-        el.hidden = !owned[i];
-        if (owned[i] && !el.dataset.set) { const g = GUNS[GUN_ORDER[i - 3]]; el.querySelector('i')!.textContent = g.icon; el.querySelector('span')!.textContent = bi(g.en, g.ko); el.dataset.set = '1'; }
-      }
-    });
+  /** Bottom-right context: speedometer/nitro when driving, combat hints on foot (the slot bar is loadout.ts). */
+  setFootMode(foot: boolean): void {
+    if (foot === this.lastFoot) return;
+    this.lastFoot = foot;
+    this.telemetry.classList.toggle('foot', foot);
+    document.body.classList.toggle('foot-mode', foot);
   }
 
   /** Whether a gun is out (shows the touch AIM / AUTO buttons). */
@@ -492,7 +483,7 @@ export class Hud {
         const g = GUNS[id];
         const has = m.arms.owned.includes(id);
         const res = g.infinite ? '\u221E' : String(m.arms.reserve[id]);
-        const buyBtn = has ? `<button class="seg" disabled>${bi('Owned', '보유')}</button>` : `<button class="seg gbuy" data-g="${id}">${m.arms.gate[id] > m.arms.stage ? `\u{1F512} ${bi('Stage', '단계')} ${m.arms.gate[id]}` : money(g.price)}</button>`;
+        const buyBtn = has ? (m.arms.carried.includes(id) ? `<button class="seg" disabled>${bi('Carrying', '장착 중')}</button>` : `<button class="seg gcarry" data-g="${id}">${bi('Carry (in storage)', '장착하기 (보관 중)')}</button>`) : `<button class="seg gbuy" data-g="${id}">${m.arms.gate[id] > m.arms.stage ? `\u{1F512} ${bi('Stage', '단계')} ${m.arms.gate[id]}` : money(g.price)}</button>`;
         const tier = GUN_UP_TIER[id];
         const upBtn = (which: 0 | 1, label: string) => {
           const lv = m.arms.up[id][which];
@@ -503,7 +494,7 @@ export class Hud {
         const ups = upBtn(0, bi('Damage', '피해')) + upBtn(1, bi('Magazine', '탄창'));
         const ammoBtn = has && !g.infinite ? `<button class="seg gammo" data-g="${id}">+${g.pack} ${bi('ammo', '탄약')} ${money(g.packPrice)}</button>` : '';
         return `<div class="urow"><div><b>${g.icon} ${bi(g.en, g.ko)}</b> <span class="lv">${has ? `${bi('ammo', '탄약')} ${res}` : ''}</span><small>${bi('Magazine', '탄창')} ${g.mag} \u00B7 ${g.dmg ? bi('damage', '피해') + ' ' + g.dmg + (g.pellets > 1 ? 'x' + g.pellets : '') : bi('harmless fun', '무해한 장난감')}</small></div><div class="gbtns">${buyBtn}${ammoBtn}${ups}</div></div>`;
-      }).join('') + `<h3>${bi('Gear (Z use tool, G wheel, U donut, I armour)', '장비 (Z 도구 사용, G 휠, U 도넛, I 방탄복)')}</h3>` + m.gear.map((d) => `<div class="urow"><div><b>${d.icon} ${bi(d.en, d.ko)}</b> <span class="lv">${d.have}/${d.max}</span></div><button class="seg ggear" data-id="${d.id}" ${d.have >= d.max ? 'disabled' : ''}>${d.have >= d.max ? bi('Full', '가득') : !d.open ? `\u{1F512} ${bi('Stage', '단계')} ${d.need}` : money(d.price)}</button></div>`).join('') + '</div>';
+      }).join('') + `<h3>${bi('Gear (Z use tool, G bag, U donut, I armour)', '장비 (Z 도구 사용, G 가방, U 도넛, I 방탄복)')}</h3>` + m.gear.map((d) => `<div class="urow"><div><b>${d.icon} ${bi(d.en, d.ko)}</b> <span class="lv">${d.have}/${d.max}</span></div><button class="seg ggear" data-id="${d.id}" ${d.have >= d.max ? 'disabled' : ''}>${d.have >= d.max ? bi('Full', '가득') : !d.open ? `\u{1F512} ${bi('Stage', '단계')} ${d.need}` : money(d.price)}</button></div>`).join('') + '</div>';
     } else {
       body = '<div class="ulist">' + BODY_KEYS.map((k, i) => {
         const lv = m.body[k];
@@ -539,6 +530,7 @@ export class Hud {
     }));
     q('button.up').forEach((b) => b.addEventListener('click', () => h.onUpgrade(Number(b.dataset.i))));
     q('button.gbuy').forEach((b) => b.addEventListener('click', () => h.onBuyGun(b.dataset.g as GunId)));
+    q('button.gcarry').forEach((b) => b.addEventListener('click', () => h.onCarry(b.dataset.g as GunId)));
     q('button.gup').forEach((b) => b.addEventListener('click', () => h.onGunUp(b.dataset.g as GunId, Number(b.dataset.w) as 0 | 1)));
     q('button.gammo').forEach((b) => b.addEventListener('click', () => h.onBuyAmmo(b.dataset.g as GunId)));
     q('button.ggear').forEach((b) => b.addEventListener('click', () => h.onBuyGear(b.dataset.id!)));

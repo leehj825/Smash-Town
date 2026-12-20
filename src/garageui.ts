@@ -87,9 +87,10 @@ export function openGarageMenu(g: Game, mode: 'garage' | 'arms'): void {
         if (!g.pay(GUNS[id].price)) return;
         g.guns.buyGun(id);
         g.humans.guns = g.guns.flags();
-        g.hud.toast(bi('New weapon! Press its number key on foot.', '새 무기! 도보에서 숫자 키로 선택하세요.'));
+        g.hud.toast(bi('New weapon, ready in its slot. Guns not in a slot wait at home, the garage and the gun shop.', '새 무기를 장착했어요. 칸에 없는 총은 집·차고·총기 상점에 보관돼요.'), 3200);
         refresh();
       },
+      onCarry: (id) => { if (g.loadout.choose(id)) refresh(); },
       onGunUp: (id, which) => {
         const lv = g.guns.up[id][which];
         const tier = GUN_UP_TIER[id];

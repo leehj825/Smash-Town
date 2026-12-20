@@ -19,6 +19,13 @@ export function currentMode(): GameMode {
   } catch { return 'story'; }
 }
 
+/** Three save slots. Slot 1 uses the original key, so saves from before slots existed are slot 1. */
+export const SLOT_KEY = 'smashtown.slot';
+export function currentSlot(): number {
+  try { const n = Number(localStorage.getItem(SLOT_KEY)); return n === 2 || n === 3 ? n : 1; } catch { return 1; }
+}
+export const slotSaveKey = (slot: number): string => (slot === 1 ? 'smashtown.save.v1' : `smashtown.save.v1.s${slot}`);
+
 /** Story difficulty: 0 easy, 1 normal, 2 hard. It changes only two things: how fast the police heat builds and how much cash found in the world is worth. */
 export const DIFF_KEY = 'smashtown.diff';
 export const DIFFS = [{ heat: 0.75, money: 1.25 }, { heat: 1, money: 1 }, { heat: 1.3, money: 0.8 }] as const;
