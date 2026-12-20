@@ -305,7 +305,7 @@ function startGame(): void {
   state = 'playing';
   titleEl.hidden = true;
   hudEl.hidden = false;
-  if (!settings.tutorialDone) howto.open();
+  if (!settings.tutorialDone && !game.onboard.active) howto.open();   // (a new story teaches by doing instead: see onboard.ts)
   window.setTimeout(() => game.welcomeBack(), 900);
   if (!navigator.webdriver && game.mode !== 'sandbox') window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
   try {

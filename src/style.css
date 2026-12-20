@@ -290,6 +290,12 @@ button.big:disabled { filter: grayscale(.8); opacity: .55; cursor: default; }
 #loadout.floating .slot b { display: none; }
 #loadout.floating .slot i { font-size: 17px; }
 body.dialog-open #loadout { visibility: hidden; }
+/* the first ten minutes (onboard.ts): one line of help and the button it is about */
+#onboard { padding: 5px 12px; border-radius: 10px; background: rgba(14,18,28,.86); border: 2px solid #8dff7a; color: #eaffe4; font-size: 14px; text-align: center; pointer-events: none; }
+#onboard[hidden] { display: none; }
+.is-touch #onboard { font-size: 12px; padding: 3px 9px; }
+.ob-pulse { animation: obPulse 1s ease-in-out infinite; }
+@keyframes obPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(141,255,122,.9); } 50% { box-shadow: 0 0 0 7px rgba(141,255,122,.25); } }
 #btn-reload { position: absolute; right: 18px; bottom: 178px; width: 54px; height: 54px; border-radius: 50%; border: 2px solid #ffd23a; background: rgba(14,18,28,.75); color: #ffd23a; font-weight: 800; pointer-events: auto; display: none; }
 body.foot-mode.can-reload #btn-reload { display: block; }
 @media (max-height: 460px) { #btn-reload { bottom: 132px; width: 46px; height: 46px; right: 20px; } }

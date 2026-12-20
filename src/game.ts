@@ -87,6 +87,7 @@ import { Sandbox } from './sandbox';
 import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
+import { Onboard } from './onboard';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
 import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
 import { loadPropModels, PROP_KEYS } from './propmodels';
@@ -295,6 +296,7 @@ export class Game {
   dialogue!: Dialogue;
   beats!: StoryBeats;
   tips!: Tips;
+  onboard!: Onboard;
   friendStories!: FriendStories;
   market!: NightMarket;
   trophies!: Trophies;
@@ -524,6 +526,7 @@ export class Game {
     this.dialogue = new Dialogue(this);
     this.beats = new StoryBeats(this);
     this.tips = new Tips(this);
+    this.onboard = new Onboard(this);
     this.friendStories = new FriendStories(this);
     this.market = new NightMarket(this);
     this.trophies = new Trophies(this);
@@ -1493,6 +1496,7 @@ export class Game {
     this.story.update(dt);
     this.beats.update(dt);
     this.tips.update(dt);
+    this.onboard.update(dt);
     this.market.update(dt);
     this.voices.update(dt);
     this.collectibles.update(dt);
