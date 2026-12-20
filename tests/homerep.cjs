@@ -39,6 +39,23 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       return out;
     });
     ok(home.count === 2 && home.comfort === 16 && home.paid > 0 && home.armor === 16, 'furniture bought at home stays, and a rest gives armour for it', JSON.stringify(home));
+
+    const rep = await p.evaluate(() => {
+      const G = window.__smash.game, R = G.reputation;
+      G.insides.leave();
+      G.inside = null; G.state = 'play'; G.stars = 0;
+      const x = G.focusX, z = G.focusZ, a = R.area(x, z), out = {};
+      for (const [k, v] of [['hero', 70], ['friendly', 30], ['neutral', 0], ['wary', -30], ['feared', -60]]) {
+        (G.save.rep ??= {})[a] = v;
+        out[k] = [R.standing(a), R.priceMul(x, z), R.refuses(x, z)];
+      }
+      G.save.rep[a] = 70; for (let i = 0; i < 40; i++) R.update(0.1);
+      out.toast = document.getElementById('toast').textContent;
+      G.phone.show(); out.phone = document.querySelector('.phone-rep')?.textContent; G.phone.close();
+      return out;
+    });
+    ok(rep.hero[1] === 0.85 && rep.friendly[1] === 0.93 && rep.neutral[1] === 1 && rep.wary[1] === 1.18 && rep.feared[2] === true && !rep.wary[2], 'standing changes prices, and a district that fears you refuses to sell', JSON.stringify(rep));
+    ok(/hero|영웅/.test(rep.toast) && /hero|영웅/.test(rep.phone || ''), 'you are told, and the phone shows it', rep.toast + ' | ' + rep.phone);
   } catch (e) { ok(false, 'ran', String(e)); }
   if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
   await b.close(); srv.kill(); process.exit(fails ? 1 : 0);

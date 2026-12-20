@@ -83,6 +83,7 @@ export class StreetShops {
   /** Pays for something at a street shop (with the regular's discount) and counts the visit; says so when you reach a new rank. */
   private buy(room: Room, base: number): boolean {
     const G = this.G, before = this.tier(room.id);
+    if (G.reputation.refuses(room.door.x, room.door.z)) { G.hud.toast(bi('"We do not serve you." Win the neighbourhood back first.', '"당신한텐 안 팔아요." 먼저 동네의 마음을 돌리세요.'), 2800); return false; }
     if (!G.pay(this.price(room.id, base))) return false;
     G.progress.add('buys');
     const v = (this.st.visits ??= {});

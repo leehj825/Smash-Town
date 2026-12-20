@@ -148,7 +148,7 @@ export class Phone {
   private render(): void {
     const G = this.game;
     const el = this.el!;
-    el.innerHTML = `<div class="phone-panel"><h3>${bi('PHONE', '휴대폰')}</h3><div class="phone-cash">$${Math.floor(G.cash).toLocaleString('en-US')}</div></div>`;
+    el.innerHTML = `<div class="phone-panel"><h3>${bi('PHONE', '휴대폰')}</h3><div class="phone-cash">$${Math.floor(G.cash).toLocaleString('en-US')}</div><div class="phone-rep">${G.reputation.line(G.focusX, G.focusZ)}</div></div>`;
     const panel = el.firstElementChild as HTMLElement;
     // during a daily run the phone can only call it off (no taxis, deliveries or house calls)
     const quit: Service = { id: 'daily-quit', en: 'Quit the daily run', ko: '일일 런 포기', cost: 0, run: () => { G.daily.fail(bi('you quit', '포기했어요')); } };
