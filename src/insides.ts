@@ -25,7 +25,7 @@ export class Insides {
     G.fadeThen(() => {
       G.inside = room;
       G.interiors.lightRoom(room);
-      if (room.id === 'home') G.trophies.refresh(room);
+      if (room.id === 'home') { G.trophies.refresh(room); G.homeDecor.refresh(room); }
       if (room.id === 'garage') G.hideouts.parkCarInBay(room);
       G.humans.setPlayerActive(true, room.exit.x, room.exit.z - 2.2, Math.PI);
       G.cameraRig.ignore = null; G.audio.setRoom(room.id); G.shopstaff.enter(room);
@@ -54,7 +54,7 @@ export class Insides {
     G.fadeThen(() => {
       const r = G.ret;
       const car = G.inside?.id === 'garage' ? G.hideouts.returnCarToStreet() : null;
-      G.inside = null; G.cameraRig.indoor = false; G.audio.setRoom(''); G.shopstaff.leave();
+      G.inside = null; G.homeDecor.update(); G.cameraRig.indoor = false; G.audio.setRoom(''); G.shopstaff.leave();
       G.interiors.lightRoom(null);
       document.body.classList.remove('can-rob');
       G.humans.setPlayerActive(true, r.x, r.z, r.h);
@@ -88,6 +88,7 @@ export class Insides {
     G.hideouts.spin(dt);
     G.dialogue.update(dt);
     G.story.updateInside(dt);
+    G.homeDecor.update();
     G.society.roomWatch(); G.townsfolk.insideTick();
     G.popups.update(dt);
     G.slash.update(dt);

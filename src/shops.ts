@@ -229,8 +229,10 @@ export class Shops {
       case 'garage': this.G.hideouts.openCounter(); break;
       case 'home': {
         pl.hp = pl.maxHp;
+        const comfort = this.G.homeDecor.comfort;
+        this.G.humans.armor = Math.max(this.G.humans.armor, comfort);
         this.G.flushSave();
-        this.G.hud.toast(bi('Rested and saved', '쉬었고 저장했어요'), 2000);
+        this.G.hud.toast(comfort ? bi(`Rested well and saved (+${comfort} armour)`, `푹 쉬었고 저장했어요 (방어력 +${comfort})`) : bi('Rested and saved', '쉬었고 저장했어요'), 2000);
         break;
       }
     }

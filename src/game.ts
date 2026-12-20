@@ -89,6 +89,7 @@ import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
 import { Onboard } from './onboard';
 import { Today } from './today';
+import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
 import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
 import { loadPropModels, PROP_KEYS } from './propmodels';
@@ -299,6 +300,7 @@ export class Game {
   tips!: Tips;
   onboard!: Onboard;
   today!: Today;
+  homeDecor!: HomeDecor;
   friendStories!: FriendStories;
   market!: NightMarket;
   trophies!: Trophies;
@@ -530,6 +532,7 @@ export class Game {
     this.tips = new Tips(this);
     this.onboard = new Onboard(this);
     this.today = new Today(this);
+    this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
     this.market = new NightMarket(this);
     this.trophies = new Trophies(this);

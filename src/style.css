@@ -434,6 +434,15 @@ body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunro
 #phone button small { display: block; opacity: .75; font-size: 11px; }
 #phone button:disabled { opacity: .45; cursor: default; }
 #phone button:not(:disabled):hover { background: rgba(255,213,0,.35); }
+#btn-home { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 7; padding: 8px 16px; border-radius: 12px; border: 2px solid #6bd1ff; background: rgba(14,18,28,.9); color: #fff; font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation; }
+#btn-home[hidden] { display: none; }
+#home-panel { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
+#home-panel.open { display: flex; }
+#home-panel .home-box { width: min(380px, 92vw); max-height: 90vh; overflow: auto; padding: 14px; border-radius: 18px; border: 2px solid #6bd1ff; background: rgba(14,18,28,.95); color: #fff; font-size: 12px; }
+#home-panel h3, #home-panel p { margin: 0 0 6px; }
+#home-panel button { display: block; width: 100%; margin: 5px 0; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.4); background: rgba(40,48,66,.9); color: #fff; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+#home-panel button small { display: block; opacity: .75; font-size: 11px; }
+#home-panel button:disabled { opacity: .55; cursor: default; }
 #phone h4 { margin: 8px 0 0; font-size: 11px; letter-spacing: 1px; opacity: .7; }
 #phone .phone-todo { border-color: #8dff7a; }
 #phone .phone-close { text-align: center; background: rgba(120,40,40,.8); }
