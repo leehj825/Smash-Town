@@ -434,6 +434,8 @@ body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunro
 #phone button small { display: block; opacity: .75; font-size: 11px; }
 #phone button:disabled { opacity: .45; cursor: default; }
 #phone button:not(:disabled):hover { background: rgba(255,213,0,.35); }
+#phone h4 { margin: 8px 0 0; font-size: 11px; letter-spacing: 1px; opacity: .7; }
+#phone .phone-todo { border-color: #8dff7a; }
 #phone .phone-close { text-align: center; background: rgba(120,40,40,.8); }
 
 /* wanted-level vignette: the screen edge pulses red and blue from three stars up */

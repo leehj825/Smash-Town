@@ -45,6 +45,20 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(/stick|스틱/.test(r.walk) && r.walkLit === 1, 'first it shows how to walk, with the stick blinking', r.walk);
     ok(/diamond|마름모/.test(r.talk), 'then who to talk to', r.talk);
     ok(r.afterTalk === 10 && r.afterFight === 25 && r.afterTour === 40 && r.total === 60 && !r.active, '$60 in all, paid once each, then the guide is gone', JSON.stringify(r));
+
+    const todo = await p.evaluate(() => {
+      const G = window.__smash.game;
+      G.state = 'play'; if (G.dialogue.active) G.dialogue.end();
+      G.onFoot = true; G.driving = null;
+      G.phone.show();
+      const items = [...document.querySelectorAll('.phone-todo')];
+      const texts = items.map((e) => e.textContent);
+      const star = items.find((e) => e.dataset.todo === 'star');
+      star?.click();
+      const goal = G.today.goal();
+      return { n: items.length, texts, star: !!star, goal: !!goal, open: G.phone.open };
+    });
+    ok(todo.n >= 1 && todo.n <= 3 && todo.star && todo.goal && !todo.open, 'the phone lists up to three things to do, and tapping one guides you there', JSON.stringify(todo));
   } catch (e) { ok(false, 'ran', String(e)); }
   if (errs.length) ok(false, 'no page errors', errs.slice(0, 2).join('|'));
   await b.close(); srv.kill(); process.exit(fails ? 1 : 0);

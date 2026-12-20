@@ -88,6 +88,7 @@ import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
 import { Onboard } from './onboard';
+import { Today } from './today';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
 import { loadWeaponModels, WEAPON_MODELS } from './weaponmodels';
 import { loadPropModels, PROP_KEYS } from './propmodels';
@@ -297,6 +298,7 @@ export class Game {
   beats!: StoryBeats;
   tips!: Tips;
   onboard!: Onboard;
+  today!: Today;
   friendStories!: FriendStories;
   market!: NightMarket;
   trophies!: Trophies;
@@ -527,6 +529,7 @@ export class Game {
     this.beats = new StoryBeats(this);
     this.tips = new Tips(this);
     this.onboard = new Onboard(this);
+    this.today = new Today(this);
     this.friendStories = new FriendStories(this);
     this.market = new NightMarket(this);
     this.trophies = new Trophies(this);
@@ -1537,7 +1540,7 @@ export class Game {
 
   /** Story guidance: road route to the goal, the guide arrow and its distance. */
   private updateGuide(dt: number): void {
-    const o = this.daily.active ? this.daily.guideGoal() : this.race.active ? this.race.guideGoal() : this.story.objective();
+    const o = this.daily.active ? this.daily.guideGoal() : this.race.active ? this.race.guideGoal() : this.today.goal() ?? this.story.objective();
     this.goal = o;
     if (!o) { this.route = null; this.hud.setNav(null, ''); this.hud.setRoute(null); return; }
     const fx = this.focusX, fz = this.focusZ;
@@ -2638,6 +2641,8 @@ export class Game {
     for (const m of this.sky.markers()) this.pushBlip(m.x, m.z, m.color, false, 4);
     this.pickups.forEach((type, x, z) => { if (Math.hypot(x - this.focusX, z - this.focusZ) < 90 && type !== 'cash') this.pushBlip(x, z, Pickups.color(type), false, 3); });
     this.story.blips(this.pushBlip);
+    const way = this.today.goal();
+    if (way) this.pushBlip(way.x, way.z, '#8dff7a', true, 6.5);
     for (let i = 0; i < this.collectibles.total; i++) {
       if (this.collectibles.isCollected(i)) continue;
       const sp = this.collectibles.spot(i);
