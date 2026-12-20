@@ -1832,7 +1832,7 @@ export class Game {
         this.hitStop = Math.max(this.hitStop, atk.stop);
         if (att.role === Role.Player) this.indicators.hitHuman(tgt);
         this.cameraRig.shake(Math.min(0.7, atk.dmg / 70));
-        this.audio.impact(att.weapon === 1 ? 'bat' : atk.kind === 'kick' ? 'kick' : 'punch');
+        this.audio.impact(att.weapon === 1 && atk.kind === 'swing' ? 'bat' : atk.kind === 'kick' ? 'kick' : 'punch');
         if (att.role === Role.Player && !tgt.ally) this.skills.fought();
         if (att.role === Role.Player && this.assaultCooldown <= 0) {
           this.addHeat(tgt.gang ? 0 : tgt.role === Role.Cop ? 20 : 8);

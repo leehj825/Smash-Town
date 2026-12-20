@@ -1,4 +1,5 @@
 import { reseedRuntime, setRandomSource } from './rng';
+import { ATTACKS } from './combat';
 import * as THREE from 'three';
 import { OutlinePass } from './outline';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -617,5 +618,5 @@ if (new URLSearchParams(location.search).has('bench')) {
 }
 
 (window as unknown as { __smash: unknown }).__smash = {
-  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, planHeist, bigmap, radio, dj, statsPanel, weather, composer, get quality() { return quality; },
+  game, env, hud, renderer, scene, camera, applyQuality, applyTime, startGame, reseedRuntime, setRandomSource, planHeist, bigmap, radio, dj, statsPanel, weather, composer, ATTACKS, get quality() { return quality; },
 };

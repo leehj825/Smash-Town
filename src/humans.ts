@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { CharacterRenderer, J, type Look } from './characters';
 import { AnimPlayer, CLIPS, sampleClip } from './mocap';
 import {
-  ATTACKS, DODGE, GRAVITY, JUMP_VY, PUNCH_COMBO, SPRINT_SPEED, SWING_COMBO, St, WALK_SPEED, type Attack,
-} from './combat';
+  ATTACKS, DODGE, GRAVITY, JUMP_VY, PUNCH_COMBO, SPRINT_SPEED, SWING_COMBO, St, WALK_SPEED, type Attack, PLAYER_SWING_DMG } from './combat';
 import { makeRng } from './geo';
 import type { Input } from './input';
 import type { GameVehicle } from './vehicles';
@@ -579,7 +578,7 @@ export class Humans {
     this.bodyPower = bp; this.skillPower = sp;
     if (r && t.role !== Role.Player) {
       t.shot = true;
-      if (t.state === St.Down && t.hp > 0) { t.stateDur = t.stateT = t.role === Role.Civ ? 6 : 2.8; }   // a wounded person stays down a good while
+      if (t.state === St.Down && t.hp > 0) { t.stateDur = t.stateT = Math.max(t.stateT, t.role === Role.Civ ? 6 : 2.8); }   // a wounded person stays down a good while
     }
     return r;
   }
@@ -846,9 +845,10 @@ export class Humans {
     if (t.invuln > 0) { if (t.role === Role.Player) this.hooks.onWhiff(att); return false; }
     // a riot shield soaks most hits that come from the front
     const blocked = t.riot && !this.ignoreShield && Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz > 0.25;
-    // a bare fist on somebody who does not want a fight is only a shove: they stagger and run, they are not beaten down
-    const shove = att.role === Role.Player && t.role === Role.Civ && a.kind === 'punch' && !a.gun && !t.gang && !t.thief && !t.hostile && !t.ally;
-    const dmg = (att.role === Role.Cop ? 8 : a.dmg * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
+    // a bare fist or foot on somebody who does not want a fight is only a shove: they stagger and run, they are not beaten down
+    const shove = att.role === Role.Player && t.role === Role.Civ && (a.kind === 'punch' || a.kind === 'kick') && !a.gun && !t.gang && !t.thief && !t.hostile && !t.ally;
+    const base = att.role === Role.Player && a.kind === 'swing' ? PLAYER_SWING_DMG[att.weapon === 2 ? 'baton' : 'bat'][a.id === 'swing2' ? 1 : 0] : a.dmg;
+    const dmg = (att.role === Role.Cop ? 8 : base * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
     let take = dmg;
     if (t.role === Role.Player && this.armor > 0) { const a2 = Math.min(this.armor, take); this.armor -= a2; take -= a2; }
     t.hp -= take;
@@ -858,6 +858,12 @@ export class Humans {
     let killed = t.hp <= 0;
     const heavy = !shove && ((a.heavy && !blocked) || killed);
     t.attack = null; t.buffered = 0;
+    // somebody who is already on the ground stays there when hit again (a light blow or a bullet must not stand them up)
+    if (t.state === St.Down && t.role !== Role.Player) {
+      if (killed) { t.state = t.prevState = St.Dead; t.stateDur = t.stateT = t.role === Role.Civ ? 9 : 2.4; } // (no second fall)
+      if (t.role === Role.Civ) t.fleeing = true;
+      return this.landed(att, t, a, killed);
+    }
     // a bullet knocks you out the way it hit: facing the shooter, back turned, or from the side
     const faced = Math.sin(t.heading) * -nx + Math.cos(t.heading) * -nz;
     t.fallClip = '';
@@ -880,7 +886,12 @@ export class Humans {
     }
     if (t.role === Role.Player) { t.invuln = 0.45; this.hooks.onPlayerHurt(dmg); }
     if (t.role === Role.Civ) t.fleeing = true;
-    if (att.role === Role.Player && !a.gun && !blocked) this.weaponFeel(att.weapon, t, nx, nz, killed);
+    if (att.role === Role.Player && a.kind === 'swing' && !a.gun && !blocked) this.weaponFeel(att.weapon, t, nx, nz, killed);
+    return this.landed(att, t, a, killed);
+  }
+
+  /** The popups, sounds and consequences of a blow or bullet that connected. */
+  private landed(att: Human, t: Human, a: Attack, killed: boolean): boolean {
     const hx = (att.x + t.x) / 2, hz = (att.z + t.z) / 2;
     this.hooks.onHit(att, t, a, hx, t.y + 1.2, hz, killed);
     if (killed && t.gang) this.hooks.onGangDown?.(t);
