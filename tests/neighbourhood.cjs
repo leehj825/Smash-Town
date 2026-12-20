@@ -47,6 +47,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         setAbs(3 * 24 + 23); tick(); out.nextChapter = S.ch === 1 && kinds() === 'monologue';
         // a chapter's quiet stretch waits for the day AND for knowing people - but never forever
         S.ch = 7; S.step = S.chapter.steps.findIndex((q) => q.k === 'settle'); S.prog = 0; tick(); out.settle2 = kinds() === 'settle' && S.ch === 7;
+        const mk = () => { const o = S.objective(), r = L.nearestUnknown(G.humans.player.x, G.humans.player.z); return !!o && !!r && o.x === r.door.x && o.z === r.door.z; };
+        out.guide = mk() && S.hudInfo().text.includes('/26');
         setAbs(4 * 24 + 9); tick(); out.needMore = S.ch === 7 && L.known() < 26;
         setAbs(4 * 24 + 22); tick(); out.cap = S.ch === 8;
         // the day's tip: first visit pays $25, once
@@ -91,6 +93,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.notYet && r.toured, 'the tour needs three different shops', J);
     ok(r.known, 'the notebook counts places and neighbours', J);
     ok(r.settle && r.waits && r.sameDay && r.nextChapter, 'the arrival day has to be lived (a day passes) before chapter two begins', J);
+    ok(r.guide, 'a quiet stretch points at a shop you do not know yet', J);
     ok(r.settle2 && r.needMore && r.cap, 'a quiet stretch waits for knowing the town, but never for ever', J);
     ok(r.tip && r.tipPaid && r.tipOnce && r.marker, "the day's tip pays $25 once", J);
     ok(r.milestone && r.milestoneOnce, 'notebook milestones pay a reward once', J);
