@@ -97,6 +97,7 @@ import { PhotoJobs } from './photojobs';
 import { Locks } from './locks';
 import { Stunts } from './stunts';
 import { Bosses } from './bosses';
+import { Book } from './book';
 import { Today } from './today';
 import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
@@ -317,6 +318,9 @@ export class Game {
   locks!: Locks;
   stunts!: Stunts;
   bosses!: Bosses;
+  book!: Book;
+  /** Set by main: opens the stats panel (where the collection book lives). */
+  openStats: (() => void) | null = null;
   today!: Today;
   homeDecor!: HomeDecor;
   friendStories!: FriendStories;
@@ -557,6 +561,7 @@ export class Game {
     this.locks = new Locks(this);
     this.stunts = new Stunts(this);
     this.bosses = new Bosses(this);
+    this.book = new Book(this);
     this.today = new Today(this);
     this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
@@ -1547,6 +1552,7 @@ export class Game {
     this.locks.update(dt);
     this.stunts.update(dt);
     this.bosses.update(dt);
+    this.book.update(dt);
     this.market.update(dt);
     this.voices.update(dt);
     this.collectibles.update(dt);

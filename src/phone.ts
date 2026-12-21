@@ -45,6 +45,7 @@ export class Phone {
     return [
       ...sandbox,
       { id: 'kit', en: `Order a repair kit ($120, have ${G.kits.count}/3)`, ko: `수리 키트 주문 ($120, 보유 ${G.kits.count}/3)`, cost: 0, need: 'daily', run: () => G.kits.buy() ? undefined : false },
+      { id: 'book', en: `Collection book (${G.book.done}/${G.book.entries().length} pages)`, ko: `도감 (${G.book.done}/${G.book.entries().length}쪽 완성)`, cost: 0, run: () => { G.openStats?.(); return false; } },
       { id: 'forecast', en: 'Weather report', ko: '날씨 예보', cost: 0, run: () => { G.hud.toast(this.forecast(), 6000); return false; } },
       { id: 'pick', en: `Order a lockpick ($80, have ${G.locks.picks}/5)`, ko: `자물쇠 따개 주문 ($80, 보유 ${G.locks.picks}/5)`, cost: 0, need: 'daily', run: () => G.locks.buyPick() ? undefined : false },
       { id: 'torch', en: G.locks.hasLight ? `Flashlight: ${G.locks.lightOn ? 'turn off' : 'turn on'}` : 'Buy a flashlight ($60)', ko: G.locks.hasLight ? `손전등 ${G.locks.lightOn ? '끄기' : '켜기'}` : '손전등 사기 ($60)', cost: 0, need: 'daily', run: () => G.locks.toggleLight() ? undefined : false },

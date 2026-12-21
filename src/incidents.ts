@@ -51,6 +51,7 @@ export class Incidents {
     const me = { x: G.focusX, z: G.focusZ };
     if (kind === 'thief') {
       if (G.thieves.active || !G.thieves.start()) return false;
+      (G.save.flags ??= {}).inc_thief = 1;
       this.done.thief++;   // (counted when it starts: Thieves pays for the catch itself)
       return true;
     }
@@ -108,7 +109,7 @@ export class Incidents {
       const car = c.car!;
       if (!G.vehicles.includes(car)) return this.end(null);
       if (car.ctrl.hp >= 0.75 && !car.flat) {
-        this.done.breakdown++;
+        this.done.breakdown++; (G.save.flags ??= {}).inc_breakdown = 1;
         this.reward(car.x, car.z, 110, 5, bi('Thanks!', '고마워요!'));
         this.end(bi('The driver thanks you and drives off.', '운전자가 고맙다며 떠나요.'));
       }
@@ -128,7 +129,7 @@ export class Incidents {
         this.dog.rotation.y = this.dh;
         this.dog.visible = G.onFoot && !G.inside;
         if (Math.hypot(p.x - c.ox, p.z - c.oz) < 4 && G.onFoot) {
-          this.done.puppy++;
+          this.done.puppy++; (G.save.flags ??= {}).inc_puppy = 1;
           this.reward(c.ox, c.oz, 120, 6, bi('Reunited!', '주인을 찾았어요!'));
           const adopted = !G.pet.owned && G.pet.adopt(true);
           this.end(adopted ? bi('The owner lets you keep a puppy from the same litter!', '주인이 같은 배에서 난 강아지를 선물해요!') : bi('The owner is delighted.', '주인이 아주 기뻐해요.'));

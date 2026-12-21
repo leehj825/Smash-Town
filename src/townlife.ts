@@ -386,6 +386,8 @@ export class TownLife {
   // ------------------------------------------------------------------ getting to know the neighbourhood
   /** The places the first days are about: street-level doors (not the valley or the country). */
   private tourRooms(): Room[] { return this.G.interiors.rooms.filter((r) => r.door.x < 1e5 && !r.valley && !r.country); }
+  shopTotal(): number { return this.tourRooms().length; }
+  peopleTotal(): number { return CAST; }
   knownShops(): number { const f = this.G.save.flags ?? {}; return this.tourRooms().filter((r) => f['ks_' + r.id]).length; }
   knownPeople(): number { const f = this.G.save.flags ?? {}; let n = 0; for (let i = 0; i < CAST; i++) if (f['tm' + i]) n++; return n; }
   /** How much of the town you know (places and neighbours): what the story's quiet stretches wait for. */

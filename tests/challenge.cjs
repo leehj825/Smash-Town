@@ -138,6 +138,30 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(bs[1].hasBoss && bs[1].grew === 2 && bs[1].riot === false, 'Madam Violet loses her shield and calls two fighters', JSON.stringify(bs[1]));
     ok(bs[1].taken && bs[1].beaten, 'her block is taken once she falls');
 
+    // ---- collection book
+    const bk = await run(() => {
+      const G = window.__smash.game, f = (G.save.flags ??= {});
+      for (const k of Object.keys(f)) if (/^(fish\d|bk_|inc_|boss\d)/.test(k)) delete f[k];
+      G.state = 'play'; G.cash = 0;
+      const before = G.book.done;
+      f.fish0 = 1; f.fish1 = 1; f.fish2 = 1; f.fish3 = 1;
+      const c0 = G.cash;
+      G.book.check();
+      const paid = G.cash - c0;
+      G.book.check();
+      const again = G.cash - c0;
+      f.inc_breakdown = 1;
+      window.__smash.statsPanel.open();
+      const html = document.querySelector('#stats').innerHTML;
+      const listed = G.phone.services().some((s) => s.id === 'book');
+      const page = G.book.entries().find((e) => e.id === 'help');
+      window.__smash.statsPanel.close();
+      return { before, paid, again, done: G.book.done, shown: /COLLECTION BOOK|도감/.test(html), listed, help: page.have };
+    });
+    ok(bk.paid > 0 && bk.again === bk.paid, 'a finished page pays once', JSON.stringify(bk));
+    ok(bk.done === bk.before + 1 && bk.help === 1, 'the book counts finished pages and partial ones');
+    ok(bk.shown && bk.listed, 'the book is in the stats panel and on the phone');
+
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
   } finally { await b.close(); srv.kill(); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

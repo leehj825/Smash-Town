@@ -131,6 +131,7 @@ export class StatsPanel implements Modal {
       const have = Math.min(q.target, Math.floor(p.stats[q.key] - p.daily.base[q.key]));
       return `<div class="erow ${done ? 'done' : ''}"><span>${done ? '\u2713' : '\u25CB'} ${bi(q.en, q.ko)}${done ? '' : `<i class="pbar"><i style="width:${Math.round((have / q.target) * 100)}%"></i></i>`}</span><b>${done ? bi('done', '완료') : `${have}/${q.target} \u00B7 $${q.reward}`}</b></div>`;
     }).join('');
+    const book = this.game.book.entries();
     const ach = ACHIEVEMENTS.map((a) => {
       const done = p.ach.includes(a.id);
       return `<div class="erow ${done ? 'done' : 'todo'}"><span>${done ? '\u2605' : '\u2606'} ${bi(a.en, a.ko)}${done ? '' : `<i class="pbar"><i style="width:${Math.round((Math.min(a.target, p.stats[a.key]) / a.target) * 100)}%"></i></i>`}</span><b>${done ? '' : `${Math.floor(Math.min(a.target, p.stats[a.key]))}/${a.target}`}</b></div>`;
@@ -151,6 +152,7 @@ export class StatsPanel implements Modal {
       <h3>${bi('SKILLS', '스킬')}</h3>${SKILLS.map((k) => `<div class="erow"><span>${bi(SKILL_NAMES[k][0], SKILL_NAMES[k][1])} <small>${bi(SKILL_EFFECT[k][0], SKILL_EFFECT[k][1])}</small><i class="pbar"><i style="width:${Math.round(this.game.skills.progress(k) * 100)}%"></i></i></span><b>${bi('Lv', '레벨')} ${this.game.skills.level(k)}</b></div>`).join('')}
       <h3>${bi('SHOPPING STREET', '번화가')} (${this.game.streetShops.booksRead()}/${BOOKS.length} ${bi('books', '책')})</h3>${street}
       <h3>${bi('FACTIONS', '세력')}</h3><div class="erow"><span>${this.game.factions.label('watch')}</span></div><div class="erow"><span>${this.game.factions.label('mafia')}</span></div>
+      <h3>${bi('COLLECTION BOOK', '도감')} ${this.game.book.done}/${book.length}</h3>${book.map((e) => `<div class="erow ${e.have >= e.total ? 'done' : ''}"><span>${e.have >= e.total ? '\u2713' : '\u25CB'} ${bi(e.en, e.ko)}<i class="pbar"><i style="width:${Math.round((e.have / Math.max(1, e.total)) * 100)}%"></i></i></span><b>${e.have}/${e.total} \u00B7 $${e.reward}</b></div>`).join('')}
       <h3>${bi('FRIENDS', '친구')}</h3>${this.game.npcs.friendList().map((f) => `<div class="erow"><span>${f.name}</span><b>${f.level === 2 ? bi('Best friend', '단짝') : f.level === 1 ? bi('Friend', '친구') : bi('Acquaintance', '아는 사이')} ${'★'.repeat(f.level)}</b></div>`).join('') || `<div class="erow"><span>${bi('Talk to the named people to make friends', '이름 있는 사람들과 대화해 친구가 되어 보세요')}</span></div>`}
       <h3>${bi('REPUTATION', '평판')}</h3>${AREAS.map((a) => `<div class="erow"><span>${bi(AREA_NAMES[a][0], AREA_NAMES[a][1])}</span><b>${this.game.reputation.get(a) > 0 ? '+' : ''}${this.game.reputation.get(a)}</b></div>`).join('')}
       <h3>${bi('LIFETIME', '누적 기록')}</h3>${stats}
