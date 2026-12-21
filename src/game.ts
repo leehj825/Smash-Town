@@ -96,6 +96,7 @@ import { FoodTruck } from './foodtruck';
 import { PhotoJobs } from './photojobs';
 import { Locks } from './locks';
 import { Stunts } from './stunts';
+import { Bosses } from './bosses';
 import { Today } from './today';
 import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
@@ -315,6 +316,7 @@ export class Game {
   photojobs!: PhotoJobs;
   locks!: Locks;
   stunts!: Stunts;
+  bosses!: Bosses;
   today!: Today;
   homeDecor!: HomeDecor;
   friendStories!: FriendStories;
@@ -554,6 +556,7 @@ export class Game {
     this.photojobs = new PhotoJobs(this);
     this.locks = new Locks(this);
     this.stunts = new Stunts(this);
+    this.bosses = new Bosses(this);
     this.today = new Today(this);
     this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
@@ -1543,6 +1546,7 @@ export class Game {
     this.foodTruck.update(dt);
     this.locks.update(dt);
     this.stunts.update(dt);
+    this.bosses.update(dt);
     this.market.update(dt);
     this.voices.update(dt);
     this.collectibles.update(dt);

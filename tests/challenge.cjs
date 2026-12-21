@@ -106,6 +106,38 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(st.first > 0 && st.second === st.first, 'a stunt pays, and a second one right after is counted but not paid', JSON.stringify(st));
     ok(st.jumps === 5 && st.best === 25 && st.ramps === 1, 'five stunts keep the record and put a trophy on the shelf');
 
+    // ---- boss gangs
+    const bs = await run(() => {
+      const G = window.__smash.game, out = {};
+      G.state = 'play'; G.stars = 0;
+      if (!G.onFoot) G.enterExit();
+      const down = (z) => { for (const m of z.members) { m.hp = 0; m.ko = true; } G.bus.emit({ type: 'gangDown', x: z.x, z: z.z }); };
+      for (const i of [0, 1]) {
+        const z = G.gangs.zones[i];
+        z.owner = 'gang'; z.members = [];
+        G.humans.setPlayerActive(true, z.x + 40, z.z, 0);
+        for (let k = 0; k < 5; k++) G.update(0.02);
+        const crew = z.members.length;
+        down(z);
+        const boss = G.bosses.current;
+        const stillGang = z.owner === 'gang';
+        const name = boss && boss.name;
+        for (let k = 0; k < 200; k++) G.update(0.02);   // the beaten crew leaves and frees its places
+        const n0 = z.members.length;
+        const b = z.members[z.members.length - 1];
+        b.hp = b.maxHp * 0.4;
+        for (let k = 0; k < 3; k++) G.update(0.02);
+        const n1 = z.members.length, atk = b.atkScale, riot = b.riot;
+        down(z);
+        out[i] = { crew, hasBoss: !!boss, stillGang, name, bossHp: boss && boss.max, grew: n1 - n0, atk, riot, taken: z.owner === 'player', beaten: G.bosses.defeated(i) };
+      }
+      return out;
+    });
+    ok(bs[0].crew > 0 && bs[0].hasBoss && bs[0].stillGang, 'beating the crew brings out the boss instead of taking the block', JSON.stringify(bs[0]));
+    ok(bs[0].atk < 0.3 && bs[0].taken && bs[0].beaten, 'Big Red enrages when hurt and the block is taken when he falls');
+    ok(bs[1].hasBoss && bs[1].grew === 2 && bs[1].riot === false, 'Madam Violet loses her shield and calls two fighters', JSON.stringify(bs[1]));
+    ok(bs[1].taken && bs[1].beaten, 'her block is taken once she falls');
+
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
   } finally { await b.close(); srv.kill(); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
