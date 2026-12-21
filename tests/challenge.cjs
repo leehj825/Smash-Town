@@ -67,6 +67,28 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(fl.dim, 'a lit torch makes the police see further');
     ok(fl.off, 'it switches off again');
 
+    // ---- weather changes the road
+    const wx = await run(() => {
+      const G = window.__smash.game, out = {};
+      for (const k of ['clear', 'rain', 'snow']) {
+        G.weatherKind = k; G.maintainTraffic();
+        out[k] = { cars: G.weatherTraffic().count, mul: G.delivery.weatherMul(), speed: G.weatherTraffic().speed, report: G.phone.forecast().length > 10 };
+      }
+      G.weatherKind = 'clear';
+      // a breakdown is likelier in the rain
+      G.weatherKind = 'rain'; let bd = 0;
+      for (let i = 0; i < 120; i++) { G.incidents.end(null); G.incidents.start(); if (G.incidents.kind === 'breakdown') bd++; }
+      G.incidents.end(null); G.weatherKind = 'clear';
+      let bd2 = 0;
+      for (let i = 0; i < 120; i++) { G.incidents.end(null); G.incidents.start(); if (G.incidents.kind === 'breakdown') bd2++; }
+      G.incidents.end(null);
+      out.bd = bd; out.bd2 = bd2;
+      return out;
+    });
+    ok(wx.rain.cars < wx.clear.cars && wx.snow.speed < wx.rain.speed, 'rain thins the traffic and snow slows it', JSON.stringify(wx));
+    ok(wx.rain.mul > 1 && wx.snow.mul > 1 && wx.clear.mul === 1, 'bad weather pays more');
+    ok(wx.rain.report && wx.bd > wx.bd2, 'the phone has a weather report and rain brings more breakdowns', `${wx.bd} vs ${wx.bd2}`);
+
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
   } finally { await b.close(); srv.kill(); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

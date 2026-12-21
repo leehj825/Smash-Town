@@ -17,6 +17,20 @@ export class Phone {
 
   constructor(private game: Game) {}
 
+  /** What today's weather means for the road, the jobs and the neighbourhood. */
+  forecast(): string {
+    const k = this.game.weatherKind;
+    const d: Record<string, [string, string]> = {
+      clear: ['Clear. Normal traffic and normal pay.', '맑음. 차도 보통, 보수도 보통이에요.'],
+      rain: ['Rain: roads are slippery, 25% fewer cars, deliveries and helping out pay 25% more, people shelter at bus stops, breakdowns are common.', '비: 길이 미끄럽고 차가 25% 줄고, 배달과 도와주기 보수가 25% 올라요. 사람들은 정류장에서 비를 피하고 차 고장이 잦아요.'],
+      storm: ['Storm: very slippery, 40% fewer cars, deliveries pay 40% more, the police see you least well.', '폭풍: 아주 미끄럽고 차가 40% 줄고, 배달 보수가 40% 올라요. 경찰이 가장 못 알아봐요.'],
+      snow: ['Snow: slippery roads, cars crawl, 30% fewer of them, deliveries pay 20% more, breakdowns are common.', '눈: 길이 미끄럽고 차들이 기어가요. 차는 30% 줄고 배달 보수는 20% 올라요. 차 고장이 잦아요.'],
+      fog: ['Fog: you see little and so do the police. 15% fewer cars.', '안개: 앞이 안 보이고 경찰도 못 봐요. 차는 15% 줄어요.'],
+    };
+    const e = d[k] ?? d.clear;
+    return bi(e[0], e[1]);
+  }
+
   services(): Service[] {
     const G = this.game;
     const sb = G.sandbox;
@@ -31,6 +45,7 @@ export class Phone {
     return [
       ...sandbox,
       { id: 'kit', en: `Order a repair kit ($120, have ${G.kits.count}/3)`, ko: `수리 키트 주문 ($120, 보유 ${G.kits.count}/3)`, cost: 0, need: 'daily', run: () => G.kits.buy() ? undefined : false },
+      { id: 'forecast', en: 'Weather report', ko: '날씨 예보', cost: 0, run: () => { G.hud.toast(this.forecast(), 6000); return false; } },
       { id: 'pick', en: `Order a lockpick ($80, have ${G.locks.picks}/5)`, ko: `자물쇠 따개 주문 ($80, 보유 ${G.locks.picks}/5)`, cost: 0, need: 'daily', run: () => G.locks.buyPick() ? undefined : false },
       { id: 'torch', en: G.locks.hasLight ? `Flashlight: ${G.locks.lightOn ? 'turn off' : 'turn on'}` : 'Buy a flashlight ($60)', ko: G.locks.hasLight ? `손전등 ${G.locks.lightOn ? '끄기' : '켜기'}` : '손전등 사기 ($60)', cost: 0, need: 'daily', run: () => G.locks.toggleLight() ? undefined : false },
       { id: 'photojob', en: G.photojobs.active ? `Photo job: ${G.photojobs.active.label}` : 'Photo job: a picture of a shop', ko: G.photojobs.active ? `사진 의뢰: ${G.photojobs.active.label}` : '사진 의뢰: 가게 사진 찍기', cost: 0, need: 'daily', run: () => { G.photojobs.start(); } },

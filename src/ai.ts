@@ -30,6 +30,8 @@ export function pointBlocked(world: World, x: number, z: number, margin: number)
 export class TrafficBrain {
   private ox = 0; private oz = 0; private dx = 1; private dz = 0;
   private endB = 0; private endA = 0;
+  /** Set by the weather: traffic crawls in snow and takes it easy in rain. */
+  static speedMul = 1;
   private cruise = 12;
   private stuck = 0;
   private rev = 0;
@@ -137,7 +139,7 @@ export class TrafficBrain {
     ctl.handbrake = false;
     ctl.nitro = false;
 
-    let target = Math.min(Math.abs(diff) > 0.5 ? 6 : this.cruise, lightStop);
+    let target = Math.min(Math.abs(diff) > 0.5 ? 6 : this.cruise * TrafficBrain.speedMul, lightStop);
     if (v.hold) target = 0;
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     for (const o of others) {

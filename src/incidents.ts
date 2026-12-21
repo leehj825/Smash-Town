@@ -45,7 +45,9 @@ export class Incidents {
   start(kind?: IncidentKind): boolean {
     const G = this.game;
     if (this.cur) return false;
-    kind ??= (['breakdown', 'puppy', 'thief'] as const)[Math.floor(rand01() * 3)];
+    // bad weather brings the breakdowns
+    const bad = G.weatherKind === 'rain' || G.weatherKind === 'storm' || G.weatherKind === 'snow';
+    kind ??= bad && rand01() < 0.6 ? 'breakdown' : (['breakdown', 'puppy', 'thief'] as const)[Math.floor(rand01() * 3)];
     const me = { x: G.focusX, z: G.focusZ };
     if (kind === 'thief') {
       if (G.thieves.active || !G.thieves.start()) return false;
@@ -71,7 +73,7 @@ export class Incidents {
     return true;
   }
 
-  private end(msg: string | null): void {
+  end(msg: string | null): void {
     if (this.dog) this.dog.visible = false;
     this.cur = null;
     this.timer = 180 + rand01() * 200;
@@ -80,7 +82,7 @@ export class Incidents {
 
   private reward(x: number, z: number, cash: number, rep: number, text: string): void {
     const G = this.game;
-    const pay = G.scaled(cash, 0.4);
+    const pay = Math.round(G.scaled(cash, 0.4) * G.delivery.weatherMul());   // (helping out in the rain pays more, like deliveries)
     G.addCash(pay, 'other');
     G.reputation.add(x, z, rep);
     G.progress.add('quests');

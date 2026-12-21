@@ -2136,11 +2136,20 @@ export class Game {
     return (dx * this.camDir.x + dz * this.camDir.z) / (Math.max(d, 0.001) * fl) > 0.3;
   }
 
+  /** How the weather changes the road: fewer cars in rain and snow, and in snow they crawl. */
+  weatherTraffic(): { count: number; speed: number } {
+    const k = this.weatherKind;
+    return k === 'storm' ? { count: 0.6, speed: 0.8 } : k === 'rain' ? { count: 0.75, speed: 0.9 } : k === 'snow' ? { count: 0.7, speed: 0.65 } : k === 'fog' ? { count: 0.85, speed: 0.85 } : { count: 1, speed: 1 };
+  }
+
   private maintainTraffic(): void {
+    const wt = this.weatherTraffic();
+    TrafficBrain.speedMul = wt.speed;
+    const quota = Math.max(4, Math.round(this.trafficTarget * wt.count));
     let n = 0;
     for (const v of this.vehicles) if (v.ai === 'traffic' && !v.isPolice && !this.outskirts?.isOurs(v)) n++; // only ordinary cars count toward the traffic quota
-    if (n < this.trafficTarget) this.spawnTraffic(false);
-    else if (n > this.trafficTarget + 2) {
+    if (n < quota) this.spawnTraffic(false);
+    else if (n > quota + 2) {
       const v = this.vehicles.find((q) => q.ai === 'traffic' && !q.isPolice && !this.outskirts?.isOurs(q) && !this.nearPlayer(q.x, q.z, 60));
       if (v) this.removeVehicle(v);
     }
