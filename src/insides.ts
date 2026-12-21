@@ -142,8 +142,9 @@ export class Insides {
   closed(room: Room): boolean {
     const G = this.game;
     if (G.society?.shopShut(room)) return true;
-    if (room.hours) return !G.interiors.isOpen(room, G.clock.hour);
-    if (G.env.night < 0.7 || (room.id !== 'clothes' && room.id !== 'donut')) return false;
+    const kept = G.gangs.revived(room.door.x, room.door.z);   // a block you hold keeps its shops open at night
+    if (room.hours) return !G.interiors.isOpen(room, G.clock.hour) && !kept;
+    if (kept || G.env.night < 0.7 || (room.id !== 'clothes' && room.id !== 'donut')) return false;
     return !G.progress.owned.includes(room.id as never);
   }
 }

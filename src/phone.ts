@@ -30,6 +30,10 @@ export class Phone {
     ];
     return [
       ...sandbox,
+      { id: 'kit', en: `Order a repair kit ($120, have ${G.kits.count}/3)`, ko: `수리 키트 주문 ($120, 보유 ${G.kits.count}/3)`, cost: 0, need: 'daily', run: () => G.kits.buy() ? undefined : false },
+      { id: 'photojob', en: G.photojobs.active ? `Photo job: ${G.photojobs.active.label}` : 'Photo job: a picture of a shop', ko: G.photojobs.active ? `사진 의뢰: ${G.photojobs.active.label}` : '사진 의뢰: 가게 사진 찍기', cost: 0, need: 'daily', run: () => { G.photojobs.start(); } },
+      ...(G.pet.owned ? [] : [{ id: 'pet', en: 'Adopt a dog ($300)', ko: '강아지 입양 ($300)', cost: 0, need: 'daily', run: () => G.pet.adopt() ? undefined : false }]),
+      { id: 'truck', en: G.foodTruck.owned ? 'Donut truck: park it here' : 'Buy a donut truck ($2,500) and park it here', ko: G.foodTruck.owned ? '도넛 트럭: 여기로 옮기기' : '도넛 트럭 사기 ($2,500) + 여기에 세우기', cost: 0, need: 'daily', run: () => G.foodTruck.place() ? undefined : false },
       { id: 'rent-bike', en: 'Rental: a bicycle to the nearest road', ko: '대여: 가까운 길에 자전거', cost: 4, run: () => this.rent('bicycle') },
       { id: 'rent-scooter', en: 'Rental: a scooter to the nearest road', ko: '대여: 가까운 길에 스쿠터', cost: 12, run: () => this.rent('scooter') },
       ...this.taxis(),

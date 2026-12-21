@@ -38,6 +38,7 @@ export class Gangs {
   /** A rival crew moving on one of your blocks (story mode, from two blocks on): clear them before the timer runs out or the block is lost. */
   rival: { i: number; t: number; spawned: boolean } | null = null;
   private rivalCd = 600;
+  private crowdT = 10;
   private gangs = [
     { name: 'The Reds', ko: '더 레즈', color: 0xd62d3a, css: '#d62d3a' },
     { name: 'The Violets', ko: '더 바이올렛츠', color: 0x8e44ad, css: '#b072d6' },
@@ -87,6 +88,9 @@ export class Gangs {
   }
   /** Make a zone flash on the map for a while. */
   reveal(z: Zone, seconds: number): void { this.revealUntil[this.zones.indexOf(z)] = performance.now() / 1000 + seconds; }
+
+  /** A block you hold is looked after: the shops around it keep their lights on at night and the street fills with people again. */
+  revived(x: number, z: number): boolean { return this.zones.some((q) => q.owner === 'player' && Math.hypot(q.x - x, q.z - z) < 70); }
 
   get ownedCount(): number { return this.zones.filter((z) => z.owner === 'player').length; }
 
@@ -163,7 +167,8 @@ export class Gangs {
     G.addCash(z.reward, 'other');
     G.progress.add('turfs');
     G.popups.spawn(z.x, 3, z.z, bi(`${z.name} turf is yours! +$${z.reward}`, `${z.nameKo} 구역을 차지했어요! +$${z.reward}`), '#ffd23a');
-    G.hud.toast(bi(`You took over the block from ${z.name}. It pays $${z.income} a minute.`, `${z.nameKo}에게서 구역을 빼앗았어요. 분당 $${z.income}이 들어와요.`), 3600);
+    G.hud.toast(bi(`You took over the block from ${z.name}. It pays $${z.income} a minute, the shops there stay open at night and people come back.`, `${z.nameKo}에게서 구역을 빼앗았어요. 분당 $${z.income}, 근처 가게는 밤에도 열고 사람들이 돌아와요.`), 4200);
+    G.reputation.add(z.x, z.z, 12);
     G.audio.cash();
     G.flushSave();
     G.bus.emit({ type: 'turfCaptured', zone: i });
@@ -205,6 +210,9 @@ export class Gangs {
           G.hud.toast(bi(`${z.name} turf. They are watching - do not start anything.`, `${z.nameKo} 구역이에요. 지켜보고 있어요 - 먼저 시비 걸지 마세요.`), 2600);
         } else if (d > RADIUS + 25) z.warned = false;
       } else {
+        // the street comes back to life: people gather there while you are around
+        this.crowdT -= dt;
+        if (this.crowdT <= 0) { this.crowdT = 25; if (d < 150) G.humans.gather(z.x, z.z, 60, 16, 4); }
         // the gang wants it back if you stay away for five minutes of play
         z.away = d > 250 ? z.away + dt : Math.max(0, z.away - dt * 2);
         if (z.away > 300) {

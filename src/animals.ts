@@ -3,7 +3,7 @@ import { MeshBuilder, makeRng, paletteMaterial } from './geo';
 import type { Game } from './game';
 import { rand01 } from './rng';
 
-function dogGeometry(): THREE.BufferGeometry {
+export function dogGeometry(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   const W = 0xffffff, D = 0x2a2218;
   b.box(0.28, 0.26, 0.62, 0, 0.42, 0, W);                                   // body (tinted per dog)

@@ -89,6 +89,11 @@ import { Dialogue } from './dialogue';
 import { StoryBeats } from './storybeats';
 import { Tips } from './tips';
 import { Onboard } from './onboard';
+import { Kits } from './kits';
+import { Pet } from './pet';
+import { Incidents } from './incidents';
+import { FoodTruck } from './foodtruck';
+import { PhotoJobs } from './photojobs';
 import { Today } from './today';
 import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
@@ -301,6 +306,11 @@ export class Game {
   beats!: StoryBeats;
   tips!: Tips;
   onboard!: Onboard;
+  kits!: Kits;
+  pet!: Pet;
+  incidents!: Incidents;
+  foodTruck!: FoodTruck;
+  photojobs!: PhotoJobs;
   today!: Today;
   homeDecor!: HomeDecor;
   friendStories!: FriendStories;
@@ -533,6 +543,11 @@ export class Game {
     this.beats = new StoryBeats(this);
     this.tips = new Tips(this);
     this.onboard = new Onboard(this);
+    this.kits = new Kits(this);
+    this.pet = new Pet(this);
+    this.incidents = new Incidents(this);
+    this.foodTruck = new FoodTruck(this);
+    this.photojobs = new PhotoJobs(this);
     this.today = new Today(this);
     this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
@@ -1337,6 +1352,7 @@ export class Game {
       else if (input.wasPressed('KeyF') || input.wasPressed('KeyE')) {
         const here = this.interactions();
         if (here.list.length >= 2) this.choices.show(here.list, this.humans.player.x, this.humans.player.z);
+        else if (here.extra && here.list.length === 1) here.list[0].run();   // the repair kit, dog or truck on its own
         else if (here.shut && here.list.length === 1) here.list[0].run();   // a shut door must not block the one other thing
         else {
         const lo = this.climber.option();
@@ -1514,6 +1530,10 @@ export class Game {
     this.beats.update(dt);
     this.tips.update(dt);
     this.onboard.update(dt);
+    this.kits.update(dt);
+    this.pet.update(dt);
+    this.incidents.update(dt);
+    this.foodTruck.update(dt);
     this.market.update(dt);
     this.voices.update(dt);
     this.collectibles.update(dt);
@@ -2398,7 +2418,7 @@ export class Game {
    * Everything F could do where the player stands, on foot. With two or more the player picks; a single one is left to the usual
    * order. `shut` says a closed shop door is here too.
    */
-  private interactions(): { list: Choice[]; shut: boolean } {
+  private interactions(): { list: Choice[]; shut: boolean; extra?: boolean } {
     const list: Choice[] = [];
     const pl = this.humans.player;
     if (!this.onFoot || this.climb || pl.roof || this.snow.mode || this.animalPlay.mounted) return { list, shut: false };
@@ -2429,9 +2449,11 @@ export class Game {
     if (lo) add(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'), () => this.climber.start(lo));
     const mach = this.machines.nearest(pl.x, pl.z);
     if (mach) add(this.machines.prompt(mach), () => this.machines.use(mach));
+    const extra = [this.kits.option(), this.pet.option(), this.foodTruck.option()].filter((c): c is Choice => !!c);
+    list.push(...extra);
     const car = this.nearestVehicle(3.2);
     if (car && car.ctrl.speed < 4) add(t('ui.hint.enter_car'), () => this.enterExit());   // a car driving past is not a choice
-    return { list, shut };
+    return { list, shut, extra: extra.length > 0 };
   }
 
   private updatePrompt(): void {
@@ -2670,6 +2692,7 @@ export class Game {
       for (const m of this.townlife.markers()) this.pushBlip(m.x, m.z, m.color, true, 4.5);
     }
     for (const t of this.thieves.markers()) this.pushBlip(t.x, t.z, '#ffe14d', true, 4.5);
+    for (const m of [...this.incidents.markers(), ...this.foodTruck.markers(), ...this.photojobs.markers()]) this.pushBlip(m.x, m.z, m.color, m.flash, 4.5);
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);
     for (const m of this.daily.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 6);
     for (const m of this.gangs.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5.5);
