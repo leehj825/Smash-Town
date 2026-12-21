@@ -72,6 +72,14 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     await p.keyboard.press('KeyL'); await p.waitForTimeout(150);
     const k2 = await run(() => window.__smash.game.locks.lightOn);
     ok(k1 === true && k2 === false, 'L switches the flashlight on and off', JSON.stringify({ k1, k2 }));
+    // the touch button: shown once owned, and tapping it toggles the light
+    await p.waitForTimeout(150);
+    const tb = await run(() => { const b = document.getElementById('btn-torch'); return { cls: document.body.classList.contains('has-torch'), disp: b ? getComputedStyle(b).display : 'none' }; });
+    ok(tb.cls, 'the torch body class is set once owned', JSON.stringify(tb));
+    await run(() => { document.getElementById('btn-torch').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    await p.waitForTimeout(150);
+    const t1 = await run(() => ({ on: window.__smash.game.locks.lightOn, cls: document.body.classList.contains('torch-on') }));
+    ok(t1.on && t1.cls, 'tapping the touch torch button turns it on', JSON.stringify(t1));
 
     // ---- weather changes the road
     const wx = await run(() => {

@@ -180,6 +180,10 @@ export class Locks {
     const t = performance.now() / 1000;
     // L: flashlight on / off (only outdoors; indoors L is the home decorator)
     if (G.state === 'play' && !G.inside && this.hasLight && G.input.wasPressed('KeyL')) this.toggleLight();
+    // touch button: shown once the flashlight is owned, outdoors on foot
+    const bc = document.body.classList;
+    bc.toggle('has-torch', this.hasLight && !G.inside);
+    bc.toggle('torch-on', this.lightOn);
     for (const c of this.chests) {
       if (c.spark.visible) {
         const d = Math.hypot(c.x - G.focusX, c.z - G.focusZ);
