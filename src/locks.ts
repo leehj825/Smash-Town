@@ -178,6 +178,8 @@ export class Locks {
   update(dt: number): void {
     const G = this.game, p = G.humans.player;
     const t = performance.now() / 1000;
+    // L: flashlight on / off (only outdoors; indoors L is the home decorator)
+    if (G.state === 'play' && !G.inside && this.hasLight && G.input.wasPressed('KeyL')) this.toggleLight();
     for (const c of this.chests) {
       if (c.spark.visible) {
         const d = Math.hypot(c.x - G.focusX, c.z - G.focusZ);

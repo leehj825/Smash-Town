@@ -19,6 +19,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'aim', def: 'KeyX', en: 'Aim on / off (gun out)', ko: '조준 켜기/끄기 (총 사용 중)' },
   { id: 'auto', def: 'KeyB', en: 'Auto-aim on / off', ko: '자동 조준 켜기/끄기' },
   { id: 'radio', def: 'KeyN', en: 'Radio on / off', ko: '라디오 켜기/끄기' },
+  { id: 'torch', def: 'KeyL', en: 'Flashlight on / off', ko: '손전등 켜기/끄기' },
   { id: 'map', def: 'KeyM', en: 'Big map', ko: '큰 지도' },
 ];
 

@@ -66,6 +66,12 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(fl.owned && fl.on, 'the flashlight is bought and comes on');
     ok(fl.dim, 'a lit torch makes the police see further');
     ok(fl.off, 'it switches off again');
+    // L toggles it without the phone
+    await p.keyboard.press('KeyL'); await p.waitForTimeout(150);
+    const k1 = await run(() => window.__smash.game.locks.lightOn);
+    await p.keyboard.press('KeyL'); await p.waitForTimeout(150);
+    const k2 = await run(() => window.__smash.game.locks.lightOn);
+    ok(k1 === true && k2 === false, 'L switches the flashlight on and off', JSON.stringify({ k1, k2 }));
 
     // ---- weather changes the road
     const wx = await run(() => {
