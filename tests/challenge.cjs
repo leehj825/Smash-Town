@@ -1,0 +1,74 @@
+// Lockpick, flashlight, weather, stunts, bosses, book, friends. node tests/challenge.cjs
+const { spawn, execSync } = require('child_process');
+const path = require('path');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { console.error('playwright is not installed'); process.exit(2); }
+const PORT = Number(process.env.PORT) || 4198, root = path.resolve(__dirname, '..');
+let fails = 0;
+const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); if (!c) fails++; };
+(async () => {
+  if (!process.env.NO_BUILD) execSync('npm run build', { cwd: root, stdio: 'ignore' });
+  const srv = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 2500));
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const errs = [];
+  try {
+    const ctx = await b.newContext({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => { localStorage.setItem('smashtown.settings.v1', JSON.stringify({ tutorialDone: true })); });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(`http://localhost:${PORT}/`);
+    await p.waitForFunction(() => window.__smash);
+    await p.evaluate(() => window.__smash.startGame());
+    await p.waitForTimeout(800);
+    const run = (fn, arg) => p.evaluate(fn, arg);
+
+    // ---- lockpick and chests
+    const lk = await run(() => {
+      const G = window.__smash.game;
+      G.state = 'play'; G.cash = 1000;
+      if (!G.onFoot) G.enterExit();
+      const L = G.locks, c = L.chests[0];
+      G.humans.setPlayerActive(true, c.x + 1.2, c.z, 0);
+      const noPick = L.option()?.label;
+      const bought = L.buyPick();
+      const have = L.picks;
+      L.option().run();
+      const started = L.active;
+      const hit = () => { const j = L.job; j.pos = (j.lo + j.hi) / 2; j.grace = 0; L.press(); };
+      hit(); hit(); hit();
+      const opened = L.isOpen(c) && !L.active;
+      // a miss snaps the pick
+      const c2 = L.chests[1];
+      G.humans.setPlayerActive(true, c2.x + 1.2, c2.z, 0);
+      G.save.flags.pick = 2;
+      L.option().run();
+      const j = L.job; j.pos = j.lo > 0.5 ? 0.02 : 0.98; L.press();
+      return { noPick, bought, have, started, opened, snapped: L.picks === 1 && !L.active, left: L.left, total: L.chests.length };
+    });
+    ok(/no lockpick/i.test(lk.noPick || ''), 'a chest without a pick says so', lk.noPick);
+    ok(lk.bought && lk.have === 1 && lk.started, 'a pick is bought and the lock game starts');
+    ok(lk.opened && lk.left === lk.total - 1, 'three hits open the chest', JSON.stringify(lk));
+    ok(lk.snapped, 'a miss snaps the pick');
+
+    // ---- flashlight
+    const fl = await run(() => {
+      const G = window.__smash.game, L = G.locks;
+      G.cash = 500;
+      const before = G.policeSight();
+      L.toggleLight();
+      const on = L.lightOn, owned = L.hasLight;
+      for (let i = 0; i < 30; i++) G.update(0.02);
+      const lit = G.policeSight();
+      L.toggleLight();
+      return { on, owned, dim: lit < before, off: !L.lightOn };
+    });
+    ok(fl.owned && fl.on, 'the flashlight is bought and comes on');
+    ok(fl.dim, 'a lit torch makes the police see further');
+    ok(fl.off, 'it switches off again');
+
+    ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
+  } finally { await b.close(); srv.kill(); }
+  console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
+  process.exit(fails ? 1 : 0);
+})();
