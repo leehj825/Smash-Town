@@ -13,13 +13,14 @@ export class Trophies {
   constructor(private game: Game) {}
 
   /** How many of each, for the shelf (and the tests). */
-  counts(): { stars: number; cups: number; flags: number; statue: boolean } {
+  counts(): { stars: number; cups: number; flags: number; statue: boolean; ramps: number } {
     const G = this.game;
     return {
       stars: Math.min(4, Math.floor((G.save.collected?.length ?? 0) / 5)),
       cups: Math.min(3, (G.save.raceBest ?? []).filter((t) => t > 0).length),
       flags: Math.min(4, G.save.turf?.length ?? 0),
       statue: G.mode === 'story' && G.story.done,
+      ramps: G.stunts?.trophies ?? 0,
     };
   }
 
@@ -43,6 +44,11 @@ export class Trophies {
     for (let i = 0; i < c.flags; i++, x += 0.9) {
       b.box(0.05, 0.9, 0.05, x, 2.5, oz, 0xdddddd);
       b.box(0.5, 0.3, 0.04, x + 0.28, 2.8, oz, 0xd62d3a);
+    }
+    for (let i = 0; i < c.ramps; i++, x += 0.9) {   // a little concrete ramp with a car on it, one for every five stunts
+      b.box(0.1, 0.1, 0.1, x, 2.0, oz, 0x3a3a44);
+      b.add(new THREE.BoxGeometry(0.7, 0.08, 0.35), 0xb8b8b8, new THREE.Matrix4().makeRotationZ(0.35).setPosition(x, 2.22, oz));
+      b.box(0.2, 0.12, 0.14, x + 0.18, 2.4, oz, 0xd62d3a);
     }
     if (c.statue) {
       b.box(0.5, 0.2, 0.5, ox + 1.0, 2.0, oz, 0x3a3a44);

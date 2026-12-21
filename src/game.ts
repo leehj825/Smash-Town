@@ -95,6 +95,7 @@ import { Incidents } from './incidents';
 import { FoodTruck } from './foodtruck';
 import { PhotoJobs } from './photojobs';
 import { Locks } from './locks';
+import { Stunts } from './stunts';
 import { Today } from './today';
 import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
@@ -313,6 +314,7 @@ export class Game {
   foodTruck!: FoodTruck;
   photojobs!: PhotoJobs;
   locks!: Locks;
+  stunts!: Stunts;
   today!: Today;
   homeDecor!: HomeDecor;
   friendStories!: FriendStories;
@@ -551,6 +553,7 @@ export class Game {
     this.foodTruck = new FoodTruck(this);
     this.photojobs = new PhotoJobs(this);
     this.locks = new Locks(this);
+    this.stunts = new Stunts(this);
     this.today = new Today(this);
     this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
@@ -614,7 +617,7 @@ export class Game {
     this.events = {
       onImpact: (v, s) => this.onImpact(v, s),
       onSmash: (v, c, vx, vz, sp) => this.onSmash(v, c, vx, vz, sp),
-      onLand: (v, dist) => { if (v === this.driving && dist > 8) this.hud.toast(tf('ui.toast.jump', { n: Math.round(dist) })); },
+      onLand: (v, dist) => { if (v === this.driving && dist > 8) { if (dist >= 12) this.stunts.landed(dist); else this.hud.toast(tf('ui.toast.jump', { n: Math.round(dist) })); } },
     };
 
     // civilians and patrols
@@ -1539,6 +1542,7 @@ export class Game {
     this.incidents.update(dt);
     this.foodTruck.update(dt);
     this.locks.update(dt);
+    this.stunts.update(dt);
     this.market.update(dt);
     this.voices.update(dt);
     this.collectibles.update(dt);

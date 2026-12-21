@@ -89,6 +89,23 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(wx.rain.mul > 1 && wx.snow.mul > 1 && wx.clear.mul === 1, 'bad weather pays more');
     ok(wx.rain.report && wx.bd > wx.bd2, 'the phone has a weather report and rain brings more breakdowns', `${wx.bd} vs ${wx.bd2}`);
 
+    // ---- stunt jumps
+    const st = await run(() => {
+      const G = window.__smash.game, S = G.stunts;
+      G.cash = 0; G.save.flags.jumps = 0; G.save.flags.jumpBest = 0;
+      S.landed(8);
+      const small = S.jumps;
+      S.landed(20);
+      const first = G.cash;
+      S.landed(25);
+      const second = G.cash;   // inside the 20 s cooldown: counted, not paid
+      for (let i = 0; i < 3; i++) S.landed(15);
+      return { small, first, second, jumps: S.jumps, best: S.best, ramps: G.trophies.counts().ramps };
+    });
+    ok(st.small === 0, 'a short hop is not a stunt');
+    ok(st.first > 0 && st.second === st.first, 'a stunt pays, and a second one right after is counted but not paid', JSON.stringify(st));
+    ok(st.jumps === 5 && st.best === 25 && st.ramps === 1, 'five stunts keep the record and put a trophy on the shelf');
+
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
   } finally { await b.close(); srv.kill(); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

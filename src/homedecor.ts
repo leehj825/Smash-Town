@@ -80,7 +80,7 @@ export class HomeDecor {
     const shelf = G.trophies.counts();
     panel.innerHTML = `<div class="home-box"><h3>${bi('MY HOUSE', '내 집')}</h3>
       <p>$${Math.floor(G.cash).toLocaleString('en-US')} · ${bi('Resting gives', '쉬면 방어력')} +${this.comfort}</p>
-      <p>${bi('On the shelf', '선반')}: ★${shelf.stars} · \u{1F3C6}${shelf.cups} · ⚑${shelf.flags}${shelf.statue ? ' · \u{1F5FF}' : ''} (${bi('golden stars found', '찾은 황금 별')} ${G.collectibles.count}/${G.collectibles.total})</p></div>`;
+      <p>${bi('On the shelf', '선반')}: ★${shelf.stars} · \u{1F3C6}${shelf.cups} · ⚑${shelf.flags} · \u{1F3CD}${shelf.ramps}${shelf.statue ? ' · \u{1F5FF}' : ''} (${bi('golden stars found', '찾은 황금 별')} ${G.collectibles.count}/${G.collectibles.total})</p></div>`;
     const box = panel.firstElementChild as HTMLElement;
     const add = (text: string, sub: string, disabled: boolean, fn: () => void, id: string) => {
       const btn = document.createElement('button');
