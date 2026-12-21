@@ -98,6 +98,7 @@ import { Locks } from './locks';
 import { Stunts } from './stunts';
 import { Bosses } from './bosses';
 import { Book } from './book';
+import { Gifts } from './gifts';
 import { Today } from './today';
 import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
@@ -319,6 +320,7 @@ export class Game {
   stunts!: Stunts;
   bosses!: Bosses;
   book!: Book;
+  gifts!: Gifts;
   /** Set by main: opens the stats panel (where the collection book lives). */
   openStats: (() => void) | null = null;
   today!: Today;
@@ -562,6 +564,7 @@ export class Game {
     this.stunts = new Stunts(this);
     this.bosses = new Bosses(this);
     this.book = new Book(this);
+    this.gifts = new Gifts(this);
     this.today = new Today(this);
     this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
@@ -2477,7 +2480,7 @@ export class Game {
     if (lo) add(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'), () => this.climber.start(lo));
     const mach = this.machines.nearest(pl.x, pl.z);
     if (mach) add(this.machines.prompt(mach), () => this.machines.use(mach));
-    const extra = [this.kits.option(), this.pet.option(), this.foodTruck.option(), this.locks.option()].filter((c): c is Choice => !!c);
+    const extra = [this.kits.option(), this.pet.option(), this.foodTruck.option(), this.locks.option(), ...this.gifts.options()].filter((c): c is Choice => !!c);
     list.push(...extra);
     const car = this.nearestVehicle(3.2);
     if (car && car.ctrl.speed < 4) add(t('ui.hint.enter_car'), () => this.enterExit());   // a car driving past is not a choice

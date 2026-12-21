@@ -162,6 +162,32 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(bk.done === bk.before + 1 && bk.help === 1, 'the book counts finished pages and partial ones');
     ok(bk.shown && bk.listed, 'the book is in the stats panel and on the phone');
 
+    // ---- gifts and favours
+    const gf = await run(() => {
+      const G = window.__smash.game, g = G.gifts, f = (G.save.flags ??= {});
+      G.cash = 1000; G.state = 'play';
+      f.gift_cake = 0; f.gift_flowers = 0; f.gift_toy = 0; delete f.fvr_donna; G.save.friends = {};
+      const phone = G.phone.services().filter((s) => s.id.startsWith('gift-')).length;
+      g.buy('cake'); g.buy('toy');
+      const likes = g.likes('donna');
+      const f0 = G.npcs.friendship('donna');
+      g.give('donna');                       // she likes cake: +2
+      const f1 = G.npcs.friendship('donna');
+      g.give('donna');                       // only a toy left: +1
+      const f2 = G.npcs.friendship('donna');
+      const none = g.give('donna');
+      const early = g.favour('donna');       // not best friends yet
+      G.save.friends.donna = 8;
+      const hp0 = (G.humans.player.hp = 5);
+      const done = g.favour('donna');
+      const healed = G.humans.player.hp > hp0;
+      const again = g.favour('donna');       // ten minutes must pass
+      return { phone, likes, d1: f1 - f0, d2: f2 - f1, none, early, done, healed, again, cakes: g.count('cake') };
+    });
+    ok(gf.phone === 3 && gf.cakes === 0, 'three gifts can be ordered on the phone and are used up');
+    ok(gf.likes === 'cake' && gf.d1 === 2 && gf.d2 === 1 && !gf.none, 'a liked gift is worth two chats, another one chat, and none left gives nothing', JSON.stringify(gf));
+    ok(!gf.early && gf.done && gf.healed && !gf.again, 'a best friend does a favour, once in a while', JSON.stringify(gf));
+
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
   } finally { await b.close(); srv.kill(); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
