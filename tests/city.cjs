@@ -768,6 +768,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const provoked = calm && z.members.every((m) => m.hostile);
       const heatBefore = G.heat;
       for (const m of [...z.members]) H.gunHit(H.player, m, 999, 1, 0, true);
+      if (G.bosses.current) for (const m of [...z.members]) H.gunHit(H.player, m, 99999, 1, 0, true);   // the boss steps out once the crew is down
       const captured = z.owner === 'player';
       const cash = G.cash;
       GA.incomeT = 0; GA.update(0.1);
@@ -848,6 +849,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const crew = z.members.length, hp = z.members[0] ? z.members[0].maxHp : 0;
       const watch0 = F.get('watch');
       for (const m of [...z.members]) H.gunHit(H.player, m, 9999, 1, 0, true);
+      if (G.bosses.current) for (const m of [...z.members]) H.gunHit(H.player, m, 99999, 1, 0, true);   // the boss steps out once the crew is down
       const captured = z.owner === 'player';
       const res = { is: z.faction === 'mafia', crew, hp, captured, bonus: G.cash, mafia: F.get('mafia'), watchUp: F.get('watch') > watch0 };
       // a hostile Watch gives no shifts; a friendly one pays more

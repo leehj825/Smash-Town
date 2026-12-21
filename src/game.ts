@@ -94,6 +94,11 @@ import { Pet } from './pet';
 import { Incidents } from './incidents';
 import { FoodTruck } from './foodtruck';
 import { PhotoJobs } from './photojobs';
+import { Locks } from './locks';
+import { Stunts } from './stunts';
+import { Bosses } from './bosses';
+import { Book } from './book';
+import { Gifts } from './gifts';
 import { Today } from './today';
 import { HomeDecor } from './homedecor';
 import { AvatarLibrary, MODEL_FILES } from './avatars';
@@ -311,6 +316,13 @@ export class Game {
   incidents!: Incidents;
   foodTruck!: FoodTruck;
   photojobs!: PhotoJobs;
+  locks!: Locks;
+  stunts!: Stunts;
+  bosses!: Bosses;
+  book!: Book;
+  gifts!: Gifts;
+  /** Set by main: opens the stats panel (where the collection book lives). */
+  openStats: (() => void) | null = null;
   today!: Today;
   homeDecor!: HomeDecor;
   friendStories!: FriendStories;
@@ -548,6 +560,11 @@ export class Game {
     this.incidents = new Incidents(this);
     this.foodTruck = new FoodTruck(this);
     this.photojobs = new PhotoJobs(this);
+    this.locks = new Locks(this);
+    this.stunts = new Stunts(this);
+    this.bosses = new Bosses(this);
+    this.book = new Book(this);
+    this.gifts = new Gifts(this);
     this.today = new Today(this);
     this.homeDecor = new HomeDecor(this);
     this.friendStories = new FriendStories(this);
@@ -611,7 +628,7 @@ export class Game {
     this.events = {
       onImpact: (v, s) => this.onImpact(v, s),
       onSmash: (v, c, vx, vz, sp) => this.onSmash(v, c, vx, vz, sp),
-      onLand: (v, dist) => { if (v === this.driving && dist > 8) this.hud.toast(tf('ui.toast.jump', { n: Math.round(dist) })); },
+      onLand: (v, dist) => { if (v === this.driving && dist > 8) { if (dist >= 12) this.stunts.landed(dist); else this.hud.toast(tf('ui.toast.jump', { n: Math.round(dist) })); } },
     };
 
     // civilians and patrols
@@ -1348,7 +1365,8 @@ export class Game {
     }
 
     if (this.state === 'play') {
-      if (this.daily.active && (input.wasPressed('KeyF') || input.wasPressed('KeyE'))) this.enterExit(); // during the daily run F only gets in and out of cars
+      if (this.locks.active) { /* F stops the lock needle */ }
+      else if (this.daily.active && (input.wasPressed('KeyF') || input.wasPressed('KeyE'))) this.enterExit(); // during the daily run F only gets in and out of cars
       else if (input.wasPressed('KeyF') || input.wasPressed('KeyE')) {
         const here = this.interactions();
         if (here.list.length >= 2) this.choices.show(here.list, this.humans.player.x, this.humans.player.z);
@@ -1534,6 +1552,10 @@ export class Game {
     this.pet.update(dt);
     this.incidents.update(dt);
     this.foodTruck.update(dt);
+    this.locks.update(dt);
+    this.stunts.update(dt);
+    this.bosses.update(dt);
+    this.book.update(dt);
     this.market.update(dt);
     this.voices.update(dt);
     this.collectibles.update(dt);
@@ -2131,11 +2153,20 @@ export class Game {
     return (dx * this.camDir.x + dz * this.camDir.z) / (Math.max(d, 0.001) * fl) > 0.3;
   }
 
+  /** How the weather changes the road: fewer cars in rain and snow, and in snow they crawl. */
+  weatherTraffic(): { count: number; speed: number } {
+    const k = this.weatherKind;
+    return k === 'storm' ? { count: 0.6, speed: 0.8 } : k === 'rain' ? { count: 0.75, speed: 0.9 } : k === 'snow' ? { count: 0.7, speed: 0.65 } : k === 'fog' ? { count: 0.85, speed: 0.85 } : { count: 1, speed: 1 };
+  }
+
   private maintainTraffic(): void {
+    const wt = this.weatherTraffic();
+    TrafficBrain.speedMul = wt.speed;
+    const quota = Math.max(4, Math.round(this.trafficTarget * wt.count));
     let n = 0;
     for (const v of this.vehicles) if (v.ai === 'traffic' && !v.isPolice && !this.outskirts?.isOurs(v)) n++; // only ordinary cars count toward the traffic quota
-    if (n < this.trafficTarget) this.spawnTraffic(false);
-    else if (n > this.trafficTarget + 2) {
+    if (n < quota) this.spawnTraffic(false);
+    else if (n > quota + 2) {
       const v = this.vehicles.find((q) => q.ai === 'traffic' && !q.isPolice && !this.outskirts?.isOurs(q) && !this.nearPlayer(q.x, q.z, 60));
       if (v) this.removeVehicle(v);
     }
@@ -2144,7 +2175,7 @@ export class Game {
   /** How far the police can see, as a fraction of the clear-day range: night, rain, snow and above all fog and storms hide you better. */
   policeSight(): number {
     const w: Record<string, number> = { clear: 1, rain: 0.8, snow: 0.75, fog: 0.55, storm: 0.6 };
-    return Math.max(0.4, (w[this.weatherKind] ?? 1) * (1 - 0.3 * this.env.night));
+    return Math.max(0.4, (w[this.weatherKind] ?? 1) * (1 - 0.3 * this.env.night) * (this.locks.lightOn ? 0.8 : 1));
   }
 
   /** Under the shop awnings: in the rain the people nearby run for cover (a few at a time, up to ten waiting). */
@@ -2449,7 +2480,7 @@ export class Game {
     if (lo) add(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'), () => this.climber.start(lo));
     const mach = this.machines.nearest(pl.x, pl.z);
     if (mach) add(this.machines.prompt(mach), () => this.machines.use(mach));
-    const extra = [this.kits.option(), this.pet.option(), this.foodTruck.option()].filter((c): c is Choice => !!c);
+    const extra = [this.kits.option(), this.pet.option(), this.foodTruck.option(), this.locks.option(), ...this.gifts.options()].filter((c): c is Choice => !!c);
     list.push(...extra);
     const car = this.nearestVehicle(3.2);
     if (car && car.ctrl.speed < 4) add(t('ui.hint.enter_car'), () => this.enterExit());   // a car driving past is not a choice
@@ -2692,7 +2723,7 @@ export class Game {
       for (const m of this.townlife.markers()) this.pushBlip(m.x, m.z, m.color, true, 4.5);
     }
     for (const t of this.thieves.markers()) this.pushBlip(t.x, t.z, '#ffe14d', true, 4.5);
-    for (const m of [...this.incidents.markers(), ...this.foodTruck.markers(), ...this.photojobs.markers()]) this.pushBlip(m.x, m.z, m.color, m.flash, 4.5);
+    for (const m of [...this.incidents.markers(), ...this.foodTruck.markers(), ...this.photojobs.markers(), ...this.locks.markers()]) this.pushBlip(m.x, m.z, m.color, m.flash, 4.5);
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);
     for (const m of this.daily.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 6);
     for (const m of this.gangs.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5.5);

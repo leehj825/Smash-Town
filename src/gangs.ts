@@ -153,6 +153,7 @@ export class Gangs {
       const z = this.zones[i];
       if (z.owner !== 'gang' || !z.members.length) continue;
       if (this.alive(z).length > 0) continue;
+      if (this.game.bosses.intercept(i)) continue;   // the crew is down: the boss steps out first
       this.capture(i);
     }
   }
@@ -184,6 +185,8 @@ export class Gangs {
   private spawnCrew(z: Zone): void {
     const G = this.game;
     z.members = [];
+    const zi = this.zones.indexOf(z);
+    if (G.bosses.isFighting(zi)) { G.bosses.spawn(zi); return; }   // (the crew is beaten: only the boss is left)
     z.spots.forEach((p, k) => {
       const m = G.humans.spawnGang(p.x, p.z, z.color, k % 2 === 0);
       if (m) { m.hp = m.maxHp = z.hp; z.members.push(m); }

@@ -36,8 +36,8 @@ export class DeliveryJob {
   payScale = 1;
   /** No clock (the story's opening): the order never goes cold. */
   untimed = false;
-  /** Bad weather pays better: +25% in rain, +40% in a storm (not during the story opening, whose pay is fixed). */
-  weatherMul(): number { const G = this.game; if (G.mode === 'story' && !G.sideOpen) return 1; return G.weatherKind === 'storm' ? 1.4 : G.weatherKind === 'rain' ? 1.25 : 1; }
+  /** Bad weather pays better: +25% in rain, +20% in snow, +40% in a storm (not during the story opening, whose pay is fixed). */
+  weatherMul(): number { const G = this.game; if (G.mode === 'story' && !G.sideOpen) return 1; return G.weatherKind === 'storm' ? 1.4 : G.weatherKind === 'rain' ? 1.25 : G.weatherKind === 'snow' ? 1.2 : 1; }
 
   constructor(private game: Game) {
     game.scene.add(this.pickup.group, this.drop.group, this.pickup2.group);

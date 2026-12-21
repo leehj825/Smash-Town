@@ -97,6 +97,7 @@ game.radioDuck = (v) => radio.setDuck(v);
 const controlsPanel = new ControlsPanel();
 const howto = new HowToPlay();
 const statsPanel = new StatsPanel(game);
+game.openStats = () => statsPanel.open();
 const modals: Modal[] = [controlsPanel, howto, statsPanel, bigmap];
 const openModal = (): Modal | undefined => modals.find((m) => m.isOpen);
 

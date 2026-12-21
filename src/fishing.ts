@@ -80,10 +80,11 @@ export class Fishing {
     this.phase = 'idle';
     const lucky = performance.now() / 1000 < this.luckUntil;
     const r = lucky && rand01() < 0.25 ? 0.9 + rand01() * 0.08 : rand01(); // luck: a quarter of the bites are rare ones
-    const fish = r < 0.6 ? { en: 'a small fish', ko: '작은 물고기', v: 25 } : r < 0.9 ? { en: 'a big fish', ko: '큰 물고기', v: 90 } : r < 0.985 ? { en: 'a rare golden fish', ko: '희귀 황금 물고기', v: 350 } : { en: 'an old boot...', ko: '낡은 장화...', v: 2 };
+    const fish = r < 0.6 ? { en: 'a small fish', ko: '작은 물고기', v: 25, k: 0 } : r < 0.9 ? { en: 'a big fish', ko: '큰 물고기', v: 90, k: 1 } : r < 0.985 ? { en: 'a rare golden fish', ko: '희귀 황금 물고기', v: 350, k: 2 } : { en: 'an old boot...', ko: '낡은 장화...', v: 2, k: 3 };
     const v = fish.v + Math.floor(rand01() * fish.v * 0.3);
     G.addCash(v, 'other');
     G.progress.add('fish');
+    (G.save.flags ??= {})['fish' + fish.k] = 1;   // (the collection book)
     const fl = (G.save.flags ??= {}); fl.fishKept = Math.min(9, (fl.fishKept ?? 0) + 1);
     this.catches++;
     const pl = G.humans.player, boat = G.driving?.ctrl.boat && !G.onFoot ? G.driving : null;

@@ -45,10 +45,13 @@ export class Incidents {
   start(kind?: IncidentKind): boolean {
     const G = this.game;
     if (this.cur) return false;
-    kind ??= (['breakdown', 'puppy', 'thief'] as const)[Math.floor(rand01() * 3)];
+    // bad weather brings the breakdowns
+    const bad = G.weatherKind === 'rain' || G.weatherKind === 'storm' || G.weatherKind === 'snow';
+    kind ??= bad && rand01() < 0.6 ? 'breakdown' : (['breakdown', 'puppy', 'thief'] as const)[Math.floor(rand01() * 3)];
     const me = { x: G.focusX, z: G.focusZ };
     if (kind === 'thief') {
       if (G.thieves.active || !G.thieves.start()) return false;
+      (G.save.flags ??= {}).inc_thief = 1;
       this.done.thief++;   // (counted when it starts: Thieves pays for the catch itself)
       return true;
     }
@@ -71,7 +74,7 @@ export class Incidents {
     return true;
   }
 
-  private end(msg: string | null): void {
+  end(msg: string | null): void {
     if (this.dog) this.dog.visible = false;
     this.cur = null;
     this.timer = 180 + rand01() * 200;
@@ -80,7 +83,7 @@ export class Incidents {
 
   private reward(x: number, z: number, cash: number, rep: number, text: string): void {
     const G = this.game;
-    const pay = G.scaled(cash, 0.4);
+    const pay = Math.round(G.scaled(cash, 0.4) * G.delivery.weatherMul());   // (helping out in the rain pays more, like deliveries)
     G.addCash(pay, 'other');
     G.reputation.add(x, z, rep);
     G.progress.add('quests');
@@ -106,7 +109,7 @@ export class Incidents {
       const car = c.car!;
       if (!G.vehicles.includes(car)) return this.end(null);
       if (car.ctrl.hp >= 0.75 && !car.flat) {
-        this.done.breakdown++;
+        this.done.breakdown++; (G.save.flags ??= {}).inc_breakdown = 1;
         this.reward(car.x, car.z, 110, 5, bi('Thanks!', '고마워요!'));
         this.end(bi('The driver thanks you and drives off.', '운전자가 고맙다며 떠나요.'));
       }
@@ -126,7 +129,7 @@ export class Incidents {
         this.dog.rotation.y = this.dh;
         this.dog.visible = G.onFoot && !G.inside;
         if (Math.hypot(p.x - c.ox, p.z - c.oz) < 4 && G.onFoot) {
-          this.done.puppy++;
+          this.done.puppy++; (G.save.flags ??= {}).inc_puppy = 1;
           this.reward(c.ox, c.oz, 120, 6, bi('Reunited!', '주인을 찾았어요!'));
           const adopted = !G.pet.owned && G.pet.adopt(true);
           this.end(adopted ? bi('The owner lets you keep a puppy from the same litter!', '주인이 같은 배에서 난 강아지를 선물해요!') : bi('The owner is delighted.', '주인이 아주 기뻐해요.'));

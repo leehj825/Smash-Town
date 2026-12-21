@@ -410,6 +410,11 @@ body:not(.is-touch) #btn-gear, body:not(.is-touch) #btn-phone { display: none; }
 #touch .gunrow { display: flex; }
 body:not(.foot-mode) #touch .gunrow #btn-aim, body:not(.foot-mode) #touch .gunrow #btn-auto, body:not(.foot-mode) #touch .gunrow #btn-reload, body:not(.gun-out) #touch .gunrow #btn-aim, body:not(.gun-out) #touch .gunrow #btn-auto, body:not(.gun-out) #touch .gunrow #btn-reload { display: none; }
 #touch .gunrow #btn-gear, #touch .gunrow #btn-phone { position: static; width: 52px; height: 52px; font-size: 11px; }
+/* flashlight: only once bought, on foot, outdoors; lit when on */
+#touch .gunrow #btn-torch { display: none; position: static; width: 52px; height: 52px; font-size: 20px; }
+body.has-torch.foot-mode #touch .gunrow #btn-torch { display: block; }
+body.torch-on #touch .gunrow #btn-torch { background: rgba(255,226,122,.85); border-color: #ffe27a; }
+@media (max-height: 460px) { #touch .gunrow #btn-torch { width: 38px; height: 38px; font-size: 16px; } }
 #bag { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
 #bag.open { display: flex; }
 #bag .bag-panel { box-sizing: border-box; width: min(520px, calc(100vw - 16px)); max-height: calc(100vh - 12px); overflow-y: auto; padding: 8px 10px; border-radius: 14px; background: rgba(14,18,28,.94); border: 2px solid rgba(255,255,255,.45); color: #fff; touch-action: pan-y; }
