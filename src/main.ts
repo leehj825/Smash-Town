@@ -241,6 +241,7 @@ game.sandboxHooks = {
     return next;
   },
   time: () => { const t = env.cycleTime(); applyTime(t); return t; },
+  night: () => applyTime('night'),
 };
 
 function applyAudio(on: boolean): void {

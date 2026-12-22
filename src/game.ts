@@ -95,6 +95,7 @@ import { Incidents } from './incidents';
 import { FoodTruck } from './foodtruck';
 import { PhotoJobs } from './photojobs';
 import { Locks } from './locks';
+import { Cases } from './cases';
 import { Stunts } from './stunts';
 import { Bosses } from './bosses';
 import { Book } from './book';
@@ -317,6 +318,7 @@ export class Game {
   foodTruck!: FoodTruck;
   photojobs!: PhotoJobs;
   locks!: Locks;
+  cases!: Cases;
   stunts!: Stunts;
   bosses!: Bosses;
   book!: Book;
@@ -335,7 +337,7 @@ export class Game {
   /** A story game with no save yet: it starts on foot with almost nothing. */
   private freshStory = false;
   /** The page gives the sandbox's phone entries a way to change the weather and the time of day. */
-  sandboxHooks: { weather: () => string; time: () => string } | null = null;
+  sandboxHooks: { weather: () => string; time: () => string; night: () => void } | null = null;
   /** Slow motion while the quick wheel is open (1 = normal). */
   timeScale = 1;
   /** A short slow-motion beat (used when a story fight breaks out). `slowUntil` is on the page clock. */
@@ -561,6 +563,7 @@ export class Game {
     this.foodTruck = new FoodTruck(this);
     this.photojobs = new PhotoJobs(this);
     this.locks = new Locks(this);
+    this.cases = new Cases(this);
     this.stunts = new Stunts(this);
     this.bosses = new Bosses(this);
     this.book = new Book(this);
@@ -1553,6 +1556,7 @@ export class Game {
     this.incidents.update(dt);
     this.foodTruck.update(dt);
     this.locks.update(dt);
+    this.cases.update(dt);
     this.stunts.update(dt);
     this.bosses.update(dt);
     this.book.update(dt);
@@ -2480,7 +2484,7 @@ export class Game {
     if (lo) add(lo.up ? bi('[F] Climb the ladder', '[F] 사다리 오르기') : bi('[F] Climb down', '[F] 내려가기'), () => this.climber.start(lo));
     const mach = this.machines.nearest(pl.x, pl.z);
     if (mach) add(this.machines.prompt(mach), () => this.machines.use(mach));
-    const extra = [this.kits.option(), this.pet.option(), this.foodTruck.option(), this.locks.option(), ...this.gifts.options()].filter((c): c is Choice => !!c);
+    const extra = [this.kits.option(), this.pet.option(), this.foodTruck.option(), this.locks.option(), ...this.cases.options(), ...this.gifts.options()].filter((c): c is Choice => !!c);
     list.push(...extra);
     const car = this.nearestVehicle(3.2);
     if (car && car.ctrl.speed < 4) add(t('ui.hint.enter_car'), () => this.enterExit());   // a car driving past is not a choice
@@ -2723,7 +2727,7 @@ export class Game {
       for (const m of this.townlife.markers()) this.pushBlip(m.x, m.z, m.color, true, 4.5);
     }
     for (const t of this.thieves.markers()) this.pushBlip(t.x, t.z, '#ffe14d', true, 4.5);
-    for (const m of [...this.incidents.markers(), ...this.foodTruck.markers(), ...this.photojobs.markers(), ...this.locks.markers()]) this.pushBlip(m.x, m.z, m.color, m.flash, 4.5);
+    for (const m of [...this.incidents.markers(), ...this.foodTruck.markers(), ...this.photojobs.markers(), ...this.locks.markers(), ...this.cases.markers()]) this.pushBlip(m.x, m.z, m.color, m.flash, 4.5);
     for (const f of this.fires.markers()) this.pushBlip(f.x, f.z, '#ff8a2a', true, 4.5);
     for (const m of this.daily.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 6);
     for (const m of this.gangs.markers()) this.pushBlip(m.x, m.z, m.color, m.flash, 5.5);

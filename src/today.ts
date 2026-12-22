@@ -34,6 +34,8 @@ export class Today {
     if (ph) others.push(task('photo', `${bi('Photo job', '사진 의뢰')}: ${ph.label}`, '+$' + G.scaled(150, 0.4), ph.x, ph.z));
     const inc = G.incidents.target;
     if (inc) others.push(task('help', G.incidents.kind === 'puppy' ? bi('Help: lost puppy', '도움: 길 잃은 강아지') : bi('Help: broken-down car', '도움: 고장 난 차'), '+$' + G.scaled(110, 0.4), inc.x, inc.z));
+    const cs = G.cases.target;
+    if (cs) others.push(task('help', cs.label, G.cases.stage === 'culprit' ? bi('catch or report', '잡기 또는 신고') : bi('3 clues', '단서 3개'), cs.x, cs.z));
     others.sort((a, b) => a.dist - b.dist);
     const o = G.story.objective();
     const main = o ? [task('story', o.label, bi('story', '스토리'), o.x, o.z)] : [];

@@ -39,6 +39,9 @@ export class Phone {
       { id: 'sb-freeze', en: `Sandbox: hold the wanted level (${sb.frozen !== null ? 'ON' : 'off'})`, ko: `샌드박스: 수배 고정 (${sb.frozen !== null ? '켜짐' : '꺼짐'})`, cost: 0, run: () => { sb.toggleFreeze(); } },
       { id: 'sb-time', en: 'Sandbox: next time of day', ko: '샌드박스: 다음 시간대', cost: 0, run: () => { G.sandboxHooks?.time(); } },
       { id: 'sb-weather', en: 'Sandbox: next weather', ko: '샌드박스: 다음 날씨', cost: 0, run: () => { G.hud.toast(G.sandboxHooks?.weather() ?? '', 1400); } },
+      { id: 'sb-night', en: 'Sandbox: make it night now', ko: '샌드박스: 지금 밤으로', cost: 0, run: () => { G.sandboxHooks?.night(); } },
+      ...(['smuggle', 'burglary', 'arson'] as const).map((k) => ({ id: 'sb-case-' + k, en: `Sandbox: start a night case (${k})`, ko: `샌드박스: 밤 사건 시작 (${{ smuggle: '밀수', burglary: '빈집털이', arson: '방화 시도' }[k]})`, cost: 0, run: () => { G.cases.clear(); return G.cases.start(k) ? undefined : false; } })),
+      { id: 'sb-case-clear', en: 'Sandbox: clear the night case', ko: '샌드박스: 밤 사건 지우기', cost: 0, run: () => { G.cases.clear(); } },
       { id: 'sb-car', en: 'Sandbox: spawn the next car', ko: '샌드박스: 다음 차 소환', cost: 0, run: () => { sb.spawnCar(); } },
       { id: 'sb-god', en: `Sandbox: god mode (${sb.god ? 'ON' : 'off'})`, ko: `샌드박스: 무적 (${sb.god ? '켜짐' : '꺼짐'})`, cost: 0, run: () => { sb.toggleGod(); } },
     ];
@@ -50,6 +53,7 @@ export class Phone {
       { id: 'forecast', en: 'Weather report', ko: '날씨 예보', cost: 0, run: () => { G.hud.toast(this.forecast(), 6000); return false; } },
       { id: 'pick', en: `Order a lockpick ($80, have ${G.locks.picks}/5)`, ko: `자물쇠 따개 주문 ($80, 보유 ${G.locks.picks}/5)`, cost: 0, need: 'daily', run: () => G.locks.buyPick() ? undefined : false },
       { id: 'torch', en: G.locks.hasLight ? `Flashlight: ${G.locks.lightOn ? 'turn off' : 'turn on'}` : 'Buy a flashlight ($60)', ko: G.locks.hasLight ? `손전등 ${G.locks.lightOn ? '끄기' : '켜기'}` : '손전등 사기 ($60)', cost: 0, need: 'daily', run: () => G.locks.toggleLight() ? undefined : false },
+      { id: 'cases', en: `Case notebook (${G.cases.count} solved)`, ko: `수사 수첩 (해결 ${G.cases.count}건)`, cost: 0, run: () => { G.hud.toast(G.cases.notebook(), 5000); return false; } },
       { id: 'photojob', en: G.photojobs.active ? `Photo job: ${G.photojobs.active.label}` : 'Photo job: a picture of a shop', ko: G.photojobs.active ? `사진 의뢰: ${G.photojobs.active.label}` : '사진 의뢰: 가게 사진 찍기', cost: 0, need: 'daily', run: () => { G.photojobs.start(); } },
       ...(G.pet.owned ? [] : [{ id: 'pet', en: 'Adopt a dog ($300)', ko: '강아지 입양 ($300)', cost: 0, need: 'daily', run: () => G.pet.adopt() ? undefined : false }]),
       { id: 'truck', en: G.foodTruck.owned ? 'Donut truck: park it here' : 'Buy a donut truck ($2,500) and park it here', ko: G.foodTruck.owned ? '도넛 트럭: 여기로 옮기기' : '도넛 트럭 사기 ($2,500) + 여기에 세우기', cost: 0, need: 'daily', run: () => G.foodTruck.place() ? undefined : false },
