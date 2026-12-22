@@ -27,6 +27,7 @@ export class Book {
       mk('help', 'Ways of helping out', '도와준 일', n(['inc_breakdown', 'inc_puppy', 'inc_thief']), 3, 500),
       mk('chests', 'Locked chests opened', '연 잠긴 상자', G.locks.chests.filter((c) => G.locks.isOpen(c)).length, G.locks.chests.length, 1000),
       mk('bosses', 'Gang bosses beaten', '쓰러뜨린 갱 두목', n(['boss0', 'boss1', 'boss2', 'boss3']), 4, 2500),
+      mk('cases', 'Night cases solved', '해결한 밤 사건', n(['case_smuggle', 'case_burglary', 'case_arson']), 3, 900),
       mk('stunts', 'Stunt jumps landed', '성공한 묘기 점프', G.stunts.jumps, 15, 800),
     ];
   }
