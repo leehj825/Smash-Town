@@ -1584,6 +1584,19 @@ export class Game {
     this.hud.setStoryList(!this.hud.storyOpen || this.state === 'dialog' || this.race.active || this.daily.active || this.story.done ? null : this.story.checklist().steps);
     this.hud.setTelemetryVisible(!!d);
     this.hud.setFootMode(this.onFoot);
+    {
+      const el = this.staminaEl ??= document.getElementById('stamina');
+      const hp = this.humans;
+      const show = this.onFoot && !this.inside && hp.stamina < 0.999;
+      if (el) {
+        el.hidden = !show;
+        if (show) {
+          (el.firstElementChild as HTMLElement).style.transform = `scaleX(${hp.stamina.toFixed(3)})`;
+          el.classList.toggle('winded', hp.winded);
+          el.classList.toggle('low', !hp.winded && hp.stamina < 0.3);
+        }
+      }
+    }
     this.loadout.render();
     this.hud.setAmmo(this.onFoot || (this.driving && this.guns.current() && this.guns.current()!.id !== 'rocket' && this.guns.current()!.id !== 'grenade') ? this.guns.hudText() : null, `${this.aimOn ? 'AIM' : ''}${this.aimOn && this.autoAim ? ' \u00B7 ' : ''}${this.autoAim ? 'AUTO' : ''}`);
     this.hud.setReloadButton(this.onFoot && this.guns.needsReload());
@@ -1877,6 +1890,7 @@ export class Game {
     }
   }
 
+  private staminaEl: HTMLElement | null = null;
   idleInput = { throttle: 0, steer: 0, handbrake: false, nitro: false, wasPressed: () => false } as unknown as Input;
 
   private humanHooks(): HumanHooks {

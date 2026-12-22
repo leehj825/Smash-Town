@@ -514,6 +514,9 @@ export class Humans {
   /** Armor absorbs damage before health (0..50). */
   armor = 0;
   bodySpeed = 1;
+  /** Sprint stamina (0..1): drains while sprinting, refills at rest; `winded` blocks sprinting until it recovers to 30%. */
+  stamina = 1;
+  winded = false;
   /** Riding a horse (see animals.ts) multiplies the player's speed. */
   rideSpeed = 1;
   setBody(health: number, power: number, speed: number): void {
@@ -657,7 +660,17 @@ export class Humans {
 
     // locomotion
     if (free || !h.grounded) {
-      const sprint = inp.nitro && h.grounded;
+      let sprint = inp.nitro && h.grounded;
+      if (h.role === Role.Player) {
+        // stamina: sprinting drains it, resting refills it; at zero you must catch your breath before sprinting again
+        const moving = mag > 0.3 && Math.hypot(h.mvx, h.mvz) > 2;
+        if (this.winded && this.stamina >= 0.3) this.winded = false;
+        if (this.winded) sprint = false;
+        if (sprint && moving) {
+          this.stamina = Math.max(0, this.stamina - dt * 0.14);
+          if (this.stamina <= 0) { this.winded = true; sprint = false; }
+        } else this.stamina = Math.min(1, this.stamina + dt * (moving ? 0.1 : 0.22));
+      }
       const max = (sprint ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag) * (h.role === Role.Player ? this.bodySpeed * this.rideSpeed * (h.slowT > 0 ? 0.6 : 1) : 1);
       const dvx = (mag > 0.05 ? (mx / Math.max(mag, 1e-4)) * max : 0) - h.mvx;
       const dvz = (mag > 0.05 ? (mz / Math.max(mag, 1e-4)) * max : 0) - h.mvz;
