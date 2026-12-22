@@ -123,6 +123,9 @@ export class Cases {
     return true;
   }
 
+  /** The sandbox's "clear the case" switch. */
+  clear(): void { if (this.cur) this.end(null); }
+
   private end(msg: string | null): void {
     const c = this.cur;
     if (c) {

@@ -100,6 +100,31 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(f.cold, 'an unsolved case goes cold after days');
     const phone = await run(() => window.__smash.game.cases.notebook());
     ok(typeof phone === 'string' && phone.length > 5, 'the notebook reports the case state', phone);
+
+    // ---- the sandbox phone can force a case and the night
+    const sp = await ctx.newPage();
+    sp.on('pageerror', (e) => errs.push(e.message));
+    await sp.goto(`http://localhost:${PORT}/?mode=sandbox`);
+    await sp.waitForFunction(() => window.__smash);
+    await sp.evaluate(() => window.__smash.startGame());
+    await sp.waitForTimeout(800);
+    const sb = await sp.evaluate(() => {
+      const G = window.__smash.game;
+      if (!G.onFoot) G.enterExit();
+      G.state = 'play';
+      const ids = G.phone.services().map((s) => s.id);
+      const svc = (id) => G.phone.services().find((s) => s.id === id);
+      svc('sb-night').run();
+      const night = G.clock.band === 'night';
+      const kinds = [];
+      for (const k of ['smuggle', 'burglary', 'arson']) { svc('sb-case-' + k).run(); kinds.push(G.cases.kind); }
+      svc('sb-case-clear').run();
+      return { ids, night, kinds, cleared: !G.cases.active };
+    });
+    ok(sb.ids.includes('sb-night') && sb.ids.includes('sb-case-arson') && sb.ids.includes('sb-case-clear'), 'the sandbox phone lists the case switches');
+    ok(sb.night, 'the sandbox phone makes it night');
+    ok(sb.kinds.join() === 'smuggle,burglary,arson', 'each case kind can be forced, replacing the last', sb.kinds.join());
+    ok(sb.cleared, 'the sandbox phone clears the case');
     ok(errs.length === 0, 'no page errors', errs.join(' | '));
   } finally { await b.close(); srv.kill(); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

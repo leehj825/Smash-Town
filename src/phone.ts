@@ -39,6 +39,9 @@ export class Phone {
       { id: 'sb-freeze', en: `Sandbox: hold the wanted level (${sb.frozen !== null ? 'ON' : 'off'})`, ko: `샌드박스: 수배 고정 (${sb.frozen !== null ? '켜짐' : '꺼짐'})`, cost: 0, run: () => { sb.toggleFreeze(); } },
       { id: 'sb-time', en: 'Sandbox: next time of day', ko: '샌드박스: 다음 시간대', cost: 0, run: () => { G.sandboxHooks?.time(); } },
       { id: 'sb-weather', en: 'Sandbox: next weather', ko: '샌드박스: 다음 날씨', cost: 0, run: () => { G.hud.toast(G.sandboxHooks?.weather() ?? '', 1400); } },
+      { id: 'sb-night', en: 'Sandbox: make it night now', ko: '샌드박스: 지금 밤으로', cost: 0, run: () => { G.sandboxHooks?.night(); } },
+      ...(['smuggle', 'burglary', 'arson'] as const).map((k) => ({ id: 'sb-case-' + k, en: `Sandbox: start a night case (${k})`, ko: `샌드박스: 밤 사건 시작 (${{ smuggle: '밀수', burglary: '빈집털이', arson: '방화 시도' }[k]})`, cost: 0, run: () => { G.cases.clear(); return G.cases.start(k) ? undefined : false; } })),
+      { id: 'sb-case-clear', en: 'Sandbox: clear the night case', ko: '샌드박스: 밤 사건 지우기', cost: 0, run: () => { G.cases.clear(); } },
       { id: 'sb-car', en: 'Sandbox: spawn the next car', ko: '샌드박스: 다음 차 소환', cost: 0, run: () => { sb.spawnCar(); } },
       { id: 'sb-god', en: `Sandbox: god mode (${sb.god ? 'ON' : 'off'})`, ko: `샌드박스: 무적 (${sb.god ? '켜짐' : '꺼짐'})`, cost: 0, run: () => { sb.toggleGod(); } },
     ];

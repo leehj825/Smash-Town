@@ -337,7 +337,7 @@ export class Game {
   /** A story game with no save yet: it starts on foot with almost nothing. */
   private freshStory = false;
   /** The page gives the sandbox's phone entries a way to change the weather and the time of day. */
-  sandboxHooks: { weather: () => string; time: () => string } | null = null;
+  sandboxHooks: { weather: () => string; time: () => string; night: () => void } | null = null;
   /** Slow motion while the quick wheel is open (1 = normal). */
   timeScale = 1;
   /** A short slow-motion beat (used when a story fight breaks out). `slowUntil` is on the page clock. */
