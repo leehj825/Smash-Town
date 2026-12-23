@@ -223,7 +223,7 @@ function weaponGeometry(kind: 'bat' | 'baton'): THREE.BufferGeometry {
 
 /** Palette for one character. */
 /** `model`: the key of a model that replaces the box figure (see avatars.ts); `tint`: recolour its shirt with `shirt` (the gang colours). */
-export interface Look { shirt: number; pants: number; skin: number; shoe: number; hair: number; cap: boolean; model?: string; tint?: boolean }
+export interface Look { shirt: number; pants: number; skin: number; shoe: number; hair: number; cap: boolean; model?: string; tint?: boolean; /** Colour the whole model is multiplied by (the sickly green of the infected). */ wash?: number }
 
 export class CharacterRenderer {
   readonly group = new THREE.Group();
@@ -416,7 +416,7 @@ export class CharacterRenderer {
       this.av[slot] = av;
     }
     // a textured model cannot be recoloured as a whole: the player's changed outfit tints it, a gang's shirt is repainted
-    const multiply = slot === 0 && look.shirt !== 0xd93636 ? this.col.setHex(0xffffff).lerp(new THREE.Color(look.shirt), 0.55).getHex() : null;
+    const multiply = look.wash ?? (slot === 0 && look.shirt !== 0xd93636 ? this.col.setHex(0xffffff).lerp(new THREE.Color(look.shirt), 0.55).getHex() : null);
     av.look(Math.min(1, flash * 7) * 0.7, multiply, look.tint ? look.shirt : null);
   }
 

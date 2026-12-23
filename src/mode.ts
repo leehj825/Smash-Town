@@ -5,17 +5,18 @@
  *             touches a story slot. A chaos panel on the phone sets the wanted level, the weather and the time, spawns cars and so on.
  *  - classic: the starting state the game had before modes existed ($2,000, two cars, a pistol). Automated tests run in it, so they keep their
  *             exact numbers. Pick it by hand with ?mode=classic.
+ *  - zombie:  the outbreak modes (see zombie/). They have their own save and never touch a story slot.
  */
-export type GameMode = 'story' | 'sandbox' | 'classic';
+export type GameMode = 'story' | 'sandbox' | 'classic' | 'zombie';
 export const MODE_KEY = 'smashtown.mode';
 
 export function currentMode(): GameMode {
   try {
     const q = new URLSearchParams(location.search).get('mode');
-    if (q === 'story' || q === 'sandbox' || q === 'classic') return q;   // (Kids Play is gone: its old address and a saved choice open the story)
+    if (q === 'story' || q === 'sandbox' || q === 'classic' || q === 'zombie') return q;   // (Kids Play is gone: its old address and a saved choice open the story)
     if (navigator.webdriver) return 'classic';
     const m = localStorage.getItem(MODE_KEY);
-    return m === 'sandbox' ? 'sandbox' : 'story';
+    return m === 'sandbox' || m === 'zombie' ? m : 'story';
   } catch { return 'story'; }
 }
 
@@ -32,3 +33,19 @@ export const DIFFS = [{ heat: 0.75, money: 1.25 }, { heat: 1, money: 1 }, { heat
 export function currentDifficulty(): 0 | 1 | 2 {
   try { if (navigator.webdriver) return 1; const d = Number(localStorage.getItem(DIFF_KEY)); return d === 0 || d === 2 ? d : 1; } catch { return 1; }
 }
+
+/** The five outbreak modes. */
+export const ZKINDS = ['wave', 'week', 'night', 'turf', 'taxi'] as const;
+export type ZKind = (typeof ZKINDS)[number];
+export const ZKIND_KEY = 'smashtown.zkind';
+export function currentZKind(): ZKind {
+  const ok = (v: string | null): v is ZKind => !!v && (ZKINDS as readonly string[]).includes(v);
+  try {
+    const q = new URLSearchParams(location.search).get('z');
+    if (ok(q)) return q;
+    const s = localStorage.getItem(ZKIND_KEY);
+    return ok(s) ? s : 'wave';
+  } catch { return 'wave'; }
+}
+/** Progress of the outbreak modes (its own save). */
+export const ZSAVE_KEY = 'smashtown.zombie.v1';

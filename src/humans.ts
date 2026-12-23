@@ -111,6 +111,12 @@ export class Human {
   prevWeapon = 0; equipT = 0;
   /** Knocked out (nobody dies): can't be hit again, gets up and walks away. */
   ko = false;
+  /** An infected person (zombie modes): counts as an enemy like a cop, but is driven by zombies.ts. */
+  zombie = false;
+  /** Damage of a zombie's swipe. */
+  zdmg = 8;
+  /** Somebody to be rescued (zombie modes): the player cannot hurt them. */
+  survivor = false;
   /** A gang member: fights like a cop but is not police (no heat for hitting them), and only attacks once provoked. */
   gang = false;
   /** A named person of the city: stands at home, goes back there when knocked about. */
@@ -162,6 +168,7 @@ export interface HumanHooks {
   onVehicleHit: (att: Human, v: GameVehicle, ix: number, iz: number, atk: Attack) => void;
   onPlayerHurt: (dmg: number) => void;
   onCopDown: (h: Human) => void;
+  onZombieDown?: (h: Human) => void;
   /** A gang member was knocked out. */
   onGangDown?: (h: Human) => void;
   /** A civilian was killed (not just knocked down). */
@@ -195,7 +202,12 @@ interface Pickup { active: boolean; x: number; z: number; t: number; mesh: THREE
 /** All humans: the player, foot cops and civilians, as pooled slots drawn through instanced rig parts. */
 export class Humans {
   readonly group = new THREE.Group();
-  readonly renderer = new CharacterRenderer(N + N_RIDERS + N_SHOP);
+  readonly renderer: CharacterRenderer;
+  /** The extra slots of the zombie modes (empty in the others, so they cost nothing there). */
+  readonly horde: Human[] = [];
+  readonly folk: Human[] = [];
+  /** Set by the zombie modes: drives every zombie and survivor. */
+  brain: ((h: Human, dt: number) => void) | null = null;
   /** The slots for people riding in vehicles. */
   readonly riders: Human[] = [];
   readonly shopFolk: Human[] = [];
@@ -269,7 +281,9 @@ export class Humans {
   private ctx!: HumanCtx;
   private time = 0;
 
-  constructor(private world: World, private hooks: HumanHooks) {
+  constructor(private world: World, private hooks: HumanHooks, hordeSize = 0, folkSize = 0) {
+    const extra = hordeSize + folkSize;
+    this.renderer = new CharacterRenderer(N + extra + N_RIDERS + N_SHOP);
     this.walkLots = world.lots.filter((l) => l.district !== 'harbor' && l.district !== 'water');
     for (const l of world.lots) {
       if (l.river) continue;
@@ -284,8 +298,13 @@ export class Humans {
       h.lot = this.walkLots[0];
       this.list.push(h);
     }
-    for (let i = N; i < N + N_RIDERS; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.riders.push(r); }
-    for (let i = N + N_RIDERS; i < N + N_RIDERS + N_SHOP; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.shopFolk.push(r); }
+    for (let i = N; i < N + extra; i++) {
+      const z = new Human(i); z.lot = this.walkLots[0];
+      if (i < N + hordeSize) { z.role = Role.Cop; this.horde.push(z); } else { z.role = Role.Civ; this.folk.push(z); }
+      this.list.push(z);
+    }
+    for (let i = N + extra; i < N + extra + N_RIDERS; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.riders.push(r); }
+    for (let i = N + extra + N_RIDERS; i < N + extra + N_RIDERS + N_SHOP; i++) { const r = new Human(i); r.lot = this.walkLots[0]; r.role = Role.Civ; this.shopFolk.push(r); }
     this.player = this.list[0];
     this.player.role = Role.Player;
     this.player.look = { shirt: 0xd93636, pants: 0x2a4a8a, skin: 0xe0ac69, shoe: 0xffffff, hair: 0x2a1a10, cap: false, model: 'player' };
@@ -491,7 +510,7 @@ export class Humans {
   onShopEnter: ((h: Human, room: string, stay: number) => void) | null = null;
   board(h: Human, secs = 25): void { h.active = false; this.hide(h); h.buddy = null; if (h.role === Role.Civ) h.respawnT = secs + this.rng() * 15; }
 
-  private hide(h: Human): void {
+  hide(h: Human): void {
     this.renderer.hide(h.slot);
     h.rendered = false;
   }
@@ -570,7 +589,7 @@ export class Humans {
   /** Explosions set this so blasts ignore riot shields. */
   ignoreShield = false;
   gunHit(att: Human, t: Human, dmg: number, nx: number, nz: number, heavy: boolean): boolean {
-    if (!t.active || t.state === St.Dead) return false;
+    if (!t.active || t.state === St.Dead || t.survivor) return false;
     // a bullet flinches you; what drops you is how badly you are hurt (under 30% of your health left, or dead), not the calibre of the gun
     void heavy;
     const crit = t.hp - dmg <= t.maxHp * 0.3;
@@ -749,7 +768,7 @@ export class Humans {
     if (best) h.heading = Math.atan2(best.x - h.x, best.z - h.z);
   }
 
-  private beginAttack(h: Human, atk: Attack): void {
+  beginAttack(h: Human, atk: Attack): void {
     h.state = St.Attack;
     h.attack = atk;
     h.atkT = 0; h.atkPhase = 0; h.atkU = 0; h.buffered = 0; h.hitCount = 0;
@@ -861,7 +880,7 @@ export class Humans {
     // a bare fist or foot on somebody who does not want a fight is only a shove: they stagger and run, they are not beaten down
     const shove = att.role === Role.Player && t.role === Role.Civ && (a.kind === 'punch' || a.kind === 'kick') && !a.gun && !t.gang && !t.thief && !t.hostile && !t.ally;
     const base = att.role === Role.Player && a.kind === 'swing' ? PLAYER_SWING_DMG[att.weapon === 2 ? 'baton' : 'bat'][a.id === 'swing2' ? 1 : 0] : a.dmg;
-    const dmg = (att.role === Role.Cop ? 8 : base * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
+    const dmg = (att.zombie ? att.zdmg : att.role === Role.Cop ? 8 : base * (att.role === Role.Player ? this.bodyPower * this.skillPower : 1)) * (blocked ? 0.2 : 1) * (shove ? 0.25 : 1);
     let take = dmg;
     if (t.role === Role.Player && this.armor > 0) { const a2 = Math.min(this.armor, take); this.armor -= a2; take -= a2; }
     t.hp -= take;
@@ -907,7 +926,8 @@ export class Humans {
   private landed(att: Human, t: Human, a: Attack, killed: boolean): boolean {
     const hx = (att.x + t.x) / 2, hz = (att.z + t.z) / 2;
     this.hooks.onHit(att, t, a, hx, t.y + 1.2, hz, killed);
-    if (killed && t.gang) this.hooks.onGangDown?.(t);
+    if (killed && t.zombie) this.hooks.onZombieDown?.(t);
+    else if (killed && t.gang) this.hooks.onGangDown?.(t);
     else if (killed && t.role === Role.Cop) { this.copsDefeated++; this.hooks.onCopDown(t); this.dropBaton(t.x, t.z); }
     else if (killed && t.role === Role.Civ && !t.ally) this.hooks.onCivDown?.(t, att);
     return true;
@@ -925,7 +945,7 @@ export class Humans {
   /** A vehicle ran over this human. Returns the human hit or null. */
   hitByVehicle(cx: number, cz: number, r: number, vx: number, vz: number): Human | null {
     for (const t of this.list) {
-      if (!t.active || t.role === Role.Player || t.state === St.Down || t.state === St.Dead) continue;
+      if (!t.active || t.role === Role.Player || t.survivor || t.state === St.Down || t.state === St.Dead) continue;
       if (Math.abs(t.x - cx) > r + 0.7 || Math.abs(t.z - cz) > r + 0.7) continue;
       if (Math.hypot(t.x - cx, t.z - cz) > r + 0.45) continue;
       t.attack = null;
@@ -942,7 +962,8 @@ export class Humans {
       t.grounded = false;
       t.flash = 0.14;
       t.fleeing = true;
-      if (killed && t.gang) this.hooks.onGangDown?.(t);
+      if (killed && t.zombie) this.hooks.onZombieDown?.(t);
+      else if (killed && t.gang) this.hooks.onGangDown?.(t);
       else if (killed && t.role === Role.Cop) { this.copsDefeated++; this.hooks.onCopDown(t); this.dropBaton(t.x, t.z); }
       else if (killed) this.hooks.onCivDown?.(t, null);
       return t;
@@ -1639,13 +1660,14 @@ export class Humans {
         continue;
       }
       // indoors: a civilian beyond the limit who is just strolling is not drawn or moved
-      if (h.role === Role.Civ && h.slot - CIV_FIRST >= this.civLimit && h.state === St.Walk && h.freeT <= 0 && h.calling <= 0) {
+      if (h.role === Role.Civ && h.slot - CIV_FIRST >= this.civLimit && !h.ally && h.state === St.Walk && h.freeT <= 0 && h.calling <= 0) {
         if (h.rendered) this.hide(h);
         continue;
       }
       h.invuln = Math.max(0, h.invuln - dt);
       if (h.role === Role.Player) this.updatePlayer(h, dt);
       else if (h.blindT > 0 && (h.state === St.Idle || h.state === St.Walk || h.state === St.Run)) { h.blindT -= dt; h.state = St.Idle; h.attack = null; h.vx = h.vz = h.mvx = h.mvz = 0; h.speed = 0; h.heading += dt * 3; }
+      else if (h.zombie || h.survivor) { h.flash = Math.max(0, h.flash - dt); h.cd -= dt; this.brain?.(h, dt); }
       else if (h.role === Role.Cop) this.updateCop(h, dt);
       else if (h.ally) this.updateAlly(h, dt);
       else this.updateCivilian(h, dt);
@@ -1920,6 +1942,12 @@ export class Humans {
     this.chooseClip(h, dt);
     h.anim.play(this.selName, this.selU, dt, this.selFade);
     if (h.role === Role.Player && h.weapon >= 3) this.gunPose(h, dt);
+    if (h.zombie && (h.state === St.Idle || h.state === St.Walk || h.state === St.Run)) {
+      // the shamble: arms reaching out in front, head to one side
+      const sway = Math.sin(this.time * 3 + h.slot) * 0.12;
+      this.rot(h.anim.out, J.shL, -1.25 + sway); this.rot(h.anim.out, J.shR, -1.25 - sway);
+      this.rot(h.anim.out, J.torso, 0.18); this.rot(h.anim.out, J.head, 0.15 + sway);
+    }
 
     if (h.flash > 0) { this.renderer.setLook(h.slot, h.look, h.flash); h.flashed = true; }
     else if (h.flashed) { this.renderer.setLook(h.slot, h.look); h.flashed = false; }

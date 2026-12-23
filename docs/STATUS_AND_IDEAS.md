@@ -1166,3 +1166,12 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - What drops somebody is how hurt they are: a bullet that leaves more than 30% flinches only; under 30% (or dead) it drops them (`Humans.gunHit`). A person hurt by a bullet keeps the wound (`Human.shot`: no healing on getting up; a wounded civilian stays down 6 s). So a civilian (30 hp) goes down on the 2nd pistol shot and is finished by the 3rd; gang (70) and cops (60) take about 3.
 - The player: a hit staggers (0.22 s) and slows (60% speed for 0.9 s). Police bullets do 13 (helicopter 9) and hit more often (up to 60%): about eight put you down, and the existing knock-out → clinic flow takes over.
 - Tests: `tests/driving.cjs`; `gunanims` and `aftermath` now use damage that leaves the target under 30%.
+
+## §125 Outbreak: five zombie modes
+- A new mode `zombie` (`src/zombie/`, title button OUTBREAK with a row of five: wave, seven days, Old Town Night, take back the city, the last taxi). "After the finale" is only the framing: all five are open from the start.
+- `zombie/core.ts` runs the frame instead of `Game.update` (no traffic, police, townsfolk or story), with its own save (`smashtown.zombie.v1`); story slots are never written. Fighting, guns, driving, pickups, dialogue and flashlight are the ordinary ones.
+- `zombie/horde.ts`: walker, runner, tank, screamer, shield. They hear gunfire, see further at night (and with the flashlight on), slide round walls, claw at cars and barricades. People slots are added only in this mode (`Humans(world, hooks, 40, 8)`).
+- Vaccine bomb (6), barricades (7), supply shop (8). Nobody dies: the infected are knocked out or cured; a lost survivor ends that run.
+- Known limits: zombies steer straight and side-step, with no path finding (they can be left behind long walls); the night story's lines are short; balance (numbers in `wave.ts`, `week.ts`, `taxi.ts`) has only been checked by script, not by hand; the infected use the townspeople's models with a green wash.
+- Test: `tests/zombie.cjs` plays each mode to its end by script.
+

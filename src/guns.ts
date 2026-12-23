@@ -565,7 +565,7 @@ export class Guns {
     };
     let lying: { t: number; human: Human } | null = null;
     for (const h of G.humans.list) {
-      if (!h.active || h.role === Role.Player || h.state === St.Dead || h.ko) continue;
+      if (!h.active || h.role === Role.Player || h.survivor || h.state === St.Dead || h.ko) continue;
       const down = h.state === St.Down;
       if (down && !this.downedFoe(h)) continue;
       const t = circle(h.x, h.z, 0.5);

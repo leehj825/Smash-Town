@@ -22,11 +22,15 @@ export class Beacon {
     );
     this.ring.position.y = 0.25;
     this.group.add(this.pillar, this.ring);
+    this.group.userData.beacon = true;
   }
 
   setPosition(x: number, z: number): void {
     this.group.position.set(x, 0, z);
   }
+
+  /** A paler pillar, for a marker the player stands right next to. */
+  faint(opacity: number): void { (this.pillar.material as THREE.MeshBasicMaterial).opacity = opacity; }
 
   set visible(v: boolean) { this.group.visible = v; }
 
