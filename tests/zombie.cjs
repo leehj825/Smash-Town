@@ -99,16 +99,21 @@ const HELPERS = () => {
         const parts = Z.parts, boxes = g.world.boxes.length;
         T.to(g.focusX, g.focusZ);
         Z.build();
+        const preview = Z.placing && Z.ghost?.visible && Z.barricades.length === 0 && Z.parts === parts;
+        Z.cancelBuild();
+        const cancelled = !Z.placing && !Z.ghost.visible;
+        Z.build(); Z.build();
         const built = Z.barricades.length === 1 && g.world.boxes.length === boxes + 1 && Z.parts === parts - 1;
         g.zombie.setCash(1000);
         Z.openShop(true);
         const paused = g.state;
         const bought = Z.buy('shotgun') && g.guns.has('shotgun') && g.cash === 500;
         Z.openShop(false);
-        return { gone, kos, cured, used, built, paused, bought, after: g.state };
+        return { gone, kos, cured, used, preview, cancelled, built, paused, bought, after: g.state };
       });
       ok(fight.gone && fight.kos >= 1, 'gunfire knocks them out');
       ok(fight.cured && fight.used === 1, 'a vaccine bomb turns the infected close by back');
+      ok(fight.preview && fight.cancelled, 'choosing a barricade shows where it would stand, and can be put away');
       ok(fight.built, 'a barricade can be built');
       ok(fight.paused === 'garage' && fight.bought && fight.after === 'play', 'the supply shop sells and closes');
       const end = await page.evaluate(() => {

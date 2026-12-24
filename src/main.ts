@@ -498,6 +498,7 @@ function tick(): void {
     if (modal === bigmap) bigmap.draw(rawDt);
   } else if (state === 'playing') {
     if (input.wasPressed('KeyM')) toggleMap();
+    else if (game.zombie?.placing && input.wasPressed('Escape')) game.zombie.cancelBuild(); // (Esc puts the barricade away, it does not pause)
     else if (game.state !== 'garage' && game.state !== 'dialog' && (input.wasPressed('Escape') || input.wasPressed('KeyP'))) setPaused(true);
     if (input.wasPressed('KeyT')) applyTime(env.cycleTime());
     if (input.wasPressed('KeyH') && !game.inside && game.state === 'play') setPhoto(true);

@@ -10,6 +10,7 @@ import type { Game } from '../game';
 import { Role, type Human } from '../humans';
 import { bi } from '../i18n';
 import { MeshBuilder, paletteMaterial } from '../geo';
+import type { BoxCollider } from '../world';
 import { GUNS, type GunId } from '../guns';
 import { ZSAVE_KEY, type ZKind } from '../mode';
 import { rand01 } from '../rng';
@@ -88,6 +89,10 @@ export class ZombieGame implements HordeHost {
   /** Set when the mode is over (won or lost): everything stops until restart. */
   over: { won: boolean; title: string; text: string } | null = null;
   shopOpen = false;
+  /** A wall is being placed: its preview follows the camera. */
+  placing = false;
+  ghost: THREE.Group | null = null;
+  private cancelBtn!: HTMLButtonElement;
   /** Knock-outs this run. */
   knockouts = 0;
   private begun = false;
@@ -125,6 +130,9 @@ export class ZombieGame implements HordeHost {
     };
     this.vacBtn = btn(() => this.useVaccine());
     this.buildBtn = btn(() => this.build());
+    this.cancelBtn = btn(() => this.cancelBuild());
+    this.cancelBtn.textContent = `\u2716 ${bi('Cancel', '취소')}  [Esc]`;
+    this.cancelBtn.hidden = true;
     this.shopBtn = btn(() => this.openShop(true));
     this.buildBtn.hidden = !this.rules.canBuild;
     this.shopBtn.hidden = !this.rules.canShop;
@@ -154,6 +162,7 @@ export class ZombieGame implements HordeHost {
   restart(again = true): void {
     const G = this.game;
     this.over = null; this.downT = 0; this.knockouts = 0;
+    this.cancelBuild();
     this.openShop(false);
     this.panel.hidden = true;
     if (G.dialogue.active) G.dialogue.abort();
@@ -344,16 +353,21 @@ export class ZombieGame implements HordeHost {
     }
   }
 
+  /**
+   * Barricades are placed in two presses: the first shows where the wall would stand (a see-through copy ahead of the camera, green where it
+   * fits and red where it does not), the second puts it there. It stays up for the next one while there are parts left.
+   */
   build(): void {
-    const G = this.game, p = G.humans.player;
+    const G = this.game;
     if (!this.rules.canBuild || this.over || G.state !== 'play' || !G.onFoot) return;
-    if (this.parts <= 0) { G.hud.toast(bi('No parts: find supply crates or buy them', '부품이 없어요: 보급 상자를 찾거나 사세요')); return; }
-    if (this.barricades.length >= 16) { G.hud.toast(bi('That is enough barricades', '방벽은 이만하면 충분해요')); return; }
-    const alongX = Math.abs(Math.cos(p.heading)) > Math.abs(Math.sin(p.heading)); // facing north or south: the wall runs east to west
-    const x = p.x + Math.sin(p.heading) * 1.9, z = p.z + Math.cos(p.heading) * 1.9;
-    const w = alongX ? 3 : 0.6, d = alongX ? 0.6 : 3;
-    const box = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h: 1.1 };
-    if (G.world.boxes.some((b) => box.minX < b.maxX && box.maxX > b.minX && box.minZ < b.maxZ && box.maxZ > b.minZ)) { G.hud.toast(bi('No room here', '여기는 자리가 없어요')); return; }
+    if (!this.placing) {
+      if (this.parts <= 0) { G.hud.toast(bi('No parts: find supply crates or buy them', '부품이 없어요: 보급 상자를 찾거나 사세요')); return; }
+      this.placing = true;
+      this.updateGhost();
+      return;
+    }
+    const { x, z, box, alongX, blocked } = this.buildSpot();
+    if (blocked) { G.hud.toast(blocked); return; }
     this.parts--;
     const m = new MeshBuilder();
     for (let k = -1; k <= 1; k++) m.box(alongX ? 0.14 : 0.3, 1.1, alongX ? 0.3 : 0.14, x + (alongX ? k * 1.3 : 0), 0.55, z + (alongX ? 0 : k * 1.3), 0x6b4a2b);
@@ -364,7 +378,52 @@ export class ZombieGame implements HordeHost {
     G.world.boxes.push(box);
     this.barricades.push({ x, z, hp: 120, box, mesh });
     G.audio.thump();
+    if (this.parts <= 0) this.cancelBuild();
   }
+
+  /** Where the next wall would stand, and why it cannot (null when it can). */
+  buildSpot(): { x: number; z: number; alongX: boolean; box: BoxCollider; blocked: string | null } {
+    const G = this.game, p = G.humans.player, yaw = G.cameraRig.moveYaw;
+    const alongX = Math.abs(Math.cos(yaw)) > Math.abs(Math.sin(yaw)); // looking north or south: the wall runs east to west
+    const x = p.x + Math.sin(yaw) * 3.1, z = p.z + Math.cos(yaw) * 3.1;
+    const w = alongX ? 3 : 0.6, d = alongX ? 0.6 : 3;
+    const box = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h: 1.1 };
+    const blocked = this.barricades.length >= 16 ? bi('That is enough barricades', '방벽은 이만하면 충분해요')
+      : G.world.boxes.some((b) => box.minX < b.maxX && box.maxX > b.minX && box.minZ < b.maxZ && box.maxZ > b.minZ) ? bi('No room here', '여기는 자리가 없어요')
+        : null;
+    return { x, z, alongX, box, blocked };
+  }
+
+  cancelBuild(): void {
+    this.placing = false;
+    if (this.ghost) this.ghost.visible = false;
+  }
+
+  private updateGhost(): void {
+    const G = this.game;
+    if (this.placing && (G.state !== 'play' || !G.onFoot || this.over)) this.cancelBuild();
+    if (!this.placing) return;
+    if (!this.ghost) {
+      // the same posts and rails, built round the origin and running east to west, with their footprint on the ground
+      this.ghost = new THREE.Group();
+      const part = (w: number, h: number, d: number, x: number, y: number, opacity: number): void => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, fog: false }));
+        mesh.position.set(x, y, 0);
+        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, fog: false }))); // (an outline, to stand out against anything)
+        this.ghost!.add(mesh);
+      };
+      for (let k = -1; k <= 1; k++) part(0.14, 1.1, 0.3, k * 1.3, 0.55, 0.75);
+      for (const y of [0.45, 0.9]) part(3, 0.24, 0.18, 0, y, 0.75);
+      part(3.2, 0.02, 0.9, 0, 0.16, 0.45); // (above the pavement, which stands a little proud of the road)
+      G.scene.add(this.ghost);
+    }
+    const s = this.buildSpot();
+    this.ghost.visible = true;
+    this.ghost.position.set(s.x, 0, s.z);
+    this.ghost.rotation.y = s.alongX ? 0 : Math.PI / 2;
+    for (const m of this.ghost.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(s.blocked ? 0xff4a4a : 0x5dff7a);
+  }
+
   breakBarricade(b: Barricade): void {
     const G = this.game;
     b.mesh.removeFromParent(); b.mesh.geometry.dispose();
@@ -378,6 +437,7 @@ export class ZombieGame implements HordeHost {
     const G = this.game;
     if (open) {
       if (!this.rules.canShop || this.over || G.state !== 'play') return;
+      this.cancelBuild();
       this.shopOpen = true; G.state = 'garage';
       G.input.releaseMouse();
       this.drawShop();
@@ -440,6 +500,7 @@ export class ZombieGame implements HordeHost {
     if (this.over) return;
     const G = this.game;
     this.openShop(false);
+    this.cancelBuild();
     this.over = { won, title, text };
     G.state = 'wasted';
     G.input.releaseMouse();
@@ -484,6 +545,7 @@ export class ZombieGame implements HordeHost {
     }
 
     G.aimControls(playing);
+    this.updateGhost();
     G.driveWorld(dt, playing);
     G.worldFrame(dt);
     this.runOver();
@@ -561,7 +623,7 @@ export class ZombieGame implements HordeHost {
     G.updateGuide(dt);
     const opts = G.state === 'play' && !G.choices.open ? (this.rules.options?.() ?? []) : [];
     const car = G.state === 'play' && G.onFoot && G.nearestVehicle(3.2);
-    G.hud.setPrompt(opts.length ? `[F] ${opts.map((c) => c.label).join(' / ')}` : car ? bi('[F] Get in', '[F] 타기') : null);
+    G.hud.setPrompt(this.placing ? bi('[7] Build here · look around to turn it · [Esc] cancel', '[7] 여기에 세우기 · 시점을 돌려 방향 조절 · [Esc] 취소') : opts.length ? `[F] ${opts.map((c) => c.label).join(' / ')}` : car ? bi('[F] Get in', '[F] 타기') : null);
     // ---- the map
     G.blipCount = 0;
     for (const z of this.horde.list()) if (Math.hypot(z.h.x - G.focusX, z.h.z - G.focusZ) < 90) G.pushBlip(z.h.x, z.h.z, z.type === 'tank' ? '#ff4a4a' : z.type === 'screamer' ? '#ff6bd6' : '#9be36b', false, z.type === 'tank' ? 5 : 3);
@@ -583,7 +645,9 @@ export class ZombieGame implements HordeHost {
     if (stat !== this.statText) { this.statText = stat; this.statsEl.textContent = stat; }
     const set = (b: HTMLButtonElement, t: string) => { if (b.textContent !== t) b.textContent = t; };
     set(this.vacBtn, `\u{1F489} ${bi('Vaccine', '백신')} \u00D7${this.vaccine}  [6]`);
-    set(this.buildBtn, `\u{1FAB5} ${bi('Barricade', '방벽')} \u00D7${this.parts}  [7]`);
+    set(this.buildBtn, this.placing ? `\u2714 ${bi('Build here', '여기에 세우기')} \u00D7${this.parts}  [7]` : `\u{1FAB5} ${bi('Barricade', '방벽')} \u00D7${this.parts}  [7]`);
+    this.cancelBtn.hidden = !this.placing;
+    this.shopBtn.hidden = this.placing || !this.rules.canShop; // (room for Cancel above the map)
     set(this.shopBtn, `\u{1F6D2} ${bi('Supplies', '보급')}  [8]`);
   }
 }
