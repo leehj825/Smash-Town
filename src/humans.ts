@@ -1738,10 +1738,18 @@ export class Humans {
     if (h.clip && CLIPS[h.clip]) { this.selName = h.clip; h.clipU += dt / CLIPS[h.clip].d; this.selU = h.clipU % 1; this.selFade = 0.2; return; }
     if (h.seated && h.state !== St.Idle) h.seated = false;   // knocked off the bench: a person like any other from here
     this.selFade = 0.15;
+    // the infected never take up a fighting stance or a guard: they stand loose, walk and run plainly, and claw
+    if (h.zombie && (h.state === St.Idle || h.state === St.Walk || h.state === St.Run)) {
+      const name = h.speed < 0.25 ? 'idleEase' : h.speed > 3 ? 'runCalm' : 'walkCalm';
+      const rate = name === 'idleEase' ? 1 : Math.max(0.35, Math.min(2.4, h.speed / Humans.NATURAL[name]));
+      h.clipU += (dt * rate) / CLIPS[name].d;
+      this.selName = name; this.selU = (h.clipU + h.slot * 0.137) % 1; this.selFade = 0.25;
+      return;
+    }
     switch (h.state) {
       case St.Attack: {
         const a = h.attack ?? ATTACKS.jab;
-        const name = this.attackClip(h, a);
+        const name = h.zombie ? (h.slot % 2 ? 'brawlSwipe' : 'brawlPunch') : this.attackClip(h, a);
         const c = CLIPS[name];
         const total = a.wind + a.act + a.rec;
         const center = a.wind + a.act / 2;
@@ -1928,6 +1936,28 @@ export class Humans {
     this.qa.multiply(this.qb).toArray(pose, joint * 4);
   }
 
+  /**
+   * The infected move like the Husk of Nexus: the ordinary unarmed clips (below, in chooseClip) with a creature layer on top. They hunch, their
+   * arms hang a little forward, the body rolls with each step and the head snaps now and then. The big ones are stiffer and wider (its Brute).
+   */
+  private creature(h: Human): void {
+    const big = h.scale > 1.2;
+    const k = big ? { hunch: 0.14, head: 0.12, armsOut: 0.2, armFwd: 0.1, roll: 0.07, twitch: 0.3, breath: 0.045 } : { hunch: 0.2, head: 0.12, armsOut: 0.05, armFwd: 0.22, roll: 0.1, twitch: 1, breath: 0.03 };
+    const t = this.time, seed = h.slot * 1.7, out = h.anim.out;
+    const ph = h.clipU * Math.PI * 2, mv = h.state === St.Attack ? 0 : Math.min(1, h.speed / 1.5);
+    const u = h.state === St.Attack && h.attack ? Math.sin(Math.min(1, h.atkT / (h.attack.wind + h.attack.act + h.attack.rec)) * Math.PI) : 0;
+    const jerk = Math.max(0, Math.sin(t * 0.9 + seed) * Math.sin(t * 2.3 + seed * 2) - 0.55) * 2.2 * k.twitch;
+    this.bend(out, J.torso, k.hunch + Math.sin(t * 1.7 + seed) * k.breath + u * 0.25, 0, Math.sin(ph) * k.roll * mv);
+    this.bend(out, J.head, k.head - u * 0.1 + jerk * 0.3, Math.sin(t * 0.6 + seed) * 0.25 * k.twitch + jerk * 0.5, Math.sin(ph + 0.8) * -k.roll * mv + jerk * 0.15);
+    this.bend(out, J.shL, -k.armFwd, 0, k.armsOut); this.bend(out, J.shR, -k.armFwd, 0, -k.armsOut);
+    this.bend(out, J.elL, -0.12 - Math.sin(t * 1.3 + seed) * 0.05, 0, 0); this.bend(out, J.elR, -0.12 - Math.sin(t * 1.3 + seed + 1) * 0.05, 0, 0);
+  }
+  private eu = new THREE.Euler();
+  private bend(pose: Float32Array, joint: number, x: number, y: number, z: number): void {
+    this.qa.fromArray(pose, joint * 4);
+    this.qa.multiply(this.qb.setFromEuler(this.eu.set(x, y, z))).toArray(pose, joint * 4);
+  }
+
   private animate(h: Human, dt: number): void {
     if (h.state !== h.prevState) { h.prevState = h.state; h.downT = 0; }
     if (h.state === St.Down || h.state === St.Dead) h.downT += dt;
@@ -1942,12 +1972,7 @@ export class Humans {
     this.chooseClip(h, dt);
     h.anim.play(this.selName, this.selU, dt, this.selFade);
     if (h.role === Role.Player && h.weapon >= 3) this.gunPose(h, dt);
-    if (h.zombie && (h.state === St.Idle || h.state === St.Walk || h.state === St.Run)) {
-      // the shamble: arms reaching out in front, head to one side
-      const sway = Math.sin(this.time * 3 + h.slot) * 0.12;
-      this.rot(h.anim.out, J.shL, -1.25 + sway); this.rot(h.anim.out, J.shR, -1.25 - sway);
-      this.rot(h.anim.out, J.torso, 0.18); this.rot(h.anim.out, J.head, 0.15 + sway);
-    }
+    if (h.zombie && h.state !== St.Down && h.state !== St.Dead && h.state !== St.GetUp) this.creature(h);
 
     if (h.flash > 0) { this.renderer.setLook(h.slot, h.look, h.flash); h.flashed = true; }
     else if (h.flashed) { this.renderer.setLook(h.slot, h.look); h.flashed = false; }

@@ -1,4 +1,4 @@
-import { ATTACKS, St } from '../combat';
+import { ATTACKS, St, type Attack } from '../combat';
 import type { Game } from '../game';
 import { Role, type Human } from '../humans';
 import { bi } from '../i18n';
@@ -16,6 +16,9 @@ export const ZSPEC: Record<ZType, ZSpec> = {
   screamer: { hp: 36, speed: 2.4, dmg: 6, scale: 0.97, sight: 44, models: ['student_girl', 'ped_female'], wash: 0xc98ac4 },
   shield: { hp: 110, speed: 2.0, dmg: 11, scale: 1.1, sight: 32, models: ['police_officer'], wash: 0x8fb4a0 },
 };
+
+/** A claw: slower than a fighter's jab, so the arm can be seen coming. */
+const CLAW: Attack = { ...ATTACKS.jab, wind: 0.4, act: 0.12, rec: 0.55, lunge: 2.2 };
 
 /** A zombie's own state, next to the Human it drives. */
 export interface Zed {
@@ -72,7 +75,7 @@ export class Horde {
     h.riot = type === 'shield'; h.shooter = false; h.shot = false; h.blindT = 0; h.ally = false; h.named = false;
     h.x = x; h.z = z; h.y = 0.1; h.vy = 0; h.vx = h.vz = h.mvx = h.mvz = 0; h.grounded = true; h.roof = null;
     h.state = St.Idle; h.stateT = 0; h.hp = h.maxHp = s.hp; h.zdmg = s.dmg; h.weapon = 0; h.attack = null; h.invuln = 0;
-    h.cd = 0.8 + rand01(); h.atkScale = type === 'tank' ? 0.55 : 0.75; h.scale = s.scale * (0.95 + rand01() * 0.1);
+    h.cd = 0.8 + rand01(); h.atkScale = type === 'tank' ? 0.7 : 1; h.scale = s.scale * (0.95 + rand01() * 0.1);
     h.heading = rand01() * Math.PI * 2; h.fallClip = '';
     h.look = { shirt: 0x7a8a6a, pants: 0x3a3a34, skin: 0x8fae7a, shoe: 0x22221e, hair: 0x2a2a22, cap: false, model, wash: s.wash };
     H.renderer.setLook(h.slot, h.look);
@@ -163,7 +166,7 @@ export class Horde {
 
   private bite(zed: Zed, barrier: Barricade | null, surv: Survivor | null, car: GameVehicle | null): void {
     const h = zed.h, G = this.host.game;
-    G.humans.beginAttack(h, ATTACKS.jab); // (the swing lands on the player by the ordinary blow rules)
+    G.humans.beginAttack(h, CLAW); // (the swing lands on the player by the ordinary blow rules)
     h.cd = (zed.type === 'tank' ? 2.0 : 1.2) + rand01() * 0.6;
     if (barrier) { barrier.hp -= h.zdmg; G.vfx.emitDebris(barrier.x, 0.9, barrier.z, 0, 0, 0x8a6038, 3); if (barrier.hp <= 0) this.host.breakBarricade(barrier); }
     else if (surv) this.host.hurtSurvivor(surv, h.zdmg);

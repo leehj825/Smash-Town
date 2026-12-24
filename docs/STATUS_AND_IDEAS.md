@@ -1172,6 +1172,7 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - `zombie/core.ts` runs the frame instead of `Game.update` (no traffic, police, townsfolk or story), with its own save (`smashtown.zombie.v1`); story slots are never written. Fighting, guns, driving, pickups, dialogue and flashlight are the ordinary ones.
 - `zombie/horde.ts`: walker, runner, tank, screamer, shield. They hear gunfire, see further at night (and with the flashlight on), slide round walls, claw at cars and barricades. People slots are added only in this mode (`Humans(world, hooks, 40, 8)`).
 - Vaccine bomb (6), barricades (7), supply shop (8). Nobody dies: the infected are knocked out or cured; a lost survivor ends that run.
+- Motion follows the Husk of the Nexus game (`Humans.creature`): plain unarmed idle/walk/run with a hunch, hanging arms, a roll per step and head snaps; they claw with the brawl punch and swipe clips. (The first version used the police guard stance with the arms held out, which looked wrong.)
 - Known limits: zombies steer straight and side-step, with no path finding (they can be left behind long walls); the night story's lines are short; balance (numbers in `wave.ts`, `week.ts`, `taxi.ts`) has only been checked by script, not by hand; the infected use the townspeople's models with a green wash.
 - Test: `tests/zombie.cjs` plays each mode to its end by script.
 
