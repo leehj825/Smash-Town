@@ -24,6 +24,9 @@ import { NightRules } from './night';
 import { TurfRules } from './turf';
 import { TaxiRules } from './taxi';
 
+/** What knocking out (or curing) one is worth, where there is a shop to spend it in. */
+export const BOUNTY: Record<ZType, number> = { walker: 8, runner: 12, screamer: 15, shield: 20, tank: 60 };
+
 export type PushBlip = (x: number, z: number, color: string, flash?: boolean, size?: number) => void;
 
 export interface ZRules {
@@ -33,6 +36,8 @@ export interface ZRules {
   readonly canShop: boolean;
   start(): void;
   update(dt: number): void;
+  /** A reminder along the bottom of the screen, when nothing else is there. */
+  hint?(): string | null;
   /** The line under the title, and where the arrow points. */
   objective(): { text: string; x?: number; z?: number };
   /** The numbers on the panel. */
@@ -275,6 +280,11 @@ export class ZombieGame implements HordeHost {
     const zed = this.horde.zeds.get(h);
     if (!zed) return;
     this.knockouts++;
+    if (this.rules.canShop) {
+      const pay = BOUNTY[zed.type];
+      this.setCash(this.game.cash + pay);
+      this.game.popups.spawn(h.x, h.y + 2.2, h.z, `+$${pay}`, '#7dff6a');
+    }
     this.rules.knocked?.(zed);
   }
 
@@ -623,7 +633,8 @@ export class ZombieGame implements HordeHost {
     G.updateGuide(dt);
     const opts = G.state === 'play' && !G.choices.open ? (this.rules.options?.() ?? []) : [];
     const car = G.state === 'play' && G.onFoot && G.nearestVehicle(3.2);
-    G.hud.setPrompt(this.placing ? bi('[7] Build here · look around to turn it · [Esc] cancel', '[7] 여기에 세우기 · 시점을 돌려 방향 조절 · [Esc] 취소') : opts.length ? `[F] ${opts.map((c) => c.label).join(' / ')}` : car ? bi('[F] Get in', '[F] 타기') : null);
+    G.hud.setPrompt(this.placing ? bi('[7] Build here · look around to turn it · [Esc] cancel', '[7] 여기에 세우기 · 시점을 돌려 방향 조절 · [Esc] 취소') : opts.length ? `[F] ${opts.map((c) => c.label).join(' / ')}` : car ? bi('[F] Get in', '[F] 타기') : G.state === 'play' ? (this.rules.hint?.() ?? null) : null);
+    this.shopBtn.classList.toggle('call', !!this.rules.hint?.());
     // ---- the map
     G.blipCount = 0;
     for (const z of this.horde.list()) if (Math.hypot(z.h.x - G.focusX, z.h.z - G.focusZ) < 90) G.pushBlip(z.h.x, z.h.z, z.type === 'tank' ? '#ff4a4a' : z.type === 'screamer' ? '#ff6bd6' : '#9be36b', false, z.type === 'tank' ? 5 : 3);

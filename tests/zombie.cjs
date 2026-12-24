@@ -72,24 +72,27 @@ const HELPERS = () => {
       ok(start.vehicles === 0 && start.people === 0 && start.cash === 150, `an empty town: no traffic, no townsfolk (${start.vehicles} cars, ${start.people} people, $${start.cash})`);
       const hunt = await page.evaluate(() => {
         const g = window.__smash.game, Z = g.zombie, T = window.T;
-        T.step(14);
+        T.step(1);
+        const hint = document.getElementById('prompt').textContent, calling = !!document.querySelector('#zhud .zbtn.call');
+        T.step(13);
         const wave = Z.rules.wave, first = Z.horde.alive();
         const dist = () => Math.min(...Z.horde.list().map((q) => Math.hypot(q.h.x - g.focusX, q.h.z - g.focusZ)));
         const d0 = dist();
         let hurt = false;
         for (let i = 0; i < 40 && !hurt; i++) { T.step(1); hurt = g.humans.player.hp < g.humans.player.maxHp; }
-        return { wave, first, d0, d1: dist(), hurt, stars: g.stars };
+        return { hint, calling, wave, first, d0, d1: dist(), hurt, stars: g.stars };
       });
+      ok(/\[8\]/.test(hunt.hint) && hunt.calling, `before a wave the screen says where to buy ("${hunt.hint}")`);
       ok(hunt.wave === 1 && hunt.first > 3, `the first wave comes (${hunt.first} infected)`);
       ok(hunt.d1 < hunt.d0 && hunt.hurt, `they close in and hurt (${hunt.d0.toFixed(0)} m to ${hunt.d1.toFixed(1)} m)`);
       ok(hunt.stars === 0, 'no police in the outbreak');
       const fight = await page.evaluate(() => {
         const g = window.__smash.game, Z = g.zombie, T = window.T;
         T.heal();
-        const q = Z.horde.list()[0];
+        const q = Z.horde.list()[0], money = g.cash;
         for (let i = 0; i < 10 && q.h.hp > 0; i++) g.humans.gunHit(g.humans.player, q.h, 30, 0, 1, false);
         T.step(4, T.heal);
-        const gone = !q.h.active, kos = Z.knockouts;
+        const gone = !q.h.active, kos = Z.knockouts, earned = g.cash - money;
         // a vaccine bomb cures the ones close by
         const near = Z.horde.spawn('walker', g.focusX + 3, g.focusZ, true);
         const before = Z.vaccine;
@@ -109,9 +112,10 @@ const HELPERS = () => {
         const paused = g.state;
         const bought = Z.buy('shotgun') && g.guns.has('shotgun') && g.cash === 500;
         Z.openShop(false);
-        return { gone, kos, cured, used, preview, cancelled, built, paused, bought, after: g.state };
+        return { gone, kos, earned, cured, used, preview, cancelled, built, paused, bought, after: g.state };
       });
       ok(fight.gone && fight.kos >= 1, 'gunfire knocks them out');
+      ok(fight.earned >= 8, `a knock-out pays ($${fight.earned})`);
       ok(fight.cured && fight.used === 1, 'a vaccine bomb turns the infected close by back');
       ok(fight.preview && fight.cancelled, 'choosing a barricade shows where it would stand, and can be put away');
       ok(fight.built, 'a barricade can be built');

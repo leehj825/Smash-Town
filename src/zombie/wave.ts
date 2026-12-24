@@ -78,6 +78,11 @@ export class WaveRules implements ZRules {
     if (this.wave > (loadZ().bestWave ?? 0)) Z.save({ bestWave: this.wave });
   }
 
+  /** The break between waves is the time to buy. */
+  hint(): string | null {
+    return this.rest > 0 ? bi(`Buy guns now: [8] or \u{1F6D2} Supplies ($${this.z.game.cash})`, `지금 총 사기: [8] 또는 \u{1F6D2} 보급 (보유 $${this.z.game.cash})`) : null;
+  }
+
   objective(): { text: string; x?: number; z?: number } {
     const Z = this.z, G = Z.game;
     const away = Math.hypot(G.focusX - this.home.x, G.focusZ - this.home.z) > 40;

@@ -94,7 +94,7 @@ Pick **OUTBREAK** on the title screen (or `?mode=zombie&z=wave|week|night|turf|t
 | Take back the city | Three nests in each of seven districts: beat the guards, stand on the nest | all districts are free (saved per district) |
 | The last taxi | Pick up survivors and take them to City Hall | the clock or the taxi runs out (best is kept) |
 
-Keys: `6` vaccine bomb, `7` barricade (first press shows where it will stand, second builds; `Esc` cancels), `8` supplies (the same as the buttons on the left), `F` get in/out and search crates.
+Knocking out or curing the infected pays $8 to $60 (in the modes with a shop). Keys: `6` vaccine bomb, `7` barricade (first press shows where it will stand, second builds; `Esc` cancels), `8` supplies (the same as the buttons on the left), `F` get in/out and search crates.
 
 ## Android debug APK
 
