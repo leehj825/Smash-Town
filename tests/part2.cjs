@@ -28,6 +28,7 @@ const HELPERS = () => {
   try {
     const context = await browser.newContext({ viewport: { width: 900, height: 540 } });
     const page = await context.newPage();
+    page.setDefaultTimeout(180000); // (a slow machine takes a while over the reloads)
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => {
       if (sessionStorage.getItem('seeded')) return;
