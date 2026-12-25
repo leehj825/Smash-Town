@@ -483,6 +483,7 @@ export class Game {
     this.hud.setCollectibles(this.collectibles.count, this.collectibles.total);
     this.story = new StoryManager(this, this.scene, this.save.story);
     this.pickups = new Pickups(d.world, makeRng(2024));
+    if (this.mode === 'story') this.pickups.cashRespawn = 240;
     this.scene.add(this.pickups.group);
     if (this.mode === 'story') {
       // in the story the pistol is bought and its ammunition runs out, and the first cars cost money
@@ -622,7 +623,7 @@ export class Game {
     this.bus.on('gunshot', (e) => { this.humans.gather(e.x, e.z, 14, 55, 5); });
     this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); if (Math.hypot(e.x - this.focusX, e.z - this.focusZ) < 28) this.cinematic(0.55); });
     this.sideQuests = new SideQuests(this);
-    this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
+    this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.06); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.progress.incomeMul = (id) => { const r = this.interiors?.rooms.find((q) => q.id === id); if (r && this.society?.shopShut(r)) return 0; return r?.street && this.streetShops?.employee(id) ? 1.25 : 1; };
     this.mood = new Mood(this);
     this.applyOutfit(this.save.outfit ?? 0);
@@ -1811,7 +1812,7 @@ export class Game {
       } else if (type === 'armor') {
         this.humans.armor = Math.min(50, this.humans.armor + 25); this.popups.spawn(x, 3, z, '+25 ARMOR', '#4da3ff');
       } else {
-        const v = this.scaled(value, 0.2); // cash lying in the street: a little in the story mode
+        const v = this.scaled(value, 0.05); // cash lying in the street: loose change in the story mode
         this.addCash(v, 'other'); this.popups.spawn(x, 3, z, `+$${v}`, '#3dff8a');
       }
       this.audio.cash();
@@ -2343,7 +2344,7 @@ export class Game {
     const y = new Date(now); y.setDate(y.getDate() - 1);
     const streak = prev && prev.day === todayKey(y) ? Math.min(7, prev.streak + 1) : 1;
     this.save.login = { day: today, streak };
-    const bonus = 150 * streak;
+    const bonus = (this.mode === 'story' ? 30 : 150) * streak;
     this.addCash(bonus, 'other');
     this.flushSave();
     this.hud.toast(`${bi('Daily bonus', '출석 보너스')} $${bonus} · ${bi(`day ${streak} in a row`, `${streak}일 연속`)}`, 3600);
@@ -2723,9 +2724,10 @@ export class Game {
         this.driveStats.dist += d.ctrl.forwardSpeed * dt;
         if (this.cleanDriveT >= 60) {
           this.cleanDriveT = 0;
-          this.addCash(25, 'other');
+          const tip = this.mode === 'story' ? 5 : 25;
+          this.addCash(tip, 'other');
           this.reputation.add(d.x, d.z, 1);
-          this.popups.spawn(d.x, 3, d.z, bi('Safe driving +$25', '안전운전 +$25'), '#7ee0a0');
+          this.popups.spawn(d.x, 3, d.z, bi(`Safe driving +$${tip}`, `안전운전 +$${tip}`), '#7ee0a0');
         }
       } else if (!d || this.onFoot) this.cleanDriveT = 0;
     }
