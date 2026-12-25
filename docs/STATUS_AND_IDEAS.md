@@ -1176,3 +1176,10 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - Known limits: zombies steer straight and side-step, with no path finding (they can be left behind long walls); the night story's lines are short; balance (numbers in `wave.ts`, `week.ts`, `taxi.ts`) has only been checked by script, not by hand; the infected use the townspeople's models with a green wash.
 - Test: `tests/zombie.cjs` plays each mode to its end by script.
 
+## 126. 스토리 2부 「감염 사태」
+
+- 엔딩 뒤(스토리 모드) 휴대폰에 「감염 경보」가 뜬다. 1막 올드타운의 밤, 2막 모텔에서 3일, 3막 택시로 8명 구조, 4막 광장 웨이브 5번, 5막 구역 3곳 탈환. 다 깨면 아무 막이나 다시 부를 수 있다.
+- 마을을 켠 채 바꾸지 않고, 새로 불러와 좀비 모드로 들어갔다가 다시 불러와 돌아온다(`src/part2.ts`).
+- 스토리의 돈·총·탄약을 가져가고, 친구(도나·루·메이·데이브)가 물품을 보낸다. 총이 많을수록 감염자가 질겨진다(최대 1.5배).
+- 막을 **깼을 때만** 스토리 저장에 돈·총·탄약·진행을 적는다. 지거나 중간에 나가면 스토리는 그대로다.
+- 한계: 탭을 닫으면 그 막은 스토리 화면에서 다시 시작해야 한다(2막의 날짜, 5막의 구역은 남는다). 차·집·정비 상태는 막 안으로 가져가지 않는다. 밸런스는 사람이 직접 해 보고 맞춰야 한다. 테스트 `tests/part2.cjs`.

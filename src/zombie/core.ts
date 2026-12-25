@@ -17,6 +17,8 @@ import { rand01 } from '../rng';
 import type { VehicleKind } from '../vehicle';
 import type { GameVehicle } from '../vehicles';
 import { Beacon } from '../beacon';
+import { ACTS, leaveAct, part2Act, startAct, storyKit, winAct } from '../part2';
+import { currentSlot } from '../mode';
 import { Horde, type Barricade, type HordeHost, type Survivor, type ZType, type Zed } from './horde';
 import { WaveRules } from './wave';
 import { WeekRules } from './week';
@@ -57,6 +59,8 @@ export interface ZSaveData {
   week?: { day: number; food: number; parts: number; cash: number; vaccine: number; guns: GunId[]; ammo: Partial<Record<GunId, number>> };
   turf?: { done: string[] };
   night?: { ch: number };
+  /** Part two: people brought to safety in its rescue act. */
+  rescued?: number;
 }
 
 const SHOP: { id: string; en: string; ko: string; price: number; gun?: GunId }[] = [
@@ -70,15 +74,18 @@ const SHOP: { id: string; en: string; ko: string; price: number; gun?: GunId }[]
   { id: 'rocket', en: 'Rocket launcher', ko: '로켓 발사기', price: 900, gun: 'rocket' },
 ];
 
+/** Part two keeps its progress apart from the modes picked on the title (and apart for each story slot). */
+const zKey = (): string => (part2Act() === null ? ZSAVE_KEY : `${ZSAVE_KEY}.part2.s${currentSlot()}`);
+
 export function loadZ(): ZSaveData {
-  try { const d = JSON.parse(localStorage.getItem(ZSAVE_KEY) ?? '{}'); return d && typeof d === 'object' ? d as ZSaveData : {}; } catch { return {}; }
+  try { const d = JSON.parse(localStorage.getItem(zKey()) ?? '{}'); return d && typeof d === 'object' ? d as ZSaveData : {}; } catch { return {}; }
 }
 
 /** "New game" in an outbreak mode: forget that mode's progress only. */
 export function forgetZ(kind: ZKind): void {
   const d = loadZ();
   delete d[({ wave: 'bestWave', week: 'week', night: 'night', turf: 'turf', taxi: 'bestTaxi' } as const)[kind]];
-  try { localStorage.setItem(ZSAVE_KEY, JSON.stringify(d)); } catch { /* ignore */ }
+  try { localStorage.setItem(zKey(), JSON.stringify(d)); } catch { /* ignore */ }
 }
 
 export class ZombieGame implements HordeHost {
@@ -98,6 +105,10 @@ export class ZombieGame implements HordeHost {
   placing = false;
   ghost: THREE.Group | null = null;
   private cancelBtn!: HTMLButtonElement;
+  /** The act of the story's part two being played (null: a mode picked on the title). */
+  readonly act = part2Act();
+  /** Part two: the better armed you arrive, the tougher they are. */
+  private pressure = 1;
   /** Knock-outs this run. */
   knockouts = 0;
   private begun = false;
@@ -139,6 +150,11 @@ export class ZombieGame implements HordeHost {
     this.cancelBtn.textContent = `\u2716 ${bi('Cancel', '취소')}  [Esc]`;
     this.cancelBtn.hidden = true;
     this.shopBtn = btn(() => this.openShop(true));
+    if (this.act !== null) {
+      const leave = btn(() => leaveAct());
+      leave.classList.add('zleave'); // (beside the map button, out of the way of the others)
+      leave.textContent = `\u21A9 ${bi('Back to the story', '스토리로 돌아가기')}`;
+    }
     this.buildBtn.hidden = !this.rules.canBuild;
     this.shopBtn.hidden = !this.rules.canShop;
     document.getElementById('hud')!.appendChild(this.el);
@@ -185,9 +201,33 @@ export class ZombieGame implements HordeHost {
     for (const h of G.humans.list) if (h !== G.humans.player && h.active) { h.active = false; h.respawnT = 0; G.humans.hide(h); }
     G.humans.civLimit = 0;
     this.heal();
+    const fresh = !(this.kind === 'week' && loadZ().week); // (a saved week already has the story's money and guns in it)
     this.rules.start();
+    const news = this.act !== null ? this.bringStory(fresh) : '';
     if (again) G.cameraRig.snap();
-    G.hud.toast(`${bi(...this.rules.title)} — ${bi(...this.rules.help)}`, 7000);
+    G.hud.toast(news || `${bi(...this.rules.title)} — ${bi(...this.rules.help)}`, news ? 9000 : 7000);
+  }
+
+  /** Part two: your money and guns come with you, and the people you made friends with send what they can. */
+  private bringStory(fresh: boolean): string {
+    const G = this.game, kit = storyKit();
+    if (fresh) {
+      for (const g of kit.guns) if (g in GUNS && !G.guns.has(g as GunId)) { G.guns.owned.push(g as GunId); G.loadout.set(g as GunId); }
+      for (const [g, n] of Object.entries(kit.ammo)) if (g in GUNS) G.guns.reserve[g as GunId] = Math.max(G.guns.reserve[g as GunId], Number(n) || 0);
+      this.setCash(G.cash + kit.cash);
+    }
+    this.pressure = 1 + Math.min(0.5, 0.12 * Math.max(0, G.guns.owned.length - 1));
+    const friend = (id: string): boolean => (kit.friends[id] ?? 0) >= 3;
+    const help: string[] = [];
+    if (friend('donna')) { G.save.gear = { ...G.save.gear, donut: (G.save.gear?.donut ?? 0) + 2 }; help.push(bi('Donna: 2 donuts', '도나: 도넛 2개')); }
+    if (friend('lou')) { for (const g of G.guns.owned) G.guns.addAmmo(g, GUNS[g].pack); help.push(bi('Captain Lou: ammunition', '루 선장: 탄약')); }
+    if (friend('may')) { this.vaccine++; help.push(bi('Grandma May: a vaccine bomb', '그랜마 메이: 백신 폭탄')); }
+    if (friend('dave') && this.rules.canBuild) { this.parts += 3; help.push(bi('Dave: 3 barricades', '데이브: 방벽 부품 3개')); }
+    const saved = loadZ().rescued ?? 0;
+    if (saved && this.rules.canBuild) { this.parts += Math.min(6, Math.floor(saved / 2)); help.push(bi('The people you rescued: barricade parts', '구한 사람들: 방벽 부품')); }
+    G.humans.guns = G.guns.flags();
+    const a = ACTS[this.act!];
+    return `${bi(`Act ${this.act! + 1}: ${a.en}`, `${this.act! + 1}막: ${a.ko}`)}${help.length ? ' \u00B7 ' + help.join(', ') : ''}`;
   }
 
   /** The bat and the pistol, two donuts: what every run starts with (a saved week then adds what it had). */
@@ -231,7 +271,7 @@ export class ZombieGame implements HordeHost {
     return true;
   }
   save(patch: ZSaveData): void {
-    try { localStorage.setItem(ZSAVE_KEY, JSON.stringify({ ...loadZ(), ...patch })); } catch { /* ignore */ }
+    try { localStorage.setItem(zKey(), JSON.stringify({ ...loadZ(), ...patch })); } catch { /* ignore */ }
   }
 
   /** An abandoned car by the road. */
@@ -272,6 +312,11 @@ export class ZombieGame implements HordeHost {
   }
   /** Bring one of the infected out near a point. */
   spawnNear(type: ZType, x: number, z: number, min: number, max: number, alerted = false): Zed | null {
+    const q = this.spawnOne(type, x, z, min, max, alerted);
+    if (q && this.pressure > 1) q.h.hp = q.h.maxHp = Math.round(q.h.maxHp * this.pressure);
+    return q;
+  }
+  private spawnOne(type: ZType, x: number, z: number, min: number, max: number, alerted = false): Zed | null {
     const s = this.ring(x, z, min, max);
     return s ? this.horde.spawn(type, s.x, s.z, alerted) : null;
   }
@@ -516,8 +561,18 @@ export class ZombieGame implements HordeHost {
     G.input.releaseMouse();
     this.panel.innerHTML = '';
     const box = this.box(title, text);
-    this.button(box, bi('Play again', '다시 하기'), () => this.restart(), 'big');
-    this.button(box, bi('Back to the title', '타이틀로'), () => location.reload(), 'seg');
+    const act = this.act;
+    if (act === null) {
+      this.button(box, bi('Play again', '다시 하기'), () => this.restart(), 'big');
+      this.button(box, bi('Back to the title', '타이틀로'), () => location.reload(), 'seg');
+    } else if (won) {
+      winAct(act, G.cash, [...G.guns.owned], { ...G.guns.reserve });
+      if (act + 1 < ACTS.length) this.button(box, bi(`Go on: act ${act + 2}`, `다음: ${act + 2}막`), () => startAct(act + 1), 'big');
+      this.button(box, bi('Back to the story', '스토리로 돌아가기'), () => leaveAct(), act + 1 < ACTS.length ? 'seg' : 'big');
+    } else {
+      this.button(box, bi('Try again', '다시 하기'), () => this.restart(), 'big');
+      this.button(box, bi('Back to the story', '스토리로 돌아가기'), () => leaveAct(), 'seg');
+    }
     this.panel.hidden = false;
   }
 

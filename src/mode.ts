@@ -7,11 +7,14 @@
  *             exact numbers. Pick it by hand with ?mode=classic.
  *  - zombie:  the outbreak modes (see zombie/). They have their own save and never touch a story slot.
  */
+import { ACTS, part2Act } from './part2';
+
 export type GameMode = 'story' | 'sandbox' | 'classic' | 'zombie';
 export const MODE_KEY = 'smashtown.mode';
 
 export function currentMode(): GameMode {
   try {
+    if (part2Act() !== null) return 'zombie'; // (an act of the story's part two)
     const q = new URLSearchParams(location.search).get('mode');
     if (q === 'story' || q === 'sandbox' || q === 'classic' || q === 'zombie') return q;   // (Kids Play is gone: its old address and a saved choice open the story)
     if (navigator.webdriver) return 'classic';
@@ -41,6 +44,8 @@ export const ZKIND_KEY = 'smashtown.zkind';
 export function currentZKind(): ZKind {
   const ok = (v: string | null): v is ZKind => !!v && (ZKINDS as readonly string[]).includes(v);
   try {
+    const act = part2Act();
+    if (act !== null) return ACTS[act].kind;
     const q = new URLSearchParams(location.search).get('z');
     if (ok(q)) return q;
     const s = localStorage.getItem(ZKIND_KEY);

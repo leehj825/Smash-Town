@@ -3,6 +3,7 @@
  * slot costs no reload. Automated test browsers load the game straight away (add ?title=1 to get the player's way).
  */
 import { applyDom, bi, getLang } from './i18n';
+import { AUTOPLAY_KEY } from './part2';
 import { buildTitle } from './title';
 
 const titleEl = document.getElementById('title')!;
@@ -59,4 +60,6 @@ if (navigator.webdriver && !new URLSearchParams(location.search).has('title')) {
   window.addEventListener('keydown', onKey);
   titleEl.hidden = false;
   pollPad();
+  // going into or out of an act of part two: no title in between
+  try { if (sessionStorage.getItem(AUTOPLAY_KEY)) { sessionStorage.removeItem(AUTOPLAY_KEY); play(); } } catch { /* ignore */ }
 }

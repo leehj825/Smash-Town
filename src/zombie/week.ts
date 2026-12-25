@@ -11,6 +11,8 @@ import type { ZType } from './horde';
 export const DAY_SECONDS = 110;
 export const NIGHT_SECONDS = 80;
 export const LAST_DAY = 7;
+/** Part two's version is shorter. */
+const ACT_DAYS = 3;
 
 interface Crate { x: number; z: number; mesh: THREE.Mesh; beacon: Beacon }
 
@@ -34,7 +36,9 @@ export class WeekRules implements ZRules {
   private spawnT = 0;
   private boatT = 0;
 
-  constructor(private z: ZombieGame) {}
+  private readonly lastDay: number;
+
+  constructor(private z: ZombieGame) { this.lastDay = z.act === null ? LAST_DAY : ACT_DAYS; }
 
   start(): void {
     const Z = this.z, G = Z.game, st = G.world.landmarks.story;
@@ -110,7 +114,7 @@ export class WeekRules implements ZRules {
     if (this.phase === 'night') {
       for (const q of Z.horde.list()) q.alerted = 30;
       if (this.t <= 0) {
-        if (this.day >= LAST_DAY) {
+        if (this.day >= this.lastDay) {
           this.phase = 'boat'; this.boatT = 0;
           Z.sky('sunset', 'fog');
           G.audio.jingle();
@@ -125,7 +129,7 @@ export class WeekRules implements ZRules {
       this.boatT += dt;
       if (this.boatT > 4) {
         Z.save({ week: undefined });
-        Z.end(true, bi('You made it!', '탈출 성공!'), bi(`Seven nights survived. Knocked out or cured: ${Z.knockouts}.`, `7일 밤을 버텼어요. 쓰러뜨리거나 치료한 수: ${Z.knockouts}.`));
+        Z.end(true, bi('You made it!', '탈출 성공!'), bi(`${this.lastDay} nights survived. Knocked out or cured: ${Z.knockouts}.`, `${this.lastDay}일 밤을 버텼어요. 쓰러뜨리거나 치료한 수: ${Z.knockouts}.`));
       }
     } else this.boatT = 0;
   }
@@ -197,6 +201,6 @@ export class WeekRules implements ZRules {
   }
 
   stats(): string {
-    return bi(`Day ${this.day}/${LAST_DAY} · \u{1F96B} ${this.food}`, `${this.day}/${LAST_DAY}일 · \u{1F96B} ${this.food}`);
+    return bi(`Day ${this.day}/${this.lastDay} · \u{1F96B} ${this.food}`, `${this.day}/${this.lastDay}일 · \u{1F96B} ${this.food}`);
   }
 }

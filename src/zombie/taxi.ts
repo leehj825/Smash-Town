@@ -12,6 +12,9 @@ const PEOPLE = ['ped_female', 'ped_male', 'civic', 'student_girl', 'taxi_passeng
 interface Fare { s: Survivor; beacon: Beacon; x: number; z: number }
 
 /** The last taxi: pick up whoever is still out there and bring them to the shelter at City Hall before time (or the car) runs out. */
+/** How many part two asks you to rescue. */
+const ACT_GOAL = 8;
+
 export class TaxiRules implements ZRules {
   readonly title: [string, string] = ['THE LAST TAXI', '마지막 택시'];
   readonly help: [string, string] = ['Stop by the survivors, then deliver them to City Hall. Drift to shake the infected off.', '생존자 앞에 세워 태우고 시청 대피소로 데려가세요. 드리프트로 감염자를 떨쳐내요.'];
@@ -98,10 +101,14 @@ export class TaxiRules implements ZRules {
     G.audio.jingle();
     G.hud.toast(bi(`${n} safe! +${n * 20} s, car patched up`, `${n}명 구출! +${n * 20}초, 차 수리`), 3200);
     if (this.saved > (loadZ().bestTaxi ?? 0)) Z.save({ bestTaxi: this.saved });
+    if (Z.act !== null && this.saved >= ACT_GOAL) {
+      Z.save({ rescued: this.saved });
+      Z.end(true, bi('Everyone is in!', '모두 대피했어요!'), bi(`You brought ${this.saved} people to safety.`, `${this.saved}명을 구했어요.`));
+    }
   }
 
   private finish(why: string): void {
-    this.z.end(this.saved > 0, why, bi(`You brought ${this.saved} people to safety (best ${Math.max(this.saved, loadZ().bestTaxi ?? 0)}).`, `${this.saved}명을 구했어요 (최고 ${Math.max(this.saved, loadZ().bestTaxi ?? 0)}명).`));
+    this.z.end(this.z.act === null && this.saved > 0, why, bi(`You brought ${this.saved} people to safety (best ${Math.max(this.saved, loadZ().bestTaxi ?? 0)}).`, `${this.saved}명을 구했어요 (최고 ${Math.max(this.saved, loadZ().bestTaxi ?? 0)}명).`));
   }
 
   fallen(): boolean {

@@ -565,6 +565,7 @@ body.lefty #touch .zone-right { right: auto; left: 14px; transform-origin: left 
 #zhud .zstats { padding: 4px 10px; border-radius: 8px; background: rgba(14,18,28,.82); border: 2px solid #9be36b; color: #fff; font-size: 12px; font-weight: 700; }
 #zhud .zbtn { pointer-events: auto; padding: 6px 10px; border-radius: 10px; border: 2px solid rgba(255,255,255,.4); background: rgba(14,18,28,.82); color: #fff; font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; }
 #zhud .zbtn[hidden] { display: none; }
+#zhud .zbtn.zleave { position: fixed; left: 124px; top: max(14px, env(safe-area-inset-top)); }
 #zhud .zbtn.call { border-color: #ffd23a; animation: zcall .8s ease-in-out infinite alternate; }
 @keyframes zcall { to { background: rgba(255,210,58,.45); } }
 @media (max-height: 460px) { #zhud { top: 122px; gap: 3px; } #zhud .zbtn { padding: 3px 8px; font-size: 10px; } #zhud .zstats { font-size: 10px; padding: 2px 8px; } }

@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { bi } from './i18n';
+import { ACTS, startAct, storyKit } from './part2';
 import { TRUCK_STAGE } from './progression';
 
 interface Service { id: string; en: string; ko: string; cost: number; need?: string; run: () => boolean | void }
@@ -46,6 +47,7 @@ export class Phone {
       { id: 'sb-god', en: `Sandbox: god mode (${sb.god ? 'ON' : 'off'})`, ko: `샌드박스: 무적 (${sb.god ? '켜짐' : '꺼짐'})`, cost: 0, run: () => { sb.toggleGod(); } },
     ];
     return [
+      ...this.outbreak(),
       ...sandbox,
       { id: 'kit', en: `Order a repair kit ($120, have ${G.kits.count}/3)`, ko: `수리 키트 주문 ($120, 보유 ${G.kits.count}/3)`, cost: 0, need: 'daily', run: () => G.kits.buy() ? undefined : false },
       { id: 'book', en: `Collection book (${G.book.done}/${G.book.entries().length} pages)`, ko: `도감 (${G.book.done}/${G.book.entries().length}쪽 완성)`, cost: 0, run: () => { G.openStats?.(); return false; } },
@@ -96,6 +98,24 @@ export class Phone {
       { id: 'bonnie-follow', en: 'Bonnie: follow me', ko: '보니: 따라와', cost: 0, run: () => this.command(false) },
       { id: 'bonnie-hold', en: 'Bonnie: cover this spot', ko: '보니: 여기서 엄호해', cost: 0, run: () => this.command(true) },
     ];
+  }
+
+  /** Part two of the story: once it is over, the town's next trouble comes in by phone. */
+  private outbreak(): Service[] {
+    const G = this.game;
+    if (G.mode !== 'story' || !G.story.done) return [];
+    const done = G.save.flags?.part2 ?? 0;
+    const call = (i: number): Service => ({
+      id: 'act-' + (i + 1), en: `\u{1F4FB} Infection alert, act ${i + 1}: ${ACTS[i].en}${done > i ? ' \u2713' : ''}`,
+      ko: `\u{1F4FB} 감염 경보 ${i + 1}막: ${ACTS[i].ko}${done > i ? ' \u2713' : ''}`, cost: 0,
+      run: () => {
+        if (G.stars > 0) { G.hud.toast(bi('Lose the police first.', '먼저 경찰을 따돌리세요.'), 2200); return false; }
+        G.flushSave();
+        startAct(i);
+        return false;
+      },
+    });
+    return done < ACTS.length ? [call(Math.min(done, ACTS.length - 1))] : ACTS.map((_, i) => call(i));
   }
 
   private command(hold: boolean): boolean {
@@ -218,6 +238,11 @@ export class Phone {
   update(dt: number): void {
     const G = this.game;
     this.clock += dt;
+    if (G.mode === 'story' && G.story.done && G.state === 'play' && this.clock > 8 && !G.dialogue.active && !G.save.flags?.part2Seen && !storyKit().done) {
+      (G.save.flags ??= {}).part2Seen = 1;
+      G.saveDirty = true;
+      G.hud.toast(bi('Your phone is ringing: an infection alert at the harbour. Open the phone [O] when you are ready.', '휴대폰이 울려요: 항구에 감염 경보예요. 준비되면 휴대폰[O]을 여세요.'), 8000);
+    }
     if (G.state !== 'play' || G.inside) { if (this.open) this.close(); return; }
     if (G.input.wasPressed('KeyO')) this.toggle();
     if (G.input.wasPressed('KeyY')) { if (G.buddy.hired) this.command(!G.buddy.holding); }

@@ -38,6 +38,9 @@ export class TurfRules implements ZRules {
   done = new Set<string>();
   private roamT = 0;
 
+  /** Districts to free: all of them, or three in part two. */
+  private get goalCount(): number { return this.z.act === null ? TURFS.length : 3; }
+
   constructor(private z: ZombieGame) {}
 
   start(): void {
@@ -45,7 +48,7 @@ export class TurfRules implements ZRules {
     for (const n of this.nests) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); }
     this.nests = [];
     this.done = new Set(loadZ().turf?.done ?? []);
-    if (TURFS.every((t) => this.done.has(t.id))) { this.done.clear(); Z.save({ turf: { done: [] } }); }
+    if (this.done.size >= this.goalCount) { this.done.clear(); Z.save({ turf: { done: [] } }); }
     Z.sky('sunset', 'fog');
     Z.setCash(200);
     Z.vaccine = 3;
@@ -140,9 +143,9 @@ export class TurfRules implements ZRules {
     Z.heal();
     G.audio.jingle();
     G.hud.toast(bi(`${t.en} is free! People are coming home. +$300`, `${t.ko} 탈환! 사람들이 돌아와요. +$300`), 5000);
-    if (TURFS.every((q) => this.done.has(q.id))) {
+    if (this.done.size >= this.goalCount) {
       Z.sky('noon', 'clear');
-      Z.end(true, bi('The city is yours again!', '도시를 되찾았어요!'), bi(`All seven districts are free. Knocked out or cured: ${Z.knockouts}.`, `일곱 구역을 모두 되찾았어요. 쓰러뜨리거나 치료한 수: ${Z.knockouts}.`));
+      Z.end(true, bi('The city is yours again!', '도시를 되찾았어요!'), bi(`${this.done.size} districts are free. Knocked out or cured: ${Z.knockouts}.`, `${this.done.size}개 구역을 되찾았어요. 쓰러뜨리거나 치료한 수: ${Z.knockouts}.`));
     }
   }
 

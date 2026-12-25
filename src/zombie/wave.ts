@@ -72,6 +72,10 @@ export class WaveRules implements ZRules {
     Z.setCash(G.cash + pay);
     if (this.wave % 3 === 0) Z.vaccine++;
     Z.parts += 2;
+    if (Z.act !== null && this.wave >= 5) {
+      Z.end(true, bi('The plaza holds!', '광장을 지켰어요!'), bi(`Five waves turned back. Knocked out or cured: ${Z.knockouts}.`, `웨이브 5번을 모두 막았어요. 쓰러뜨리거나 치료한 수: ${Z.knockouts}.`));
+      return;
+    }
     this.rest = 16;
     G.audio.jingle();
     G.hud.toast(bi(`Wave ${this.wave} cleared! +$${pay}`, `${this.wave}번째 웨이브를 막았어요! +$${pay}`), 3000);
