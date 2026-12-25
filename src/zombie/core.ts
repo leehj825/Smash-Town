@@ -19,6 +19,7 @@ import type { GameVehicle } from '../vehicles';
 import { Beacon } from '../beacon';
 import { ACTS, leaveAct, part2Act, startAct, storyKit, winAct } from '../part2';
 import { currentSlot } from '../mode';
+import { adReady, watchAd } from '../ads';
 import { Horde, type Barricade, type HordeHost, type Survivor, type ZType, type Zed } from './horde';
 import { WaveRules } from './wave';
 import { WeekRules } from './week';
@@ -38,6 +39,8 @@ export interface ZRules {
   readonly canShop: boolean;
   start(): void;
   update(dt: number): void;
+  /** A wave's pay that an ad would pay a second time (0: none). */
+  bonus?: number;
   /** A reminder along the bottom of the screen, when nothing else is there. */
   hint?(): string | null;
   /** The line under the title, and where the arrow points. */
@@ -105,6 +108,9 @@ export class ZombieGame implements HordeHost {
   placing = false;
   ghost: THREE.Group | null = null;
   private cancelBtn!: HTMLButtonElement;
+  private doubleBtn!: HTMLButtonElement;
+  /** One revival by ad in each run. */
+  private revived = false;
   /** The act of the story's part two being played (null: a mode picked on the title). */
   readonly act = part2Act();
   /** Part two: the better armed you arrive, the tougher they are. */
@@ -155,6 +161,9 @@ export class ZombieGame implements HordeHost {
       leave.classList.add('zleave'); // (beside the map button, out of the way of the others)
       leave.textContent = `\u21A9 ${bi('Back to the story', '스토리로 돌아가기')}`;
     }
+    this.doubleBtn = btn(() => this.doubleBonus());
+    this.doubleBtn.classList.add('zad');
+    this.doubleBtn.hidden = true;
     this.buildBtn.hidden = !this.rules.canBuild;
     this.shopBtn.hidden = !this.rules.canShop;
     document.getElementById('hud')!.appendChild(this.el);
@@ -182,7 +191,7 @@ export class ZombieGame implements HordeHost {
   /** (Re)start the mode: a clean street, a healthy player. */
   restart(again = true): void {
     const G = this.game;
-    this.over = null; this.downT = 0; this.knockouts = 0;
+    this.over = null; this.downT = 0; this.knockouts = 0; this.revived = false;
     this.cancelBuild();
     this.openShop(false);
     this.panel.hidden = true;
@@ -561,6 +570,11 @@ export class ZombieGame implements HordeHost {
     G.input.releaseMouse();
     this.panel.innerHTML = '';
     const box = this.box(title, text);
+    // knocked out (not out of time, nor someone else lost): an ad gets you up again, once a run
+    const p = G.humans.player, downed = p.hp <= 0 || !!(G.driving && !G.onFoot && G.driving.ctrl.wrecked);
+    if (!won && downed && !this.revived && adReady()) {
+      this.button(box, `\u{1F4FA} ${bi('Watch an ad and get back up', '광고 보고 부활')}`, () => watchAd((earned) => { if (earned) this.revive(); }), 'big');
+    }
     const act = this.act;
     if (act === null) {
       this.button(box, bi('Play again', '다시 하기'), () => this.restart(), 'big');
@@ -574,6 +588,32 @@ export class ZombieGame implements HordeHost {
       this.button(box, bi('Back to the story', '스토리로 돌아가기'), () => leaveAct(), 'seg');
     }
     this.panel.hidden = false;
+  }
+
+  /** Back on your feet where you fell, with a little room around you. */
+  private revive(): void {
+    if (!this.over) return;
+    const G = this.game, d = G.driving;
+    this.over = null; this.downT = 0; this.revived = true;
+    this.panel.hidden = true;
+    G.state = 'play';
+    if (d && !G.onFoot && d.ctrl.wrecked) { this.place(d.x + 3, d.z, d.ctrl.heading); G.removeVehicle(d); }
+    this.heal();
+    G.humans.player.invuln = 4;
+    for (const q of this.horde.list()) if (Math.hypot(q.h.x - G.focusX, q.h.z - G.focusZ) < 14) this.cure(q);
+    G.audio.jingle();
+    G.hud.toast(bi('Back on your feet!', '다시 일어났어요!'), 3000);
+  }
+
+  private doubleBonus(): void {
+    watchAd((earned) => {
+      const pay = this.rules.bonus ?? 0;
+      if (!earned || !pay) return;
+      this.rules.bonus = 0;
+      this.setCash(this.game.cash + pay);
+      this.game.audio.cash();
+      this.game.hud.toast(bi(`Wave pay doubled: +$${pay}`, `웨이브 보상 2배: +$${pay}`), 3000);
+    });
   }
 
   clockText(): string { return `${bi(...this.rules.title)}`; }
@@ -713,6 +753,9 @@ export class ZombieGame implements HordeHost {
     set(this.vacBtn, `\u{1F489} ${bi('Vaccine', '백신')} \u00D7${this.vaccine}  [6]`);
     set(this.buildBtn, this.placing ? `\u2714 ${bi('Build here', '여기에 세우기')} \u00D7${this.parts}  [7]` : `\u{1FAB5} ${bi('Barricade', '방벽')} \u00D7${this.parts}  [7]`);
     this.cancelBtn.hidden = !this.placing;
+    const bonus = this.rules.bonus ?? 0;
+    this.doubleBtn.hidden = !bonus || !!this.over || !adReady();
+    if (!this.doubleBtn.hidden) this.doubleBtn.textContent = `\u{1F4FA} ${bi(`Double the wave pay (+$${bonus})`, `광고 보고 보상 2배 (+$${bonus})`)}`;
     this.shopBtn.hidden = this.placing || !this.rules.canShop; // (room for Cancel above the map)
     set(this.shopBtn, `\u{1F6D2} ${bi('Supplies', '보급')}  [8]`);
   }

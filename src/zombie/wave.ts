@@ -28,6 +28,8 @@ export class WaveRules implements ZRules {
   private spawnT = 0;
   private home = { x: 0, z: 0 };
 
+  bonus = 0;
+
   constructor(private z: ZombieGame) {}
 
   start(): void {
@@ -39,7 +41,7 @@ export class WaveRules implements ZRules {
     Z.parts = 4;
     Z.place(this.home.x, this.home.z - 4);
     Z.beacon(this.home.x, this.home.z, 0x6ef2c2, 2.5);
-    this.wave = 0; this.queue = []; this.rest = 8;
+    this.wave = 0; this.queue = []; this.rest = 8; this.bonus = 0;
   }
 
   update(dt: number): void {
@@ -59,6 +61,7 @@ export class WaveRules implements ZRules {
   }
 
   nextWave(): void {
+    this.bonus = 0; // (the offer stands only during the break)
     this.wave++;
     this.queue = waveList(this.wave);
     this.rest = 0;
@@ -77,6 +80,7 @@ export class WaveRules implements ZRules {
       return;
     }
     this.rest = 16;
+    this.bonus = pay;
     G.audio.jingle();
     G.hud.toast(bi(`Wave ${this.wave} cleared! +$${pay}`, `${this.wave}번째 웨이브를 막았어요! +$${pay}`), 3000);
     if (this.wave > (loadZ().bestWave ?? 0)) Z.save({ bestWave: this.wave });

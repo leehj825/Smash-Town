@@ -12,6 +12,10 @@ android {
         targetSdk 34
         versionCode 1
         versionName '0.1.0'
+
+        // Google's public TEST ids. Replace both with your own AdMob ids before a release; never tap your own live ads.
+        manifestPlaceholders = [admobAppId: 'ca-app-pub-3940256099942544~3347511713']
+        buildConfigField 'String', 'ADMOB_REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
     }
 
     buildFeatures {
@@ -36,6 +40,10 @@ android {
     sourceSets {
         main.assets.srcDir(layout.buildDirectory.dir('generated/www'))
     }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
 }
 
 def webRoot = new File(rootProject.projectDir.parentFile, 'dist')

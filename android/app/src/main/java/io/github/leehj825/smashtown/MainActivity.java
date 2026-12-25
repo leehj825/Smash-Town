@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     }
 
     private WebView web;
+    private Ads ads;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -71,6 +72,12 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF0A0F1C);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient() {
+            // the page has the ads bridge (and saves): it never leaves the bundled game
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !HOST.equals(request.getUrl().getHost());
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (!HOST.equals(request.getUrl().getHost())) return null;
@@ -94,6 +101,8 @@ public class MainActivity extends Activity {
             }
         });
 
+        ads = new Ads(this, web);
+        web.addJavascriptInterface(ads, "SmashAds");
         web.loadUrl(BASE + "www/index.html");
     }
 
@@ -139,6 +148,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ads.destroy();
         web.destroy();
         super.onDestroy();
     }

@@ -27,6 +27,7 @@ import { ControlsPanel, HowToPlay, StatsPanel, type Modal } from './overlays';
 import { settings, saveSettings } from './settings';
 import { SAVE_KEY } from './game';
 import { forgetZ } from './zombie/core';
+import { adHooks } from './ads';
 import { buildTitle } from './title';
 import { setupTouch } from './touch';
 import { rand01 } from './rng';
@@ -343,6 +344,9 @@ function setPaused(p: boolean): void {
     hud.setEarnings([[bi('Golden stars', '황금 별'), e.stars], [bi('Side jobs', '부업'), e.gigs], [bi('Story', '스토리'), e.story], [bi('Police & survival', '경찰·생존'), e.police], [bi('Other', '기타'), e.other]]);
   }
 }
+// an ad covers the game: stand still and keep quiet, then go straight on
+adHooks.pause = () => { setPaused(true); game.audio.setBackground(true); };
+adHooks.resume = () => { game.audio.setBackground(false); setPaused(false); };
 document.getElementById('btn-play')!.addEventListener('click', startGame);
 document.getElementById('btn-pause')!.addEventListener('click', () => setPaused(true));
 function toggleMap(): void {
