@@ -157,6 +157,7 @@ import type { Vfx } from './vfx';
 import type { CircleCollider, World } from './world';
 import { rand01 } from './rng';
 import { ZombieGame } from './zombie/core';
+import { adReady, watchAd } from './ads';
 import { currentZKind } from './mode';
 
 export const SAVE_KEY = slotSaveKey(currentSlot());
@@ -2324,7 +2325,24 @@ export class Game {
     this.saveDirty = true;
     this.hud.setCash(this.cash);
     this.hud.setOverlay('ui.busted', fine === 0 && note ? note.replace(/^ - /, '') : this.fineText(fine) + note);
+    this.offerWaiver(fine);
     this.audio.thump();
+  }
+
+  /** The app's rewarded ad: pay nothing for this one. (Not during the story's opening, nor in the sandbox.) */
+  private offerWaiver(fine: number): void {
+    if (fine <= 0 || !adReady() || this.mode === 'sandbox' || (this.mode === 'story' && !this.story.done && this.story.ch === 0)) return;
+    this.stateTimer = 7; // (time to decide)
+    this.hud.offer(`\u{1F4FA} ${bi(`Watch an ad: get the $${fine} back`, `광고 보고 벌금 $${fine} 면제`)}`, () => watchAd((earned) => {
+      if (!earned || this.state === 'play') return;
+      this.cash += fine; // (handed back, not earned)
+      this.saveDirty = true;
+      this.hud.setCash(this.cash);
+      this.hud.offer(null);
+      this.audio.cash();
+      this.hud.toast(bi(`Fine waived: $${fine} is yours again`, `벌금 면제: $${fine}를 돌려받았어요`), 3000);
+      this.stateTimer = 1.2;
+    }));
   }
 
   updateCombo(dt: number): void {
@@ -2401,6 +2419,7 @@ export class Game {
         this.saveDirty = true;
         this.hud.setCash(this.cash);
         this.hud.setOverlay('ui.wrecked', this.fineText(fine));
+        this.offerWaiver(fine);
       } else if (this.onFoot && this.humans.player.hp <= 0) {
         this.state = 'wasted';
         this.stateTimer = 2.8;
@@ -2409,6 +2428,7 @@ export class Game {
         this.saveDirty = true;
         this.hud.setCash(this.cash);
         this.hud.setOverlay('ui.wasted', this.fineText(fine));
+        this.offerWaiver(fine);
       }
     } else if (this.state === 'busted' || this.state === 'wrecked' || this.state === 'wasted') {
       this.stateTimer -= dt;

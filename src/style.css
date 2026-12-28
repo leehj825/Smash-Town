@@ -87,6 +87,7 @@ button.big:active { transform: translateY(4px); box-shadow: 0 2px 0 #a3153a; }
 #overlay-msg { inset: 0; display: grid; place-content: center; text-align: center; background: radial-gradient(circle, rgba(0,0,0,.1), rgba(0,0,0,.65)); }
 #overlay-msg b { font-size: clamp(54px, 12vw, 120px); letter-spacing: 6px; color: #ff2a55; text-shadow: 0 6px 0 #5b0b1c; }
 #overlay-msg small { font-size: 22px; opacity: .9; }
+#overlay-msg .overlay-offer { justify-self: center; margin-top: 18px; padding: 12px 20px; font-family: inherit; font-weight: 800; font-size: 18px; color: #fff; background: rgba(10,15,28,.85); border: 2px solid #7dff6a; border-radius: 12px; pointer-events: auto; cursor: pointer; }
 .garage-panel { width: min(94vw, 640px); }
 .garage-panel h3 { margin: 18px 0 8px; font-size: 13px; letter-spacing: 2px; opacity: .8; }
 .gcash { margin-bottom: 10px; font-size: 14px; } .gcash b { color: #a4e87a; }

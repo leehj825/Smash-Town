@@ -231,6 +231,17 @@ export class Hud {
     if (key) this.overlayEl.innerHTML = `<b>${t(key)}</b><small>${sub}</small>`;
   }
 
+  /** A button under the big overlay message (null takes it away). */
+  offer(label: string | null, run?: () => void): void {
+    this.overlayEl.querySelector('button')?.remove();
+    if (label === null) return;
+    const b = document.createElement('button');
+    b.className = 'overlay-offer';
+    b.textContent = label;
+    b.addEventListener('click', (e) => { e.stopPropagation(); run?.(); });
+    this.overlayEl.appendChild(b);
+  }
+
   setTelemetryVisible(_v: boolean): void { /* superseded by setFootMode */ }
 
   /** Bottom-right context: speedometer/nitro when driving, combat hints on foot (the slot bar is loadout.ts). */

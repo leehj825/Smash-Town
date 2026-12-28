@@ -17,7 +17,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${msg}`); if 
   await new Promise((r) => setTimeout(r, 2500));
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
-  const play = async (app) => {
+  const play = async (app, query = '?mode=zombie&z=wave') => {
     const context = await browser.newContext({ viewport: { width: 900, height: 500 } });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
@@ -27,7 +27,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${msg}`); if 
       window.earn = true; window.shown = 0;
       if (inApp) window.SmashAds = { ready: () => true, show: (n) => { window.shown++; setTimeout(() => window.__smashAdDone(n, window.earn), 30); } };
     }, app);
-    await page.goto(`http://localhost:${PORT}/?mode=zombie&z=wave`);
+    await page.goto(`http://localhost:${PORT}/${query}`);
     await page.waitForFunction(() => window.__smash?.game, null, { timeout: 180000 });
     await page.evaluate(() => {
       const G = () => window.__smash.game;
@@ -75,6 +75,25 @@ const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${msg}`); if 
     await page.click('.zpanel button.big'); // play again
     await page.evaluate(() => { localStorage.setItem('smashtown.ads', JSON.stringify({ day: new Date().toDateString(), n: 5 })); window.clear(); });
     ok((await offers(page)).length === 0, 'five a day at most');
+
+    // ---- the town: an arrest or a knock-out costs money, and an ad hands it back
+    const town = await play(true, '?mode=classic');
+    const money = () => town.evaluate(() => Math.round(window.__smash.game.cash));
+    const offer = '#overlay-msg:not([hidden]) .overlay-offer';
+    const knockOut = () => town.evaluate(() => { const g = window.__smash.game; g.humans.player.hp = 0; window.step(0.2); });
+    await town.evaluate(() => { const g = window.__smash.game, v = g.driving; if (v) { g.driving = null; g.onFoot = true; g.humans.setPlayerActive(true, v.x + 3, v.z, 0); g.syncFoot(); } window.step(0.2); });
+    const m0 = await money();
+    await knockOut();
+    const m1 = await money();
+    ok(m1 < m0 && (await town.$(offer)) !== null, `knocked out in town: fined $${m0 - m1}, and an ad is offered`);
+    await town.click(offer); await wait(town);
+    ok((await money()) === m0 && (await town.$(offer)) === null, 'the ad hands the fine back');
+    await town.evaluate(() => window.step(12));
+        ok(await town.evaluate(() => window.__smash.game.state === 'play'), 'and the game goes on');
+    await town.context().close();
+    const web = await play(false, '?mode=classic');
+    await web.evaluate(() => { const g = window.__smash.game, v = g.driving; if (v) { g.driving = null; g.onFoot = true; g.humans.setPlayerActive(true, v.x + 3, v.z, 0); g.syncFoot(); } window.step(0.2); g.humans.player.hp = 0; window.step(0.2); });
+    ok((await web.$('.overlay-offer')) === null, 'no offer in a browser');
     ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join('; ') : ''}`);
   } finally {
     await browser.close();

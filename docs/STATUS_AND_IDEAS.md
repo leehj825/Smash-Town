@@ -1187,6 +1187,7 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 ## 127. 보상형 광고 (안드로이드 앱)
 
 - 좀비 모드에서 쓰러지면 「광고 보고 부활」(한 판에 1번), 웨이브를 막고 쉬는 동안 「보상 2배」. 하루 5번. 끝까지 본 경우만 지급.
+- 마을에서 체포·쓰러짐·차 파손으로 벌금을 낼 때 「광고 보고 벌금 면제」(벌금을 돌려준다, 7초 안에 선택). 스토리 오프닝 중에는 안 나온다.
 - `android/.../Ads.java`가 `window.SmashAds`를 제공하고 `src/ads.ts`가 쓴다. 브라우저에는 없어서 버튼이 안 나온다.
 - 지금은 Google 테스트 ID. 출시 전 할 일: 자기 AdMob ID로 교체(`android/app/build.gradle`), 동의 창(UMP), 개인정보처리방침, Play 데이터 보안, 서명된 릴리스 빌드.
 - 테스트 `tests/ads.cjs`는 가짜 광고 객체로 게임 쪽만 확인한다. 실제 광고는 폰에서 확인해야 한다.
