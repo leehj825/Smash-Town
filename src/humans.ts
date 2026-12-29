@@ -1651,6 +1651,7 @@ export class Humans {
     this.manageCops(dt);
     this.migrate(dt);
     for (const h of this.list) {
+      if (!this.raining) h.shelter = null; // (also for the ones knocked down or gone, who are not stepped below)
       if (!h.active && h.role === Role.Civ && h.respawnT > 0) { h.respawnT -= dt; if (h.respawnT <= 0) { if (h.named) { h.active = true; h.state = St.Idle; h.hp = h.maxHp; h.x = h.homeX; h.z = h.homeZ; h.grounded = true; h.y = GROUND; } else this.assign(h, p.x, p.z); } continue; }
       if (!h.active) continue;
       // far-away civilians are frozen and not drawn
