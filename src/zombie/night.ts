@@ -153,7 +153,7 @@ export class NightRules implements ZRules {
         G.popups.spawn(c.x, 2, c.z, bi(`Vaccine crate ${this.n}/3`, `백신 상자 ${this.n}/3`), '#ffd23a');
         for (let i = 0; i < 3; i++) Z.spawnNear(i ? 'walker' : 'runner', c.x, c.z, 14, 26, true);
       }
-      if (!this.crates.length) { Z.vaccine += 3; G.hud.toast(bi('Three vaccine bombs made! [6]', '백신 폭탄 3개를 만들었어요! [6]'), 3500); this.next(); }
+      if (!this.crates.length) { Z.vaccine += 3; G.hud.toast(bi('Three vaccine bombs made!', '백신 폭탄 3개를 만들었어요!'), 3500); this.next(); }
     } else if (this.ch === 3 && this.step >= 1 && who) {
       if (this.step === 1) {
         this.trickle(dt, G.focusX, G.focusZ, 2.6, 8, ['walker', 'runner']);

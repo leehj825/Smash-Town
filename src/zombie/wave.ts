@@ -1,6 +1,6 @@
 import { bi } from '../i18n';
 import { rand01 } from '../rng';
-import { loadZ, type ZombieGame, type ZRules } from './core';
+import { keyHint, loadZ, type ZombieGame, type ZRules } from './core';
 import type { ZType } from './horde';
 
 /** Who comes in wave `n` (1 = the first). */
@@ -18,7 +18,7 @@ export function waveList(n: number): ZType[] {
 /** Wave defence: hold the plaza. Between waves there is a short break to buy supplies and build. */
 export class WaveRules implements ZRules {
   readonly title: [string, string] = ['WAVE DEFENCE', '웨이브 디펜스'];
-  readonly help: [string, string] = ['Hold the plaza. Shop [8] and build [7] between waves.', '광장을 지키세요. 쉬는 동안 보급(8)과 방벽(7)을 준비해요.'];
+  readonly help: [string, string] = ['Hold the plaza. Buy supplies and build barricades between waves.', '광장을 지키세요. 쉬는 동안 보급과 방벽을 준비해요.'];
   readonly canBuild = true;
   readonly canShop = true;
   wave = 0;
@@ -88,7 +88,7 @@ export class WaveRules implements ZRules {
 
   /** The break between waves is the time to buy. */
   hint(): string | null {
-    return this.rest > 0 ? bi(`Buy guns now: [8] or \u{1F6D2} Supplies ($${this.z.game.cash})`, `지금 총 사기: [8] 또는 \u{1F6D2} 보급 (보유 $${this.z.game.cash})`) : null;
+    return this.rest > 0 ? bi(`Buy guns now:${keyHint('8')} \u{1F6D2} Supplies ($${this.z.game.cash})`, `지금 총 사기:${keyHint('8')} \u{1F6D2} 보급 (보유 $${this.z.game.cash})`) : null;
   }
 
   objective(): { text: string; x?: number; z?: number } {

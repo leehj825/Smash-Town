@@ -13,6 +13,8 @@ interface Service { id: string; en: string; ko: string; cost: number; need?: str
 export class Phone {
   private el: HTMLElement | null = null;
   open = false;
+  /** The locked services are folded away until asked for. */
+  private showLocked = false;
   private last: Record<string, number> = {};
   private clock = 0;
 
@@ -95,8 +97,10 @@ export class Phone {
         if (!G.buddyGearUp(1)) { G.hud.toast(bi('Her gear is already the best money can buy.', '그녀의 장비는 이미 최고예요.'), 2200); return false; }
         G.hud.toast(bi('Bonnie has better gear: her cover fire hits harder.', '보니의 장비가 좋아졌어요: 엄호 사격이 더 세요.'), 2800);
       } },
+      ...(!G.buddy.hired ? [] : [
       { id: 'bonnie-follow', en: 'Bonnie: follow me', ko: '보니: 따라와', cost: 0, run: () => this.command(false) },
       { id: 'bonnie-hold', en: 'Bonnie: cover this spot', ko: '보니: 여기서 엄호해', cost: 0, run: () => this.command(true) },
+      ]),
     ];
   }
 
@@ -212,6 +216,7 @@ export class Phone {
       }
       panel.insertAdjacentHTML('beforeend', `<h4>${bi('CALL', '전화')}</h4>`);
     }
+    const shut: HTMLButtonElement[] = [];
     for (const s of G.daily.active ? [quit] : this.services()) {
       const lvl = s.need === 'daily' ? (G.sideOpen ? 9 : 0) : s.need === '*' ? (G.challenge.unlocked ? 9 : 0) : s.need ? G.npcs.level(s.need) : 9;
       const cd = Math.max(0, 30 - (this.clock - (this.last[s.id] ?? -999)));
@@ -226,7 +231,17 @@ export class Phone {
         if (r === false) { G.cash += s.cost; G.hud.setCash(G.cash); } else this.last[s.id] = this.clock;
         this.render();
       });
-      panel.appendChild(b);
+      if (locked) shut.push(b);
+      else panel.appendChild(b);
+    }
+    if (shut.length) {
+      const d = document.createElement('details');
+      d.className = 'phone-locked';
+      d.open = this.showLocked;
+      d.innerHTML = `<summary>\u{1F512} ${bi(`${shut.length} more open as you go`, `나중에 열리는 기능 ${shut.length}개`)}</summary>`;
+      d.addEventListener('toggle', () => { this.showLocked = d.open; });
+      d.append(...shut);
+      panel.appendChild(d);
     }
     const x = document.createElement('button');
     x.className = 'phone-close';

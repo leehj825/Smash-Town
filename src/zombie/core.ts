@@ -66,6 +66,9 @@ export interface ZSaveData {
   rescued?: number;
 }
 
+/** The keyboard key beside a button's name (a touch screen has no keys to name). */
+export const keyHint = (k: string): string => (document.body.classList.contains('is-touch') ? '' : `  [${k}]`);
+
 const SHOP: { id: string; en: string; ko: string; price: number; gun?: GunId }[] = [
   { id: 'health', en: 'First aid (full health)', ko: '구급상자 (체력 가득)', price: 50 },
   { id: 'ammo', en: 'Ammunition for every gun', ko: '모든 총 탄약', price: 40 },
@@ -153,7 +156,7 @@ export class ZombieGame implements HordeHost {
     this.vacBtn = btn(() => this.useVaccine());
     this.buildBtn = btn(() => this.build());
     this.cancelBtn = btn(() => this.cancelBuild());
-    this.cancelBtn.textContent = `\u2716 ${bi('Cancel', '취소')}  [Esc]`;
+    this.cancelBtn.textContent = `\u2716 ${bi('Cancel', '취소')}${keyHint('Esc')}`;
     this.cancelBtn.hidden = true;
     this.shopBtn = btn(() => this.openShop(true));
     if (this.act !== null) {
@@ -728,7 +731,7 @@ export class ZombieGame implements HordeHost {
     G.updateGuide(dt);
     const opts = G.state === 'play' && !G.choices.open ? (this.rules.options?.() ?? []) : [];
     const car = G.state === 'play' && G.onFoot && G.nearestVehicle(3.2);
-    G.hud.setPrompt(this.placing ? bi('[7] Build here · look around to turn it · [Esc] cancel', '[7] 여기에 세우기 · 시점을 돌려 방향 조절 · [Esc] 취소') : opts.length ? `[F] ${opts.map((c) => c.label).join(' / ')}` : car ? bi('[F] Get in', '[F] 타기') : G.state === 'play' ? (this.rules.hint?.() ?? null) : null);
+    G.hud.setPrompt(this.placing ? document.body.classList.contains('is-touch') ? bi('Look around to turn it, then press Build here', '시점을 돌려 방향을 맞추고 「여기에 세우기」를 누르세요') : bi('[7] Build here · look around to turn it · [Esc] cancel', '[7] 여기에 세우기 · 시점을 돌려 방향 조절 · [Esc] 취소') : opts.length ? `[F] ${opts.map((c) => c.label).join(' / ')}` : car ? bi('[F] Get in', '[F] 타기') : G.state === 'play' ? (this.rules.hint?.() ?? null) : null);
     this.shopBtn.classList.toggle('call', !!this.rules.hint?.());
     // ---- the map
     G.blipCount = 0;
@@ -750,13 +753,13 @@ export class ZombieGame implements HordeHost {
     const stat = `${this.rules.stats()}`;
     if (stat !== this.statText) { this.statText = stat; this.statsEl.textContent = stat; }
     const set = (b: HTMLButtonElement, t: string) => { if (b.textContent !== t) b.textContent = t; };
-    set(this.vacBtn, `\u{1F489} ${bi('Vaccine', '백신')} \u00D7${this.vaccine}  [6]`);
-    set(this.buildBtn, this.placing ? `\u2714 ${bi('Build here', '여기에 세우기')} \u00D7${this.parts}  [7]` : `\u{1FAB5} ${bi('Barricade', '방벽')} \u00D7${this.parts}  [7]`);
+    set(this.vacBtn, `\u{1F489} ${bi('Vaccine', '백신')} \u00D7${this.vaccine}${keyHint('6')}`);
+    set(this.buildBtn, this.placing ? `\u2714 ${bi('Build here', '여기에 세우기')} \u00D7${this.parts}${keyHint('7')}` : `\u{1FAB5} ${bi('Barricade', '방벽')} \u00D7${this.parts}${keyHint('7')}`);
     this.cancelBtn.hidden = !this.placing;
     const bonus = this.rules.bonus ?? 0;
     this.doubleBtn.hidden = !bonus || !!this.over || !adReady();
     if (!this.doubleBtn.hidden) this.doubleBtn.textContent = `\u{1F4FA} ${bi(`Double the wave pay (+$${bonus})`, `광고 보고 보상 2배 (+$${bonus})`)}`;
     this.shopBtn.hidden = this.placing || !this.rules.canShop; // (room for Cancel above the map)
-    set(this.shopBtn, `\u{1F6D2} ${bi('Supplies', '보급')}  [8]`);
+    set(this.shopBtn, `\u{1F6D2} ${bi('Supplies', '보급')}${keyHint('8')}`);
   }
 }
