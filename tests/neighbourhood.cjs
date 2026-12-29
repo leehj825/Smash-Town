@@ -49,7 +49,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         S.ch = 7; S.step = S.chapter.steps.findIndex((q) => q.k === 'settle'); S.prog = 0; tick(); out.settle2 = kinds() === 'settle' && S.ch === 7;
         const mk = () => { const o = S.objective(), r = L.nearestUnknown(G.humans.player.x, G.humans.player.z); return !!o && !!r && o.x === r.door.x && o.z === r.door.z; };
         out.guide = mk() && S.hudInfo().text.includes('/26');
-        setAbs(4 * 24 + 9); tick(); out.needMore = S.ch === 7 && L.known() < 26;
+        setAbs(4 * 24 + 4); tick(); out.needMore = S.ch === 7 && L.known() < 26;
         setAbs(4 * 24 + 22); tick(); out.cap = S.ch === 8;
         // the day's tip: first visit pays $25, once
         L.tip = null; G.clock.day = 12; L.update(0.1); out.tip = !!L.tip;
