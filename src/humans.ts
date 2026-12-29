@@ -724,7 +724,7 @@ export class Humans {
     let best: Human | null = null, bd = range;
     for (const c of this.list) {
       if (!c.active || c === h || c.leaving || c.ko || c.ally || c.state === St.Down || c.state === St.Dead || c.state === St.GetUp) continue;
-      if (!(c.role === Role.Cop || (c.hostile && (c.gang || c.role === Role.Civ)))) continue;
+      if (!((c.role === Role.Cop && !c.gang) || (c.hostile && (c.gang || c.role === Role.Civ)))) continue;
       const d = Math.hypot(c.x - h.x, c.z - h.z);
       if (d < bd) { bd = d; best = c; }
     }
@@ -759,7 +759,7 @@ export class Humans {
       if (h.ally && !t.gang) continue;                 // the bodyguard only fights gang members
       if (h.role === Role.Player && t.ally) continue;   // and you never hit your friend
       const raw = Math.hypot(t.x - h.x, t.z - h.z);
-      const d = h.role === Role.Player && (t.role === Role.Cop || t.hostile) ? raw * 0.7 : raw;   // somebody who is after you counts as closer
+      const d = h.role === Role.Player && ((t.role === Role.Cop && !t.gang) || t.hostile) ? raw * 0.7 : raw;   // somebody who is after you counts as closer
       if (d > bd || raw > 4.2) continue;
       const ang = Math.abs(wrap(Math.atan2(t.x - h.x, t.z - h.z) - h.heading));
       if (ang > 1.7) continue;
@@ -1265,8 +1265,8 @@ export class Humans {
         h.mvx *= Math.exp(-8 * dt); h.mvz *= Math.exp(-8 * dt);
         h.speed = 0; h.state = St.Idle;
         if (dist < 26) h.heading += wrap(Math.atan2(dx, dz) - h.heading) * Math.min(1, dt * 3);
-        // pulling a gun on them within twelve metres is a challenge; just walking by is not
-        if (dist < 12 && this.ctx.playerActive && p.weapon >= 3) { h.hostile = true; this.provokeGang(h.x, h.z, 24); }
+        // pointing a gun at them within twelve metres is a challenge; walking by is not, even with one in your hand
+        if (dist < 12 && this.ctx.playerActive && p.weapon >= 3 && p.aimT > 0) { h.hostile = true; this.provokeGang(h.x, h.z, 24); }
         return;
       }
       if (dist > 70 || !this.ctx.playerActive) { h.hostile = false; return; } // lost interest

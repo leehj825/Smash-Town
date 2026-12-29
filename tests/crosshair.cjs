@@ -55,6 +55,15 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       m.active = false; return hit;
     });
     ok(ga === true || ga === null, 'the auto-aim picks a hostile gang member too', String(ga));
+    const idle = await S(() => {
+      const G = g(), H = G.humans, pl = H.player; G.humans.equip(3); G.aimOn = false; G.autoAim = true; G.stars = 0; pl.aimT = 0;
+      const m = H.spawnGang(pl.x + 6, pl.z + 6, 0x33aa33, false); if (!m) return null;
+      for (let i = 0; i < 90; i++) { pl.hp = pl.maxHp; G.update(1 / 60); }
+      G.guns.updateAutoAim(30); const ap = G.guns.aimPoint;
+      const out = { hostile: m.hostile, targeted: !!ap && Math.hypot(ap.x - m.x, ap.z - m.z) < 1 };
+      H.removeGang(m); return out;
+    });
+    ok(idle === null || (!idle.hostile && !idle.targeted), 'walking by a gang with a gun in hand: no quarrel, no lock-on', JSON.stringify(idle));
     await S(() => { g().aimOn = true; }); await frames(3);
     ok(await shown(), 'crosshair with a gun in hand and aiming on');
 

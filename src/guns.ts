@@ -276,7 +276,7 @@ export class Guns {
     for (const h of G.humans.list) {
       if (!h.active || h === pl || h.state === St.Dead) continue;
       const t = cyl(h.x, h.z, 0.5, h.y - 0.1, h.y + 1.9);
-      if (t > 0) near(t, h.role === Role.Cop && h.state !== St.Down && !h.ko);
+      if (t > 0) near(t, h.role === Role.Cop && !(h.gang && !h.hostile) && h.state !== St.Down && !h.ko);
     }
     for (const v of G.vehicles) {
       if (v === G.driving || v.ctrl.wrecked) continue;
@@ -325,7 +325,7 @@ export class Guns {
     const org = this.org;
     const cands: { x: number; y: number; z: number; d: number; heli: boolean }[] = [];
     for (const h of G.humans.list) {
-      if (!h.active || h.role !== Role.Cop || h.state === St.Down || h.state === St.Dead || h.ko || h.leaving) continue;
+      if (!h.active || h.role !== Role.Cop || (h.gang && !h.hostile) || h.state === St.Down || h.state === St.Dead || h.ko || h.leaving) continue; // (a gang that is only watching is no target)
       const d = Math.hypot(h.x - org.x, h.z - org.z);
       if (d < range && d > 1) cands.push({ x: h.x, y: h.y + 1.0, z: h.z, d, heli: false });
     }
@@ -348,7 +348,7 @@ export class Guns {
     }
     if (!cands.length) {
       for (const h of G.humans.list) {
-        if (!h.active || h.role === Role.Player || h.state !== St.Down || h.ko || !this.downedFoe(h) || !(h.role === Role.Cop || h.hostile)) continue;
+        if (!h.active || h.role === Role.Player || h.state !== St.Down || h.ko || !this.downedFoe(h) || !((h.role === Role.Cop && !h.gang) || h.hostile)) continue;
         const d = Math.hypot(h.x - org.x, h.z - org.z);
         if (d < range && d > 1) cands.push({ x: h.x, y: h.y + 0.4, z: h.z, d, heli: false });
       }
@@ -406,7 +406,7 @@ export class Guns {
       const score = Math.abs(a) * 25 + d;
       if (!best || score < best.d) best = { a: base + a, d: score };
     };
-    for (const h of G.humans.list) if (h.active && h.role === Role.Cop && h.state !== St.Down && h.state !== St.Dead && !h.ko) consider(h.x, h.z);
+    for (const h of G.humans.list) if (h.active && h.role === Role.Cop && !(h.gang && !h.hostile) && h.state !== St.Down && h.state !== St.Dead && !h.ko) consider(h.x, h.z);
     for (const v of G.vehicles) if (v.isPolice && !v.ctrl.wrecked && v !== G.driving) consider(v.x, v.z);
     const ang = best ? (best as { a: number }).a : base;
     return { dx: Math.sin(ang), dz: Math.cos(ang) };
