@@ -92,8 +92,10 @@ const INTRO: Chapter = {
 };
 /** From this step of the opening on, the town's own life (board, calendar, regulars, tips) is open. */
 const TOWN_OPEN_STEP = 4;
-/** A settle step waits this many game hours per "day" (a day is 24 real minutes: a whole one would feel like waiting). */
-const SETTLE_HOURS = 8;
+/** A settle step waits this many game hours per "day" (a game hour is a real minute: a whole day would feel like waiting). */
+const SETTLE_HOURS = 4;
+/** Not knowing enough people holds the story this many game hours longer, and no more. */
+const SETTLE_GRACE = 6;
 
 /** The second chapter: a run of set pieces at Donna's (a phone call, a brawl, a chase on foot). */
 const SMASHGRAB: Chapter = {
@@ -652,7 +654,7 @@ export class StoryManager {
         if (r) { this.beacon.setPosition(r.door.x, r.door.z); this.beacon.visible = true; } else this.beacon.visible = false;
         if (this.prog === 0) { this.prog = this.clockHours() + 1; this.persist(); }
         const d = this.clockHours() - (this.prog - 1);   // game hours since the stretch began (a game hour is a real minute)
-        if (g.state === 'play' && g.stars === 0 && d >= s.days * SETTLE_HOURS && (g.townlife.known() >= s.need || d >= s.days * SETTLE_HOURS + 12)) this.next();
+        if (g.state === 'play' && g.stars === 0 && d >= s.days * SETTLE_HOURS && (g.townlife.known() >= s.need || d >= s.days * SETTLE_HOURS + SETTLE_GRACE)) this.next();
         break;
       }
       case 'heist': this.heistUpdate(dt); break;

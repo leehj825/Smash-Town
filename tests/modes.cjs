@@ -28,7 +28,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     let r = await p.evaluate(() => { const G = g(); return { mode: G.mode, cash: G.cash, unlocked: G.save.unlocked.length, noSave: G.noSave }; });
     ok(r.mode === 'classic' && r.cash === 2000 && r.unlocked === 2 && !r.noSave, 'an automated browser starts in classic mode with $2,000 and two cars', JSON.stringify(r));
     r = await p.evaluate(() => ({ modes: [...document.querySelectorAll('#modes button')].map((x) => x.textContent), sel: [...document.querySelectorAll('#modes button')].findIndex((x) => x.classList.contains('sel')) }));
-    ok(r.modes.length === 2, 'the title screen offers the story and the free sandbox', JSON.stringify(r));
+    ok(r.modes.length === 3, 'the title screen offers the story, the free sandbox and the outbreak', JSON.stringify(r));
     await ctx.close();
 
     // a new story: $50, on foot, bare hands, nothing to drive

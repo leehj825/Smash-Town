@@ -30,9 +30,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     const a = await p.evaluate(() => {
       const G = window.__smash.game, v = G.driving, pl = G.humans.player; const out = {};
       const f = { x: Math.sin(v.ctrl.heading), z: Math.cos(v.ctrl.heading) };
-      const h = G.humans.list.find((q) => q.active && q !== pl);
+      const h = G.humans.list.find((q) => q.active && q !== pl && q.grounded);
       h.x = v.x + f.x * 12; h.z = v.z + f.z * 12; h.state = 0;
-      v.ctrl.vx = f.x * 18; v.ctrl.vz = f.z * 18;
+      v.ctrl.vx = f.x * 18; v.ctrl.vz = f.z * 18; v.ctrl.forwardSpeed = 18; // (the assist reads this, which the physics set on the last frame: a car that had just hit a wall reads 0)
       G.update(0.05); out.assist = v.ctrl.assist;
       return out;
     });

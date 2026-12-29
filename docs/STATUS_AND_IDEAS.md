@@ -1166,3 +1166,50 @@ Built from the "people live here" list (no marriage, no mayor run). Most of it i
 - What drops somebody is how hurt they are: a bullet that leaves more than 30% flinches only; under 30% (or dead) it drops them (`Humans.gunHit`). A person hurt by a bullet keeps the wound (`Human.shot`: no healing on getting up; a wounded civilian stays down 6 s). So a civilian (30 hp) goes down on the 2nd pistol shot and is finished by the 3rd; gang (70) and cops (60) take about 3.
 - The player: a hit staggers (0.22 s) and slows (60% speed for 0.9 s). Police bullets do 13 (helicopter 9) and hit more often (up to 60%): about eight put you down, and the existing knock-out → clinic flow takes over.
 - Tests: `tests/driving.cjs`; `gunanims` and `aftermath` now use damage that leaves the target under 30%.
+
+## §125 Outbreak: five zombie modes
+- A new mode `zombie` (`src/zombie/`, title button OUTBREAK with a row of five: wave, seven days, Old Town Night, take back the city, the last taxi). "After the finale" is only the framing: all five are open from the start.
+- `zombie/core.ts` runs the frame instead of `Game.update` (no traffic, police, townsfolk or story), with its own save (`smashtown.zombie.v1`); story slots are never written. Fighting, guns, driving, pickups, dialogue and flashlight are the ordinary ones.
+- `zombie/horde.ts`: walker, runner, tank, screamer, shield. They hear gunfire, see further at night (and with the flashlight on), slide round walls, claw at cars and barricades. People slots are added only in this mode (`Humans(world, hooks, 40, 8)`).
+- Vaccine bomb (6), barricades (7), supply shop (8). Nobody dies: the infected are knocked out or cured; a lost survivor ends that run.
+- Motion follows the Husk of the Nexus game (`Humans.creature`): plain unarmed idle/walk/run with a hunch, hanging arms, a roll per step and head snaps; they claw with the brawl punch and swipe clips. (The first version used the police guard stance with the arms held out, which looked wrong.)
+- Known limits: zombies steer straight and side-step, with no path finding (they can be left behind long walls); the night story's lines are short; balance (numbers in `wave.ts`, `week.ts`, `taxi.ts`) has only been checked by script, not by hand; the infected use the townspeople's models with a green wash.
+- Test: `tests/zombie.cjs` plays each mode to its end by script.
+
+## 126. 스토리 2부 「감염 사태」
+
+- 엔딩 뒤(스토리 모드) 휴대폰에 「감염 경보」가 뜬다. 1막 올드타운의 밤, 2막 모텔에서 3일, 3막 택시로 8명 구조, 4막 광장 웨이브 5번, 5막 구역 3곳 탈환. 다 깨면 아무 막이나 다시 부를 수 있다.
+- 마을을 켠 채 바꾸지 않고, 새로 불러와 좀비 모드로 들어갔다가 다시 불러와 돌아온다(`src/part2.ts`).
+- 스토리의 돈·총·탄약을 가져가고, 친구(도나·루·메이·데이브)가 물품을 보낸다. 총이 많을수록 감염자가 질겨진다(최대 1.5배).
+- 막을 **깼을 때만** 스토리 저장에 돈·총·탄약·진행을 적는다. 지거나 중간에 나가면 스토리는 그대로다.
+- 한계: 탭을 닫으면 그 막은 스토리 화면에서 다시 시작해야 한다(2막의 날짜, 5막의 구역은 남는다). 차·집·정비 상태는 막 안으로 가져가지 않는다. 밸런스는 사람이 직접 해 보고 맞춰야 한다. 테스트 `tests/part2.cjs`.
+
+## 127. 보상형 광고 (안드로이드 앱)
+
+- 좀비 모드에서 쓰러지면 「광고 보고 부활」(한 판에 1번), 웨이브를 막고 쉬는 동안 「보상 2배」. 하루 5번. 끝까지 본 경우만 지급.
+- 마을에서 체포·쓰러짐·차 파손으로 벌금을 낼 때 「광고 보고 벌금 면제」(벌금을 돌려준다, 7초 안에 선택). 스토리 오프닝 중에는 안 나온다.
+- `android/.../Ads.java`가 `window.SmashAds`를 제공하고 `src/ads.ts`가 쓴다. 브라우저에는 없어서 버튼이 안 나온다.
+- 지금은 Google 테스트 ID. 출시 전 할 일: 자기 AdMob ID로 교체(`android/app/build.gradle`), 동의 창(UMP), 개인정보처리방침, Play 데이터 보안, 서명된 릴리스 빌드.
+- 테스트 `tests/ads.cjs`는 가짜 광고 객체로 게임 쪽만 확인한다. 실제 광고는 폰에서 확인해야 한다.
+
+## 128. 초반 저절로 모이는 돈 줄이기 (스토리 모드, 보통 난이도)
+
+- 출석 보너스 하루 $150×연속일 → $30×연속일. 길바닥 현금 $30~60 → $8~15, 다시 생기는 데 45초 → 4분.
+- 업적 $100 → $30, 오늘의 도전 $100~280 → $36~84. 안전운전 $25/분 → $5/분.
+- 챕터 보상, 일감 보수, 황금 별, 물건 값은 그대로. 자동 수입(갱 구역·가게·은행)도 아직 그대로다.
+
+## 129. 다듬기
+
+- 휴대폰: 잠긴 항목은 「나중에 열리는 기능 N개」로 접는다. 보니 명령은 고용한 뒤에만 보인다.
+- 터치 화면: 키보드 표시를 빼고, 좀비 버튼은 작은 지도 옆에 둔다. 대화 중에는 키 안내를 숨긴다.
+- CI: 테스트를 2개씩 돌리고, 실패한 파일은 혼자 한 번 더 돌린다(기록에 남긴다). 실패하던 12개는 따로 돌리면 모두 통과했다.
+
+## 130. 갱단 옆을 지날 때 조준이 걸리던 문제
+
+- 갱단은 경찰과 같은 역할이라, 적대적이지 않아도 자동 조준과 몸 돌리기 대상이 됐다. 이제 덤벼든 갱단만 잡는다.
+- 총을 들고만 지나가면 시비가 아니다. 12m 안에서 **겨눌 때**(조준·사격) 덤벼든다. 때리거나 근처에서 쏘면 전처럼 덤벼든다.
+- 도넛 트럭 습격: 갱단 6자리가 구역 패거리로 다 차 있으면 불량배가 안 나오고 돈만 잃었다. 이제 구역 패거리를 잠시 들여보내고 습격조를 낸다.
+
+## 131. 챕터 사이 대기 시간을 절반으로
+
+- 하루치 대기: 현실 8분 → 4분. 첫 도착 뒤 대기: 2분 → 1분. 아는 이웃이 모자랄 때의 추가 대기: 12분 → 6분. 1부 전체로 약 1시간 → 30분.

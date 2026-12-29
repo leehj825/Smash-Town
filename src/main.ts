@@ -26,6 +26,8 @@ import { Weather, type WeatherKind } from './weather';
 import { ControlsPanel, HowToPlay, StatsPanel, type Modal } from './overlays';
 import { settings, saveSettings } from './settings';
 import { SAVE_KEY } from './game';
+import { forgetZ } from './zombie/core';
+import { adHooks } from './ads';
 import { buildTitle } from './title';
 import { setupTouch } from './touch';
 import { rand01 } from './rng';
@@ -234,6 +236,7 @@ function applyWeather(m: 'auto' | WeatherKind): void {
 
 /** The sandbox phone's switches for the weather and the time of day. */
 const WEATHER_CYCLE: WeatherKind[] = ['clear', 'rain', 'fog', 'storm', 'snow'];
+game.skyHooks = { time: (v) => env.setTime(v, true), weather: (w) => weather.setMode(w) };
 game.sandboxHooks = {
   weather: () => {
     const next = WEATHER_CYCLE[(WEATHER_CYCLE.indexOf(weather.kind) + 1) % WEATHER_CYCLE.length];
@@ -308,9 +311,9 @@ function startGame(): void {
   state = 'playing';
   titleEl.hidden = true;
   hudEl.hidden = false;
-  if (!settings.tutorialDone && !game.onboard.active) howto.open();   // (a new story teaches by doing instead: see onboard.ts)
-  window.setTimeout(() => game.welcomeBack(), 900);
-  if (!navigator.webdriver && game.mode !== 'sandbox') window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
+  if (!settings.tutorialDone && !game.onboard.active && !game.zombie) howto.open();   // (a new story teaches by doing instead: see onboard.ts)
+  if (!game.zombie) window.setTimeout(() => game.welcomeBack(), 900);
+  if (!navigator.webdriver && game.mode !== 'sandbox' && !game.zombie) window.setTimeout(() => game.claimLogin(), 1200); // (automated test browsers skip the bonus so cash totals stay exact)
   try {
     game.audio.init(); // needs a user gesture
     applyRadio(radioChoice());
@@ -341,6 +344,9 @@ function setPaused(p: boolean): void {
     hud.setEarnings([[bi('Golden stars', '황금 별'), e.stars], [bi('Side jobs', '부업'), e.gigs], [bi('Story', '스토리'), e.story], [bi('Police & survival', '경찰·생존'), e.police], [bi('Other', '기타'), e.other]]);
   }
 }
+// an ad covers the game: stand still and keep quiet, then go straight on
+adHooks.pause = () => { setPaused(true); game.audio.setBackground(true); };
+adHooks.resume = () => { game.audio.setBackground(false); setPaused(false); };
 document.getElementById('btn-play')!.addEventListener('click', startGame);
 document.getElementById('btn-pause')!.addEventListener('click', () => setPaused(true));
 function toggleMap(): void {
@@ -394,7 +400,7 @@ newGameBtn.addEventListener('click', () => {
   }
   window.clearTimeout(armedTimer);
   game.noSave = true;
-  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '.bak'); } catch { /* ignore */ }
+  try { if (game.zombie) forgetZ(game.zombie.kind); else { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '.bak'); } } catch { /* ignore */ }
   location.reload();
 });
 applyDom();
@@ -496,6 +502,7 @@ function tick(): void {
     if (modal === bigmap) bigmap.draw(rawDt);
   } else if (state === 'playing') {
     if (input.wasPressed('KeyM')) toggleMap();
+    else if (game.zombie?.placing && input.wasPressed('Escape')) game.zombie.cancelBuild(); // (Esc puts the barricade away, it does not pause)
     else if (game.state !== 'garage' && game.state !== 'dialog' && (input.wasPressed('Escape') || input.wasPressed('KeyP'))) setPaused(true);
     if (input.wasPressed('KeyT')) applyTime(env.cycleTime());
     if (input.wasPressed('KeyH') && !game.inside && game.state === 'play') setPhoto(true);
@@ -538,7 +545,7 @@ function tick(): void {
     for (let i = 0; i < steps; i++) game.update(dt / steps);
     vfx.update(dt);
     if (clockEl) {
-      const t = (game.mode === 'sandbox' ? 'SANDBOX ' : '') + game.clock.text();
+      const t = game.zombie ? game.zombie.clockText() : (game.mode === 'sandbox' ? 'SANDBOX ' : '') + game.clock.text();
       if (t !== clockEl.textContent) clockEl.textContent = t;
       const b = game.clock.band;
       if (b !== lastClockBand) { lastClockBand = b; document.querySelectorAll<HTMLElement>('.tod').forEach((el) => el.classList.toggle('sel', el.dataset.t === b)); }

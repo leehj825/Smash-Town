@@ -49,7 +49,9 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
 
     // holding a slot opens the bag; everything owned is on it and it fits the phone
     const cell = await p.locator('#loadout [data-slot="main"]').boundingBox();
-    await p.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up();
+    await p.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2); await p.mouse.down();
+    await p.waitForFunction(() => g().bag.open, null, { timeout: 30000 }); // (held until it opens: a slow machine runs the hold's timer late)
+    await p.mouse.up();
     const bag = await S(() => {
       const r = document.querySelector('#bag .bag-panel').getBoundingClientRect();
       return { open: g().bag.open, items: [...document.querySelectorAll('#bag .bag-item')].map((e) => e.dataset.item || e.dataset.gear), fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, scroll: document.querySelector('#bag .bag-panel').scrollHeight - document.querySelector('#bag .bag-panel').clientHeight };

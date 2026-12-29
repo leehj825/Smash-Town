@@ -431,6 +431,24 @@ export class AudioEngine {
     this.burst(bat ? 0.09 : 0.07, bat ? 5200 : 2600, bat ? 0.4 : 0.3);
   }
   /** A short, rising scream-like warble. */
+  /** A low moan from somewhere near (`level` 0..1). */
+  groan(level: number): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    const base = 70 + Math.random() * 40;
+    o.frequency.setValueAtTime(base, t);
+    o.frequency.linearRampToValueAtTime(base * 1.35, t + 0.3);
+    o.frequency.linearRampToValueAtTime(base * 0.8, t + 0.9);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.02 + 0.08 * Math.max(0, level), t + 0.15);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+    o.connect(f); f.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + 1.05);
+  }
+
   scream(): void {
     if (!this.ctx) return;
     const ctx = this.ctx;

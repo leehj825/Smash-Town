@@ -156,6 +156,9 @@ import { GameVehicle, type AIMode, type VehicleEvents } from './vehicles';
 import type { Vfx } from './vfx';
 import type { CircleCollider, World } from './world';
 import { rand01 } from './rng';
+import { ZombieGame } from './zombie/core';
+import { adReady, watchAd } from './ads';
+import { currentZKind } from './mode';
 
 export const SAVE_KEY = slotSaveKey(currentSlot());
 interface SaveData { loadout?: LoadoutSave; cash: number; unlocked: VehicleKind[]; selected: VehicleKind; story?: StorySave; collected?: number[]; cars?: Record<string, CarProgress>; body?: BodyProgress; guns?: GunId[]; ammo?: Partial<Record<GunId, number>>; gunUp?: Partial<Record<GunId, [number, number]>>; mag?: Partial<Record<GunId, number>>; baton?: boolean; outfit?: number; street?: { books?: number; hair?: number; visits?: Record<string, number>; safe?: Record<string, number> }; flags?: Record<string, number>; bank?: number; homes?: number[]; raceBest?: number[]; turf?: number[]; friends?: Record<string, number>; bat?: boolean; storyV?: number; beats?: string[]; tips?: string[]; seenCars?: string[]; fstory?: Record<string, number>; clues?: string[]; stamps?: number; buddyGear?: number; ending?: string; gear?: Record<string, number>; survivalBest?: number; daily?: { day: string; best: number; paid: boolean }; v?: number; hour?: number; milestone?: number; rep?: Record<string, number>; skills?: Record<string, number>; buddy?: boolean; login?: { day: string; streak: number }; progress?: ProgressSave }
@@ -440,15 +443,21 @@ export class Game {
   private garageBeacons: Beacon[] = [];
   time = 0;
   private blipPool: (Blip & { x: number; z: number })[] = [];
-  private blipCount = 0;
-  private blips: Blip[] = [];
+  blipCount = 0;
+  blips: Blip[] = [];
 
   private events: VehicleEvents;
+  /** The outbreak modes: they run the frame themselves (null in the other modes). */
+  zombie: ZombieGame | null = null;
+  /** Set by main.ts: change the sky without saving it as the player's choice. */
+  skyHooks?: { time: (t: 'noon' | 'sunset' | 'night') => void; weather: (w: 'clear' | 'fog' | 'rain' | 'storm') => void };
 
   constructor(d: GameDeps) {
     this.scene = d.scene; this.world = d.world; this.props = d.props; this.vfx = d.vfx;
     this.hud = d.hud; this.input = d.input; this.env = d.env; this.cameraRig = d.cameraRig;
-    this.humans = new Humans(d.world, this.humanHooks());
+    this.mode = currentMode();
+    const outbreak = this.mode === 'zombie';
+    this.humans = new Humans(d.world, this.humanHooks(), outbreak ? 40 : 0, outbreak ? 8 : 0);
     // the people's own models replace the box figures once they have loaded (public/models, see avatars.ts)
     const people = new AvatarLibrary();
     this.peopleLibrary = people;
@@ -475,6 +484,7 @@ export class Game {
     this.hud.setCollectibles(this.collectibles.count, this.collectibles.total);
     this.story = new StoryManager(this, this.scene, this.save.story);
     this.pickups = new Pickups(d.world, makeRng(2024));
+    if (this.mode === 'story') this.pickups.cashRespawn = 240;
     this.scene.add(this.pickups.group);
     if (this.mode === 'story') {
       // in the story the pistol is bought and its ammunition runs out, and the first cars cost money
@@ -575,7 +585,7 @@ export class Game {
     this.trophies = new Trophies(this);
     this.voices = new StreetVoices(this);
     this.progression = new Progression(this);
-    if (this.mode === 'sandbox') { this.noSave = true; this.story.done = true; }
+    if (this.mode === 'sandbox' || this.mode === 'zombie') { this.noSave = true; this.story.done = true; }
     this.fires = new Fires(this);
     this.thieves = new Thieves(this);
     this.factions = new Factions(this);
@@ -614,7 +624,7 @@ export class Game {
     this.bus.on('gunshot', (e) => { this.humans.gather(e.x, e.z, 14, 55, 5); });
     this.bus.on('explosion', (e) => { this.humans.gather(e.x, e.z, 22, 80, 8); if (Math.hypot(e.x - this.focusX, e.z - this.focusZ) < 28) this.cinematic(0.55); });
     this.sideQuests = new SideQuests(this);
-    this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.2); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
+    this.progress = new Progress(this.save.progress, (m) => this.hud.toast(m, 3600), (n) => { const v = this.scaled(n, 0.06); this.cash += v; this.hud.setCash(this.cash); this.saveDirty = true; this.audio.cash(); return v; }, () => { this.saveDirty = true; }, () => !this.sideOpen);
     this.progress.incomeMul = (id) => { const r = this.interiors?.rooms.find((q) => q.id === id); if (r && this.society?.shopShut(r)) return 0; return r?.street && this.streetShops?.employee(id) ? 1.25 : 1; };
     this.mood = new Mood(this);
     this.applyOutfit(this.save.outfit ?? 0);
@@ -634,6 +644,13 @@ export class Game {
       onLand: (v, dist) => { if (v === this.driving && dist > 8) { if (dist >= 12) this.stunts.landed(dist); else this.hud.toast(tf('ui.toast.jump', { n: Math.round(dist) })); } },
     };
 
+    if (this.mode === 'zombie') {
+      // the outbreak: no traffic, on foot; the mode itself clears the townsfolk and sets its scene (zombie/core.ts)
+      this.driving = null; this.onFoot = true;
+      this.humans.setPlayerActive(true, this.world.spawn.x, this.world.spawn.z, this.world.spawn.heading);
+      this.zombie = new ZombieGame(this, currentZKind());
+      return;
+    }
     // civilians and patrols
     for (let i = 0; i < this.trafficTarget; i++) this.spawnTraffic(true);
     if (this.freshStory) {
@@ -665,6 +682,8 @@ export class Game {
     const fallback: SaveData = this.mode === 'story'
       ? { cash: 20, unlocked: [], selected: 'sedan', guns: [], bat: false }
       : { cash: 2000, unlocked: ['sports', 'sedan'], selected: 'sports' };
+    // the outbreak modes start with a pistol and a bat and keep their own save
+    if (this.mode === 'zombie') return { cash: 0, unlocked: ['sedan'], selected: 'sedan', guns: ['pistol'], bat: true, gear: { donut: 2 } };
     // the sandbox starts rich and fully unlocked, and never reads (or writes) a story slot
     if (this.mode === 'sandbox') {
       const ammo: Partial<Record<GunId, number>> = {};
@@ -919,6 +938,7 @@ export class Game {
 
   // ------------------------------------------------------------------ wanted
   addHeat(n: number): void {
+    if (this.zombie) return; // no police in the outbreak
     if (n > 0 && this.state === 'dialog') return; // nobody is a criminal in the middle of a conversation
     if (n > 0 && this.daily?.noHeat) return; // the daily run's drive and fight never bring the police
     if (n > 0) { this.crimeT = 0; n = Math.max(1, Math.round(n * this.skills.heatMul * (this.society?.heatMul ?? 1) * (this.mode === 'story' ? DIFFS[this.difficulty].heat : 1))); } // stealth takes the edge off
@@ -1092,7 +1112,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ enter / exit / respawn
-  private nearestVehicle(r: number): GameVehicle | null {
+  nearestVehicle(r: number): GameVehicle | null {
     let best: GameVehicle | null = null, bd = r;
     for (const v of this.vehicles) {
       if (v.ctrl.wrecked || v === this.driving) continue;
@@ -1146,7 +1166,7 @@ export class Game {
     return [this.paramedic, this.firefighter, this.patrol].some((j) => j !== except && j.onDuty);
   }
 
-  private enterExit(): void {
+  enterExit(): void {
     if (this.state !== 'play') return;
     if (this.driving && !this.onFoot) {
       const v = this.driving;
@@ -1241,7 +1261,7 @@ export class Game {
   }
 
   /** Unstick: put the car back on the avenue. */
-  private resetCar(): void {
+  resetCar(): void {
     if (!this.driving) return;
     let p: { x: number; z: number; heading: number } = this.world.spawn;
     if (this.daily.active) { // onto the nearest road: a jump across town would be a shortcut
@@ -1345,9 +1365,118 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ per-frame update
+  /** Looking round, aiming and auto-aim (every mode). */
+  aimControls(_playing: boolean): void {
+    const input = this.input;
+    const look = input.takeLook();
+    // Aiming has two switches. AIM (right mouse, X, left trigger, the AIM button) puts the crosshair in the middle of the screen, tightens
+    // the camera over the shoulder and keeps the body facing where the camera points. AUTO (B, D-pad down, the AUTO button) locks on to the
+    // closest hostile in range, behind you too. With both off you walk and run normally. Sprinting lowers the gun.
+    const pl0 = this.humans.player;
+    const gun = this.onFoot && !this.inside && !this.climb && this.state === 'play' ? this.guns.current() : null;
+    input.gunOut = this.onFoot && !!this.guns.current();
+    if (gun) {
+      if (input.wasPressed('AimToggle')) { this.aimOn = !this.aimOn; this.hud.toast(this.aimOn ? bi('Aim on', '조준 켜짐') : bi('Aim off', '조준 꺼짐'), 900); }
+      if (input.wasPressed('KeyB') || input.wasPressed('AutoToggle')) this.setAutoAim(!this.autoAim, true);
+    }
+    const lowered = input.nitro || pl0.hp <= 0;
+    const manual = !!gun && (this.aimOn || input.aimHeld) && !lowered;
+    this.aimActive = manual;
+    const auto = !!gun && this.autoAim && !manual && !lowered;
+    this.cameraRig.aimMode = manual ? 1 : 0;
+    if (this.onFoot) this.cameraRig.applyLook(look.x * (manual ? settings.aimSens : 1), look.y * (manual ? settings.aimSens : 1));
+    if (manual) { pl0.aimT = Math.max(pl0.aimT, 0.3); pl0.aimYaw = this.cameraRig.moveYaw; }
+    else if (gun && input.nitro) pl0.aimT = 0;
+    this.updateCrosshair(gun, manual, auto);
+  }
+
+  /** Who drives what: the player's wheel, the traffic, the police. */
+  private vehicleControls(dt: number, playing: boolean): void {
+    const input = this.input;
+    for (const v of this.vehicles) {
+      switch (v.ai) {
+        case 'player':
+          if (playing && v === this.driving && !this.daily.holding) {
+            v.control.throttle = input.throttle; v.control.steer = input.steer;
+            v.control.handbrake = input.handbrake; v.control.nitro = input.nitro;
+          } else {
+            v.control.throttle = 0; v.control.steer = 0; v.control.handbrake = true; v.control.nitro = false;
+          }
+          break;
+        case 'traffic': v.traffic?.update(dt, v, this.vehicles, this.rng, this.humans.list); break;
+        case 'police': {
+          const tg = this.chaseTarget();
+          v.police?.update(dt, v, tg, this.world, this.stars);
+          break;
+        }
+        default:
+          v.control.throttle = 0; v.control.steer = 0; v.control.handbrake = true; v.control.nitro = false;
+      }
+    }
+
+    // ---- physics
+    // bikes show the player only while the player is riding them
+    {
+      const look = this.humans.player.look;
+      for (const v of this.vehicles) v.ctrl.guard = v === this.driving ? this.skills.crashGuard : 1;
+      this.softDriving(dt);
+      for (const v of this.vehicles) if (v.isBike) v.setRider(v === this.driving && !this.onFoot, look.pants, look.shirt, look.skin);
+    }
+  }
+
+  private vehiclePhysics(dt: number): void {
+    const fx = this.fx;
+    for (const v of this.vehicles) {
+      const near = this.nearPlayer(v.x, v.z, 60);
+      v.ctrl.update(dt, v.control, near ? fx : null);
+    }
+    this.collideVehicles();
+    if (!this.zombie) this.collidePeds();
+
+  }
+
+  /** The streamed scenery and the props round the player. */
+  worldFrame(dt: number): void {
+    this.worldCullT -= dt;
+    if (this.worldCullT <= 0) { this.worldCullT = 0.7; this.world.cullChunks(this.focusX, this.focusZ, this.chunkRadius); }
+    { const cd = this.cameraRig.camera.getWorldDirection(this.camDirTmp); this.props.setFocus(this.focusX, this.focusZ, cd.x, cd.z); }
+    this.props.update(dt);
+  }
+
+  /** The outbreak modes' driving: the wheel, bikes and physics (no traffic, police or people in the road). */
+  driveWorld(dt: number, playing: boolean): void {
+    this.vehicleControls(dt, playing);
+    for (const v of this.vehicles) { v.ctrl.guard = 1; if (v.isBike) v.setRider(v === this.driving && !this.onFoot, this.humans.player.look.pants, this.humans.player.look.shirt, this.humans.player.look.skin); }
+    this.vehiclePhysics(dt);
+  }
+
+  /** The stamina bar under the health bar. */
+  updateStamina(): void {
+    {
+      const el = this.staminaEl ??= document.getElementById('stamina');
+      const hp = this.humans;
+      const show = this.onFoot && !this.inside && hp.stamina < 0.999;
+      if (el) {
+        el.hidden = !show;
+        if (show) {
+          (el.firstElementChild as HTMLElement).style.transform = `scaleX(${hp.stamina.toFixed(3)})`;
+          el.classList.toggle('winded', hp.winded);
+          el.classList.toggle('low', !hp.winded && hp.stamina < 0.3);
+        }
+      }
+    }
+  }
+
+  /** Every marker of the town's ordinary life off (garages, gigs, stars). */
+  hideTownMarkers(): void {
+    this.hideSideBeacons();
+    this.scene.traverse((o) => { if (o.userData.beacon) o.visible = false; }); // (every job, door and garage pillar of the town; the mode adds its own after)
+  }
+
   update(rawDt: number): void {
     const dt = rawDt;
     this.time += dt;
+    if (this.zombie) { this.zombie.update(dt); return; }
     const input = this.input;
     input.mode = this.onFoot ? 'foot' : 'car';
 
@@ -1421,57 +1550,9 @@ export class Game {
       if (input.wasPressed('KeyR')) { if (this.onFoot) this.guns.reload(); else this.resetCar(); }
     }
 
-    // ---- player control
+    this.aimControls(this.state === 'play');
     const playing = this.state === 'play';
-    const look = input.takeLook();
-    // Aiming has two switches. AIM (right mouse, X, left trigger, the AIM button) puts the crosshair in the middle of the screen, tightens
-    // the camera over the shoulder and keeps the body facing where the camera points. AUTO (B, D-pad down, the AUTO button) locks on to the
-    // closest hostile in range, behind you too. With both off you walk and run normally. Sprinting lowers the gun.
-    const pl0 = this.humans.player;
-    const gun = this.onFoot && !this.inside && !this.climb && this.state === 'play' ? this.guns.current() : null;
-    input.gunOut = this.onFoot && !!this.guns.current();
-    if (gun) {
-      if (input.wasPressed('AimToggle')) { this.aimOn = !this.aimOn; this.hud.toast(this.aimOn ? bi('Aim on', '조준 켜짐') : bi('Aim off', '조준 꺼짐'), 900); }
-      if (input.wasPressed('KeyB') || input.wasPressed('AutoToggle')) this.setAutoAim(!this.autoAim, true);
-    }
-    const lowered = input.nitro || pl0.hp <= 0;
-    const manual = !!gun && (this.aimOn || input.aimHeld) && !lowered;
-    this.aimActive = manual;
-    const auto = !!gun && this.autoAim && !manual && !lowered;
-    this.cameraRig.aimMode = manual ? 1 : 0;
-    if (this.onFoot) this.cameraRig.applyLook(look.x * (manual ? settings.aimSens : 1), look.y * (manual ? settings.aimSens : 1));
-    if (manual) { pl0.aimT = Math.max(pl0.aimT, 0.3); pl0.aimYaw = this.cameraRig.moveYaw; }
-    else if (gun && input.nitro) pl0.aimT = 0;
-    this.updateCrosshair(gun, manual, auto);
-    for (const v of this.vehicles) {
-      switch (v.ai) {
-        case 'player':
-          if (playing && v === this.driving && !this.daily.holding) {
-            v.control.throttle = input.throttle; v.control.steer = input.steer;
-            v.control.handbrake = input.handbrake; v.control.nitro = input.nitro;
-          } else {
-            v.control.throttle = 0; v.control.steer = 0; v.control.handbrake = true; v.control.nitro = false;
-          }
-          break;
-        case 'traffic': v.traffic?.update(dt, v, this.vehicles, this.rng, this.humans.list); break;
-        case 'police': {
-          const tg = this.chaseTarget();
-          v.police?.update(dt, v, tg, this.world, this.stars);
-          break;
-        }
-        default:
-          v.control.throttle = 0; v.control.steer = 0; v.control.handbrake = true; v.control.nitro = false;
-      }
-    }
-
-    // ---- physics
-    // bikes show the player only while the player is riding them
-    {
-      const look = this.humans.player.look;
-      for (const v of this.vehicles) v.ctrl.guard = v === this.driving ? this.skills.crashGuard : 1;
-      this.softDriving(dt);
-      for (const v of this.vehicles) if (v.isBike) v.setRider(v === this.driving && !this.onFoot, look.pants, look.shirt, look.skin);
-    }
+    this.vehicleControls(dt, playing);
     // night and rain empty the streets: fewer people out walking
     // Kids Play has no pedestrians at all: the streets are for driving
     this.humans.civLimit = Math.min(46, Math.max(8, Math.round(45 * (this.clock.rush ? 1.25 : 1) * (1 - 0.65 * this.env.night - (this.humans.raining ? 0.2 : 0)))));
@@ -1481,18 +1562,8 @@ export class Game {
     this.lights.update(dt);
     this.animals.update(dt);
     this.news.update(dt);
-    const fx = this.fx;
-    for (const v of this.vehicles) {
-      const near = this.nearPlayer(v.x, v.z, 60);
-      v.ctrl.update(dt, v.control, near ? fx : null);
-    }
-    this.collideVehicles();
-    this.collidePeds();
-
-    this.worldCullT -= dt;
-    if (this.worldCullT <= 0) { this.worldCullT = 0.7; this.world.cullChunks(this.focusX, this.focusZ, this.chunkRadius); }
-    { const cd = this.cameraRig.camera.getWorldDirection(this.camDirTmp); this.props.setFocus(this.focusX, this.focusZ, cd.x, cd.z); }
-    this.props.update(dt);
+    this.vehiclePhysics(dt);
+    this.worldFrame(dt);
     this.assaultCooldown = Math.max(0, this.assaultCooldown - dt);
     this.updateHumans(dt, playing);
     this.popups.update(dt);
@@ -1584,19 +1655,7 @@ export class Game {
     this.hud.setStoryList(!this.hud.storyOpen || this.state === 'dialog' || this.race.active || this.daily.active || this.story.done ? null : this.story.checklist().steps);
     this.hud.setTelemetryVisible(!!d);
     this.hud.setFootMode(this.onFoot);
-    {
-      const el = this.staminaEl ??= document.getElementById('stamina');
-      const hp = this.humans;
-      const show = this.onFoot && !this.inside && hp.stamina < 0.999;
-      if (el) {
-        el.hidden = !show;
-        if (show) {
-          (el.firstElementChild as HTMLElement).style.transform = `scaleX(${hp.stamina.toFixed(3)})`;
-          el.classList.toggle('winded', hp.winded);
-          el.classList.toggle('low', !hp.winded && hp.stamina < 0.3);
-        }
-      }
-    }
+    this.updateStamina();
     this.loadout.render();
     this.hud.setAmmo(this.onFoot || (this.driving && this.guns.current() && this.guns.current()!.id !== 'rocket' && this.guns.current()!.id !== 'grenade') ? this.guns.hudText() : null, `${this.aimOn ? 'AIM' : ''}${this.aimOn && this.autoAim ? ' \u00B7 ' : ''}${this.autoAim ? 'AUTO' : ''}`);
     this.hud.setReloadButton(this.onFoot && this.guns.needsReload());
@@ -1612,8 +1671,8 @@ export class Game {
   }
 
   /** Story guidance: road route to the goal, the guide arrow and its distance. */
-  private updateGuide(dt: number): void {
-    const o = this.daily.active ? this.daily.guideGoal() : this.race.active ? this.race.guideGoal() : this.today.goal() ?? this.story.objective();
+  updateGuide(dt: number): void {
+    const o = this.zombie ? this.zombie.goal : this.daily.active ? this.daily.guideGoal() : this.race.active ? this.race.guideGoal() : this.today.goal() ?? this.story.objective();
     this.goal = o;
     if (!o) { this.route = null; this.hud.setNav(null, ''); this.hud.setRoute(null); return; }
     const fx = this.focusX, fz = this.focusZ;
@@ -1709,7 +1768,7 @@ export class Game {
    * Drive-by: with a pistol, SMG, shotgun or paintball gun out you can fire from the car (left click, or X on a controller). It aims at the
    * closest hostile within 30 m, otherwise straight ahead. Keys 2-4 pick the gun while driving. Returns true when it handled the guns this frame.
    */
-  private driveBy(dt: number): boolean {
+  driveBy(dt: number): boolean {
     const input = this.input, pl = this.humans.player;
     for (let k = 2; k <= 4; k++) {
       if (!input.wasPressed('Digit' + k)) continue;
@@ -1729,7 +1788,7 @@ export class Game {
   }
 
   /** Street pickups: health, armor, cash, burger stands. */
-  private updatePickups(dt: number): void {
+  updatePickups(dt: number): void {
     const pl = this.humans.player;
     const d = this.driving;
     this.pickups.update(dt, this.focusX, this.focusZ, this.onFoot ? 1.7 : 3.2, (type) => {
@@ -1754,7 +1813,7 @@ export class Game {
       } else if (type === 'armor') {
         this.humans.armor = Math.min(50, this.humans.armor + 25); this.popups.spawn(x, 3, z, '+25 ARMOR', '#4da3ff');
       } else {
-        const v = this.scaled(value, 0.2); // cash lying in the street: a little in the story mode
+        const v = this.scaled(value, 0.05); // cash lying in the street: loose change in the story mode
         this.addCash(v, 'other'); this.popups.spawn(x, 3, z, `+$${v}`, '#3dff8a');
       }
       this.audio.cash();
@@ -1847,7 +1906,7 @@ export class Game {
   }
 
   /** Drive all humans (player on foot, foot cops, civilians). */
-  private updateHumans(dt: number, playing: boolean): void {
+  updateHumans(dt: number, playing: boolean): void {
     const pl = this.humans.player;
     const d = this.driving;
     this.copCars.length = 0;
@@ -1944,6 +2003,7 @@ export class Game {
         this.popups.spawn(h.x, h.y + 2.6, h.z, bi('Reported!', '신고 완료!'), '#ff3b3b');
         this.addHeat(40);
       },
+      onZombieDown: (h) => this.zombie?.knocked(h),
       onGangDown: (h) => this.bus.emit({ type: 'gangDown', x: h.x, z: h.z }),
       onSwing: (att, atk) => {
         this.audio.whoosh(atk.kind !== 'punch');
@@ -2036,7 +2096,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ lifecycle (wrecks, recycling)
-  private vehicleLifecycle(dt: number): void {
+  vehicleLifecycle(dt: number): void {
     this.heatCooldown = Math.max(0, this.heatCooldown - dt);
     for (const v of [...this.vehicles]) {
       const c = v.ctrl;
@@ -2141,7 +2201,7 @@ export class Game {
     if (best) this.humans.gather(best.x, best.z, 3, 50, secs, pick);
   }
 
-  private dressNearbyCars(dt: number): void {
+  dressNearbyCars(dt: number): void {
     this.dressT -= dt;
     if (this.dressT > 0) return;
     this.dressT = 0.3;
@@ -2265,10 +2325,27 @@ export class Game {
     this.saveDirty = true;
     this.hud.setCash(this.cash);
     this.hud.setOverlay('ui.busted', fine === 0 && note ? note.replace(/^ - /, '') : this.fineText(fine) + note);
+    this.offerWaiver(fine);
     this.audio.thump();
   }
 
-  private updateCombo(dt: number): void {
+  /** The app's rewarded ad: pay nothing for this one. (Not during the story's opening, nor in the sandbox.) */
+  private offerWaiver(fine: number): void {
+    if (fine <= 0 || !adReady() || this.mode === 'sandbox' || (this.mode === 'story' && !this.story.done && this.story.ch === 0)) return;
+    this.stateTimer = 7; // (time to decide)
+    this.hud.offer(`\u{1F4FA} ${bi(`Watch an ad: get the $${fine} back`, `광고 보고 벌금 $${fine} 면제`)}`, () => watchAd((earned) => {
+      if (!earned || this.state === 'play') return;
+      this.cash += fine; // (handed back, not earned)
+      this.saveDirty = true;
+      this.hud.setCash(this.cash);
+      this.hud.offer(null);
+      this.audio.cash();
+      this.hud.toast(bi(`Fine waived: $${fine} is yours again`, `벌금 면제: $${fine}를 돌려받았어요`), 3000);
+      this.stateTimer = 1.2;
+    }));
+  }
+
+  updateCombo(dt: number): void {
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboCount = 0;
@@ -2285,7 +2362,7 @@ export class Game {
     const y = new Date(now); y.setDate(y.getDate() - 1);
     const streak = prev && prev.day === todayKey(y) ? Math.min(7, prev.streak + 1) : 1;
     this.save.login = { day: today, streak };
-    const bonus = 150 * streak;
+    const bonus = (this.mode === 'story' ? 30 : 150) * streak;
     this.addCash(bonus, 'other');
     this.flushSave();
     this.hud.toast(`${bi('Daily bonus', '출석 보너스')} $${bonus} · ${bi(`day ${streak} in a row`, `${streak}일 연속`)}`, 3600);
@@ -2342,6 +2419,7 @@ export class Game {
         this.saveDirty = true;
         this.hud.setCash(this.cash);
         this.hud.setOverlay('ui.wrecked', this.fineText(fine));
+        this.offerWaiver(fine);
       } else if (this.onFoot && this.humans.player.hp <= 0) {
         this.state = 'wasted';
         this.stateTimer = 2.8;
@@ -2350,6 +2428,7 @@ export class Game {
         this.saveDirty = true;
         this.hud.setCash(this.cash);
         this.hud.setOverlay('ui.wasted', this.fineText(fine));
+        this.offerWaiver(fine);
       }
     } else if (this.state === 'busted' || this.state === 'wrecked' || this.state === 'wasted') {
       this.stateTimer -= dt;
@@ -2665,9 +2744,10 @@ export class Game {
         this.driveStats.dist += d.ctrl.forwardSpeed * dt;
         if (this.cleanDriveT >= 60) {
           this.cleanDriveT = 0;
-          this.addCash(25, 'other');
+          const tip = this.mode === 'story' ? 5 : 25;
+          this.addCash(tip, 'other');
           this.reputation.add(d.x, d.z, 1);
-          this.popups.spawn(d.x, 3, d.z, bi('Safe driving +$25', '안전운전 +$25'), '#7ee0a0');
+          this.popups.spawn(d.x, 3, d.z, bi(`Safe driving +$${tip}`, `안전운전 +$${tip}`), '#7ee0a0');
         }
       } else if (!d || this.onFoot) this.cleanDriveT = 0;
     }
@@ -2691,7 +2771,7 @@ export class Game {
     }
   }
 
-  private updateAudio(dt: number): void {
+  updateAudio(dt: number): void {
     const d = this.driving;
     this.street.updateAmbience(dt);
     let siren: number | null = null;
@@ -2713,7 +2793,7 @@ export class Game {
     });
   }
 
-  private pushBlip = (x: number, z: number, color: string, flash = false, size = 4.5) => {
+  readonly pushBlip = (x: number, z: number, color: string, flash = false, size = 4.5) => {
     if (this.blipCount >= this.blipPool.length) return;
     const b = this.blipPool[this.blipCount++];
     b.x = x; b.z = z; b.color = color; b.flash = flash; b.size = size;

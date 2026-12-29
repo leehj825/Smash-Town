@@ -28,6 +28,8 @@ export class Pickups {
   private list: Pickup[] = [];
   private meshes = new Map<PickupType, THREE.InstancedMesh>();
   private t = 0;
+  /** Seconds before a picked-up wad of cash is there again. */
+  cashRespawn = RESPAWN.cash;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
@@ -98,7 +100,7 @@ export class Pickups {
       if (Math.abs(p.x - fx) < r && Math.abs(p.z - fz) < r && Math.hypot(p.x - fx, p.z - fz) < r && canTake(p.type)) {
         take(p.type, p.value);
         if (p.temp) { this.list.splice(i, 1); continue; }
-        p.active = false; p.timer = RESPAWN[p.type];
+        p.active = false; p.timer = p.type === 'cash' ? this.cashRespawn : RESPAWN[p.type];
       }
     }
     for (const p of this.list) {

@@ -67,7 +67,7 @@ Plug in or pair a controller, then press any button; the on-screen hints switch 
 - **On-foot combat:** blocky humanoid rig on the same 15-joint skeleton as [`model_check`](https://github.com/leehj825/model_check) (`hips, torso, head, hip/knee/ank, sh/el/wr`, left = +x, right-hand weapon socket), animated with the **motion-capture clips from `model_check`** (idle, walk, run, strafe, backpedal, punch ×3, kick, bat swings, dodge roll, hit react, knockdown/get-up, jump), time-warped so each strike lands in the GDD's active window. Hit-stop, screen shake, slash trails and comic `POW!` / `WHAM!` / `SMASH!` popups (localized `퍽!` / `쾅!` / `박살!`).
 - **Smash combos:** hydrants (5 s water spray), lamps, palms, benches, newsstands and trash cans tumble away as pooled physics bodies; combo multiplier ×1–×10 with a 4 s timer.
 - **Living city:** waypoint civilian traffic that stops for people in the road, pooled walking/fleeing pedestrians. Hijacking a car makes its driver (civilian or cop) climb out.
-- **Nobody dies:** defeated cops, citizens and the player are only knocked out and recover. A separate Kids Mode (no pedestrians) exists for young players.
+- **Nobody dies:** defeated cops, citizens and the player are only knocked out and recover.
 - **Wanted 1–5★** (1 / 3 / 5 / 8 / 10 police cars): patrol cruisers with PIT ramming, roadblocks, interceptors, SWAT vans with predictive steering, armored units, and foot cops that exit cruisers, surround you and melee with batons.
 - **Pay & Spray garages:** repair (also fixes shredded tyres), Quick Respray to clear the heat ($500 per star, not while police are close), a vehicle shop (eight cars including a stretch limo and a monster truck), per-car tuning (engine, nitro, armor, tyres), paint and neon, on-foot training and an Arms tab. Money, upgrades, guns and ammo persist in `localStorage`; bail is free under $500 so you can never be locked out.
 - **Guns:** pistol (unlimited spare ammo), SMG, shotgun, rocket launcher, a harmless paintball gun and grenades with magazines, real reload and throw animations, soft aim assist, tracers and blasts. Hits stun instead of kill. Firing adds heat. You take one sidearm and one main gun; the others stay in storage and are swapped at home, in the garage or at the Gun Shop. Getting knocked out or busted costs half the spare ammo you were carrying.
@@ -81,6 +81,20 @@ Plug in or pair a controller, then press any button; the on-screen hints switch 
 - **Quick gigs:** Defeat the Police (brawl), Smash Rampage, Hot Delivery, Grand Hijack.
 - **Controls:** keyboard + mouse, touch (analog stick + buttons) and **gamepad** (analog driving, on-foot combat, menu navigation, rumble).
 - **Presentation:** 2-light rig, player-following texel-snapped shadows, ACES + selective bloom, day/sunset/night cycle with glowing windows/lamps/signs/headlights, procedural Web Audio (engine, tire screech, siren, footsteps, whooshes, impacts), rotating minimap with blips, EN/KO i18n, High/Medium/Low quality, mobile touch controls.
+
+## Outbreak (zombie modes)
+
+Pick **OUTBREAK** on the title screen (or `?mode=zombie&z=wave|week|night|turf|taxi`). The infected are neighbours with a fever: they are knocked out or cured, never killed. These modes have their own save and never touch a story slot.
+
+| Mode | What you do | Ends when |
+|---|---|---|
+| Wave defence | Hold the plaza; shop and build between waves | you go down (best wave is kept) |
+| Seven days | Search supply crates by day, hold the motel by night, one meal each dawn | the boat at the harbour after night 7 (saved every dawn) |
+| Old Town Night | A six-chapter story: rescue Donna and Grandma May, make the vaccine, broadcast from City Hall | the vaccine rain (the chapter reached is saved) |
+| Take back the city | Three nests in each of seven districts: beat the guards, stand on the nest | all districts are free (saved per district) |
+| The last taxi | Pick up survivors and take them to City Hall | the clock or the taxi runs out (best is kept) |
+
+**Part two of the story:** after the ending, the phone brings an infection alert, and the five outbreak modes play as five acts (Old Town Night, three days at the motel, rescuing 8 people by taxi, five waves at the plaza, taking back three districts). Your money, guns and friends come with you, and the story keeps what you earn when an act is won. **Ads (Android app only):** rewarded ads, always your choice, at most 5 a day: get back up once a run after being knocked out, double a wave's pay, or (in town, after the story's opening) have a fine for an arrest, a knock-out or a wreck handed back. The app carries Google's test ad ids; put your own in `android/app/build.gradle` before a release, and add a consent form and a privacy policy first. Knocking out or curing the infected pays $8 to $60 (in the modes with a shop). Keys: `6` vaccine bomb, `7` barricade (first press shows where it will stand, second builds; `Esc` cancels), `8` supplies (the same as the buttons on the left), `F` get in/out and search crates.
 
 ## Android debug APK
 

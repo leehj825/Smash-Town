@@ -70,7 +70,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const t1 = G.incidents.target;
       G.humans.setPlayerActive(true, t1.x, t1.z, 0);
       for (let i = 0; i < 20; i++) G.update(0.02);
-      return { started, moved: Math.hypot(t0.x - t1.x, t0.z - t1.z) > 20, done: G.incidents.done.puppy, pet: G.pet.owned };
+      return { started, moved: Math.hypot(t0.x - t1.x, t0.z - t1.z) > 20, done: G.incidents.done.puppy, pet: G.pet.owned, state: G.state, onFoot: G.onFoot, inside: !!G.inside, talking: G.dialogue.active, hp: Math.round(G.humans.player.hp), stars: G.stars };
     });
     ok(pup.started && pup.moved && pup.done === 1, 'the puppy is found, taken home, and the owner pays', JSON.stringify(pup));
     ok(pup.pet, 'the owner gives you a puppy');
@@ -129,9 +129,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // ---- photo job
     const ph = await run(() => {
       const G = window.__smash.game, THREE_Cam = window.__smash.camera;
-      G.humans.setPlayerActive(true, G.humans.player.x, G.humans.player.z, 0);
+      // back among the shops: the raid check before this one leaves the player 300 m out, where there may be none to photograph
+      G.humans.setPlayerActive(true, G.foodTruck.pos.x, G.foodTruck.pos.z, 0);
       const started = G.photojobs.start();
       const j = G.photojobs.active;
+      THREE_Cam.position.set(j.x + 200, 30, j.z); THREE_Cam.updateMatrixWorld(true); // (wherever it was, it could have had the shop in view)
       const far = G.photojobs.onPhoto(THREE_Cam);   // camera is elsewhere
       G.humans.setPlayerActive(true, j.x, j.z + 8, 0);
       THREE_Cam.position.set(j.x, 3, j.z + 8); THREE_Cam.lookAt(j.x, 2, j.z); THREE_Cam.updateMatrixWorld(true);

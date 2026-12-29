@@ -14,7 +14,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -40,5 +40,6 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
+      # two at a time: the runner has no graphics card, and four browsers drawing at once starve each other
       - name: Regression suite
-        run: npm test
+        run: npm test -- --jobs=2

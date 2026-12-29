@@ -87,6 +87,7 @@ button.big:active { transform: translateY(4px); box-shadow: 0 2px 0 #a3153a; }
 #overlay-msg { inset: 0; display: grid; place-content: center; text-align: center; background: radial-gradient(circle, rgba(0,0,0,.1), rgba(0,0,0,.65)); }
 #overlay-msg b { font-size: clamp(54px, 12vw, 120px); letter-spacing: 6px; color: #ff2a55; text-shadow: 0 6px 0 #5b0b1c; }
 #overlay-msg small { font-size: 22px; opacity: .9; }
+#overlay-msg .overlay-offer { justify-self: center; margin-top: 18px; padding: 12px 20px; font-family: inherit; font-weight: 800; font-size: 18px; color: #fff; background: rgba(10,15,28,.85); border: 2px solid #7dff6a; border-radius: 12px; pointer-events: auto; cursor: pointer; }
 .garage-panel { width: min(94vw, 640px); }
 .garage-panel h3 { margin: 18px 0 8px; font-size: 13px; letter-spacing: 2px; opacity: .8; }
 .gcash { margin-bottom: 10px; font-size: 14px; } .gcash b { color: #a4e87a; }
@@ -555,3 +556,40 @@ body.lefty #touch .zone-right { right: auto; left: 14px; transform-origin: left 
 #stamina.low i { background: #ffb347; }
 #stamina.winded i { background: #e0443a; }
 #touch button#btn-run.down { background: rgba(125,216,125,.7); }
+
+/* ---- the outbreak modes ---- */
+#zkinds { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: -2px 0 10px; }
+#zkinds button { flex: 1 1 30%; padding: 7px 4px; border-radius: 10px; border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.06); color: #fff; font: inherit; font-size: 12px; line-height: 1.25; cursor: pointer; }
+#zkinds button.sel { border-color: #9be36b; background: rgba(155,227,107,.2); font-weight: 700; }
+#zkinds small { display: block; opacity: .75; font-size: 10px; font-weight: 400; }
+#zhud { position: fixed; left: 8px; top: 196px; z-index: 8; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
+#zhud .zstats { padding: 4px 10px; border-radius: 8px; background: rgba(14,18,28,.82); border: 2px solid #9be36b; color: #fff; font-size: 12px; font-weight: 700; }
+#zhud .zbtn { pointer-events: auto; padding: 6px 10px; border-radius: 10px; border: 2px solid rgba(255,255,255,.4); background: rgba(14,18,28,.82); color: #fff; font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; }
+#zhud .zbtn[hidden] { display: none; }
+#zhud .zbtn.zad { position: fixed; left: 124px; top: calc(max(14px, env(safe-area-inset-top)) + 52px); border-color: #7dff6a; }
+#zhud .zbtn.zleave { position: fixed; left: 124px; top: max(14px, env(safe-area-inset-top)); }
+#zhud .zbtn.call { border-color: #ffd23a; animation: zcall .8s ease-in-out infinite alternate; }
+@keyframes zcall { to { background: rgba(255,210,58,.45); } }
+@media (max-height: 460px) { #zhud { top: 122px; gap: 3px; } #zhud .zbtn { padding: 3px 8px; font-size: 10px; } #zhud .zstats { font-size: 10px; padding: 2px 8px; } }
+.zpanel { z-index: 45; }
+.zpanel[hidden] { display: none; }
+.zbox { max-height: 92vh; overflow-y: auto; touch-action: pan-y; }
+.zbox p { margin: -8px 0 12px; font-weight: 600; }
+.zbox .zitem { display: block; width: 100%; margin: 5px 0; }
+.zbox .zitem:disabled { opacity: .45; cursor: default; }
+.zbox button.big, .zbox button.seg { margin: 6px 4px 0; }
+/* no police, no stars, no smash combo in the outbreak */
+body.zombie #stars { visibility: hidden; }
+body.zombie #stars-count, body.zombie #combo { display: none; }
+
+body.zombie #btn-phone { display: none; }
+
+/* the phone: what is not open yet stays folded */
+.phone-locked summary { cursor: pointer; padding: 8px 4px; font-size: 13px; opacity: .75; }
+.phone-locked[open] summary { margin-bottom: 4px; }
+.phone-locked .phone-item { width: 100%; margin-top: 4px; }
+/* the key list would sit on top of a conversation */
+body:has(#dialog:not([hidden])) #hints { visibility: hidden; }
+/* touch screens: the outbreak's buttons sit beside the small map, not on it */
+body.is-touch #zhud { left: 104px; top: max(62px, calc(env(safe-area-inset-top) + 52px)); }
+body.is-touch #zhud .zbtn.zad { left: 260px; top: calc(max(14px, env(safe-area-inset-top)) + 100px); }

@@ -97,6 +97,9 @@ export class Dialogue {
     this.go(c.next);
   }
 
+  /** Drop the conversation without its ending (a restart). */
+  abort(): void { if (this.active) { this.done = null; this.end(); } }
+
   private end(): void {
     const G = this.game;
     this.active = false; this.cur = null;
