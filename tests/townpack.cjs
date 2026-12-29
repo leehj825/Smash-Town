@@ -70,7 +70,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       const t1 = G.incidents.target;
       G.humans.setPlayerActive(true, t1.x, t1.z, 0);
       for (let i = 0; i < 20; i++) G.update(0.02);
-      return { started, moved: Math.hypot(t0.x - t1.x, t0.z - t1.z) > 20, done: G.incidents.done.puppy, pet: G.pet.owned };
+      return { started, moved: Math.hypot(t0.x - t1.x, t0.z - t1.z) > 20, done: G.incidents.done.puppy, pet: G.pet.owned, state: G.state, onFoot: G.onFoot, inside: !!G.inside, talking: G.dialogue.active, hp: Math.round(G.humans.player.hp), stars: G.stars };
     });
     ok(pup.started && pup.moved && pup.done === 1, 'the puppy is found, taken home, and the owner pays', JSON.stringify(pup));
     ok(pup.pet, 'the owner gives you a puppy');
