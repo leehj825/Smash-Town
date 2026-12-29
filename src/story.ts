@@ -776,6 +776,11 @@ export class StoryManager {
   }
 
   /** The person the story wants you to talk to now (they get a yellow diamond). */
+  /** The building the current step has to be done in, if it names one. */
+  stepRoom(): string | null {
+    const s = this.off ? null : this.current;
+    return s && 'room' in s ? s.room : null;
+  }
   questNpc(): string | null {
     if (this.off) return null;
     const s = this.current;
