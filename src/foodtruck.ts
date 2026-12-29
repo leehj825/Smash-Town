@@ -136,6 +136,8 @@ export class FoodTruck {
     const d = Math.hypot(this.pos.x - G.focusX, this.pos.z - G.focusZ);
     if (!r.spawned && d < 45) {
       r.spawned = true;
+      // only six gang members fit in the town: the turf crews go home for now if they leave no room (they come back when you are near)
+      if (G.humans.gangMembers().length > 3) G.gangs.clearCrews();
       for (let k = 0; k < 3; k++) {
         const m = G.humans.spawnGang(this.pos.x + (k - 1) * 2.2, this.pos.z + 3.5, 0x8e44ad, k !== 1);
         if (m) { m.hostile = true; r.crew.push(m); }
