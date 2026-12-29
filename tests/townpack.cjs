@@ -132,6 +132,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       G.humans.setPlayerActive(true, G.humans.player.x, G.humans.player.z, 0);
       const started = G.photojobs.start();
       const j = G.photojobs.active;
+      THREE_Cam.position.set(j.x + 200, 30, j.z); THREE_Cam.updateMatrixWorld(true); // (wherever it was, it could have had the shop in view)
       const far = G.photojobs.onPhoto(THREE_Cam);   // camera is elsewhere
       G.humans.setPlayerActive(true, j.x, j.z + 8, 0);
       THREE_Cam.position.set(j.x, 3, j.z + 8); THREE_Cam.lookAt(j.x, 2, j.z); THREE_Cam.updateMatrixWorld(true);

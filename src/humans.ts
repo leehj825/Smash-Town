@@ -1584,7 +1584,7 @@ export class Humans {
     if (h.shelter) {
       const sh = h.shelter; sh.t += dt; h.pauseT = 0; h.gawk = null; h.chatWith = null;
       const d = Math.hypot(sh.x - h.x, sh.z - h.z);
-      if (h.fleeing || h.freeT > 0 || sh.t > 70 || (!this.raining && d < 1.2)) { h.shelter = null; }
+      if (h.fleeing || h.freeT > 0 || sh.t > 70 || !this.raining) { h.shelter = null; } // (the rain has stopped: no point running on to the awning)
       else if (d > 0.8) {
         h.heading = Math.atan2(sh.x - h.x, sh.z - h.z);
         h.x += (sh.x - h.x) / d * 2.6 * dt; h.z += (sh.z - h.z) / d * 2.6 * dt;
