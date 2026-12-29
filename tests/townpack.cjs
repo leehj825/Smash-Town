@@ -129,7 +129,8 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     // ---- photo job
     const ph = await run(() => {
       const G = window.__smash.game, THREE_Cam = window.__smash.camera;
-      G.humans.setPlayerActive(true, G.humans.player.x, G.humans.player.z, 0);
+      // back among the shops: the raid check before this one leaves the player 300 m out, where there may be none to photograph
+      G.humans.setPlayerActive(true, G.foodTruck.pos.x, G.foodTruck.pos.z, 0);
       const started = G.photojobs.start();
       const j = G.photojobs.active;
       THREE_Cam.position.set(j.x + 200, 30, j.z); THREE_Cam.updateMatrixWorld(true); // (wherever it was, it could have had the shop in view)
