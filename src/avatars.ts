@@ -202,6 +202,11 @@ export class Avatar {
   private mesh: THREE.SkinnedMesh | null = null;
   private shirt: number | null = null;
   private multiply: number | null = null;
+  private flash = 0;
+  private lift = 0;
+  private glow(): void { const f = this.flash, l = this.lift; this.material.emissive.setRGB(f + l * 0.8, f + l * 0.9, f + l * 1.15); }
+  /** A little light of their own, so the one you play does not turn into a black shape at night. */
+  brighten(l: number): void { if (Math.abs(l - this.lift) > 0.002) { this.lift = l; this.glow(); } }
 
   constructor(readonly data: AvatarData) {
     this.root.matrixAutoUpdate = false;
@@ -281,7 +286,7 @@ export class Avatar {
    */
   look(flash: number, multiply: number | null, shirt: number | null): void {
     const mat = this.material;
-    mat.emissive.setRGB(flash, flash, flash);
+    this.flash = flash; this.glow();
     if (multiply !== this.multiply) { mat.color.setHex(multiply ?? 0xffffff); this.multiply = multiply; }
     if (shirt !== this.shirt) {
       this.shirt = shirt;

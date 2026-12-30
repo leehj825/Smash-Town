@@ -7,17 +7,23 @@ export class Beacon {
   private ring: THREE.Mesh;
   private pillar: THREE.Mesh;
   private t = rand01() * 6;
+  private base = 0.2;
 
   constructor(color: number, radius = 5) {
     this.pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.55, radius * 0.55, 36, 14, 1, true),
+      new THREE.CylinderGeometry(radius * 0.2, radius * 0.2, 30, 14, 1, true),
       new THREE.MeshBasicMaterial({
-        color, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+        color, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
       }),
     );
-    this.pillar.position.y = 18;
+    this.pillar.position.y = 15;
+    // a marker is for finding the place: up close the pillar fades away instead of covering the door
+    this.pillar.onBeforeRender = (_r, _s, camera) => {
+      const e = this.pillar.matrixWorld.elements, d = Math.hypot(camera.position.x - e[12], camera.position.z - e[14]);
+      (this.pillar.material as THREE.MeshBasicMaterial).opacity = this.base * Math.max(0.2, Math.min(1, (d - 6) / 16));
+    };
     this.ring = new THREE.Mesh(
-      new THREE.TorusGeometry(radius, 0.22, 6, 28).rotateX(Math.PI / 2),
+      new THREE.TorusGeometry(radius, 0.13, 6, 28).rotateX(Math.PI / 2),
       new THREE.MeshBasicMaterial({ color, fog: false }),
     );
     this.ring.position.y = 0.25;
@@ -30,7 +36,7 @@ export class Beacon {
   }
 
   /** A paler pillar, for a marker the player stands right next to. */
-  faint(opacity: number): void { (this.pillar.material as THREE.MeshBasicMaterial).opacity = opacity; }
+  faint(opacity: number): void { this.base = opacity; }
 
   set visible(v: boolean) { this.group.visible = v; }
 

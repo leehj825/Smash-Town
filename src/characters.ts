@@ -471,6 +471,8 @@ export class CharacterRenderer {
     this.dress(slot, look, flash);
   }
   private colorsDirty = false;
+  /** How much the player's own model is lit up (set from the time of day). */
+  heroLift = 0;
 
   hide(slot: number): void {
     this.av[slot]?.hide();
@@ -488,6 +490,7 @@ export class CharacterRenderer {
   draw(slot: number, x: number, y: number, z: number, heading: number, scale: number, lie: number, pose: Pose, hasCap: boolean, weapon: number, weaponScale = 1, shield = false, umbrella = false, fist = false, aimPitch = NaN): void {
     if (slot === 0) this.heroMuzzleOk = false;
     const hero = this.avatarFor(slot, x, z);
+    if (hero && slot === 0) hero.brighten(this.heroLift);
     if (hero) {   // the hands: fists while fighting bare-handed, a grip on a held weapon, loose otherwise
       const w = hero.want;
       if (weapon >= 3) { w.R = 0.85; w.L = 0.45; }

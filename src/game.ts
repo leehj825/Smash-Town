@@ -2516,6 +2516,7 @@ export class Game {
   }
 
   updateLights(): void {
+    this.humans.renderer.heroLift = this.inside ? 0 : this.env.night * 0.045;
     const n = this.env.night * (this.blackout ? 0.06 : 1);
     // the windows follow people's evening: bright from dusk until about midnight, dimming through the small hours as the city goes to sleep, and a few come back on before dawn
     const hr = this.clock.hour;
