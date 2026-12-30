@@ -260,7 +260,15 @@ document.querySelectorAll<HTMLElement>('.radio').forEach((b) => b.classList.togg
 const savedW = storedGet(WEATHER_KEY);
 applyWeather(savedW === 'clear' || savedW === 'rain' || savedW === 'fog' || savedW === 'storm' || savedW === 'snow' ? savedW : 'auto');
 
-document.getElementById('dialog')!.addEventListener('click', () => game.advanceDialog());
+// only a tap that began on the dialogue box counts: the finger that opened the talk (on the F button) must not close it as it lifts
+{
+  const box = document.getElementById('dialog')!;
+  let armed = false;
+  box.addEventListener('pointerdown', () => { armed = true; }, true);
+  new MutationObserver(() => { if (box.hidden) armed = false; }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+  box.addEventListener('click', (e) => { const own = armed || e.detail === 0; armed = false; if (!own) e.stopImmediatePropagation(); }, true);
+  box.addEventListener('click', () => game.advanceDialog());
+}
 
 // ---------------------------------------------------------------- UI wiring
 const titleEl = document.getElementById('title')!;

@@ -53,6 +53,19 @@ const ok = (c, m, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}  ${x}`)
     ok(r.shot && r.shotEnds, 'the camera shows the raid once, and gives control back', J);
     ok(r.stillWrecked && r.repaired, 'the mess stays until the cash box is back, then it is repaired', J);
     ok(r.lit && r.thanked, 'the shop keeps its lights and people thank you', J);
+    // a finger that pressed something else and lifts over the dialogue box must not close it
+    const d = await p.evaluate(() => {
+      const G = window.__smash.game, box = document.getElementById('dialog'), out = {};
+      let n = 0; const real = G.advanceDialog.bind(G); G.advanceDialog = () => { n++; };
+      G.hud.showDialog('Donna', 'Hello', '...');
+      box.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); out.stray = n;
+      box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      box.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); out.tap = n;
+      box.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); out.again = n;
+      G.advanceDialog = real; G.hud.hideDialog();
+      return out;
+    });
+    ok(d.stray === 0 && d.tap === 1 && d.again === 1, 'only a tap that starts on the dialogue box closes it', JSON.stringify(d));
     ok(errs.length === 0, 'no page errors', errs.join(' | '));
   } catch (e) { ok(false, 'ran', String(e)); }
   await b.close(); srv.kill();
