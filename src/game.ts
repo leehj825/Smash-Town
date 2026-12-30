@@ -1,3 +1,4 @@
+import { TownCare } from './towncare';
 import { Choices, type Choice } from './choices';
 import { Errands } from './errands';
 import { openGarageMenu } from './garageui';
@@ -199,6 +200,24 @@ export class Game {
   readonly audio = new AudioEngine();
   readonly humans: Humans;
   readonly popups = new Popups();
+  /** A short scripted look at something: the camera goes from one spot to another while you stand still. */
+  shot: { from: THREE.Vector3; to: THREE.Vector3; look: THREE.Vector3; t: number; dur: number } | null = null;
+  playShot(from: THREE.Vector3, to: THREE.Vector3, look: THREE.Vector3, dur: number): void {
+    if (this.state !== 'play' || this.dialogue.active) return;
+    this.shot = { from, to, look, t: 0, dur };
+    this.setDialogOpen(true);
+    document.body.classList.add('cine');
+  }
+  private updateShot(dt: number): void {
+    const s = this.shot;
+    if (!s) return;
+    s.t += dt;
+    if (s.t < s.dur && this.state === 'dialog') return;
+    this.shot = null;
+    this.setDialogOpen(false);
+    document.body.classList.remove('cine');
+  }
+  townCare!: TownCare;
   readonly slash = new SlashTrail();
   readonly gigs: GigManager;
   readonly story: StoryManager;
@@ -483,6 +502,8 @@ export class Game {
     this.scene.add(this.collectibles.group);
     this.hud.setCollectibles(this.collectibles.count, this.collectibles.total);
     this.story = new StoryManager(this, this.scene, this.save.story);
+    this.townCare = new TownCare(this);
+    this.scene.add(this.townCare.group);
     this.pickups = new Pickups(d.world, makeRng(2024));
     if (this.mode === 'story') this.pickups.cashRespawn = 240;
     this.scene.add(this.pickups.group);
@@ -1619,6 +1640,8 @@ export class Game {
     if (this.driving && !this.onFoot) this.progress.add('driveM', Math.abs(this.driving.ctrl.forwardSpeed) * dt);
     this.dialogue.update(dt);
     this.story.update(dt);
+    this.updateShot(dt);
+    this.townCare.update(dt);
     this.beats.update(dt);
     this.tips.update(dt);
     this.onboard.update(dt);
@@ -2516,6 +2539,7 @@ export class Game {
   }
 
   updateLights(): void {
+    this.humans.renderer.heroLift = this.inside ? 0 : this.env.night * 0.045;
     const n = this.env.night * (this.blackout ? 0.06 : 1);
     // the windows follow people's evening: bright from dusk until about midnight, dimming through the small hours as the city goes to sleep, and a few come back on before dawn
     const hr = this.clock.hour;

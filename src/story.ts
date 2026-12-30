@@ -754,6 +754,20 @@ export class StoryManager {
   }
 
   /** The person the story wants you to talk to now (they get a yellow diamond). */
+  /** Is this chapter behind you? (By its English title.) */
+  finished(title: string): boolean {
+    if (this.off || this.game.mode !== 'story') return false;
+    const i = CHAPTERS.findIndex((c) => c.title[0] === title);
+    return i >= 0 && (this.done || this.ch > i);
+  }
+  /** Donna's shop lies wrecked from the moment you are sent running to it until the cash box is back. */
+  raidOn(): boolean {
+    if (this.off || this.done) return false;
+    const c = this.chapter;
+    if (!c || c.title[0] !== 'Smash and Grab') return false;
+    const from = c.steps.findIndex((s) => s.k === 'goto'), to = c.steps.findIndex((s) => s.k === 'talk');
+    return this.step >= from && this.step <= to;
+  }
   /** The building the current step has to be done in, if it names one. */
   stepRoom(): string | null {
     const s = this.off ? null : this.current;

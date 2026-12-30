@@ -5,6 +5,15 @@ import { CarController } from './carController';
 import type { Environment } from './environment';
 import { rand01 } from './rng';
 
+/** A soft round dot, so snow falls as flakes and not as little squares. */
+function roundDot(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d')!, grad = g.createRadialGradient(16, 16, 2, 16, 16, 15);
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.6, 'rgba(255,255,255,0.8)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
+
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'storm' | 'snow';
 export const WEATHERS: WeatherKind[] = ['clear', 'rain', 'fog', 'storm', 'snow'];
 
@@ -69,7 +78,7 @@ export class Weather {
     for (let i = 0; i < 700; i++) { this.flakePos[i * 3] = (rand01() - 0.5) * 70; this.flakePos[i * 3 + 1] = rand01() * 25; this.flakePos[i * 3 + 2] = (rand01() - 0.5) * 70; }
     const fg = new THREE.BufferGeometry();
     fg.setAttribute('position', new THREE.BufferAttribute(this.flakePos, 3));
-    this.flakes = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+    this.flakes = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xffffff, map: roundDot(), size: 0.2, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
     this.flakes.frustumCulled = false;
     this.flakes.visible = false;
     this.group.add(this.flakes);
