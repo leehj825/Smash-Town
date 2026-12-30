@@ -49,7 +49,7 @@ type Step =
   /** Walk into this many different shops (any, once each): the first day of getting to know Old Town. */
   | { k: 'tour'; count: number; text: Pair }
   /** A pause in the plot: let `days` days pass AND get to know at least `need` people and places (see TownLife.known). Nothing is forced; the town is the point. */
-  | { k: 'settle'; days: number; need: number; text: Pair }
+  | { k: 'settle'; text: Pair }   // (once a wait between chapters; now passed at once, kept so that saved step numbers still fit)
   | { k: 'heist'; text: Pair }
   /** A row of `count`+1 parked cars stands at `at`: wreck one and let the blast chain take `count` of them. */
   | { k: 'blast'; at: SpotKey; count: number; text: Pair };
@@ -65,18 +65,9 @@ const MAYOR: Pair = ['Mayor Bigsby', '빅스비 시장'];
 const KIKI: Pair = ['Kiki', '키키'];
 const GUNNY: Pair = ['Gunny', '거니'];
 
-const settle = (days: number, need: number, en: string, ko: string): Step => ({ k: 'settle', days, need, text: [en, ko] });
-/** A quiet stretch at the end of a chapter: the town goes on, and the story waits until you know it a little better (tests may skip it with window.__noSettle). */
-const SETTLES: Record<string, Step> = {
-  intro: settle(0.25, 0, 'Settle in: look around the neighbourhood for a moment', '자리 잡기: 잠시 동네를 둘러보세요'),
-  smash: settle(1, 7, 'Catch your breath: say hello around town, see how Old Town is doing', '숨 돌리기: 동네를 돌며 인사하고 올드타운이 어떤지 살펴요'),
-  m0: settle(1, 10, 'A quiet day: visit places you have not been to yet', '조용한 하루: 아직 안 가 본 곳에 들러 보세요'),
-  m1: settle(1, 14, 'Let the town breathe: chat with neighbours, read the board', '마을이 숨 쉬게 두기: 이웃과 수다를 떨고 게시판을 읽어요'),
-  m2: settle(1, 18, 'A slow day: wander the town, there is more to see', '느린 하루: 동네를 거닐어요, 볼 게 더 있어요'),
-  m3: settle(1, 22, 'Time off before the finale: meet more of the neighbours', '피날레 전 휴식: 더 많은 이웃을 만나 보세요'),
-  m5: settle(1, 26, 'Harbour days: get to know the people around you', '항구의 나날: 주변 사람들과 가까워져요'),
-  m6: settle(1, 30, 'The calm before the festival: say your hellos', '축제 전의 고요: 인사를 나눠요'),
-};
+/** The reworked chapters that used to end in a wait (by their place in CHAPTERS). */
+const SETTLE_AFTER = [0, 1, 2, 3, 5, 6];
+const SETTLE: Step = { k: 'settle', text: ['The story goes on', '이야기가 이어져요'] };
 /** The opening of the story mode (a new game starts on foot with $20): face to face with Mr. Park and Donna, a first job with a fight on the way, a first ride. It is put in front of the chapters below. */
 const INTRO: Chapter = {
   title: ['Broke in Sunset Bay', '선셋 베이에서 빈털터리'], reward: 100, intro: true,
@@ -87,16 +78,11 @@ const INTRO: Chapter = {
     { k: 'deliver', count: 1, text: ["Deliver Donna's two orders (pink marker by her door) - on foot, or grab any car (F)", '도나의 주문 두 건을 배달하세요 (가게 문 옆 분홍 마커) - 걸어서, 또는 아무 차나 타고 (F)'] },
     { k: 'tour', count: 3, text: ['Say hello to Main Street: step inside three different shops (yellow-ringed doors on the map)', '메인 스트리트에 인사하세요: 서로 다른 가게 세 곳에 들어가 보세요 (지도의 문 표시)'] },
     { k: 'ride', text: ['Get some wheels: a bike at the garage ($150), a scooter ($600), or borrow a parked car (F)', '탈것을 구하세요: 정비소의 자전거($150), 스쿠터($600), 아니면 세워진 차를 타세요 (F)'] },
-    SETTLES.intro,
+    SETTLE,
   ],
 };
 /** From this step of the opening on, the town's own life (board, calendar, regulars, tips) is open. */
 const TOWN_OPEN_STEP = 4;
-/** A settle step waits this many game hours per "day" (a game hour is a real minute: a whole day would feel like waiting). */
-const SETTLE_HOURS = 4;
-/** Not knowing enough people holds the story this many game hours longer, and no more. */
-const SETTLE_GRACE = 6;
-
 /** The second chapter: a run of set pieces at Donna's (a phone call, a brawl, a chase on foot). */
 const SMASHGRAB: Chapter = {
   title: ['Smash and Grab', '습격과 날치기'], reward: 150, fixed: true,
@@ -107,7 +93,7 @@ const SMASHGRAB: Chapter = {
     { k: 'monologue', script: CASHBOX, start: 'x1', text: ['Donna is shouting', '도나가 외쳐요'] },
     { k: 'runner', text: ['Catch the thief with Donna\'s cash box (yellow marker) - sprint with Shift!', '도나의 돈 상자를 든 도둑을 잡으세요 (노란 마커) - Shift로 전력 질주!'] },
     { k: 'talk', npc: 'donna', script: SG_THANKS, start: 'g1', text: ['Return the cash box to Donna (yellow diamond)', '도나에게 돈 상자를 돌려주세요 (노란 마름모)'] },
-    SETTLES.smash,
+    SETTLE,
   ],
 };
 
@@ -341,7 +327,7 @@ export class StoryManager {
     // the story mode starts with the intro; a story saved before the intro existed skips it (every chapter moves up one place)
     if (game.mode === 'story' && !CHAPTERS.includes(INTRO)) {
       // (the story mode's own version of the eight main chapters: see chapters.ts)
-      const main = CHAPTERS.map((c, i) => { const r = REWORK[i] ?? c, st = SETTLES['m' + i]; return st && !r.finale ? { ...r, steps: [...r.steps, st] } : r; });
+      const main = CHAPTERS.map((c, i) => { const r = REWORK[i] ?? c; return SETTLE_AFTER.includes(i) && !r.finale ? { ...r, steps: [...r.steps, SETTLE] } : r; });
       CHAPTERS.splice(0, CHAPTERS.length, INTRO, SMASHGRAB, ...main);
     }
     // (saves from before the opening: +1; saves from before "Smash and Grab": +1 more if they were past the opening)
@@ -366,7 +352,6 @@ export class StoryManager {
   }
 
   /** Whether the town's own life is open: right after the arrival day's shop tour (the story's side jobs follow two chapters later). */
-  private clockHours(): number { return Math.floor(this.game.clock.day * 24 + this.game.clock.hour); }
   get townOpen(): boolean { return this.done || this.ch >= 1 || (this.ch === 0 && this.step >= TOWN_OPEN_STEP); }
   toSave(): StorySave { return { ch: this.ch, step: this.step, prog: this.prog }; }
   private get chapter(): Chapter | null { return this.ch < CHAPTERS.length ? CHAPTERS[this.ch] : null; }
@@ -398,7 +383,7 @@ export class StoryManager {
     this.brawl = 'idle'; this.escapeT = 0; this.runnerT = 0; this.carHint = false; this.walkHint = false;
     this.game.delivery.untimed = false;
     this.game.delivery.stopsLimit = 3; this.game.delivery.payScale = 1; this.game.delivery.range = null; // Donna's small first job is over
-    while (this.step < c.steps.length && c.steps[this.step].k === 'settle' && (window as unknown as { __noSettle?: boolean }).__noSettle) this.step++;
+    while (this.step < c.steps.length && c.steps[this.step].k === 'settle') this.step++;
     if (this.step >= c.steps.length) this.completeChapter(c);
     this.persist();
   }
@@ -649,14 +634,7 @@ export class StoryManager {
         if (g.townlife.knownShops() - this.base >= s.count) this.next();
         break;
       }
-      case 'settle': {
-        const r = this.settleTarget(s.need);
-        if (r) { this.beacon.setPosition(r.door.x, r.door.z); this.beacon.visible = true; } else this.beacon.visible = false;
-        if (this.prog === 0) { this.prog = this.clockHours() + 1; this.persist(); }
-        const d = this.clockHours() - (this.prog - 1);   // game hours since the stretch began (a game hour is a real minute)
-        if (g.state === 'play' && g.stars === 0 && d >= s.days * SETTLE_HOURS && (g.townlife.known() >= s.need || d >= s.days * SETTLE_HOURS + SETTLE_GRACE)) this.next();
-        break;
-      }
+      case 'settle': if (g.state === 'play') this.next(); break;   // a save made while waiting
       case 'heist': this.heistUpdate(dt); break;
       case 'blast': this.blastUpdate(dt, s); break;
       case 'ride': {
@@ -994,10 +972,6 @@ export class StoryManager {
   }
 
   /** During a quiet stretch: the nearest shop not yet in the notebook, until enough of the town is known (null indoors). */
-  private settleTarget(need: number) {
-    const g = this.game;
-    return g.inside || g.townlife.known() >= need ? null : g.townlife.nearestUnknown(g.humans.player.x, g.humans.player.z);
-  }
 
   /** Where the player should go next (null while a conversation is the next step). Smash steps point at the nearest unbroken prop. */
   objective(): { x: number; z: number; label: string; prop?: boolean } | null {
@@ -1013,7 +987,7 @@ export class StoryManager {
       case 'brawl': { const t0 = this.aliveThugs()[0]; return t0 ? { x: t0.x, z: t0.z, label } : null; }
       case 'runner': { const m = g.thieves.markers()[0]; return m ? { x: m.x, z: m.z, label } : null; }
       case 'escape': return null;
-      case 'settle': { const r = this.settleTarget(s.need); return r ? { x: r.door.x, z: r.door.z, label } : null; }
+      case 'settle': return null;
       case 'tour': { if (g.inside) return null; const r = g.townlife.nearestUnknown(g.humans.player.x, g.humans.player.z); return r ? { x: r.door.x, z: r.door.z, label } : null; }
       case 'heist': { const m = g.truckHeist.markers()[0]; return m ? { x: m.x, z: m.z, label } : null; }
       case 'blast': { const v = this.blastCars.find((q) => !q.ctrl.wrecked); return v ? { x: v.x, z: v.z, label } : null; }
@@ -1074,13 +1048,7 @@ export class StoryManager {
       case 'runner': return { title, text: bi(s.text[0], s.text[1]) };
       case 'escape': return { title, text: bi(s.text[0], s.text[1]) };
       case 'tour': return { title, text: `${bi(s.text[0], s.text[1])} (${Math.min(s.count, Math.max(0, this.game.townlife.knownShops() - (this.base ?? this.game.townlife.knownShops())))}/${s.count})` };
-      case 'settle': {
-        const known = this.game.townlife.known(), passed = this.prog === 0 ? 0 : this.clockHours() - (this.prog - 1);
-        if (known >= s.need) { const left = Math.max(1, s.days * SETTLE_HOURS - passed); return { title, text: bi(`Well done! Do anything you like: the story goes on in about ${left} min`, `충분히 알았어요! 자유롭게 지내면 약 ${left}분 뒤 이야기가 이어져요`) }; }
-        return { title, text: this.settleTarget(s.need)
-          ? bi(`Get to know the town: walk into the shop with the yellow marker (${known}/${s.need})`, `동네 알아가기: 노란 표시의 가게에 들어가 보세요 (${known}/${s.need})`)
-          : bi(`Get to know the town: go up to neighbours and talk to them (${known}/${s.need})`, `동네 알아가기: 이웃에게 다가가 말을 걸어 보세요 (${known}/${s.need})`) };
-      }
+      case 'settle': return { title, text: bi(s.text[0], s.text[1]) };
       case 'heist': return { title, text: bi(s.text[0], s.text[1]) };
       case 'blast': return { title, text: `${bi(s.text[0], s.text[1])} (${this.blastCars.filter((v) => v.ctrl.wrecked).length}/${s.count})` };
       case 'monologue': return { title, text: bi(s.text[0], s.text[1]) };
@@ -1112,7 +1080,6 @@ export class StoryManager {
     const s = this.current;
     if (!s || this.dialog) return;
     if (s.k === 'goto') { const p = this.spot(s.spot); push(p.x, p.z, '#ffd23a', false, 6.5); }
-    else if (s.k === 'settle') { const r = this.settleTarget(s.need); if (r) push(r.door.x, r.door.z, '#ffd23a', false, 6.5); }
     else if (s.k === 'tour') { const r = this.game.townlife.nearestUnknown(this.game.humans.player.x, this.game.humans.player.z); if (r && !this.game.inside) push(r.door.x, r.door.z, '#ffd23a', false, 6.5); }
     else if (s.k === 'brawl') { for (const h of this.aliveThugs()) push(h.x, h.z, '#ffd23a', true, 6); }
     else if (s.k === 'runner') { for (const m of this.game.thieves.markers()) push(m.x, m.z, '#ffd23a', true, 6); }
