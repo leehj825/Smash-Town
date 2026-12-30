@@ -1,4 +1,4 @@
-// A slower story: the arrival-day shop tour, quiet "settle" stretches between chapters, the neighbourhood notebook, the daily tip and morning scenes. node tests/neighbourhood.cjs
+// A slower story: the arrival-day shop tour, the neighbourhood notebook, the daily tip and morning scenes. node tests/neighbourhood.cjs
 const { spawn, execSync } = require('child_process');
 const path = require('path');
 let chromium;
@@ -38,19 +38,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         // the notebook counts places and neighbours
         const k0 = L.known(); G.save.flags.tm1 = 1; out.known = L.knownShops() === 3 && L.known() === k0 + 1 && L.total() > 20;
         L.readNotebook();
-        // the ride, then the arrival day has to be lived: it does not finish by itself
+        // the ride ends the arrival day, and chapter two starts at once: there is no waiting between chapters
         const v = G.spawnVehicle('scooter', 0x2fb87a, G.humans.player.x + 2, G.humans.player.z, 0, 'parked'); G.boardVehicle(v); tick();
         G.removeVehicle(v); G.driving = null; G.onFoot = true;
-        out.settle = kinds() === 'settle' && S.ch === 0;
-        setAbs(3 * 24 + 14); tick(5); out.waits = S.ch === 0 && kinds() === 'settle';
-        L.visit(rooms[3]); L.visit(rooms[4]); tick(); out.sameDay = S.ch === 0;
-        setAbs(3 * 24 + 23); tick(); out.nextChapter = S.ch === 1 && kinds() === 'monologue';
-        // a chapter's quiet stretch waits for the day AND for knowing people - but never forever
-        S.ch = 7; S.step = S.chapter.steps.findIndex((q) => q.k === 'settle'); S.prog = 0; tick(); out.settle2 = kinds() === 'settle' && S.ch === 7;
-        const mk = () => { const o = S.objective(), r = L.nearestUnknown(G.humans.player.x, G.humans.player.z); return !!o && !!r && o.x === r.door.x && o.z === r.door.z; };
-        out.guide = mk() && S.hudInfo().text.includes('/26');
-        setAbs(4 * 24 + 4); tick(); out.needMore = S.ch === 7 && L.known() < 26;
-        setAbs(4 * 24 + 22); tick(); out.cap = S.ch === 8;
+        out.nextChapter = S.ch === 1 && kinds() === 'monologue';
+        setAbs(3 * 24 + 14);
         // a quest does not wait for opening hours: the cash box can be taken back to Donna at midnight
         { const room = G.interiors.rooms.find((q) => q.id === 'donut'), h0 = G.clock.hour, n0 = G.env.night, at = [S.ch, S.step];
           G.clock.hour = 23.5; G.env.night = 1; S.ch = 4; S.step = 0; out.shutAtNight = G.shopClosed(room);
@@ -92,15 +84,13 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
       old.push(await pg.evaluate(async () => { const G = window.__smash.game; await window.__smash.startGame(); for (let i = 0; i < 5; i++) G.update(0.05); return { ch: G.story.ch, k: G.story.stepKind(), open: G.townOpen, side: G.sideOpen }; }));
       await c2.close();
     }
-    r.oldSave = old[0].ch === 0 && old[0].k === 'tour' && old[0].open && !old[0].side && old[1].ch === 0 && old[1].k === 'settle';
+    r.oldSave = old[0].ch === 0 && old[0].k === 'tour' && old[0].open && !old[0].side && old[1].ch === 1 && old[1].k === 'monologue'   // a save made while waiting moves on;
     const J = JSON.stringify(r) + JSON.stringify(old);
     ok(r.closed && r.tourStep && r.rooms, 'the town life opens at the shop tour, before the side jobs', J);
     ok(r.notYet && r.toured, 'the tour needs three different shops', J);
     ok(r.known, 'the notebook counts places and neighbours', J);
     ok(r.shutAtNight && r.openForQuest, 'a shop the quest needs is open at night', J);
-    ok(r.settle && r.waits && r.sameDay && r.nextChapter, 'the arrival day has to be lived (a day passes) before chapter two begins', J);
-    ok(r.guide, 'a quiet stretch points at a shop you do not know yet', J);
-    ok(r.settle2 && r.needMore && r.cap, 'a quiet stretch waits for knowing the town, but never for ever', J);
+    ok(r.nextChapter, 'the next chapter starts without waiting', J);
     ok(r.tip && r.tipPaid && r.tipOnce && r.marker, "the day's tip pays $25 once", J);
     ok(r.milestone && r.milestoneOnce, 'notebook milestones pay a reward once', J);
     ok(r.stools === undefined || (r.stools && r.stoolsGone), 'two regulars sit on stools and the stools go when you leave', J);
