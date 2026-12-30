@@ -325,6 +325,12 @@ export class Npcs {
     return to?.human ? [{ x: to.human.x, z: to.human.z }] : [];
   }
 
+  /** Is somebody the story or an errand needs waiting in this building? (Its door opens whatever the hour.) */
+  expects(roomId: string): boolean {
+    const G = this.game;
+    return this.list.some(({ def }) => def.room === roomId && (G.story.questNpc() === def.id || this.errand?.to === def.id || this.errand?.from === def.id));
+  }
+
   /** Is this person at home asleep now? (Not while the story or an errand needs them.) */
   sleeping(id: string): boolean {
     const s = SLEEPS[id], G = this.game;

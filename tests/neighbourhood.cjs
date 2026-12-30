@@ -51,6 +51,11 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
         out.guide = mk() && S.hudInfo().text.includes('/26');
         setAbs(4 * 24 + 4); tick(); out.needMore = S.ch === 7 && L.known() < 26;
         setAbs(4 * 24 + 22); tick(); out.cap = S.ch === 8;
+        // a quest does not wait for opening hours: the cash box can be taken back to Donna at midnight
+        { const room = G.interiors.rooms.find((q) => q.id === 'donut'), h0 = G.clock.hour, n0 = G.env.night, at = [S.ch, S.step];
+          G.clock.hour = 23.5; G.env.night = 1; S.ch = 4; S.step = 0; out.shutAtNight = G.shopClosed(room);
+          S.ch = 1; S.step = S.chapter.steps.findIndex((q) => q.k === 'talk' && q.npc === 'donna'); out.openForQuest = !G.shopClosed(room);
+          G.clock.hour = h0; G.env.night = n0; S.ch = at[0]; S.step = at[1]; }
         // the day's tip: first visit pays $25, once
         L.tip = null; G.clock.day = 12; L.update(0.1); out.tip = !!L.tip;
         const t = L.tip; G.save.flags.tipd = 0; G.cash = 100; L.visit(t); out.tipPaid = G.cash === 125; L.visit(t); out.tipOnce = G.cash === 125;
@@ -92,6 +97,7 @@ const ok = (c, n, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' 
     ok(r.closed && r.tourStep && r.rooms, 'the town life opens at the shop tour, before the side jobs', J);
     ok(r.notYet && r.toured, 'the tour needs three different shops', J);
     ok(r.known, 'the notebook counts places and neighbours', J);
+    ok(r.shutAtNight && r.openForQuest, 'a shop the quest needs is open at night', J);
     ok(r.settle && r.waits && r.sameDay && r.nextChapter, 'the arrival day has to be lived (a day passes) before chapter two begins', J);
     ok(r.guide, 'a quiet stretch points at a shop you do not know yet', J);
     ok(r.settle2 && r.needMore && r.cap, 'a quiet stretch waits for knowing the town, but never for ever', J);

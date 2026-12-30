@@ -141,6 +141,7 @@ export class Insides {
   /** Some shops shut at night (not for their owner). */
   closed(room: Room): boolean {
     const G = this.game;
+    if (G.npcs.expects(room.id) || G.story.stepRoom() === room.id) return false;   // the quest does not wait for opening hours
     if (G.society?.shopShut(room)) return true;
     const kept = G.gangs.revived(room.door.x, room.door.z);   // a block you hold keeps its shops open at night
     if (room.hours) return !G.interiors.isOpen(room, G.clock.hour) && !kept;
