@@ -553,6 +553,7 @@ function tick(): void {
   }
 
   cameraRig.update(state === 'title' ? 0.016 : dt || 0.0001, game.followable);
+  if (game.shot) cameraRig.shot(game.shot.from, game.shot.to, game.shot.look, game.shot.t / game.shot.dur);
   // a storm can knock the power out for half a minute
   if (weather.kind === 'storm' && !game.blackout && state === 'playing' && rand01() < dt / 100) {
     game.blackout = true; blackoutT = 25 + rand01() * 20;

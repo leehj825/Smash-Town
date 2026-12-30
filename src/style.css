@@ -593,3 +593,9 @@ body:has(#dialog:not([hidden])) #hints { visibility: hidden; }
 /* touch screens: the outbreak's buttons sit beside the small map, not on it */
 body.is-touch #zhud { left: 104px; top: max(62px, calc(env(safe-area-inset-top) + 52px)); }
 body.is-touch #zhud .zbtn.zad { left: 260px; top: calc(max(14px, env(safe-area-inset-top)) + 100px); }
+/* a scripted shot: black bars, and the buttons step aside */
+html::before, html::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 6; transform: scaleY(0); transition: transform .3s; pointer-events: none; }
+html::before { top: 0; transform-origin: top; }
+html::after { bottom: 0; transform-origin: bottom; }
+html:has(body.cine)::before, html:has(body.cine)::after { transform: scaleY(1); }
+body.cine #touch, body.cine #hints, body.cine #loadout, body.cine #minimap { visibility: hidden; }

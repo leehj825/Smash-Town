@@ -117,6 +117,14 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
+  /** A scripted shot laid over the chase camera: k runs 0 to 1, easing in and out of it at the ends. */
+  shot(from: THREE.Vector3, to: THREE.Vector3, look: THREE.Vector3, k: number): void {
+    const s = Math.min(1, Math.max(0, k)), e = s * s * (3 - 2 * s), blend = Math.min(1, s / 0.15, (1 - s) / 0.15);
+    const want = this.tmp.lerpVectors(from, to, e);
+    this.camera.position.lerp(want, blend);
+    this.camera.lookAt(this.right.copy(this.look).lerp(look, blend));
+  }
+
   /** Current camera yaw (the direction the camera looks along), used for camera-relative movement. */
   get moveYaw(): number { return this.footYaw; }
 

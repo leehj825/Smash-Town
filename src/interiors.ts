@@ -674,6 +674,8 @@ export class Interiors {
     });
   }
 
+  /** The wall of Donna's building that faces you: its middle, and the way it faces (out of the shop). */
+  donutFront: { x: number; z: number; nx: number; nz: number } | null = null;
   /** Donna's shop used to be a door and a beam in an empty lot: here is the building (walls, roof, window band, awning, sign) behind it. */
   private buildDonutShop(world: World): void {
     const r = this.rooms.find((q) => q.id === 'donut');
@@ -705,6 +707,7 @@ export class Interiors {
     const hx = alongX ? W / 2 : D / 2, hz = alongX ? D / 2 : W / 2;
     world.boxes.push({ minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz });
     for (const c of world.circles) if (!c.dead && c.smash && Math.abs(c.x - cx) < hx + 0.8 && Math.abs(c.z - cz) < hz + 0.8) c.dead = true;   // (a tree or a bin inside the walls)
+    this.donutFront = { x: d.x + ox * fd, z: d.z + oz * fd, nx: -ox, nz: -oz };
     this.placeSpots([r], [{ x: d.x, z: d.z, h, span: W }]);
   }
 

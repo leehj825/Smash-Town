@@ -161,6 +161,7 @@ export class TownLife {
   fireSaved(x: number, z: number): void {
     const G = this.G, room = this.shopAt(x, z, 18); if (!room) return;
     const o = this.ownerOf(room);
+    (G.save.flags ??= {})['lit_' + room.id] = 1;
     G.townsfolk.addBond(o.id, 2); G.society.add((G.humans.lotNear(x, z)?.district as string) ?? 'downtown', 0.03);
     G.hud.toast(bi(`${o.name[0]} of the ${room.en.toLowerCase()} thanks you for saving the shop.`, `${room.ko} ${o.name[1]}이(가) 가게를 구해 줘서 고맙다고 해요.`), 3400);
     this.post(`${o.name[0]} says the ${room.en.toLowerCase()} would be ash without the one who put the fire out.`, `${o.name[1]}은(는) 불을 꺼 준 사람이 없었다면 ${room.ko}이(가) 잿더미였을 거래요.`);
